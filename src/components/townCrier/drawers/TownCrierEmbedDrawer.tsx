@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sheet } from '../../common/Sheet';
 import { useToast } from '../../../context/ToastContext';
 import { Icons } from '../../../lib/icons';
@@ -6,31 +6,50 @@ import { Icons } from '../../../lib/icons';
 interface TownCrierEmbedDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  gongs?: any[];
 }
 
 export const TownCrierEmbedDrawer: React.FC<TownCrierEmbedDrawerProps> = ({
   isOpen,
   onClose,
+  gongs = [],
 }) => {
   const { toast } = useToast();
-  const [embedFrameworkTab, setEmbedFrameworkTab] = useState<'modal' | 'progressive' | 'universal' | 'nextjs' | 'node'>('modal');
+  const [selectedGongId, setSelectedGongId] = useState<string>('');
+  const [embedFrameworkTab, setEmbedFrameworkTab] = useState<
+    'modal' | 'inline' | 'progressive' | 'nextjs' | 'stacks' | 'node'
+  >('modal');
   const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null);
+
+  // Interactive Palette Customizer
+  const [themeMode, setThemeMode] = useState<'custom' | 'match-host'>('custom');
+  const [accent, setAccent] = useState('#4A2559');
+  const [bg, setBg] = useState('#FFFFFF');
+  const [text, setText] = useState('#1F1124');
+  const [layout, setLayout] = useState<'card' | 'horizontal'>('card');
+  const [progressiveSteps, setProgressiveSteps] = useState(true);
+  const [showCount, setShowCount] = useState(true);
+
+  useEffect(() => {
+    if (isOpen && gongs.length > 0 && !selectedGongId) {
+      setSelectedGongId(gongs[0].id);
+    }
+  }, [isOpen, gongs, selectedGongId]);
+
+  const activeGong = gongs.find((g) => g.id === selectedGongId) || gongs[0] || null;
+
+  useEffect(() => {
+    if (activeGong) {
+      setThemeMode(activeGong.themeMode === 'match-host' ? 'match-host' : 'custom');
+      setAccent(activeGong.accentColor || '#4A2559');
+      setBg(activeGong.bgColor || '#FFFFFF');
+      setText(activeGong.textColor || '#1F1124');
+    }
+  }, [activeGong?.id]);
 
   const copyToClipboard = async (code: string, label: string) => {
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(code);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = code;
-        textarea.style.position = 'fixed';
-        textarea.style.left = '-999999px';
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-        document.execCommand('copy');
-        textarea.remove();
-      }
+      await navigator.clipboard.writeText(code);
       setCopiedSnippet(label);
       toast.success(`${label} copied to clipboard!`, 'Copied');
       setTimeout(() => setCopiedSnippet(null), 2500);
@@ -40,93 +59,140 @@ export const TownCrierEmbedDrawer: React.FC<TownCrierEmbedDrawerProps> = ({
   };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://midas-aem.vercel.app';
+  const gongSlug = activeGong?.slug || 'weekly-alpha';
+  const pubKey = activeGong?.publishableKey || 'midas_pk_YOUR_GONG_KEY';
 
-  const modalSnippet = `<!-- 1. Include Universal Script in <head> or <body> -->
+  const modalSnippet = `<!-- 1. Include Universal Script once in <head> or <body> -->
 <script src="${origin}/api/public/town-crier/widget.js" async></script>
 
-<!-- 2. Modal Trigger with Gong Slug, Custom Accent & Dynamic Fields -->
-<button 
-  data-town-crier-modal 
-  data-key="midas_live_YOUR_API_KEY"
-  data-gong="weekly-alpha"
-  data-fields="name,email,company,cadence"
-  data-headline="Join 15,000+ Founders"
-  data-subheadline="Choose your digest frequency and get our weekly growth playbook."
-  data-accent="#4A2559"
-  data-button="Get Instant Access"
-  style="padding: 12px 24px; border-radius: 12px; background: #4A2559; color: #fff; font-weight: bold; border: none; cursor: pointer;">
-  Subscribe (Opens Modal)
+<!-- 2. Click-to-Open Modal Button (Uses safe write-only midas_pk_ Publishable Key) -->
+<button
+  data-town-crier-modal
+  data-key="${pubKey}"
+  data-gong="${gongSlug}"
+  data-fields="email,name,cadence"
+  data-theme-mode="${themeMode}"
+  data-accent="${accent}"
+  data-bg="${bg}"
+  data-text="${text}"
+  data-progressive-steps="${progressiveSteps}"
+  data-show-count="${showCount}"
+  data-headline="${activeGong?.headline || 'Join 15,000+ Founders'}"
+  data-subheadline="${activeGong?.subheadline || 'Choose your digest frequency.'}"
+  data-button="${activeGong?.buttonText || 'Get Instant Access'}">
+  Subscribe
 </button>`;
 
-  const progressiveSnippet = `<!-- 1. Include Universal Script -->
+  const inlineSnippet = `<!-- 1. Include Universal Script -->
 <script src="${origin}/api/public/town-crier/widget.js" async></script>
 
-<!-- 2. Progressive Profiling Trigger -->
-<button 
-  data-town-crier-modal 
-  data-key="midas_live_YOUR_API_KEY"
-  data-gong="weekly-alpha"
-  data-fields="name,email,company,developer"
-  data-headline="Join the Engineering Alpha"
-  data-subheadline="Tell us if you are a developer to unlock technical repositories."
-  data-accent="#4A2559">
+<!-- 2. In-Page Inline Embed (Supports 'card' or 'horizontal' bar) -->
+<div
+  data-town-crier-embed
+  data-key="${pubKey}"
+  data-gong="${gongSlug}"
+  data-layout="${layout}"
+  data-theme-mode="${themeMode}"
+  data-accent="${accent}"
+  data-bg="${bg}"
+  data-text="${text}"
+  data-show-count="${showCount}"
+  data-fields="${layout === 'horizontal' ? 'email,name' : 'email,name,cadence'}"
+  data-headline="Subscribe to ${activeGong?.name || 'Weekly Dispatch'}"
+  data-subheadline="Deep dives delivered directly to your inbox.">
+</div>`;
+
+  const progressiveSnippet = `<!-- Email-First Progressive Profiling (Pairs with Cart Recovery if abandoned) -->
+<script src="${origin}/api/public/town-crier/widget.js" async></script>
+
+<button
+  data-town-crier-modal
+  data-key="${pubKey}"
+  data-gong="${gongSlug}"
+  data-theme-mode="${themeMode}"
+  data-accent="${accent}"
+  data-bg="${bg}"
+  data-text="${text}"
+  data-progressive-steps="true"
+  data-schema='[
+    {"name":"email","type":"email","label":"Work Email","required":true},
+    {"name":"name","type":"text","label":"Full Name"},
+    {"name":"company","type":"text","label":"Company"},
+    {"name":"isDeveloper","type":"boolean","label":"Are you a developer?","followUp":{"name":"githubUrl","type":"url","label":"GitHub URL"}}
+  ]'>
   Progressive Profiling Modal
 </button>`;
 
-  const universalSnippet = `<!-- 1. Include Universal Widget Script -->
+  const nextJsSnippet = `// 1. app/api/midas/subscribe/route.ts (Zero-CLI 1-line Server Proxy)
+export { POST } from '@midas-aem/client/next';
+
+// 2. components/SubscribeCTA.tsx (Client Component - zero secrets exposed!)
+'use client';
+import { MidasModal, MidasEmbed } from '@midas-aem/client/react';
+
+export function SubscribeCTA() {
+  return (
+    <>
+      <MidasModal
+        endpoint="/api/midas/subscribe"
+        gongId="${gongSlug}"
+        themeMode="${themeMode}"
+        accent="${accent}"
+        bg="${bg}"
+        text="${text}"
+        progressiveSteps={${progressiveSteps}}
+        showCount={${showCount}}
+        className="px-4 py-2 rounded-xl bg-[#4A2559] text-white font-bold"
+      >
+        Subscribe
+      </MidasModal>
+
+      <MidasEmbed gongId="${gongSlug}" endpoint="/api/midas/subscribe" layout="${layout}" themeMode="${themeMode}" />
+    </>
+  );
+}`;
+
+  const stacksSnippet = `<!-- === 1. ASTRO / SVELTEKIT / REMIX / WEBFLOW / FRAMER === -->
 <script src="${origin}/api/public/town-crier/widget.js" async></script>
+<div data-town-crier-embed data-key="${pubKey}" data-gong="${gongSlug}" data-theme-mode="match-host" data-layout="horizontal"></div>
 
-<!-- 2. Drop-in Inline Card (Shadow DOM isolated) -->
-<div 
-  data-town-crier-widget 
-  data-key="midas_live_YOUR_API_KEY"
-  data-gong="weekly-alpha"
-  data-fields="name,email"
-  data-theme="card" 
-  data-accent="#4A2559"
-  data-headline="Subscribe to Weekly Dispatch"
-  data-subheadline="Deep dives on distributed systems and cold outreach architecture.">
-</div>`;
+<!-- === 2. LIVE READER SOCIAL-PROOF COUNTER === -->
+<span data-town-crier-count data-key="${pubKey}" data-gong="${gongSlug}" data-prefix="Join "></span>
 
-  const nextJsSnippet = `// app/api/newsletter/route.ts (Next.js App Router)
-import { NextResponse } from 'next/server';
+<!-- === 3. WORDPRESS SHORTCODE / CUSTOM HTML BLOCK === -->
+<div class="wp-block-html">
+  <script src="${origin}/api/public/town-crier/widget.js" async></script>
+  <button data-town-crier-modal data-key="${pubKey}" data-gong="${gongSlug}" data-theme-mode="match-host">
+    Join Newsletter
+  </button>
+</div>
 
-export async function POST(req: Request) {
-  const { email, name, company, cadence, metadata } = await req.json();
-
-  const res = await fetch('${origin}/api/public/town-crier/subscribe', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + process.env.MIDAS_API_KEY
-    },
-    body: JSON.stringify({
-      email,
-      name,
-      gongId: 'weekly-alpha',
-      cadence: cadence || 'weekly',
-      metadata: { company, ...metadata },
-      tags: ['nextjs_app_router']
-    })
-  });
-
-  const data = await res.json();
-  if (!res.ok) return NextResponse.json({ error: data.error }, { status: 400 });
-  return NextResponse.json({ success: true, subscriber: data.subscriber });
+// === 4. CLAUDE CODE / CURSOR (.mcp.json) ===
+{
+  "mcpServers": {
+    "midas": {
+      "command": "npx",
+      "args": ["-y", "@midas-aem/client", "mcp"],
+      "env": {
+        "MIDAS_API_KEY": "midas_live_YOUR_SECRET_KEY",
+        "MIDAS_BASE_URL": "${origin}"
+      }
+    }
+  }
 }`;
 
   const nodeJsSnippet = `import { MidasClient } from '@midas-aem/client';
 
-// Auto-detects process.env.MIDAS_API_KEY from environment
-const client = new MidasClient();
+// Automatically reads process.env.MIDAS_API_KEY
+const client = new MidasClient({ baseUrl: '${origin}' });
 
 await client.subscribe({
   email: 'prospect@acme.com',
   name: 'Alex Mercer',
-  gongId: 'weekly-alpha',
+  gongId: '${gongSlug}',
   cadence: 'weekly',
-  tags: ['enterprise', 'lead_magnet'],
-  metadata: { company: 'Acme Corp', isDeveloper: true }
+  tags: ['enterprise'],
+  metadata: { company: 'Acme Corp', isDeveloper: true },
 });`;
 
   const CodePanel = ({ filename, code, copyId }: { filename: string; code: string; copyId: string }) => (
@@ -153,20 +219,126 @@ await client.subscribe({
       isOpen={isOpen}
       onClose={onClose}
       title="Universal Town Crier Integration Suite"
-      description="1-Click code snippets to integrate custom newsletter forms into any Next.js, Node.js, Vite, or web platform."
+      description="Pre-filled with safe Gong Publishable Keys (midas_pk_), live color palette matching, and stack recipes."
       width="2xl"
     >
       <div className="space-y-5 text-xs">
+        {/* Live Palette & Gong Configurator */}
+        <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-2xl space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Gong Channel</label>
+              <select
+                value={selectedGongId}
+                onChange={(e) => setSelectedGongId(e.target.value)}
+                className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+              >
+                {gongs.length === 0 ? (
+                  <option value="">Default (weekly-alpha)</option>
+                ) : (
+                  gongs.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} (/{g.slug})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Color Palette Mode</label>
+              <div className="flex p-1 bg-thistle-200/70 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => setThemeMode('custom')}
+                  className={`flex-1 py-1 rounded-lg font-bold ${
+                    themeMode === 'custom' ? 'bg-royal-700 text-white' : 'text-royal-800'
+                  }`}
+                >
+                  Custom Palette
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setThemeMode('match-host')}
+                  className={`flex-1 py-1 rounded-lg font-bold ${
+                    themeMode === 'match-host' ? 'bg-royal-700 text-white' : 'text-royal-800'
+                  }`}
+                >
+                  Match Host Software
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            {[
+              ['Accent', accent, setAccent],
+              ['Background', bg, setBg],
+              ['Text', text, setText],
+            ].map(([lbl, val, setter]) => (
+              <div key={lbl as string} className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-gold-500/30">
+                <input
+                  type="color"
+                  value={val as string}
+                  onChange={(e) => (setter as (v: string) => void)(e.target.value)}
+                  className="w-5 h-5 border-0 p-0 cursor-pointer"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-bold uppercase text-thistle-500">{lbl as string}</span>
+                  <input
+                    type="text"
+                    value={val as string}
+                    onChange={(e) => (setter as (v: string) => void)(e.target.value)}
+                    className="w-full font-mono text-[10px] font-bold focus:outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+
+            <select
+              value={layout}
+              onChange={(e) => setLayout(e.target.value as any)}
+              className="px-2 py-1 bg-white border border-gold-500/30 rounded-lg font-bold text-[11px]"
+            >
+              <option value="card">Layout: Card</option>
+              <option value="horizontal">Layout: Horizontal</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap gap-4 pt-1 text-[11px]">
+            <label className="flex items-center gap-1.5 cursor-pointer font-semibold">
+              <input
+                type="checkbox"
+                checked={progressiveSteps}
+                onChange={(e) => setProgressiveSteps(e.target.checked)}
+                className="rounded text-royal-700"
+              />
+              <span>2-Step Email-First (Cart Recovery Optimal)</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer font-semibold">
+              <input
+                type="checkbox"
+                checked={showCount}
+                onChange={(e) => setShowCount(e.target.checked)}
+                className="rounded text-royal-700"
+              />
+              <span>Show Live Reader Count Badge</span>
+            </label>
+          </div>
+        </div>
+
         <div className="flex border-b border-gold-500/35 gap-2 pb-2 overflow-x-auto">
           {[
-            ['modal', '1. Click-to-Open Modal'],
-            ['progressive', '2. Progressive Profiling'],
-            ['universal', '3. Inline Card'],
-            ['nextjs', '4. Next.js App Router'],
-            ['node', '5. @midas-aem/client SDK'],
+            ['modal', '1. Modal'],
+            ['inline', '2. In-Page Embed'],
+            ['progressive', '3. Progressive Profiling'],
+            ['nextjs', '4. Next.js / React'],
+            ['stacks', '5. Astro / Webflow / MCP'],
+            ['node', '6. Node.js SDK'],
           ].map(([tabKey, label]) => (
             <button
               key={tabKey}
+              type="button"
               onClick={() => setEmbedFrameworkTab(tabKey as any)}
               className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                 embedFrameworkTab === tabKey
@@ -180,48 +352,22 @@ await client.subscribe({
         </div>
 
         {embedFrameworkTab === 'modal' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Renders an accessible modal overlay with hardware-accelerated animations and background blur:
-            </p>
-            <CodePanel filename="modal-custom-fields.html" code={modalSnippet} copyId="Modal Custom Fields Snippet" />
-          </div>
+          <CodePanel filename="modal-embed.html" code={modalSnippet} copyId="HTML Modal Snippet" />
         )}
-
+        {embedFrameworkTab === 'inline' && (
+          <CodePanel filename="inline-embed.html" code={inlineSnippet} copyId="Inline Embed Snippet" />
+        )}
         {embedFrameworkTab === 'progressive' && (
-          <div className="space-y-3">
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-950 leading-relaxed">
-              <span className="font-bold">Progressive Profiling:</span> Start with a minimal form and reveal conditional inputs (like GitHub URLs) when users toggle boolean switches.
-            </div>
-            <CodePanel filename="progressive-profiling.html" code={progressiveSnippet} copyId="Progressive Profiling Snippet" />
-          </div>
+          <CodePanel filename="progressive-profiling.html" code={progressiveSnippet} copyId="Progressive Profiling Snippet" />
         )}
-
-        {embedFrameworkTab === 'universal' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Embeds a responsive newsletter signup card directly into your page layout (Shadow DOM isolated):
-            </p>
-            <CodePanel filename="index.html (Inline Widget)" code={universalSnippet} copyId="Universal HTML Embed" />
-          </div>
-        )}
-
         {embedFrameworkTab === 'nextjs' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              In Next.js, securely proxy subscriber signups through an API Route Handler:
-            </p>
-            <CodePanel filename="app/api/newsletter/route.ts" code={nextJsSnippet} copyId="Next.js API Handler" />
-          </div>
+          <CodePanel filename="app/api/midas/subscribe/route.ts + SubscribeCTA.tsx" code={nextJsSnippet} copyId="Next.js Proxy + React" />
         )}
-
+        {embedFrameworkTab === 'stacks' && (
+          <CodePanel filename="stack-recipes.txt" code={stacksSnippet} copyId="Stack Recipes" />
+        )}
         {embedFrameworkTab === 'node' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Install <code className="font-mono bg-thistle-100 px-1.5 py-0.5 rounded border border-gold-500/30">npm install @midas-aem/client</code> and import <code className="font-mono bg-thistle-100 px-1 py-0.5 rounded">MidasClient</code>:
-            </p>
-            <CodePanel filename="server/newsletter.ts" code={nodeJsSnippet} copyId="Node.js SDK Snippet" />
-          </div>
+          <CodePanel filename="server/subscribe.ts" code={nodeJsSnippet} copyId="Node.js SDK Snippet" />
         )}
 
         <div className="pt-3 border-t border-gold-500/35 flex justify-end">
@@ -230,7 +376,7 @@ await client.subscribe({
             onClick={onClose}
             className="px-5 py-2 btn-royal rounded-xl text-xs font-bold"
           >
-            Done Reading Guide
+            Done
           </button>
         </div>
       </div>

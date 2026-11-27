@@ -7,12 +7,20 @@ import { logger } from '../config/logger';
 /**
  * Unified Dual-Authentication Middleware:
  * Accepts EITHER:
- *  1. Programmatic API Key (`Bearer midas_live_...` or `Bearer tc_live_...`), hydrating
+ *  1. Secret Programmatic API Key (`Bearer midas_live_...` or `Bearer tc_live_...`), hydrating
  *     both `req.apiUser` and `req.user` so standard controllers & campaign RBAC work seamlessly.
- *  2. Dashboard Clerk Session JWT (delegating to `requireAuth`).
+ *  2. Dashboard Session JWT (delegating to `requireAuth`).
+ * Rejects `midas_pk_` publishable keys so browser tokens can never access private APIs.
  */
 export const requireAuthOrApiKey = (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization || '';
+
+  if (authHeader.startsWith('Bearer midas_pk_')) {
+    return res.status(403).json({
+      error: 'Forbidden: Publishable keys (midas_pk_) are strictly restricted to public Town Crier subscription embeds.',
+    });
+  }
+
   const isApiKey =
     authHeader.startsWith('Bearer midas_live_') ||
     authHeader.startsWith('Bearer tc_live_');
@@ -54,7 +62,7 @@ export const requireAuthOrApiKey = (req: Request, res: Response, next: NextFunct
 
 /**
  * Enforces an API key scope ONLY when the request authenticated via API key.
- * Clerk browser sessions pass straight through to `requireCampaignRole`.
+ * Browser sessions pass straight through to `requireCampaignRole` / controllers.
  */
 export const requireScopeIfApiKey = (requiredScope: string) => {
   const scopeGuard = requireApiKeyScope(requiredScope);

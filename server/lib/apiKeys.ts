@@ -19,6 +19,10 @@ export function generateApiKey(prefixType: 'midas' | 'tc' = 'midas'): GeneratedA
   };
 }
 
+export function generatePublishableKey(): string {
+  return `midas_pk_${crypto.randomBytes(20).toString('hex')}`;
+}
+
 export function hashApiKey(key: string): string {
   return crypto.createHash('sha256').update(key.trim()).digest('hex');
 }

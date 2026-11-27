@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Sheet } from '../../common/Sheet';
+import { TokenTextarea } from '../../common/TokenTextarea';
 import { townCrierAPI, knowledgeAPI, getErrorMessage } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { ArtifactsPanel } from '../../artifacts/ArtifactsPanel';
+import { Icons } from '../../../lib/icons';
 
 interface TownCrierComposerDrawerProps {
   isOpen: boolean;
@@ -25,6 +27,8 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
   const [knowledgeBases, setKnowledgeBases] = useState<any[]>([]);
   const [templateStyle, setTemplateStyle] = useState<'card' | 'editorial' | 'minimal' | 'plain'>('card');
   const [broadcastTagFilter, setBroadcastTagFilter] = useState('');
+  const [isPublicArchive, setIsPublicArchive] = useState(true);
+  const [sendingPreview, setSendingPreview] = useState(false);
   const [savingBroadcast, setSavingBroadcast] = useState(false);
 
   useEffect(() => {
@@ -35,6 +39,29 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
         .catch(() => {});
     }
   }, [isOpen]);
+
+  const activeGong = gongs.find((g) => g.id === selectedGongId);
+
+  const handleSendTestPreview = async () => {
+    if (!broadcastSubject.trim() || !broadcastBody.trim()) {
+      return toast.warning('Add a subject and body before sending a preview', 'Validation');
+    }
+    setSendingPreview(true);
+    try {
+      const res = await townCrierAPI.sendTestPreview({
+        subject: broadcastSubject.trim(),
+        body: broadcastBody.trim(),
+        templateStyle,
+        gongId: selectedGongId || undefined,
+        gongName: activeGong?.name,
+      });
+      toast.success(`Preview dispatched to ${res.data.to} via ${res.data.via}`, 'Preview Sent');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to send test preview'), 'Preview Error');
+    } finally {
+      setSendingPreview(false);
+    }
+  };
 
   const handleCreateBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +76,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
         knowledgeBaseId: selectedKbId || undefined,
         tagFilter: broadcastTagFilter.trim() || undefined,
         templateStyle,
+        isPublicArchive,
       });
       toast.success('Broadcast created as Draft', 'Saved');
       setBroadcastSubject('');
@@ -57,6 +85,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
       setSelectedKbId('');
       setBroadcastTagFilter('');
       setTemplateStyle('card');
+      setIsPublicArchive(true);
       onClose();
       onSuccess();
     } catch (err: any) {
@@ -141,36 +170,61 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Broadcast Subject Line *</label>
-          <input
-            type="text"
-            value={broadcastSubject}
-            onChange={(e) => setBroadcastSubject(e.target.value)}
-            placeholder="e.g. Issue #42: Scaling Outbound Infrastructure"
-            required
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
-          />
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={broadcastSubject}
+              onChange={(e) => setBroadcastSubject(e.target.value)}
+              placeholder="e.g. Issue #42: Scaling Outbound Infrastructure"
+              required
+              className="flex-1 px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
+            />
+            <button
+              type="button"
+              onClick={handleSendTestPreview}
+              disabled={sendingPreview}
+              className="px-3.5 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5"
+            >
+              <Icons.Send className="text-gold-600" />
+              <span>{sendingPreview ? 'Sending...' : 'Send Preview to Me'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Subscriber Tag Filter (Optional)</label>
+            <input
+              type="text"
+              value={broadcastTagFilter}
+              onChange={(e) => setBroadcastTagFilter(e.target.value)}
+              placeholder="e.g. vip, webflow (blank for all subscribers)"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px] focus:outline-none focus:border-gold-500"
+            />
+          </div>
+          <label className="flex items-center gap-2 pt-4 cursor-pointer font-semibold text-royal-950">
+            <input
+              type="checkbox"
+              checked={isPublicArchive}
+              onChange={(e) => setIsPublicArchive(e.target.checked)}
+              className="rounded border-thistle-400 text-royal-700"
+            />
+            <span>Include in Public Newsletter Web Archive</span>
+          </label>
         </div>
 
         <div>
-          <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Subscriber Tag Filter (Optional)</label>
-          <input
-            type="text"
-            value={broadcastTagFilter}
-            onChange={(e) => setBroadcastTagFilter(e.target.value)}
-            placeholder="e.g. vip, webflow (leave blank for all channel subscribers)"
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px] focus:outline-none focus:border-gold-500"
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Newsletter Body (Mustache, Spintax &amp; {'{{artifact:slug}}'} Enabled)</label>
-          <textarea
+          <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">
+            Newsletter Body (Mustache, Spintax &amp; {'{{artifact:slug}}'} Enabled)
+          </label>
+          <TokenTextarea
             rows={10}
             value={broadcastBody}
-            onChange={(e) => setBroadcastBody(e.target.value)}
-            placeholder="Write your newsletter edition here..."
+            onChange={setBroadcastBody}
+            gongId={selectedGongId || undefined}
+            gongName={activeGong?.name || 'Newsletter'}
+            placeholder="Write your newsletter edition here... Type {{ to autocomplete tokens or artifacts."
             required
-            className="w-full p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl font-sans focus:outline-none focus:border-gold-500 text-xs leading-relaxed"
           />
         </div>
 

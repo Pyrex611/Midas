@@ -2,12 +2,12 @@ import { defineConfig } from 'tsup';
 
 export default defineConfig([
   {
-    entry: ['src/index.ts', 'src/react.tsx'],
+    entry: ['src/index.ts', 'src/react.tsx', 'src/next.ts'],
     format: ['cjs', 'esm'],
     dts: true,
     clean: true,
     sourcemap: false,
-    external: ['react'],
+    external: ['react', 'next/server'],
     treeshake: true,
   },
   {

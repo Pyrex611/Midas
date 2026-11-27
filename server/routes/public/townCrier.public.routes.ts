@@ -5,7 +5,13 @@ import Papa from 'papaparse';
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { isEmailBlocked } from '../../lib/blocklist';
-import { requireApiKey, requireApiKeyScope, ApiKeyRequest } from '../../middleware/apiKeyAuth.middleware';
+import {
+  requireApiKey,
+  requirePublishableOrApiKey,
+  requireApiKeyScope,
+  ApiKeyRequest,
+} from '../../middleware/apiKeyAuth.middleware';
+import { createRateLimiter, limitMetadataSize } from '../../middleware/rateLimit.middleware';
 import { emailService } from '../../services/email.service';
 import { personalisationService } from '../../services/personalisation.service';
 import { senderService } from '../../services/sender.service';
@@ -13,7 +19,10 @@ import { newsletterQueueService } from '../../services/newsletterQueue.service';
 import { artifactService } from '../../services/artifact.service';
 import { planGuardService } from '../../services/billing/planGuard.service';
 import { webhookDispatchService } from '../../services/webhookDispatch.service';
+import { notificationService } from '../../services/notification.service';
 import { reconcileCampaignQueue } from '../../services/queueReconciliation.service';
+import { captureRecoveryService, extractEnrichedContext } from '../../services/captureRecovery.service';
+import { generatePublishableKey } from '../../lib/apiKeys';
 import { logger } from '../../config/logger';
 
 const router = Router();
@@ -30,6 +39,13 @@ interface BulkSubscriberRow {
   status: string;
   unsubscribeToken: string;
 }
+
+const partialCaptureLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyPrefix: 'tc_partial',
+  message: 'Partial capture rate limit reached. Please try again shortly.',
+});
 
 // Public Bearer API-key & drop-in widget endpoints do not use session cookies
 router.use(cors({ origin: '*', credentials: false }));
@@ -48,9 +64,96 @@ function safeWaitUntil(promise: Promise<any>): void {
   });
 }
 
+async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient: any) {
+  if (!gong || !gong.welcomeEmailEnabled || !gong.welcomeSubject || !gong.welcomeBody) return;
+  if (await planGuardService.isOverMonthlyEmailLimit(userId)) {
+    logger.warn({ userId, gongId: gong.id }, '[GONG] Skipped welcome email: monthly plan limit reached');
+    return;
+  }
+
+  const userSettings = await prisma.userSettings.findUnique({
+    where: { userId },
+    include: { dedicatedNewsletterSender: { include: { domain: true } } },
+  });
+
+  let eligibleSender: any = null;
+  if (
+    gong.dedicatedSender &&
+    gong.dedicatedSender.status === 'active' &&
+    gong.dedicatedSender.domain?.status === 'active'
+  ) {
+    eligibleSender = gong.dedicatedSender;
+  } else if (
+    userSettings?.dedicatedNewsletterSender &&
+    userSettings.dedicatedNewsletterSender.status === 'active' &&
+    userSettings.dedicatedNewsletterSender.domain?.status === 'active'
+  ) {
+    eligibleSender = userSettings.dedicatedNewsletterSender;
+  } else {
+    const senders = await prisma.sender.findMany({
+      where: { userId, status: 'active', domain: { status: 'active' } },
+      include: { domain: true },
+    });
+    eligibleSender = senders[0] || null;
+  }
+
+  if (!eligibleSender) return;
+  eligibleSender = await senderService.ensureSenderDailyReset(eligibleSender.id);
+
+  const [artifacts, mimeAttachments] = await Promise.all([
+    artifactService.getArtifactMapForUser(userId),
+    artifactService.resolveMimeAttachmentsForScope(userId, { gongId: gong.id }),
+  ]);
+
+  const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
+  const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
+
+  const { subject, body } = personalisationService.personalise(
+    recipient,
+    gong.welcomeSubject,
+    gong.welcomeBody,
+    null,
+    eligibleSender.displayName || userSettings?.companyName || 'The Team',
+    unsubUrl,
+    {
+      companyName: userSettings?.companyName,
+      physicalAddress: userSettings?.physicalAddress,
+      customOptOutText: userSettings?.customOptOutText,
+      artifacts,
+    }
+  );
+
+  const sendRes = await emailService.sendEmailNow(
+    { ...eligibleSender.domain, senderLocalPart: eligibleSender.localPart },
+    recipient.email,
+    subject,
+    body.replace(/\n/g, '<br>'),
+    body,
+    `tc_welcome_${recipient.id}`,
+    eligibleSender.displayName || userSettings?.companyName || null,
+    undefined,
+    unsubUrl,
+    undefined,
+    {
+      brandName: userSettings?.companyName,
+      brandInitials: userSettings?.brandInitials,
+      brandColorHex: userSettings?.brandColorHex,
+      logoUrl: userSettings?.logoUrl,
+      brandingEnabled: userSettings?.brandingEnabled ?? true,
+      templateStyle: gong.templateStyle || 'card',
+    },
+    mimeAttachments
+  );
+
+  if (sendRes.success) {
+    await planGuardService.recordEmailSent(userId, 1);
+    logger.info({ recipientId: recipient.id, gongId: gong.id }, '[GONG] Preset welcome email dispatched');
+  }
+}
+
 router.get('/widget.js', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('Cache-Control', 'public, max-age=1800');
   res.setHeader('Access-Control-Allow-Origin', '*');
 
   const script = `
@@ -70,6 +173,34 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     return 'https://midas-aem.vercel.app';
   })();
 
+  var TYPO_DOMAINS = {
+    'gmial.com': 'gmail.com',
+    'gmai.com': 'gmail.com',
+    'gmal.com': 'gmail.com',
+    'gnail.com': 'gmail.com',
+    'gmail.co': 'gmail.com',
+    'gmail.cm': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahooo.com': 'yahoo.com',
+    'yhoo.com': 'yahoo.com',
+    'hotnail.com': 'hotmail.com',
+    'hotmal.com': 'hotmail.com',
+    'outlok.com': 'outlook.com',
+    'outllok.com': 'outlook.com',
+    'icloud.cm': 'icloud.com',
+    'protonmal.com': 'protonmail.com'
+  };
+
+  var DISPOSABLE_DOMAINS = {
+    'mailinator.com': true,
+    'guerrillamail.com': true,
+    '10minutemail.com': true,
+    'temp-mail.org': true,
+    'yopmail.com': true,
+    'throwawaymail.com': true,
+    'sharklasers.com': true
+  };
+
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -80,9 +211,157 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       .replace(/'/g, '&#39;');
   }
 
+  function isValidEmail(val) {
+    return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(val || '').trim());
+  }
+
+  function checkEmailHint(val) {
+    var clean = String(val || '').trim().toLowerCase();
+    var parts = clean.split('@');
+    if (parts.length !== 2) return null;
+    var dom = parts[1];
+    if (DISPOSABLE_DOMAINS[dom]) {
+      return { type: 'disposable', message: 'Please use a real work or personal email address.' };
+    }
+    if (TYPO_DOMAINS[dom]) {
+      var suggested = parts[0] + '@' + TYPO_DOMAINS[dom];
+      return { type: 'typo', suggested: suggested };
+    }
+    return null;
+  }
+
+  function collectUtmAndReferrer() {
+    var extra = {};
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function(k) {
+        var v = qs.get(k);
+        if (v) extra[k] = v;
+      });
+      if (document.referrer) extra.referrer = document.referrer;
+      if (window.location.href) extra.pageUrl = window.location.href;
+    } catch (e) {}
+    return extra;
+  }
+
+  function getClientSessionToken(gongKey) {
+    var storeKey = 'midas_cs_' + (gongKey || 'default');
+    try {
+      var existing = localStorage.getItem(storeKey);
+      if (existing) return existing;
+      var generated = 'cs_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+      localStorage.setItem(storeKey, generated);
+      return generated;
+    } catch (e) {
+      return 'cs_' + Date.now().toString(36);
+    }
+  }
+
+  function clearClientSessionToken(gongKey) {
+    try { localStorage.removeItem('midas_cs_' + (gongKey || 'default')); } catch (e) {}
+  }
+
+  function parseColorRgb(colorStr) {
+    if (!colorStr) return null;
+    var c = colorStr.trim();
+    if (c === 'transparent' || c === 'rgba(0, 0, 0, 0)') return null;
+    var m = c.match(/^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+    if (m) {
+      if (m[4] !== undefined && parseFloat(m[4]) === 0) return null;
+      return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+    }
+    if (c.charAt(0) === '#') {
+      var hex = c.slice(1);
+      if (hex.length === 3) hex = hex.split('').map(function(x) { return x + x; }).join('');
+      var num = parseInt(hex, 16);
+      if (!isNaN(num)) return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    }
+    return null;
+  }
+
+  function getContrastColor(colorStr) {
+    var rgb = parseColorRgb(colorStr);
+    if (!rgb) return '#FFFFFF';
+    var lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+    return lum > 0.55 ? '#18181B' : '#FFFFFF';
+  }
+
+  function resolveHostPalette(anchorEl, fallback) {
+    var out = {
+      accent: fallback.accent || '#4A2559',
+      bg: fallback.bg || '#FFFFFF',
+      text: fallback.text || '#1F1124',
+      btnText: fallback.btnText || '',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    };
+
+    if (fallback.themeMode !== 'match-host' && fallback.accent !== 'auto') {
+      if (!out.btnText) out.btnText = getContrastColor(out.accent);
+      return out;
+    }
+
+    try {
+      var rootStyle = getComputedStyle(document.documentElement);
+      var bodyStyle = getComputedStyle(document.body || document.documentElement);
+
+      if (bodyStyle && bodyStyle.fontFamily) out.fontFamily = bodyStyle.fontFamily;
+
+      // 1. Sample surface background walking up from anchorEl -> body
+      var curr = anchorEl;
+      var foundBg = null;
+      while (curr && curr !== document) {
+        var cs = getComputedStyle(curr);
+        var rgb = parseColorRgb(cs.backgroundColor);
+        if (rgb) {
+          foundBg = cs.backgroundColor;
+          break;
+        }
+        curr = curr.parentElement;
+      }
+      if (!foundBg && bodyStyle) {
+        var bodyBgRgb = parseColorRgb(bodyStyle.backgroundColor);
+        if (bodyBgRgb) foundBg = bodyStyle.backgroundColor;
+      }
+      if (foundBg) out.bg = foundBg;
+
+      // 2. Sample text color from host container/body
+      var hostText = (anchorEl ? getComputedStyle(anchorEl).color : null) || (bodyStyle ? bodyStyle.color : null);
+      if (parseColorRgb(hostText)) {
+        out.text = hostText;
+      } else {
+        out.text = getContrastColor(out.bg);
+      }
+
+      // 3. Sample accent from clicked button bg, CSS vars, or primary CTA button
+      var anchorBg = anchorEl ? getComputedStyle(anchorEl).backgroundColor : null;
+      if (anchorEl && anchorEl.tagName === 'BUTTON' && parseColorRgb(anchorBg)) {
+        out.accent = anchorBg;
+        var anchorTxt = getComputedStyle(anchorEl).color;
+        if (parseColorRgb(anchorTxt)) out.btnText = anchorTxt;
+      } else {
+        var varNames = ['--primary', '--accent', '--brand', '--color-primary', '--brand-color'];
+        for (var i = 0; i < varNames.length; i++) {
+          var v = rootStyle.getPropertyValue(varNames[i]).trim();
+          if (v && (v.charAt(0) === '#' || v.indexOf('rgb') === 0)) {
+            out.accent = v;
+            break;
+          }
+        }
+      }
+    } catch (e) {}
+
+    if (!out.btnText) out.btnText = getContrastColor(out.accent);
+    return out;
+  }
+
   window.TownCrier.subscribe = async function(options) {
     if (!options || !options.email) throw new Error('Email address is required');
+    var hint = checkEmailHint(options.email);
+    if (hint && hint.type === 'disposable') throw new Error(hint.message);
+
     var endpoint = options.endpoint || (defaultBackend + '/api/public/town-crier/subscribe');
+    var mergedMeta = Object.assign({}, collectUtmAndReferrer(), options.metadata || {});
+
     var res = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -93,60 +372,85 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         email: options.email,
         name: options.name || undefined,
         cadence: options.cadence || 'weekly',
-        tags: options.tags || ['website_widget'],
+        tags: options.tags || undefined,
         gongId: options.gongId || options.gong || undefined,
         campaignId: options.campaignId || undefined,
-        metadata: options.metadata || undefined
+        captureSessionToken: options.captureSessionToken || undefined,
+        _hp: options._hp || undefined,
+        metadata: Object.keys(mergedMeta).length ? mergedMeta : undefined
       })
     });
     var data = await res.json().catch(function() { return {}; });
     if (!res.ok) throw new Error(data.error || 'Subscription failed');
+    clearClientSessionToken(options.gongId || options.gong || options.apiKey);
     return data;
   };
 
-  function getContrastColor(hex) {
-    if (!hex || typeof hex !== 'string') return '#FFFFFF';
-    var c = hex.replace('#', '');
-    if (c.length === 3) c = c.split('').map(function(x) { return x + x; }).join('');
-    var num = parseInt(c, 16);
-    if (isNaN(num)) return '#FFFFFF';
-    var lum = (0.2126 * ((num >> 16) & 255) + 0.7152 * ((num >> 8) & 255) + 0.0722 * (num & 255)) / 255;
-    return lum > 0.55 ? '#18181B' : '#FFFFFF';
-  }
+  window.TownCrier.capturePartial = async function(options) {
+    if (!options || !options.email || !isValidEmail(options.email)) return;
+    var endpoint = options.captureEndpoint || (defaultBackend + '/api/public/town-crier/capture-partial');
+    var mergedMeta = Object.assign({}, collectUtmAndReferrer(), options.metadata || {});
+    try {
+      await fetch(endpoint, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (options.apiKey || '')
+        },
+        body: JSON.stringify({
+          email: options.email,
+          gongId: options.gongId || options.gong || undefined,
+          clientToken: options.clientToken,
+          _hp: options._hp || undefined,
+          partialData: Object.assign({}, mergedMeta, {
+            name: options.name || undefined,
+            cadence: options.cadence || undefined
+          })
+        })
+      });
+    } catch (e) {}
+  };
 
   function resolveSchema(schemaAttr, fieldsAttr) {
+    var list = null;
     if (schemaAttr) {
       try {
         var parsed = JSON.parse(schemaAttr);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          if (!parsed.some(function(f) { return f.name === 'email' || f.type === 'email'; })) {
-            parsed.unshift({ name: 'email', type: 'email', label: 'Email Address', placeholder: 'you@company.com', required: true });
-          }
-          return parsed;
-        }
+        if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
       } catch (e) {}
     }
 
-    var raw = (fieldsAttr || 'email').split(',').map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
-    if (raw.indexOf('email') === -1) raw.push('email');
+    if (!list) {
+      var raw = (fieldsAttr || 'name,email,cadence').split(',').map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
+      if (raw.indexOf('email') === -1) raw.unshift('email');
 
-    var presets = {
-      name: { name: 'name', type: 'text', label: 'Full Name', placeholder: 'Your full name' },
-      email: { name: 'email', type: 'email', label: 'Email Address', placeholder: 'Your email address', required: true },
-      company: { name: 'company', type: 'text', label: 'Company', placeholder: 'Company / Organization' },
-      phone: { name: 'phone', type: 'tel', label: 'Phone Number', placeholder: '+1 (555) 000-0000' },
-      cadence: { name: 'cadence', type: 'cadence', label: 'Delivery Cadence' },
-      developer: {
-        name: 'isDeveloper',
-        type: 'boolean',
-        label: 'Are you a developer?',
-        followUp: { name: 'githubUrl', type: 'url', label: 'GitHub / Portfolio URL', placeholder: 'https://github.com/username' }
-      }
-    };
+      var presets = {
+        email: { name: 'email', type: 'email', label: 'Email Address', placeholder: 'you@company.com', required: true },
+        name: { name: 'name', type: 'text', label: 'Full Name', placeholder: 'Your full name' },
+        company: { name: 'company', type: 'text', label: 'Company', placeholder: 'Company / Organization' },
+        phone: { name: 'phone', type: 'tel', label: 'Phone Number', placeholder: '+1 (555) 000-0000' },
+        cadence: { name: 'cadence', type: 'cadence', label: 'Delivery Cadence' },
+        developer: {
+          name: 'isDeveloper',
+          type: 'boolean',
+          label: 'Are you a developer?',
+          followUp: { name: 'githubUrl', type: 'url', label: 'GitHub / Portfolio URL', placeholder: 'https://github.com/username' }
+        }
+      };
 
-    return raw.map(function(token) {
-      return presets[token] || { name: token, type: 'text', label: token.charAt(0).toUpperCase() + token.slice(1), placeholder: 'Enter ' + token };
-    });
+      list = raw.map(function(token) {
+        return presets[token] || { name: token, type: 'text', label: token.charAt(0).toUpperCase() + token.slice(1), placeholder: 'Enter ' + token };
+      });
+    }
+
+    // Ensure email is always first for Progressive Capture & Cart Recovery reliability
+    var emailFields = list.filter(function(f) { return f.name === 'email' || f.type === 'email'; });
+    var otherFields = list.filter(function(f) { return f.name !== 'email' && f.type !== 'email'; });
+    if (emailFields.length === 0) {
+      emailFields.push({ name: 'email', type: 'email', label: 'Email Address', placeholder: 'you@company.com', required: true });
+    }
+    return emailFields.concat(otherFields);
   }
 
   function renderFieldHtml(field, accent) {
@@ -156,8 +460,8 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     var reqAttr = field.required ? 'required' : '';
 
     if (field.type === 'cadence') {
-      return '<div style="margin-bottom:12px;">' +
-        '<span style="font-size:11px;font-weight:700;text-transform:uppercase;margin-bottom:6px;opacity:0.7;display:block;">' + safeLabel + '</span>' +
+      return '<div class="tc-field-wrap">' +
+        '<span class="tc-cadence-label">' + safeLabel + '</span>' +
         '<div class="tc-pills">' +
           '<button type="button" class="tc-pill" data-cadence="daily">Daily</button>' +
           '<button type="button" class="tc-pill active" data-cadence="weekly">Weekly</button>' +
@@ -197,23 +501,126 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     return '<input type="' + safeType + '" class="tc-input tc-dynamic-input" data-field-name="' + safeName + '" placeholder="' + safePlaceholder + '" ' + reqAttr + ' />';
   }
 
+  function wireEmailHelperAndCapture(shadow, options) {
+    var emailInp = shadow.querySelector('input[data-field-name="email"]');
+    var typoBox = shadow.querySelector('#tc-typo-hint');
+    var hpInp = shadow.querySelector('#tc-hp-trap');
+    var clientToken = getClientSessionToken(options.gongId || options.apiKey);
+    var partialTimer = null;
+
+    function collectPartialState() {
+      var nameInp = shadow.querySelector('input[data-field-name="name"]');
+      var meta = {};
+      shadow.querySelectorAll('.tc-dynamic-input').forEach(function(inp) {
+        var fName = inp.getAttribute('data-field-name');
+        var val = (inp.value || '').trim();
+        if (val && fName !== 'email' && fName !== 'name') meta[fName] = val;
+      });
+      return {
+        apiKey: options.apiKey,
+        gongId: options.gongId,
+        clientToken: clientToken,
+        email: emailInp ? emailInp.value.trim() : '',
+        name: nameInp ? nameInp.value.trim() : undefined,
+        cadence: options.getCadence ? options.getCadence() : 'weekly',
+        _hp: hpInp ? hpInp.value : undefined,
+        metadata: meta
+      };
+    }
+
+    function sendPartialNow() {
+      var state = collectPartialState();
+      if (isValidEmail(state.email)) {
+        window.TownCrier.capturePartial(state);
+      }
+    }
+
+    if (emailInp) {
+      emailInp.addEventListener('blur', function() {
+        var hint = checkEmailHint(emailInp.value);
+        if (typoBox) {
+          if (hint && hint.type === 'typo') {
+            typoBox.innerHTML = 'Did you mean <button type="button" id="tc-fix-typo" style="background:none;border:none;color:inherit;text-decoration:underline;font-weight:800;cursor:pointer;padding:0;">' + escapeHtml(hint.suggested) + '</button>?';
+            typoBox.style.display = 'block';
+            var fixBtn = shadow.querySelector('#tc-fix-typo');
+            if (fixBtn) {
+              fixBtn.onclick = function() {
+                emailInp.value = hint.suggested;
+                typoBox.style.display = 'none';
+                sendPartialNow();
+              };
+            }
+          } else {
+            typoBox.style.display = 'none';
+          }
+        }
+        sendPartialNow();
+      });
+    }
+
+    shadow.querySelectorAll('.tc-dynamic-input, .tc-dynamic-bool').forEach(function(el) {
+      if (el === emailInp) return;
+      el.addEventListener('change', function() {
+        if (partialTimer) clearTimeout(partialTimer);
+        partialTimer = setTimeout(sendPartialNow, 600);
+      });
+    });
+
+    return { clientToken: clientToken, sendPartialNow: sendPartialNow };
+  }
+
+  async function hydrateReaderCount(apiKey, gongId, targetEl, prefixText) {
+    if (!apiKey && !gongId) return;
+    try {
+      var target = encodeURIComponent(gongId || 'default');
+      var res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/count', {
+        headers: apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}
+      });
+      if (!res.ok) return;
+      var data = await res.json();
+      if (data && data.roundedLabel && targetEl) {
+        targetEl.innerText = (prefixText || '') + data.roundedLabel;
+        targetEl.style.display = 'inline-block';
+      }
+    } catch (e) {}
+  }
+
   window.TownCrier.openModal = function(options) {
     options = options || {};
+    var existingBackdrop = document.getElementById('tc-modal-backdrop');
+    if (existingBackdrop && existingBackdrop.parentNode) {
+      existingBackdrop.parentNode.removeChild(existingBackdrop);
+    }
+
     var key = options.apiKey || options.key || '';
     var gongId = options.gongId || options.gong || '';
     var endpoint = options.endpoint || (defaultBackend + '/api/public/town-crier/subscribe');
     var headline = escapeHtml(options.headline || 'Join Our Newsletter');
     var subheadline = escapeHtml(options.subheadline || 'Get high-signal insights and product updates delivered to your inbox.');
-    var accent = options.accent || '#4A2559';
-    var bg = options.bg || '#FFFFFF';
-    var text = options.text || '#1F1124';
     var radius = options.radius || '20px';
     var btnText = escapeHtml(options.buttonText || 'Subscribe');
-    var btnTextColor = getContrastColor(accent);
+    var redirectUrl = options.redirectUrl || '';
+    var tags = Array.isArray(options.tags) ? options.tags : (options.tags ? String(options.tags).split(',').map(function(s) { return s.trim(); }).filter(Boolean) : ['modal_embed']);
+    var showBranding = options.showBranding !== false;
+    var showCount = Boolean(options.showCount);
+
+    var palette = resolveHostPalette(options.anchorEl || document.body, {
+      themeMode: options.themeMode || 'custom',
+      accent: options.accent || '#4A2559',
+      bg: options.bg || '#FFFFFF',
+      text: options.text || '#1F1124',
+      btnText: options.buttonTextColor || ''
+    });
 
     var schema = Array.isArray(options.schema) && options.schema.length > 0
-      ? options.schema
+      ? resolveSchema(JSON.stringify(options.schema), null)
       : resolveSchema(null, Array.isArray(options.fields) ? options.fields.join(',') : (options.fields || 'name,email,cadence'));
+
+    var emailField = schema[0];
+    var step2Fields = schema.slice(1);
+    var useProgressiveSteps = Boolean(options.progressiveSteps) && step2Fields.length > 0;
+
+    if (typeof options.onOpen === 'function') options.onOpen();
 
     var backdrop = document.createElement('div');
     backdrop.id = 'tc-modal-backdrop';
@@ -223,46 +630,64 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     var shadow = host.attachShadow({ mode: 'open' });
 
     var css = \`
-      * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-      .tc-card { background: \${bg}; border-radius: \${radius}; padding: 32px; max-width: 440px; width: 100%; box-shadow: 0 25px 50px -12px rgba(31,17,36,0.35); border: 1px solid rgba(212,175,55,0.45); position: relative; color: \${text}; max-height: 90vh; overflow-y: auto; }
-      .tc-close { position: absolute; top: 16px; right: 16px; background: transparent; border: none; color: \${text}; opacity: 0.6; font-size: 16px; cursor: pointer; padding: 4px; }
+      * { box-sizing: border-box; font-family: \${palette.fontFamily}; }
+      .tc-card { background: \${palette.bg}; border-radius: \${radius}; padding: 32px; max-width: 440px; width: 100%; box-shadow: 0 25px 50px -12px rgba(31,17,36,0.35); border: 1px solid rgba(212,175,55,0.45); position: relative; color: \${palette.text}; max-height: 90vh; overflow-y: auto; }
+      .tc-close { position: absolute; top: 16px; right: 16px; background: transparent; border: none; color: \${palette.text}; opacity: 0.6; font-size: 16px; cursor: pointer; padding: 4px; }
+      .tc-count-badge { display: none; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(212,175,55,0.16); color: \${palette.accent}; margin-bottom: 8px; }
       .tc-head { font-size: 18px; font-weight: 900; margin: 0 0 4px 0; letter-spacing: -0.02em; }
-      .tc-sub { font-size: 13px; opacity: 0.75; margin: 0 0 18px 0; line-height: 1.45; }
-      .tc-input { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #d4d4d8; font-size: 13px; outline: none; margin-bottom: 10px; background: #fff; color: #18181b; }
-      .tc-input:focus { border-color: \${accent}; }
-      .tc-btn { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid rgba(212,175,55,0.4); background: \${accent}; color: \${btnTextColor}; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; margin-top: 4px; }
+      .tc-sub { font-size: 13px; opacity: 0.78; margin: 0 0 18px 0; line-height: 1.45; }
+      .tc-input { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(128,128,140,0.35); font-size: 13px; outline: none; margin-bottom: 10px; background: rgba(255,255,255,0.94); color: #18181b; }
+      .tc-input:focus { border-color: \${palette.accent}; }
+      .tc-btn { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid rgba(212,175,55,0.4); background: \${palette.accent}; color: \${palette.btnText}; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; margin-top: 4px; }
       .tc-btn:hover { opacity: 0.92; }
       .tc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .tc-field-wrap { margin-bottom: 12px; }
+      .tc-cadence-label { font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; opacity: 0.72; display: block; }
       .tc-pills { display: flex; gap: 6px; }
-      .tc-pill { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: #18181b; }
-      .tc-pill.active { border-color: \${accent}; background: \${accent}; color: \${btnTextColor}; font-weight: 700; }
-      .tc-bool-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f7f1f7; border-radius: 10px; margin-bottom: 10px; cursor: pointer; font-size: 12px; font-weight: 600; color: #1F1124; user-select: none; }
+      .tc-pill { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid rgba(128,128,140,0.35); background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: #18181b; }
+      .tc-pill.active { border-color: \${palette.accent}; background: \${palette.accent}; color: \${palette.btnText}; font-weight: 700; }
+      .tc-bool-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(128,128,140,0.1); border-radius: 10px; margin-bottom: 10px; cursor: pointer; font-size: 12px; font-weight: 600; user-select: none; }
       .tc-bool-expand { max-height: 0; overflow: hidden; transition: max-height 0.25s ease-out; }
       .tc-bool-expand.open { max-height: 80px; }
+      .tc-typo { display: none; font-size: 11px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 6px 10px; border-radius: 8px; margin-bottom: 10px; }
       .tc-error { display: none; padding: 10px 12px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; color: #9f1239; font-size: 12px; font-weight: 600; margin-top: 10px; }
       .tc-success { display: none; padding: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; text-align: center; color: #065f46; font-size: 13px; font-weight: 700; margin-top: 10px; }
+      .tc-powered { margin-top: 14px; text-align: center; font-size: 10px; opacity: 0.65; }
+      .tc-powered a { color: inherit; text-decoration: none; font-weight: 700; }
     \`;
 
-    var fieldsMarkup = schema.map(function(f) { return renderFieldHtml(f, accent); }).join('');
+    var step1Html = renderFieldHtml(emailField, palette.accent) + '<div class="tc-typo" id="tc-typo-hint"></div>';
+    var step2Html = step2Fields.map(function(f) { return renderFieldHtml(f, palette.accent); }).join('');
 
     shadow.innerHTML = \`
       <style>\${css}</style>
       <div class="tc-card">
-        <button class="tc-close" id="close-btn">✕</button>
+        <button class="tc-close" id="close-btn" aria-label="Close">✕</button>
+        <div class="tc-count-badge" id="tc-count-pill"></div>
         <div class="tc-head">\${headline}</div>
         <div class="tc-sub">\${subheadline}</div>
         <form id="tc-form">
-          \${fieldsMarkup}
-          <button type="submit" class="tc-btn" id="btn-submit">\${btnText}</button>
+          <input type="text" id="tc-hp-trap" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />
+          <div id="tc-step-1">\${step1Html}</div>
+          <div id="tc-step-2" style="\${useProgressiveSteps ? 'display:none;' : ''}">\${step2Html}</div>
+          \${useProgressiveSteps
+            ? '<button type="button" class="tc-btn" id="btn-continue">Continue →</button><button type="submit" class="tc-btn" id="btn-submit" style="display:none;">' + btnText + '</button>'
+            : '<button type="submit" class="tc-btn" id="btn-submit">' + btnText + '</button>'
+          }
         </form>
         <div class="tc-error" id="box-error"></div>
         <div class="tc-success" id="box-success">✓ Thank you for subscribing!</div>
+        \${showBranding ? '<div class="tc-powered">Powered by <a href="' + escapeHtml(defaultBackend) + '/?ref=' + escapeHtml(gongId || 'modal') + '" target="_blank" rel="noopener">MIDAS</a></div>' : ''}
       </div>
     \`;
 
     backdrop.appendChild(host);
     document.body.appendChild(backdrop);
     document.body.style.overflow = 'hidden';
+
+    if (showCount) {
+      hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
+    }
 
     var chosenCadence = 'weekly';
     shadow.querySelectorAll('.tc-pill').forEach(function(p) {
@@ -284,14 +709,55 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       }
     });
 
+    var helper = wireEmailHelperAndCapture(shadow, {
+      apiKey: key,
+      gongId: gongId,
+      getCadence: function() { return chosenCadence; }
+    });
+
+    var errBox = shadow.querySelector('#box-error');
+    var continueBtn = shadow.querySelector('#btn-continue');
+    var submitBtn = shadow.querySelector('#btn-submit');
+    var step2El = shadow.querySelector('#tc-step-2');
+
+    if (continueBtn) {
+      continueBtn.onclick = function() {
+        errBox.style.display = 'none';
+        var emailVal = (shadow.querySelector('input[data-field-name="email"]') || {}).value || '';
+        if (!isValidEmail(emailVal)) {
+          errBox.innerText = 'Please enter a valid email address.';
+          errBox.style.display = 'block';
+          return;
+        }
+        var hint = checkEmailHint(emailVal);
+        if (hint && hint.type === 'disposable') {
+          errBox.innerText = hint.message;
+          errBox.style.display = 'block';
+          return;
+        }
+        helper.sendPartialNow();
+        if (step2El) step2El.style.display = 'block';
+        continueBtn.style.display = 'none';
+        if (submitBtn) submitBtn.style.display = 'block';
+        if (typeof options.onStepChange === 'function') options.onStepChange(2);
+      };
+    }
+
+    function pageHideHandler() {
+      helper.sendPartialNow();
+    }
+    window.addEventListener('pagehide', pageHideHandler);
+
     function escHandler(e) {
       if (e.key === 'Escape') closeModal();
     }
 
     function closeModal() {
       document.removeEventListener('keydown', escHandler);
+      window.removeEventListener('pagehide', pageHideHandler);
       if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
       document.body.style.overflow = '';
+      if (typeof options.onClose === 'function') options.onClose();
     }
 
     document.addEventListener('keydown', escHandler);
@@ -299,16 +765,14 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     backdrop.onclick = function(e) { if (e.target === backdrop) closeModal(); };
 
     var form = shadow.querySelector('#tc-form');
-    var errBox = shadow.querySelector('#box-error');
     var firstEmail = shadow.querySelector('input[type="email"]');
     if (firstEmail) firstEmail.focus();
 
     form.onsubmit = async function(e) {
       e.preventDefault();
       errBox.style.display = 'none';
-      var btn = shadow.querySelector('#btn-submit');
-      btn.disabled = true;
-      btn.innerText = 'Subscribing...';
+      submitBtn.disabled = true;
+      submitBtn.innerText = 'Subscribing...';
 
       var emailVal = '';
       var nameVal = undefined;
@@ -324,29 +788,38 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       });
 
       shadow.querySelectorAll('.tc-dynamic-bool').forEach(function(chk) {
-        var fName = chk.getAttribute('data-field-name');
-        meta[fName] = Boolean(chk.checked);
+        meta[chk.getAttribute('data-field-name')] = Boolean(chk.checked);
       });
 
+      var hpEl = shadow.querySelector('#tc-hp-trap');
+
       try {
-        await window.TownCrier.subscribe({
+        var resData = await window.TownCrier.subscribe({
           endpoint: endpoint,
           apiKey: key,
           email: emailVal,
           name: nameVal,
           cadence: chosenCadence,
           gongId: gongId || undefined,
+          captureSessionToken: helper.clientToken,
+          _hp: hpEl ? hpEl.value : undefined,
           metadata: Object.keys(meta).length ? meta : undefined,
-          tags: ['modal_progressive_profile']
+          tags: tags
         });
         form.style.display = 'none';
         shadow.querySelector('#box-success').style.display = 'block';
-        setTimeout(closeModal, 1800);
+        if (typeof options.onSuccess === 'function') options.onSuccess(resData);
+        if (redirectUrl) {
+          setTimeout(function() { window.location.href = redirectUrl; }, 650);
+        } else {
+          setTimeout(closeModal, 1800);
+        }
       } catch (err) {
         errBox.innerText = err.message || 'Subscription failed. Please try again.';
         errBox.style.display = 'block';
-        btn.disabled = false;
-        btn.innerText = btnText;
+        submitBtn.disabled = false;
+        submitBtn.innerText = btnText;
+        if (typeof options.onError === 'function') options.onError(err);
       }
     };
   };
@@ -358,73 +831,119 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     var gongIdentifier = btn.getAttribute('data-gong') || btn.getAttribute('data-gong-id') || btn.getAttribute('data-gong-slug') || '';
     var schema = resolveSchema(btn.getAttribute('data-schema'), btn.getAttribute('data-fields') || 'name,email,cadence');
+    var rawTags = btn.getAttribute('data-tags');
 
     window.TownCrier.openModal({
+      anchorEl: btn,
       endpoint: btn.getAttribute('data-endpoint') || undefined,
       apiKey: btn.getAttribute('data-key') || '',
       gongId: gongIdentifier,
       schema: schema,
+      themeMode: btn.getAttribute('data-theme-mode') || 'custom',
       headline: btn.getAttribute('data-headline') || 'Join our Newsletter',
       subheadline: btn.getAttribute('data-subheadline') || 'Get high-signal insights delivered to your inbox.',
       accent: btn.getAttribute('data-accent') || '#4A2559',
       bg: btn.getAttribute('data-bg') || '#FFFFFF',
       text: btn.getAttribute('data-text') || '#1F1124',
+      buttonTextColor: btn.getAttribute('data-btn-text') || '',
       radius: btn.getAttribute('data-radius') || '20px',
-      buttonText: btn.getAttribute('data-button') || 'Subscribe'
+      buttonText: btn.getAttribute('data-button') || 'Subscribe',
+      redirectUrl: btn.getAttribute('data-redirect-url') || '',
+      progressiveSteps: btn.getAttribute('data-progressive-steps') === 'true',
+      showBranding: btn.getAttribute('data-branding') !== 'false',
+      showCount: btn.getAttribute('data-show-count') === 'true',
+      tags: rawTags ? rawTags.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : undefined
     });
   });
 
   function initInlineWidgets() {
+    document.querySelectorAll('[data-town-crier-count]').forEach(function(el) {
+      if (el.getAttribute('data-tc-count-ready')) return;
+      el.setAttribute('data-tc-count-ready', 'true');
+      hydrateReaderCount(
+        el.getAttribute('data-key') || '',
+        el.getAttribute('data-gong') || '',
+        el,
+        el.getAttribute('data-prefix') || ''
+      );
+    });
+
     document.querySelectorAll('[data-town-crier-embed], [data-town-crier-widget]').forEach(function(el) {
       if (el.getAttribute('data-tc-ready')) return;
       el.setAttribute('data-tc-ready', 'true');
 
-      var key = el.getAttribute('data-key');
+      var key = el.getAttribute('data-key') || '';
       var gongId = el.getAttribute('data-gong') || el.getAttribute('data-gong-id') || '';
       var endpoint = el.getAttribute('data-endpoint') || (defaultBackend + '/api/public/town-crier/subscribe');
-      var accent = el.getAttribute('data-accent') || '#4A2559';
-      var bg = el.getAttribute('data-bg') || '#FFFFFF';
       var radius = el.getAttribute('data-radius') || '14px';
-      var layout = el.getAttribute('data-layout') || 'card';
+      var layout = el.getAttribute('data-layout') || el.getAttribute('data-theme') || 'card';
       var btnText = escapeHtml(el.getAttribute('data-button') || 'Subscribe');
       var headline = escapeHtml(el.getAttribute('data-headline') || 'Join our newsletter');
       var subheadline = escapeHtml(el.getAttribute('data-subheadline') || 'Get updates in your inbox.');
-      var btnTextColor = getContrastColor(accent);
-      var schema = resolveSchema(el.getAttribute('data-schema'), el.getAttribute('data-fields') || 'email');
+      var redirectUrl = el.getAttribute('data-redirect-url') || '';
+      var rawTags = el.getAttribute('data-tags');
+      var tags = rawTags ? rawTags.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : ['embed_inline'];
+      var showBranding = el.getAttribute('data-branding') !== 'false';
+      var showCount = el.getAttribute('data-show-count') === 'true';
 
+      var palette = resolveHostPalette(el, {
+        themeMode: el.getAttribute('data-theme-mode') || 'custom',
+        accent: el.getAttribute('data-accent') || '#4A2559',
+        bg: el.getAttribute('data-bg') || '#FFFFFF',
+        text: el.getAttribute('data-text') || '#1F1124',
+        btnText: el.getAttribute('data-btn-text') || ''
+      });
+
+      var schema = resolveSchema(el.getAttribute('data-schema'), el.getAttribute('data-fields') || 'email');
       var shadow = el.attachShadow({ mode: 'open' });
       var isHorizontal = layout === 'horizontal';
 
       var css = \`
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        .tc-embed-box { width: 100%; max-width: \${isHorizontal ? '100%' : '440px'}; background: \${bg}; border-radius: \${radius}; padding: \${isHorizontal ? '0' : '24px'}; \${isHorizontal ? '' : 'box-shadow: 0 4px 20px -2px rgba(31,17,36,0.08); border: 1px solid rgba(212,175,55,0.4);'} }
+        * { box-sizing: border-box; font-family: \${palette.fontFamily}; }
+        .tc-embed-box { width: 100%; max-width: \${isHorizontal ? '100%' : '440px'}; background: \${isHorizontal ? 'transparent' : palette.bg}; color: \${palette.text}; border-radius: \${radius}; padding: \${isHorizontal ? '0' : '24px'}; \${isHorizontal ? '' : 'box-shadow: 0 4px 20px -2px rgba(31,17,36,0.08); border: 1px solid rgba(212,175,55,0.4);'} }
+        .tc-count-badge { display: none; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(212,175,55,0.16); color: \${palette.accent}; margin-bottom: 8px; }
         .tc-form-col { display: flex; flex-direction: column; gap: 8px; }
-        .tc-form-row { display: flex; gap: 8px; flex-wrap: wrap; }
-        .tc-input { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #d4d4d8; font-size: 13px; outline: none; background: #fff; color: #18181b; }
-        .tc-btn-sub { padding: 10px 18px; border-radius: 10px; border: 1px solid rgba(212,175,55,0.4); background: \${accent}; color: \${btnTextColor}; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .tc-form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+        .tc-input { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(128,128,140,0.35); font-size: 13px; outline: none; background: #fff; color: #18181b; }
+        .tc-form-row .tc-input { flex: 1 1 170px; width: auto; min-width: 0; }
+        .tc-btn-sub { padding: 10px 18px; border-radius: 10px; border: 1px solid rgba(212,175,55,0.4); background: \${palette.accent}; color: \${palette.btnText}; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .tc-field-wrap { margin-bottom: 4px; width: 100%; }
+        .tc-cadence-label { font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; opacity: 0.72; display: block; }
         .tc-pills { display: flex; gap: 6px; margin-bottom: 4px; }
-        .tc-pill { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: #18181b; }
-        .tc-pill.active { border-color: \${accent}; background: \${accent}; color: \${btnTextColor}; font-weight: 700; }
-        .tc-bool-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f7f1f7; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 600; color: #1F1124; }
+        .tc-pill { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid rgba(128,128,140,0.35); background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: #18181b; }
+        .tc-pill.active { border-color: \${palette.accent}; background: \${palette.accent}; color: \${palette.btnText}; font-weight: 700; }
+        .tc-bool-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(128,128,140,0.1); border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 600; }
         .tc-bool-expand { max-height: 0; overflow: hidden; transition: max-height 0.25s ease-out; }
         .tc-bool-expand.open { max-height: 80px; }
+        .tc-typo { display: none; font-size: 11px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 6px 10px; border-radius: 8px; width: 100%; }
         .tc-error { display: none; padding: 8px 10px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; color: #9f1239; font-size: 11px; font-weight: 600; margin-top: 6px; }
+        .tc-powered { margin-top: 10px; font-size: 10px; opacity: 0.65; }
+        .tc-powered a { color: inherit; text-decoration: none; font-weight: 700; }
       \`;
 
-      var fieldsMarkup = schema.map(function(f) { return renderFieldHtml(f, accent); }).join('');
+      var fieldsMarkup = schema.map(function(f, idx) {
+        return renderFieldHtml(f, palette.accent) + (idx === 0 ? '<div class="tc-typo" id="tc-typo-hint"></div>' : '');
+      }).join('');
 
       shadow.innerHTML = \`
         <style>\${css}</style>
         <div class="tc-embed-box">
-          \${isHorizontal ? '' : '<h4 style="margin:0 0 4px 0;font-size:15px;font-weight:900;">' + headline + '</h4><p style="margin:0 0 14px 0;font-size:12px;opacity:0.75;">' + subheadline + '</p>'}
+          <div class="tc-count-badge" id="tc-count-pill"></div>
+          \${isHorizontal ? '' : '<h4 style="margin:0 0 4px 0;font-size:15px;font-weight:900;">' + headline + '</h4><p style="margin:0 0 14px 0;font-size:12px;opacity:0.78;">' + subheadline + '</p>'}
           <form class="\${isHorizontal ? 'tc-form-row' : 'tc-form-col'}" id="tc-form">
+            <input type="text" id="tc-hp-trap" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />
             \${fieldsMarkup}
             <button type="submit" class="tc-btn-sub">\${btnText}</button>
           </form>
           <div class="tc-error" id="tc-err"></div>
           <p id="tc-ok" style="display:none;color:#059669;font-size:12px;font-weight:700;margin-top:8px;">✓ You are subscribed!</p>
+          \${showBranding ? '<div class="tc-powered">Powered by <a href="' + escapeHtml(defaultBackend) + '/?ref=' + escapeHtml(gongId || 'embed') + '" target="_blank" rel="noopener">MIDAS</a></div>' : ''}
         </div>
       \`;
+
+      if (showCount) {
+        hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
+      }
 
       var chosenCadence = 'weekly';
       shadow.querySelectorAll('.tc-pill').forEach(function(p) {
@@ -444,6 +963,12 @@ router.get('/widget.js', (_req: Request, res: Response) => {
             else expandBox.classList.remove('open');
           };
         }
+      });
+
+      var helper = wireEmailHelperAndCapture(shadow, {
+        apiKey: key,
+        gongId: gongId,
+        getCadence: function() { return chosenCadence; }
       });
 
       var form = shadow.querySelector('#tc-form');
@@ -468,6 +993,8 @@ router.get('/widget.js', (_req: Request, res: Response) => {
           meta[chk.getAttribute('data-field-name')] = Boolean(chk.checked);
         });
 
+        var hpEl = shadow.querySelector('#tc-hp-trap');
+
         try {
           await window.TownCrier.subscribe({
             endpoint: endpoint,
@@ -476,11 +1003,16 @@ router.get('/widget.js', (_req: Request, res: Response) => {
             name: nameVal,
             cadence: chosenCadence,
             gongId: gongId || undefined,
+            captureSessionToken: helper.clientToken,
+            _hp: hpEl ? hpEl.value : undefined,
             metadata: Object.keys(meta).length ? meta : undefined,
-            tags: ['embed_inline']
+            tags: tags
           });
           form.style.display = 'none';
           shadow.querySelector('#tc-ok').style.display = 'block';
+          if (redirectUrl) {
+            setTimeout(function() { window.location.href = redirectUrl; }, 650);
+          }
         } catch (err) {
           errEl.innerText = err.message || 'Subscription failed';
           errEl.style.display = 'block';
@@ -525,6 +1057,157 @@ router.get('/widget.js', (_req: Request, res: Response) => {
   res.send(script);
 });
 
+router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const identifier = decodeURIComponent(req.params.identifier || '').trim();
+    let gong: { id: string; slug: string; name: string } | null = null;
+
+    if (authHeader.startsWith('Bearer midas_pk_')) {
+      const pk = authHeader.replace(/^Bearer\s+/i, '').trim();
+      gong = await prisma.gong.findUnique({
+        where: { publishableKey: pk },
+        select: { id: true, slug: true, name: true },
+      });
+    } else if (identifier.startsWith('midas_pk_')) {
+      gong = await prisma.gong.findUnique({
+        where: { publishableKey: identifier },
+        select: { id: true, slug: true, name: true },
+      });
+    }
+
+    if (!gong) {
+      return res.status(404).json({ error: 'Gong publishable key not found' });
+    }
+
+    const subscriberCount = await prisma.newsletterRecipient.count({
+      where: {
+        status: 'SUBSCRIBED',
+        OR: [
+          { gongId: gong.id },
+          { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } },
+        ],
+      },
+    });
+
+    const roundedLabel =
+      subscriberCount >= 1000
+        ? `${(subscriberCount / 1000).toFixed(1).replace(/\.0$/, '')}k+ readers`
+        : subscriberCount >= 50
+        ? `${Math.floor(subscriberCount / 10) * 10}+ readers`
+        : `${subscriberCount} subscriber${subscriberCount === 1 ? '' : 's'}`;
+
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    res.json({
+      gongSlug: gong.slug,
+      subscriberCount,
+      roundedLabel,
+    });
+  } catch {
+    res.status(500).json({ error: 'Could not resolve reader count' });
+  }
+});
+
+router.post(
+  '/capture-partial',
+  partialCaptureLimiter,
+  requirePublishableOrApiKey,
+  async (req: Request, res: Response) => {
+    const apiReq = req as ApiKeyRequest;
+    const userId = apiReq.apiUser!.id;
+    const payload = req.body || {};
+
+    if (payload._hp && String(payload._hp).trim().length > 0) {
+      return res.status(200).json({ success: true, status: 'IGNORED' });
+    }
+
+    try {
+      let targetGongId = apiReq.apiUser?.pinnedGongId || null;
+
+      if (!targetGongId && (payload.gongId || payload.gong)) {
+        const identifier = String(payload.gongId || payload.gong).trim();
+        const gong = await prisma.gong.findFirst({
+          where: {
+            userId,
+            OR: [{ id: identifier }, { slug: identifier.toLowerCase() }],
+          },
+          select: { id: true },
+        });
+        targetGongId = gong?.id || null;
+      }
+
+      if (!targetGongId) {
+        return res.status(400).json({ error: 'A valid gongId or publishable key is required for partial capture' });
+      }
+
+      const enrichedPartial = extractEnrichedContext(req, payload.partialData || payload.metadata);
+
+      const result = await captureRecoveryService.capturePartial({
+        userId,
+        gongId: targetGongId,
+        clientToken: String(payload.clientToken || crypto.randomUUID()),
+        email: String(payload.email || ''),
+        partialData: enrichedPartial,
+      });
+
+      res.status(200).json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Partial capture failed' });
+    }
+  }
+);
+
+router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
+  try {
+    const { resumeToken } = req.params;
+    const completeNow = req.query.complete === '1' || req.query.complete === 'true';
+
+    const outcome = await captureRecoveryService.recoverByToken(resumeToken, completeNow);
+    if (!outcome) {
+      return res.status(404).send(`
+        <!DOCTYPE html>
+        <html><body style="font-family:-apple-system,sans-serif;max-width:480px;margin:80px auto;text-align:center;color:#1F1124;">
+          <h2>Recovery Link Expired</h2>
+          <p>This signup link is invalid or has already expired.</p>
+        </body></html>
+      `);
+    }
+
+    if (outcome.completed && 'recipient' in outcome && outcome.recipient) {
+      safeWaitUntil(dispatchWelcomeAutoresponder(outcome.session.userId, outcome.gong, outcome.recipient));
+
+      return res.send(`
+        <!DOCTYPE html>
+        <html><body style="font-family:-apple-system,sans-serif;max-width:520px;margin:80px auto;text-align:center;color:#1F1124;background:#F3EBF6;padding:24px;">
+          <div style="background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:20px;padding:36px;box-shadow:0 8px 24px rgba(31,17,36,0.08);">
+            <div style="width:44px;height:44px;border-radius:12px;background:#4A2559;color:#F3D98B;font-weight:900;font-size:20px;line-height:44px;margin:0 auto 14px;">✓</div>
+            <h2 style="margin:0 0 8px 0;">You&apos;re Subscribed to ${outcome.gong.name}</h2>
+            <p style="font-size:14px;color:#33183E;margin:0 0 18px 0;">${outcome.gong.successMessage || 'Thank you for completing your subscription!'}</p>
+            <p style="font-size:12px;color:#7A4E7A;">Confirmed for <strong>${outcome.session.email}</strong></p>
+          </div>
+        </body></html>
+      `);
+    }
+
+    // Resume flow returning hydrated partial state
+    res.json({
+      success: true,
+      gong: {
+        id: outcome.gong.id,
+        slug: outcome.gong.slug,
+        name: outcome.gong.name,
+        publishableKey: outcome.gong.publishableKey,
+      },
+      email: outcome.session.email,
+      partialData: outcome.session.partialData,
+      completeUrl: `/api/public/town-crier/recover/${resumeToken}?complete=1`,
+    });
+  } catch (error: any) {
+    logger.error({ error: error?.message }, '[CART-RECOVERY] Token recovery failed');
+    res.status(500).send('Unable to complete signup recovery. Please try again.');
+  }
+});
+
 async function executeUnsubscribe(identifier: string, isToken: boolean, res: Response) {
   try {
     const recipient = await prisma.newsletterRecipient.findFirst({
@@ -544,6 +1227,11 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
     if (recipient.status !== 'UNSUBSCRIBED') {
       await prisma.newsletterRecipient.update({
         where: { id: recipient.id },
+        data: { status: 'UNSUBSCRIBED' },
+      });
+
+      await prisma.gongSubscription.updateMany({
+        where: { recipientId: recipient.id },
         data: { status: 'UNSUBSCRIBED' },
       });
 
@@ -586,6 +1274,10 @@ router.post('/recipients/unsubscribe/:token', async (req: Request, res: Response
       where: { id: recipient.id },
       data: { status: 'UNSUBSCRIBED' },
     });
+    await prisma.gongSubscription.updateMany({
+      where: { recipientId: recipient.id },
+      data: { status: 'UNSUBSCRIBED' },
+    });
     await prisma.newsletterQueueItem.deleteMany({
       where: { recipientId: recipient.id, status: 'PENDING' },
     });
@@ -594,6 +1286,340 @@ router.post('/recipients/unsubscribe/:token', async (req: Request, res: Response
     res.status(500).send('Error');
   }
 });
+
+router.post(
+  '/subscribe',
+  requirePublishableOrApiKey,
+  async (req: Request, res: Response) => {
+    const apiReq = req as ApiKeyRequest;
+    const userId = apiReq.apiUser!.id;
+    const isPublishableKey = Boolean(apiReq.apiUser?.isPublishableKey);
+    const payload = req.body || {};
+
+    if (!isPublishableKey) {
+      const scopes = apiReq.apiUser?.scopes || [];
+      const hasWriteScope =
+        scopes.includes('*') || scopes.includes('town_crier:*') || scopes.includes('town_crier:write');
+      if (!hasWriteScope) {
+        return res.status(403).json({ error: 'Forbidden: API Key lacks required permission "town_crier:write"' });
+      }
+    }
+
+    if (payload._hp && String(payload._hp).trim().length > 0) {
+      return res.status(201).json({ success: true, ignored: true });
+    }
+
+    try {
+      const blocklist = await prisma.blocklist.findMany({ where: { userId } });
+
+      if (Array.isArray(payload.subscribers)) {
+        if (isPublishableKey) {
+          return res.status(403).json({
+            error: 'Forbidden: Bulk subscriber ingestion requires a secret midas_live_ API key.',
+          });
+        }
+
+        const userGongs = await prisma.gong.findMany({
+          where: { userId },
+          select: { id: true, slug: true },
+        });
+        const gongLookup = new Map<string, { id: string; slug: string }>();
+        for (const g of userGongs) {
+          gongLookup.set(g.id, g);
+          gongLookup.set(g.slug.toLowerCase(), g);
+        }
+
+        const defaultIdentifier = (payload.gongId || payload.gong || '').trim();
+        const defaultGong = defaultIdentifier
+          ? gongLookup.get(defaultIdentifier) || gongLookup.get(defaultIdentifier.toLowerCase()) || null
+          : null;
+
+        const validSubscribers: BulkSubscriberRow[] = (payload.subscribers as any[])
+          .map((s: any): BulkSubscriberRow => {
+            const itemIdentifier = String(s.gongId || s.gong || '').trim();
+            const resolvedGong = itemIdentifier
+              ? gongLookup.get(itemIdentifier) || gongLookup.get(itemIdentifier.toLowerCase()) || defaultGong
+              : defaultGong;
+
+            const baseTags: string[] = Array.isArray(s.tags) ? s.tags.map((t: any) => String(t).trim()) : ['api_bulk'];
+            if (resolvedGong && !baseTags.includes(`gong:${resolvedGong.slug}`)) {
+              baseTags.push(`gong:${resolvedGong.slug}`);
+            }
+
+            return {
+              email: String(s.email || '').trim().toLowerCase(),
+              name: s.name ? String(s.name).trim() : null,
+              cadence: String(s.cadence || 'weekly'),
+              tags: baseTags,
+              userId,
+              gongId: resolvedGong?.id || null,
+              source: 'api_bulk',
+              status: 'SUBSCRIBED',
+              unsubscribeToken: crypto.randomBytes(16).toString('hex'),
+            };
+          })
+          .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist));
+
+        const uniqueEmails: string[] = Array.from(new Set<string>(validSubscribers.map((s) => s.email)));
+        const existingRows = uniqueEmails.length > 0
+          ? await prisma.newsletterRecipient.findMany({
+              where: { userId, email: { in: uniqueEmails } },
+              select: { email: true },
+            })
+          : [];
+        const existingSet = new Set<string>(existingRows.map(r => r.email));
+        const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
+
+        if (netNewCount > 0) {
+          try {
+            await planGuardService.assertSubscriberCapacity(userId, netNewCount);
+          } catch (guardErr: any) {
+            return res.status(403).json({ error: guardErr.message });
+          }
+        }
+
+        let insertedCount = 0;
+        const CHUNK = 500;
+        for (let i = 0; i < validSubscribers.length; i += CHUNK) {
+          const batch = validSubscribers.slice(i, i + CHUNK);
+          const r = await prisma.newsletterRecipient.createMany({
+            data: batch,
+            skipDuplicates: true,
+          });
+          insertedCount += r.count;
+        }
+
+        safeWaitUntil(
+          webhookDispatchService.dispatch({
+            userId,
+            event: 'gong.subscribed',
+            payload: {
+              bulk: true,
+              processed: payload.subscribers.length,
+              inserted: insertedCount,
+              gongSlug: defaultGong?.slug || null,
+            },
+          })
+        );
+
+        return res.status(201).json({ success: true, processed: payload.subscribers.length, inserted: insertedCount });
+      }
+
+      const cleanEmail = (payload.email || '').trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: 'A valid email address is required' });
+      }
+
+      if (isEmailBlocked(cleanEmail, blocklist)) {
+        return res.status(400).json({ error: 'This email is suppressed by workspace blocklist rules.' });
+      }
+
+      const existingSub = await prisma.newsletterRecipient.findUnique({
+        where: { userId_email: { userId, email: cleanEmail } },
+        select: { id: true, tags: true },
+      });
+      if (!existingSub) {
+        try {
+          await planGuardService.assertSubscriberCapacity(userId, 1);
+        } catch (guardErr: any) {
+          return res.status(403).json({ error: guardErr.message });
+        }
+      }
+
+      let targetGong: any = null;
+      if (isPublishableKey) {
+        targetGong = apiReq.apiUser!.pinnedGong;
+      } else {
+        const gongIdentifier = (payload.gongId || payload.gong || '').trim();
+        if (gongIdentifier) {
+          targetGong = await prisma.gong.findFirst({
+            where: {
+              userId,
+              OR: [{ id: gongIdentifier }, { slug: gongIdentifier.toLowerCase() }],
+            },
+            include: {
+              dedicatedSender: { include: { domain: true } },
+            },
+          });
+        }
+      }
+
+      const unsubToken = crypto.randomBytes(16).toString('hex');
+      const incomingTags = Array.isArray(payload.tags)
+        ? payload.tags.map((t: any) => String(t).trim()).filter(Boolean)
+        : [];
+      const gongTags = Array.isArray(targetGong?.tags) ? targetGong.tags : [];
+
+      const mergedTags = Array.from(
+        new Set<string>([
+          ...(existingSub?.tags || []),
+          ...(incomingTags.length > 0 ? incomingTags : ['website_form']),
+          ...gongTags,
+          ...(targetGong ? [`gong:${targetGong.slug}`] : []),
+        ])
+      );
+
+      const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
+      const enrichedMeta = extractEnrichedContext(req, payload.metadata);
+
+      const recipient = await prisma.newsletterRecipient.upsert({
+        where: {
+          userId_email: { userId, email: cleanEmail },
+        },
+        update: {
+          name: payload.name ? String(payload.name).trim() : undefined,
+          cadence: requestedCadence,
+          status: 'SUBSCRIBED',
+          gongId: targetGong?.id || undefined,
+          tags: mergedTags,
+          metadata: enrichedMeta,
+        },
+        create: {
+          userId,
+          email: cleanEmail,
+          name: payload.name ? String(payload.name).trim() : null,
+          cadence: requestedCadence,
+          gongId: targetGong?.id || null,
+          source: isPublishableKey ? 'publishable_embed' : 'website_form',
+          status: 'SUBSCRIBED',
+          tags: mergedTags,
+          metadata: enrichedMeta,
+          unsubscribeToken: unsubToken,
+        },
+      });
+
+      if (targetGong) {
+        await prisma.gongSubscription.upsert({
+          where: { gongId_recipientId: { gongId: targetGong.id, recipientId: recipient.id } },
+          update: { cadence: requestedCadence, status: 'SUBSCRIBED' },
+          create: {
+            gongId: targetGong.id,
+            recipientId: recipient.id,
+            cadence: requestedCadence,
+            status: 'SUBSCRIBED',
+          },
+        });
+
+        await captureRecoveryService.markCompletedForSubscription(
+          targetGong.id,
+          userId,
+          cleanEmail,
+          typeof payload.captureSessionToken === 'string' ? payload.captureSessionToken : undefined
+        );
+      }
+
+      if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
+        safeWaitUntil(dispatchWelcomeAutoresponder(userId, targetGong, recipient));
+      }
+
+      // Cross-Engine Collision Protection: flag and optionally pause active cold sequence leads
+      safeWaitUntil(
+        (async () => {
+          try {
+            const activeLead = await prisma.lead.findUnique({
+              where: { userId_email: { userId, email: cleanEmail } },
+              include: { campaign: { select: { id: true, name: true, status: true, pauseOnNewsletterSignup: true } } },
+            });
+
+            if (activeLead) {
+              const shouldPause =
+                Boolean(activeLead.campaignId) &&
+                activeLead.campaign?.status === 'ACTIVE' &&
+                activeLead.campaign?.pauseOnNewsletterSignup !== false;
+
+              await prisma.lead.update({
+                where: { id: activeLead.id },
+                data: {
+                  engagedViaNewsletter: true,
+                  ...(shouldPause ? { outreachStatus: 'PAUSED_NEWSLETTER' } : {}),
+                },
+              });
+
+              if (shouldPause && activeLead.campaignId) {
+                await prisma.pendingEmail.deleteMany({
+                  where: { leadId: activeLead.id, campaignId: activeLead.campaignId },
+                });
+
+                await prisma.leadActivityEvent.create({
+                  data: {
+                    leadId: activeLead.id,
+                    campaignId: activeLead.campaignId,
+                    eventType: 'NEWSLETTER_ENGAGED_PAUSED',
+                    metadata: {
+                      gongId: targetGong?.id || null,
+                      gongSlug: targetGong?.slug || null,
+                    },
+                  },
+                });
+
+                await notificationService.create({
+                  userId,
+                  title: `Cross-Engine Shield: ${activeLead.name} Joined ${targetGong?.name || 'Newsletter'}`,
+                  message: `Paused active cold sequence "${activeLead.campaign?.name}" automatically to avoid awkward double-emailing.`,
+                  type: 'INFO',
+                  link: '/inbox',
+                });
+              }
+            }
+          } catch (collisionErr: any) {
+            logger.warn({ err: collisionErr?.message }, '[CROSS-ENGINE] Collision guard failed');
+          }
+        })()
+      );
+
+      safeWaitUntil(
+        webhookDispatchService.dispatch({
+          userId,
+          event: 'gong.subscribed',
+          payload: {
+            recipientId: recipient.id,
+            email: recipient.email,
+            name: recipient.name,
+            cadence: recipient.cadence,
+            gongId: targetGong?.id || null,
+            gongSlug: targetGong?.slug || null,
+            tags: recipient.tags,
+            metadata: recipient.metadata,
+          },
+        })
+      );
+
+      if (payload.campaignId && typeof payload.campaignId === 'string') {
+        if (isPublishableKey) {
+          return res.status(403).json({
+            error: 'Forbidden: Cold campaign enrollment requires a secret midas_live_ API key.',
+          });
+        }
+        const campaign = await prisma.campaign.findFirst({
+          where: { id: payload.campaignId.trim(), userId },
+        });
+        if (campaign) {
+          await prisma.lead.upsert({
+            where: { userId_email: { userId, email: cleanEmail } },
+            update: { campaignId: campaign.id, outreachStatus: 'PENDING' },
+            create: {
+              userId,
+              email: cleanEmail,
+              name: payload.name ? String(payload.name).trim() : cleanEmail.split('@')[0],
+              campaignId: campaign.id,
+              outreachStatus: 'PENDING',
+            },
+          });
+          safeWaitUntil(reconcileCampaignQueue(campaign.id, userId));
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        subscriber: recipient,
+        gong: targetGong ? { id: targetGong.id, name: targetGong.name, slug: targetGong.slug } : null,
+      });
+    } catch (error: any) {
+      logger.error({ error: error.message }, 'Failed to ingest newsletter subscriber');
+      res.status(500).json({ error: 'Failed to process subscription' });
+    }
+  }
+);
 
 router.use(requireApiKey);
 
@@ -653,7 +1679,11 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
     welcomeSubject,
     welcomeBody,
     embedTheme = 'minimal',
+    themeMode = 'custom',
     accentColor = '#4A2559',
+    bgColor = '#FFFFFF',
+    textColor = '#1F1124',
+    buttonTextColor,
     headline = 'Join our newsletter',
     buttonText = 'Subscribe',
   } = req.body;
@@ -679,6 +1709,7 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
         userId,
         name: name.trim(),
         slug: generatedSlug,
+        publishableKey: generatePublishableKey(),
         description: description?.trim() || null,
         cadence: ['daily', 'weekly', 'biweekly', 'monthly'].includes(cadence) ? cadence : 'weekly',
         templateStyle: ['card', 'editorial', 'minimal', 'plain'].includes(templateStyle) ? templateStyle : 'card',
@@ -686,7 +1717,11 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
         welcomeSubject: welcomeSubject?.trim() || null,
         welcomeBody: welcomeBody?.trim() || null,
         embedTheme,
+        themeMode,
         accentColor,
+        bgColor,
+        textColor,
+        buttonTextColor: buttonTextColor?.trim() || null,
         headline,
         buttonText,
       },
@@ -702,7 +1737,7 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
   const { id } = req.params;
-  const { subject, body, templateStyle, tagFilter } = req.body;
+  const { subject, body, templateStyle, tagFilter, isPublicArchive } = req.body;
 
   if (!subject?.trim() || !body?.trim()) {
     return res.status(400).json({ error: 'Subject and body are required' });
@@ -726,6 +1761,7 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
         subject: subject.trim(),
         body: body.trim(),
         templateStyle: templateStyle || gong.templateStyle || 'card',
+        isPublicArchive: isPublicArchive === undefined ? true : Boolean(isPublicArchive),
         tagFilter: cleanTag,
         status: 'QUEUED',
         queuedAt: new Date(),
@@ -735,8 +1771,11 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
     const recipients = await prisma.newsletterRecipient.findMany({
       where: {
         userId,
-        gongId: gong.id,
         status: 'SUBSCRIBED',
+        OR: [
+          { gongId: gong.id },
+          { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } },
+        ],
         ...(cleanTag ? { tags: { has: cleanTag } } : {}),
       },
       select: { id: true },
@@ -762,313 +1801,6 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to publish headless broadcast' });
-  }
-});
-
-router.post('/subscribe', requireApiKeyScope('town_crier:write'), async (req: Request, res: Response) => {
-  const apiReq = req as ApiKeyRequest;
-  const userId = apiReq.apiUser!.id;
-  const payload = req.body;
-
-  try {
-    const blocklist = await prisma.blocklist.findMany({ where: { userId } });
-
-    if (Array.isArray(payload.subscribers)) {
-      const userGongs = await prisma.gong.findMany({
-        where: { userId },
-        select: { id: true, slug: true },
-      });
-      const gongLookup = new Map<string, { id: string; slug: string }>();
-      for (const g of userGongs) {
-        gongLookup.set(g.id, g);
-        gongLookup.set(g.slug.toLowerCase(), g);
-      }
-
-      const defaultIdentifier = (payload.gongId || payload.gong || '').trim();
-      const defaultGong = defaultIdentifier
-        ? gongLookup.get(defaultIdentifier) || gongLookup.get(defaultIdentifier.toLowerCase()) || null
-        : null;
-
-      const validSubscribers: BulkSubscriberRow[] = (payload.subscribers as any[])
-        .map((s: any): BulkSubscriberRow => {
-          const itemIdentifier = String(s.gongId || s.gong || '').trim();
-          const resolvedGong = itemIdentifier
-            ? gongLookup.get(itemIdentifier) || gongLookup.get(itemIdentifier.toLowerCase()) || defaultGong
-            : defaultGong;
-
-          const baseTags: string[] = Array.isArray(s.tags) ? s.tags.map((t: any) => String(t).trim()) : ['api_bulk'];
-          if (resolvedGong && !baseTags.includes(`gong:${resolvedGong.slug}`)) {
-            baseTags.push(`gong:${resolvedGong.slug}`);
-          }
-
-          return {
-            email: String(s.email || '').trim().toLowerCase(),
-            name: s.name ? String(s.name).trim() : null,
-            cadence: String(s.cadence || 'weekly'),
-            tags: baseTags,
-            userId,
-            gongId: resolvedGong?.id || null,
-            source: 'api_bulk',
-            status: 'SUBSCRIBED',
-            unsubscribeToken: crypto.randomBytes(16).toString('hex'),
-          };
-        })
-        .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist));
-
-      const uniqueEmails: string[] = Array.from(new Set<string>(validSubscribers.map((s) => s.email)));
-      const existingRows = uniqueEmails.length > 0
-        ? await prisma.newsletterRecipient.findMany({
-            where: { userId, email: { in: uniqueEmails } },
-            select: { email: true },
-          })
-        : [];
-      const existingSet = new Set<string>(existingRows.map(r => r.email));
-      const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
-
-      if (netNewCount > 0) {
-        try {
-          await planGuardService.assertSubscriberCapacity(userId, netNewCount);
-        } catch (guardErr: any) {
-          return res.status(403).json({ error: guardErr.message });
-        }
-      }
-
-      let insertedCount = 0;
-      const CHUNK = 500;
-      for (let i = 0; i < validSubscribers.length; i += CHUNK) {
-        const batch = validSubscribers.slice(i, i + CHUNK);
-        const r = await prisma.newsletterRecipient.createMany({
-          data: batch,
-          skipDuplicates: true,
-        });
-        insertedCount += r.count;
-      }
-
-      safeWaitUntil(
-        webhookDispatchService.dispatch({
-          userId,
-          event: 'gong.subscribed',
-          payload: {
-            bulk: true,
-            processed: payload.subscribers.length,
-            inserted: insertedCount,
-            gongSlug: defaultGong?.slug || null,
-          },
-        })
-      );
-
-      return res.status(201).json({ success: true, processed: payload.subscribers.length, inserted: insertedCount });
-    }
-
-    const cleanEmail = (payload.email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      return res.status(400).json({ error: 'A valid email address is required' });
-    }
-
-    if (isEmailBlocked(cleanEmail, blocklist)) {
-      return res.status(400).json({ error: 'This email is suppressed by workspace blocklist rules.' });
-    }
-
-    const existingSub = await prisma.newsletterRecipient.findUnique({
-      where: { userId_email: { userId, email: cleanEmail } },
-      select: { id: true },
-    });
-    if (!existingSub) {
-      try {
-        await planGuardService.assertSubscriberCapacity(userId, 1);
-      } catch (guardErr: any) {
-        return res.status(403).json({ error: guardErr.message });
-      }
-    }
-
-    let targetGong: any = null;
-    const gongIdentifier = (payload.gongId || payload.gong || '').trim();
-    if (gongIdentifier) {
-      targetGong = await prisma.gong.findFirst({
-        where: {
-          userId,
-          OR: [{ id: gongIdentifier }, { slug: gongIdentifier.toLowerCase() }],
-        },
-        include: {
-          dedicatedSender: { include: { domain: true } },
-        },
-      });
-    }
-
-    const unsubToken = crypto.randomBytes(16).toString('hex');
-    const cleanTags = Array.isArray(payload.tags)
-      ? payload.tags.map((t: any) => String(t).trim())
-      : targetGong?.tags?.length
-      ? [...targetGong.tags]
-      : ['website_form'];
-
-    if (targetGong && !cleanTags.includes(`gong:${targetGong.slug}`)) {
-      cleanTags.push(`gong:${targetGong.slug}`);
-    }
-
-    const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
-
-    const recipient = await prisma.newsletterRecipient.upsert({
-      where: {
-        userId_email: { userId, email: cleanEmail },
-      },
-      update: {
-        name: payload.name ? String(payload.name).trim() : undefined,
-        cadence: requestedCadence,
-        status: 'SUBSCRIBED',
-        gongId: targetGong?.id || undefined,
-        tags: cleanTags,
-        metadata: payload.metadata || undefined,
-      },
-      create: {
-        userId,
-        email: cleanEmail,
-        name: payload.name ? String(payload.name).trim() : null,
-        cadence: requestedCadence,
-        gongId: targetGong?.id || null,
-        source: 'website_form',
-        status: 'SUBSCRIBED',
-        tags: cleanTags,
-        metadata: payload.metadata || null,
-        unsubscribeToken: unsubToken,
-      },
-    });
-
-    if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
-      safeWaitUntil(
-        (async () => {
-          try {
-            if (await planGuardService.isOverMonthlyEmailLimit(userId)) {
-              logger.warn({ userId, gongId: targetGong.id }, '[GONG] Skipped welcome email: monthly plan limit reached');
-              return;
-            }
-
-            const userSettings = await prisma.userSettings.findUnique({
-              where: { userId },
-              include: { dedicatedNewsletterSender: { include: { domain: true } } },
-            });
-
-            let eligibleSender: any = null;
-            if (
-              targetGong.dedicatedSender &&
-              targetGong.dedicatedSender.status === 'active' &&
-              targetGong.dedicatedSender.domain?.status === 'active'
-            ) {
-              eligibleSender = targetGong.dedicatedSender;
-            } else if (
-              userSettings?.dedicatedNewsletterSender &&
-              userSettings.dedicatedNewsletterSender.status === 'active' &&
-              userSettings.dedicatedNewsletterSender.domain?.status === 'active'
-            ) {
-              eligibleSender = userSettings.dedicatedNewsletterSender;
-            } else {
-              const senders = await prisma.sender.findMany({
-                where: { userId, status: 'active', domain: { status: 'active' } },
-                include: { domain: true },
-              });
-              eligibleSender = senders[0] || null;
-            }
-
-            if (eligibleSender) {
-              eligibleSender = await senderService.ensureSenderDailyReset(eligibleSender.id);
-              const [artifacts, mimeAttachments] = await Promise.all([
-                artifactService.getArtifactMapForUser(userId),
-                artifactService.resolveMimeAttachmentsForScope(userId, { gongId: targetGong.id }),
-              ]);
-
-              const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
-              const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
-
-              const { subject, body } = personalisationService.personalise(
-                recipient,
-                targetGong.welcomeSubject,
-                targetGong.welcomeBody,
-                null,
-                eligibleSender.displayName || userSettings?.companyName || 'The Team',
-                unsubUrl,
-                {
-                  companyName: userSettings?.companyName,
-                  physicalAddress: userSettings?.physicalAddress,
-                  customOptOutText: userSettings?.customOptOutText,
-                  artifacts,
-                }
-              );
-
-              const sendRes = await emailService.sendEmailNow(
-                { ...eligibleSender.domain, senderLocalPart: eligibleSender.localPart },
-                recipient.email,
-                subject,
-                body.replace(/\n/g, '<br>'),
-                body,
-                `tc_welcome_${recipient.id}`,
-                eligibleSender.displayName || userSettings?.companyName || null,
-                undefined,
-                unsubUrl,
-                undefined,
-                {
-                  brandName: userSettings?.companyName,
-                  brandInitials: userSettings?.brandInitials,
-                  brandColorHex: userSettings?.brandColorHex,
-                  logoUrl: userSettings?.logoUrl,
-                  brandingEnabled: userSettings?.brandingEnabled ?? true,
-                  templateStyle: targetGong.templateStyle || 'card',
-                },
-                mimeAttachments
-              );
-
-              if (sendRes.success) {
-                await planGuardService.recordEmailSent(userId, 1);
-                logger.info({ recipientId: recipient.id, gongId: targetGong.id }, '[GONG] Preset welcome email dispatched');
-              }
-            }
-          } catch (err: any) {
-            logger.error({ err: err?.message, recipientId: recipient.id }, '[GONG] Failed to dispatch welcome email');
-          }
-        })()
-      );
-    }
-
-    safeWaitUntil(
-      webhookDispatchService.dispatch({
-        userId,
-        event: 'gong.subscribed',
-        payload: {
-          recipientId: recipient.id,
-          email: recipient.email,
-          name: recipient.name,
-          cadence: recipient.cadence,
-          gongId: targetGong?.id || null,
-          gongSlug: targetGong?.slug || null,
-          tags: recipient.tags,
-          metadata: recipient.metadata,
-        },
-      })
-    );
-
-    if (payload.campaignId && typeof payload.campaignId === 'string') {
-      const campaign = await prisma.campaign.findFirst({
-        where: { id: payload.campaignId.trim(), userId },
-      });
-      if (campaign) {
-        await prisma.lead.upsert({
-          where: { userId_email: { userId, email: cleanEmail } },
-          update: { campaignId: campaign.id, outreachStatus: 'PENDING' },
-          create: {
-            userId,
-            email: cleanEmail,
-            name: payload.name ? String(payload.name).trim() : cleanEmail.split('@')[0],
-            campaignId: campaign.id,
-            outreachStatus: 'PENDING',
-          },
-        });
-        safeWaitUntil(reconcileCampaignQueue(campaign.id, userId));
-      }
-    }
-
-    res.status(201).json({ success: true, subscriber: recipient, gong: targetGong });
-  } catch (error: any) {
-    logger.error({ error: error.message }, 'Failed to ingest newsletter subscriber');
-    res.status(500).json({ error: 'Failed to process subscription' });
   }
 });
 

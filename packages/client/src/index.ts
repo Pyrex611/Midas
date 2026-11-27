@@ -1,8 +1,16 @@
-import crypto from 'crypto';
-
 export interface MidasConfig {
   apiKey?: string;
   baseUrl?: string;
+}
+
+export interface TownCrierFieldSchema {
+  name: string;
+  type: 'email' | 'text' | 'url' | 'number' | 'tel' | 'select' | 'boolean' | 'cadence';
+  label: string;
+  placeholder?: string;
+  required?: boolean;
+  options?: string[];
+  followUp?: Omit<TownCrierFieldSchema, 'followUp'>;
 }
 
 export interface SubscribePayload {
@@ -12,6 +20,7 @@ export interface SubscribePayload {
   cadence?: 'daily' | 'weekly' | 'biweekly' | 'monthly';
   tags?: string[];
   campaignId?: string;
+  captureSessionToken?: string;
   metadata?: Record<string, any>;
 }
 
@@ -20,6 +29,7 @@ export interface BroadcastPayload {
   body: string;
   templateStyle?: 'card' | 'editorial' | 'minimal' | 'plain';
   tagFilter?: string;
+  isPublicArchive?: boolean;
 }
 
 export interface GongPayload {
@@ -32,7 +42,11 @@ export interface GongPayload {
   welcomeSubject?: string;
   welcomeBody?: string;
   embedTheme?: 'minimal' | 'card' | 'dark' | 'floating';
+  themeMode?: 'custom' | 'match-host';
   accentColor?: string;
+  bgColor?: string;
+  textColor?: string;
+  buttonTextColor?: string;
   headline?: string;
   buttonText?: string;
 }
@@ -51,10 +65,28 @@ export interface ArtifactLinkPayload {
   broadcastId?: string;
 }
 
+export interface TrackEventPayload {
+  email: string;
+  eventName: string;
+  properties?: Record<string, any>;
+  idempotencyKey?: string;
+}
+
 export class MidasAPIError extends Error {
   constructor(public status: number, message: string, public payload?: any) {
     super(message);
     this.name = 'MidasAPIError';
+  }
+}
+
+function getNodeCrypto(): any {
+  try {
+    if (typeof window !== 'undefined') return null;
+    // Dynamic indirect require prevents Vite/Webpack client bundlers from choking on 'crypto'
+    const dynamicRequire = Function('return typeof require !== "undefined" ? require : null')();
+    return dynamicRequire ? dynamicRequire('crypto') : null;
+  } catch {
+    return null;
   }
 }
 
@@ -65,15 +97,19 @@ export class MidasClient {
   constructor(config?: MidasConfig) {
     const resolvedKey =
       config?.apiKey ||
-      (typeof process !== 'undefined' ? process.env?.MIDAS_API_KEY || process.env?.TOWN_CRIER_API_KEY : undefined);
+      (typeof process !== 'undefined'
+        ? process.env?.MIDAS_API_KEY ||
+          process.env?.TOWN_CRIER_API_KEY ||
+          process.env?.MIDAS_PUBLISHABLE_KEY
+        : undefined);
 
     if (!resolvedKey) {
       throw new Error(
-        'MidasClient requires an API Key. Pass { apiKey: "midas_live_..." } or set MIDAS_API_KEY in environment.'
+        'MidasClient requires an API Key (midas_live_... or midas_pk_...). Pass { apiKey } or set MIDAS_API_KEY in environment.'
       );
     }
 
-    this.apiKey = resolvedKey;
+    this.apiKey = resolvedKey.trim();
     const rawUrl =
       config?.baseUrl ||
       (typeof process !== 'undefined' ? process.env?.MIDAS_BASE_URL : undefined) ||
@@ -140,6 +176,32 @@ export class MidasClient {
     });
   }
 
+  async getSubscriberStatus(email: string, gongIdOrSlug?: string) {
+    const qs = new URLSearchParams({ email });
+    if (gongIdOrSlug) qs.set('gong', gongIdOrSlug);
+    return this.request(`/api/public/town-crier/subscribers/status?${qs.toString()}`, { method: 'GET' });
+  }
+
+  async updateSubscriberPreferences(payload: {
+    email: string;
+    name?: string;
+    cadence?: string;
+    tags?: string[];
+    gongIds?: string[];
+  }) {
+    return this.request('/api/public/town-crier/subscribers/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async trackEvent(payload: TrackEventPayload) {
+    return this.request('/api/events/track', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async getCampaigns() {
     return this.request('/api/campaigns', { method: 'GET' });
   }
@@ -190,8 +252,12 @@ export class MidasClient {
     });
   }
 
-  static verifyWebhookSignature(rawBody: string | Buffer, signatureHeader: string, secret: string): boolean {
+  static verifyWebhookSignature(rawBody: string | Uint8Array, signatureHeader: string, secret: string): boolean {
     if (!signatureHeader || !secret) return false;
+    const cryptoMod = getNodeCrypto();
+    if (!cryptoMod) {
+      throw new Error('verifyWebhookSignature must be executed in a Node.js server environment.');
+    }
 
     try {
       const parts = signatureHeader.split(',');
@@ -211,13 +277,13 @@ export class MidasClient {
         return false;
       }
 
-      const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
-      const expectedSignature = crypto
+      const bodyString = typeof rawBody === 'string' ? rawBody : Buffer.from(rawBody).toString('utf8');
+      const expectedSignature = cryptoMod
         .createHmac('sha256', secret)
         .update(`${timestamp}.${bodyString}`)
         .digest('hex');
 
-      return crypto.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSignature, 'hex'));
+      return cryptoMod.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSignature, 'hex'));
     } catch {
       return false;
     }

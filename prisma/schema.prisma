@@ -11,7 +11,7 @@ model User {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name           String?
   email          String    @unique
-  password       String?   
+  password       String?
   clerkId        String?   @unique @map("clerk_id")
   supabaseAuthId String?   @unique @map("supabase_auth_id")
   isAdmin        Boolean   @default(false) @map("is_admin")
@@ -36,6 +36,9 @@ model User {
   newsletterRecipients NewsletterRecipient[]
   newsletterBroadcasts NewsletterBroadcast[]
   newsletterQueueItems NewsletterQueueItem[]
+  captureSessions      CaptureSession[]
+  eventTriggerRules    EventTriggerRule[]
+  behavioralEvents     BehavioralEvent[]
   notifications        Notification[]
   webhookSubscriptions WebhookSubscription[]
   knowledgeBases       KnowledgeBase[]
@@ -71,16 +74,16 @@ model Domain {
   id               String   @id @default(cuid())
   userId           String   @map("user_id") @db.Uuid
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   domainName       String   @unique @map("domain_name")
   status           String   @default("pending_setup")
   espProvider      String   @default("mailgun") @map("esp_provider")
-  
+
   dkimStatus       Boolean  @default(false)
   spfStatus        Boolean  @default(false)
   mxStatus         Boolean  @default(false)
   trackingStatus   Boolean  @default(false)
-  dnsRecords       String?  @db.Text 
+  dnsRecords       String?  @db.Text
   mailgunApiKeyEncrypted String? @db.Text @map("mailgun_api_key_encrypted")
   smtpConfigEncrypted    String? @db.Text @map("smtp_config_encrypted")
   mailgunRegion    String?  @map("mailgun_region")
@@ -151,10 +154,11 @@ model Sender {
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
   campaignLinks          CampaignSender[]
-  preferredPendingEmails PendingEmail[]   @relation("PendingEmailPreferredSender")
-  dedicatedSettings      UserSettings[]   @relation("DedicatedNewsletterSender")
-  gongDedicatedChannels  Gong[]           @relation("GongDedicatedSender")
-  outboundEmails         OutboundEmail[]  @relation("OutboundEmailSender")
+  preferredPendingEmails PendingEmail[]      @relation("PendingEmailPreferredSender")
+  dedicatedSettings      UserSettings[]      @relation("DedicatedNewsletterSender")
+  gongDedicatedChannels  Gong[]              @relation("GongDedicatedSender")
+  outboundEmails         OutboundEmail[]     @relation("OutboundEmailSender")
+  eventTriggerRules      EventTriggerRule[]
 
   @@unique([domainId, localPart])
   @@index([userId])
@@ -206,40 +210,43 @@ model CampaignInvite {
 }
 
 model Campaign {
-  id                String   @id @default(cuid())
-  userId            String   @map("user_id") @db.Uuid
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name              String
-  description       String?
-  context           String?
-  reference         String?
-  senderName        String?  @map("sender_name")
-  status            String   @default("DRAFT")
-  createdAt         DateTime @default(now()) @map("created_at")
-  startedAt         DateTime? @map("started_at")
-  completedAt       DateTime? @map("completed_at")
-  lastDomainIndex   Int      @default(0) @map("last_domain_index")
-  autoReplyEnabled  Boolean  @default(false) @map("auto_reply_enabled")
-  sendHourUTC       Int      @default(9) @map("send_hour_utc")
-  activeStartHour   Int?     @map("active_start_hour")
-  activeEndHour     Int?     @map("active_end_hour")
-  timezone          String?
-  objective         String?
-  targetTool        String?  @map("target_tool")
-  extendedObjective String?  @map("extended_objective")
+  id                      String   @id @default(cuid())
+  userId                  String   @map("user_id") @db.Uuid
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                    String
+  description             String?
+  context                 String?
+  reference               String?
+  senderName              String?  @map("sender_name")
+  status                  String   @default("DRAFT")
+  createdAt               DateTime @default(now()) @map("created_at")
+  startedAt               DateTime? @map("started_at")
+  completedAt             DateTime? @map("completed_at")
+  lastDomainIndex         Int      @default(0) @map("last_domain_index")
+  autoReplyEnabled        Boolean  @default(false) @map("auto_reply_enabled")
+  sendHourUTC             Int      @default(9) @map("send_hour_utc")
+  activeStartHour         Int?     @map("active_start_hour")
+  activeEndHour           Int?     @map("active_end_hour")
+  timezone                String?
+  useRecipientTimezone    Boolean  @default(false) @map("use_recipient_timezone")
+  pauseOnNewsletterSignup Boolean  @default(true) @map("pause_on_newsletter_signup")
+  objective               String?
+  targetTool              String?  @map("target_tool")
+  extendedObjective       String?  @map("extended_objective")
 
   knowledgeBaseId   String?        @map("knowledge_base_id")
   knowledgeBase     KnowledgeBase? @relation(fields: [knowledgeBaseId], references: [id], onDelete: SetNull)
 
-  followUpSteps  FollowUpStep[]
-  leads          Lead[]
-  emails         OutboundEmail[]
-  drafts         Draft[]
-  pendingEmails  PendingEmail[]
-  senderLinks    CampaignSender[] 
-  members        CampaignMember[]
-  invites        CampaignInvite[]
-  artifacts      Artifact[]
+  followUpSteps     FollowUpStep[]
+  leads             Lead[]
+  emails            OutboundEmail[]
+  drafts            Draft[]
+  pendingEmails     PendingEmail[]
+  senderLinks       CampaignSender[]
+  members           CampaignMember[]
+  invites           CampaignInvite[]
+  artifacts         Artifact[]
+  eventTriggerRules EventTriggerRule[]
 
   @@index([userId])
   @@index([knowledgeBaseId])
@@ -249,7 +256,7 @@ model Blocklist {
   id        String   @id @default(cuid())
   userId    String   @map("user_id") @db.Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pattern   String   
+  pattern   String
   createdAt DateTime @default(now()) @map("created_at")
   @@unique([userId, pattern])
 }
@@ -260,7 +267,7 @@ model UploadJob {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   filename       String
   blobUrl        String   @db.Text
-  status         String   @default("PENDING") 
+  status         String   @default("PENDING")
   error          String?  @db.Text
   totalRows      Int      @default(0)
   validLeads     Int      @default(0)
@@ -268,7 +275,7 @@ model UploadJob {
   invalidLeads   Int      @default(0)
   blockedLeads   Int      @default(0)
   duplicates     Int      @default(0)
-  verificationId String?  
+  verificationId String?
   verifyEmails   Boolean  @default(false) @map("verify_emails")
   pendingRows    String?  @db.Text
   columnMapping  String?  @db.Text @map("column_mapping")
@@ -280,24 +287,26 @@ model UploadJob {
 }
 
 model Lead {
-  id                 String    @id @default(cuid())
-  userId             String    @map("user_id") @db.Uuid
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name               String
-  email              String
-  company            String?
-  position           String?
-  status             String    @default("NEW")
-  outreachStatus     String?   @map("outreach_status")
-  verificationStatus String    @default("UNVERIFIED") @map("verification_status")
-  unsubscribeToken   String?   @unique @map("unsubscribe_token")
-  enrichedData       Json?     @map("enriched_data")
-  enrichedAt         DateTime? @map("enriched_at")
-  campaignId         String?   @map("campaign_id")
-  campaign           Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  
+  id                   String    @id @default(cuid())
+  userId               String    @map("user_id") @db.Uuid
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                 String
+  email                String
+  company              String?
+  position             String?
+  timezone             String?
+  engagedViaNewsletter Boolean   @default(false) @map("engaged_via_newsletter")
+  status               String    @default("NEW")
+  outreachStatus       String?   @map("outreach_status")
+  verificationStatus   String    @default("UNVERIFIED") @map("verification_status")
+  unsubscribeToken     String?   @unique @map("unsubscribe_token")
+  enrichedData         Json?     @map("enriched_data")
+  enrichedAt           DateTime? @map("enriched_at")
+  campaignId           String?   @map("campaign_id")
+  campaign             Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
   sentEmails     OutboundEmail[]
   replyDrafts    Draft[]         @relation("LeadDrafts")
   pendingEmails  PendingEmail[]
@@ -339,7 +348,7 @@ model Draft {
   leadId       String?  @map("lead_id")
   lead         Lead?    @relation("LeadDrafts", fields: [leadId], references: [id], onDelete: SetNull)
   isReplyDraft Boolean  @default(false) @map("is_reply_draft")
-  stepNumber   Int?     @map("step_number") 
+  stepNumber   Int?     @map("step_number")
   sentCount    Int      @default(0) @map("sent_count")
   replyCount   Int      @default(0) @map("reply_count")
 
@@ -376,7 +385,7 @@ model OutboundEmail {
   campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   draftId     String?  @map("draft_id")
   draft       Draft?   @relation(fields: [draftId], references: [id], onDelete: SetNull)
-  
+
   subject     String
   body        String
   sentAt      DateTime @default(now()) @map("sent_at")
@@ -384,9 +393,9 @@ model OutboundEmail {
   error       String?
 
   openedAt      DateTime? @map("opened_at")
-  clickedAt     DateTime? @map("clicked_at") 
-  bouncedAt     DateTime? @map("bounced_at") 
-  spamComplaint Boolean   @default(false) @map("spam_complaint") 
+  clickedAt     DateTime? @map("clicked_at")
+  bouncedAt     DateTime? @map("bounced_at")
+  spamComplaint Boolean   @default(false) @map("spam_complaint")
   repliedAt     DateTime? @map("replied_at")
   replyText     String?   @map("reply_text")
 
@@ -426,7 +435,7 @@ model PendingEmail {
   body               String
   inReplyTo          String?  @map("in_reply_to")
   scheduledAt        DateTime? @map("scheduled_at")
-  status             String   @default("PENDING") 
+  status             String   @default("PENDING")
   error              String?
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
@@ -447,10 +456,13 @@ model UserSettings {
   companyName       String?   @map("company_name")
   physicalAddress   String?   @map("physical_address")
   customOptOutText  String?   @map("custom_opt_out_text")
+  publicHandle      String?   @unique @map("public_handle")
+  digestEnabled     Boolean   @default(true) @map("digest_enabled")
+  lastDigestSentAt  DateTime? @map("last_digest_sent_at")
 
   onboardingPersona     String?   @map("onboarding_persona")
   onboardingCompletedAt DateTime? @map("onboarding_completed_at")
-  
+
   aiProvider        String?   @map("ai_provider")
   aiModel           String?   @map("ai_model")
   aiApiKeyEncrypted String?   @db.Text @map("ai_api_key_encrypted")
@@ -558,7 +570,7 @@ model ApiKey {
   @@index([keyPrefix])
 }
 
-// --- TOWN CRIER "GONG" CHANNELS & NEWSLETTER MODELS ---
+// --- TOWN CRIER "GONG" CHANNELS, CART RECOVERY & NEWSLETTER MODELS ---
 
 model Gong {
   id                   String                 @id @default(cuid())
@@ -573,13 +585,28 @@ model Gong {
   dedicatedSender      Sender?                @relation("GongDedicatedSender", fields: [dedicatedSenderId], references: [id], onDelete: SetNull)
   knowledgeBaseId      String?                @map("knowledge_base_id")
   knowledgeBase        KnowledgeBase?         @relation(fields: [knowledgeBaseId], references: [id], onDelete: SetNull)
-  
+
+  publishableKey       String?                @unique @map("publishable_key")
+  allowedOrigins       String[]               @default([]) @map("allowed_origins")
+  showMidasBranding    Boolean                @default(true) @map("show_midas_branding")
+  archiveEnabled       Boolean                @default(true) @map("archive_enabled")
+
   welcomeEmailEnabled  Boolean                @default(false) @map("welcome_email_enabled")
   welcomeSubject       String?                @map("welcome_subject")
   welcomeBody          String?                @db.Text @map("welcome_body")
-  
+
+  cartRecoveryEnabled      Boolean            @default(false) @map("cart_recovery_enabled")
+  cartRecoveryMode         String             @default("default") @map("cart_recovery_mode")
+  cartRecoveryDelayMinutes Int                @default(30) @map("cart_recovery_delay_minutes")
+  cartRecoverySubject      String?            @map("cart_recovery_subject")
+  cartRecoveryBody         String?            @db.Text @map("cart_recovery_body")
+
   embedTheme           String                 @default("minimal") @map("embed_theme")
+  themeMode            String                 @default("custom") @map("theme_mode")
   accentColor          String                 @default("#4A2559") @map("accent_color")
+  bgColor              String                 @default("#FFFFFF") @map("bg_color")
+  textColor            String                 @default("#1F1124") @map("text_color")
+  buttonTextColor      String?                @map("button_text_color")
   headline             String                 @default("Join our newsletter")
   subheadline          String                 @default("Get the latest updates delivered to your inbox.")
   buttonText           String                 @default("Subscribe") @map("button_text")
@@ -590,8 +617,11 @@ model Gong {
   updatedAt            DateTime               @updatedAt @map("updated_at")
 
   recipients           NewsletterRecipient[]
+  gongSubscriptions    GongSubscription[]
   broadcasts           NewsletterBroadcast[]
+  captureSessions      CaptureSession[]
   artifacts            Artifact[]
+  eventTriggerRules    EventTriggerRule[]
 
   @@unique([userId, slug])
   @@index([userId])
@@ -616,9 +646,47 @@ model NewsletterRecipient {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
+  gongSubscriptions GongSubscription[]
+
   @@unique([userId, email])
   @@index([userId])
   @@index([gongId])
+}
+
+model GongSubscription {
+  id          String              @id @default(cuid())
+  gongId      String              @map("gong_id")
+  gong        Gong                @relation(fields: [gongId], references: [id], onDelete: Cascade)
+  recipientId String              @map("recipient_id")
+  recipient   NewsletterRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  cadence     String              @default("weekly")
+  status      String              @default("SUBSCRIBED")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  @@unique([gongId, recipientId])
+  @@index([recipientId])
+}
+
+model CaptureSession {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gongId         String    @map("gong_id")
+  gong           Gong      @relation(fields: [gongId], references: [id], onDelete: Cascade)
+  clientToken    String    @map("client_token")
+  email          String
+  partialData    Json?     @map("partial_data")
+  status         String    @default("INCOMPLETE") // 'INCOMPLETE' | 'PROCESSING' | 'RECOVERY_SENT' | 'COMPLETED' | 'RECOVERED' | 'SUPPRESSED' | 'EXPIRED'
+  resumeToken    String    @unique @map("resume_token")
+  recoverySentAt DateTime? @map("recovery_sent_at")
+  completedAt    DateTime? @map("completed_at")
+  lastTouchedAt  DateTime  @default(now()) @map("last_touched_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([gongId, clientToken])
+  @@index([status, lastTouchedAt])
+  @@index([userId, email])
 }
 
 model NewsletterBroadcast {
@@ -633,6 +701,7 @@ model NewsletterBroadcast {
   body            String
   status          String                @default("DRAFT")
   templateStyle   String                @default("card") @map("template_style")
+  isPublicArchive Boolean               @default(true) @map("is_public_archive")
   tagFilter       String?               @map("tag_filter")
   queuedAt        DateTime?             @map("queued_at")
   createdAt       DateTime              @default(now()) @map("created_at")
@@ -658,6 +727,70 @@ model NewsletterQueueItem {
   @@index([status, createdAt])
   @@index([broadcastId])
   @@index([userId])
+}
+
+// --- BEHAVIORAL / TRANSACTIONAL EVENT ENGINE (PHASE 2) ---
+
+model EventTriggerRule {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  eventName        String    @map("event_name")
+  actionType       String    @default("SEND_TRANSACTIONAL") @map("action_type")
+  delayMinutes     Int       @default(0) @map("delay_minutes")
+  templateSubject  String?   @map("template_subject")
+  templateBody     String?   @db.Text @map("template_body")
+  templateStyle    String    @default("card") @map("template_style")
+  senderId         String?   @map("sender_id")
+  sender           Sender?   @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  targetCampaignId String?   @map("target_campaign_id")
+  targetCampaign   Campaign? @relation(fields: [targetCampaignId], references: [id], onDelete: SetNull)
+  targetGongId     String?   @map("target_gong_id")
+  targetGong       Gong?     @relation(fields: [targetGongId], references: [id], onDelete: SetNull)
+  conditionsJson   Json?     @map("conditions_json")
+  isActive         Boolean   @default(true) @map("is_active")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  pendingDispatches PendingEventDispatch[]
+
+  @@index([userId, eventName])
+}
+
+model BehavioralEvent {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String
+  eventName      String    @map("event_name")
+  properties     Json?
+  idempotencyKey String?   @map("idempotency_key")
+  status         String    @default("PROCESSED")
+  error          String?   @db.Text
+  processedAt    DateTime? @map("processed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  pendingDispatches PendingEventDispatch[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, eventName, createdAt])
+}
+
+model PendingEventDispatch {
+  id                String          @id @default(cuid())
+  userId            String          @map("user_id") @db.Uuid
+  ruleId            String          @map("rule_id")
+  rule              EventTriggerRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  behavioralEventId String          @map("behavioral_event_id")
+  behavioralEvent   BehavioralEvent @relation(fields: [behavioralEventId], references: [id], onDelete: Cascade)
+  email             String
+  scheduledAt       DateTime        @map("scheduled_at")
+  status            String          @default("PENDING")
+  error             String?         @db.Text
+  createdAt         DateTime        @default(now()) @map("created_at")
+
+  @@index([status, scheduledAt])
 }
 
 model Notification {

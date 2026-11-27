@@ -10,9 +10,14 @@ interface GongQuickstartModalProps {
     id: string;
     name: string;
     slug: string;
+    publishableKey?: string | null;
     welcomeEmailEnabled?: boolean;
+    cartRecoveryEnabled?: boolean;
     embedTheme?: string;
+    themeMode?: string;
     accentColor?: string;
+    bgColor?: string;
+    textColor?: string;
   } | null;
 }
 
@@ -22,13 +27,17 @@ export const GongQuickstartModal: React.FC<GongQuickstartModalProps> = ({
   gong,
 }) => {
   const { toast } = useToast();
-  const [activeSnippetTab, setActiveSnippetTab] = useState<'html' | 'nextjs' | 'curl'>('html');
+  const [activeSnippetTab, setActiveSnippetTab] = useState<'html' | 'inline' | 'nextjs' | 'curl'>('html');
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
 
   if (!gong) return null;
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://midas-aem.vercel.app';
+  const pubKey = gong.publishableKey || 'midas_pk_YOUR_GONG_KEY';
   const accent = gong.accentColor || '#4A2559';
+  const bg = gong.bgColor || '#FFFFFF';
+  const text = gong.textColor || '#1F1124';
+  const themeMode = gong.themeMode || 'custom';
 
   const copyCode = (code: string, label: string) => {
     navigator.clipboard.writeText(code);
@@ -37,38 +46,63 @@ export const GongQuickstartModal: React.FC<GongQuickstartModalProps> = ({
     setTimeout(() => setCopiedLabel(null), 2500);
   };
 
-  const htmlSnippet = `<!-- 1. Universal Script Tag (Include once in your <head> or <body>) -->
+  const htmlSnippet = `<!-- 1. Universal Script Tag (Include once in <head> or <body>) -->
 <script src="${origin}/api/public/town-crier/widget.js" async></script>
 
-<!-- 2. Modal Trigger Button bound to ${gong.name} -->
-<button 
-  data-town-crier-modal 
-  data-key="midas_live_YOUR_API_KEY"
+<!-- 2. Modal Trigger Button bound to ${gong.name} via write-only Publishable Key -->
+<button
+  data-town-crier-modal
+  data-key="${pubKey}"
   data-gong="${gong.slug}"
-  data-fields="name,email,cadence"
-  data-accent="${accent}">
+  data-fields="email,name,cadence"
+  data-theme-mode="${themeMode}"
+  data-accent="${accent}"
+  data-bg="${bg}"
+  data-text="${text}"
+  data-progressive-steps="${Boolean(gong.cartRecoveryEnabled)}">
   Subscribe to ${gong.name}
 </button>`;
 
-  const nextJsSnippet = `// In your Next.js App / Server Action
-import { MidasClient } from '@midas-aem/client';
+  const inlineSnippet = `<script src="${origin}/api/public/town-crier/widget.js" async></script>
 
-const midas = new MidasClient();
+<div
+  data-town-crier-embed
+  data-key="${pubKey}"
+  data-gong="${gong.slug}"
+  data-layout="card"
+  data-theme-mode="${themeMode}"
+  data-accent="${accent}"
+  data-bg="${bg}"
+  data-text="${text}"
+  data-show-count="true">
+</div>`;
 
-await midas.subscribe({
-  email: 'subscriber@domain.com',
-  name: 'Alex Mercer',
-  gongId: '${gong.slug}',
-  cadence: 'weekly'
-});`;
+  const nextJsSnippet = `// 1. app/api/midas/subscribe/route.ts
+export { POST } from '@midas-aem/client/next';
+
+// 2. Client Component
+'use client';
+import { MidasModal } from '@midas-aem/client/react';
+
+export function SubscribeCTA() {
+  return (
+    <MidasModal
+      endpoint="/api/midas/subscribe"
+      gongId="${gong.slug}"
+      themeMode="${themeMode}"
+      accent="${accent}"
+    >
+      Subscribe to ${gong.name}
+    </MidasModal>
+  );
+}`;
 
   const curlSnippet = `curl -X POST "${origin}/api/public/town-crier/subscribe" \\
-  -H "Authorization: Bearer midas_live_YOUR_KEY" \\
+  -H "Authorization: Bearer ${pubKey}" \\
   -H "Content-Type: application/json" \\
   -d '{
     "email": "lead@company.com",
     "name": "Alex Mercer",
-    "gong": "${gong.slug}",
     "cadence": "weekly"
   }'`;
 
@@ -77,28 +111,30 @@ await midas.subscribe({
       isOpen={isOpen}
       onClose={onClose}
       title={`Deploy "${gong.name}" Channel`}
-      description="Your Gong channel is live. Copy your pre-filled deployment code below to start collecting subscribers."
+      description="Pre-filled with this channel's safe Publishable Key (midas_pk_) and Color Palette."
       width="xl"
     >
       <div className="space-y-5 text-xs">
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-emerald-950">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="font-bold">Gong Ready to Ingest: /{gong.slug}</p>
-            </div>
-            <p className="text-[11px] opacity-80 mt-0.5">
-              Channel ID: <code className="font-mono bg-white/80 px-1 py-0.5 rounded text-emerald-900">{gong.id}</code>
-              {gong.welcomeEmailEnabled && ' · Welcome autoresponder active (<60s delivery)'}
-            </p>
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col gap-1.5 text-emerald-950">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <p className="font-bold">Gong Ready to Ingest: /{gong.slug}</p>
           </div>
+          <p className="text-[11px] opacity-90">
+            Publishable Key: <code className="font-mono bg-white/80 px-1.5 py-0.5 rounded font-bold">{pubKey}</code>
+          </p>
+          <p className="text-[11px] opacity-80">
+            {gong.welcomeEmailEnabled ? 'Welcome autoresponder active (<60s)' : 'Welcome autoresponder off'}
+            {gong.cartRecoveryEnabled ? ' · Cart Recovery enabled' : ''}
+          </p>
         </div>
 
         <div className="flex border-b border-gold-500/35 gap-2 pb-2 overflow-x-auto">
           {[
-            ['html', '1. Drop-In HTML Modal'],
-            ['nextjs', '2. @midas-aem/client SDK'],
-            ['curl', '3. cURL / Terminal API'],
+            ['html', '1. Modal Button'],
+            ['inline', '2. In-Page Embed'],
+            ['nextjs', '3. Next.js / React'],
+            ['curl', '4. cURL Test'],
           ].map(([tab, label]) => (
             <button
               key={tab}
@@ -115,77 +151,29 @@ await midas.subscribe({
           ))}
         </div>
 
-        {activeSnippetTab === 'html' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Paste this button into your Webflow, Framer, WordPress, or custom site. Clicks auto-bind to <strong>{gong.name}</strong>:
-            </p>
-            <div className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
+        {[
+          { key: 'html', file: 'modal-button.html', code: htmlSnippet, label: 'HTML Modal Snippet' },
+          { key: 'inline', file: 'inline-card.html', code: inlineSnippet, label: 'Inline Embed Snippet' },
+          { key: 'nextjs', file: 'nextjs-zero-cli.tsx', code: nextJsSnippet, label: 'Next.js Snippet' },
+          { key: 'curl', file: 'terminal-test.sh', code: curlSnippet, label: 'cURL Command' },
+        ]
+          .filter((item) => item.key === activeSnippetTab)
+          .map((item) => (
+            <div key={item.key} className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
               <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-gold-500/35 font-mono text-[11px] text-thistle-300">
-                <span>embed-button.html</span>
+                <span>{item.file}</span>
                 <button
                   type="button"
-                  onClick={() => copyCode(htmlSnippet, 'HTML Embed Code')}
+                  onClick={() => copyCode(item.code, item.label)}
                   className="text-xs text-thistle-100 hover:text-gold-300 font-bold flex items-center gap-1"
                 >
-                  {copiedLabel === 'HTML Embed Code' ? <Icons.CheckCircle className="text-emerald-400" /> : <Icons.Copy className="text-gold-400" />}
-                  <span>{copiedLabel === 'HTML Embed Code' ? 'Copied' : 'Copy'}</span>
+                  {copiedLabel === item.label ? <Icons.CheckCircle className="text-emerald-400" /> : <Icons.Copy className="text-gold-400" />}
+                  <span>{copiedLabel === item.label ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-              <pre className="p-4 text-thistle-100 font-mono text-xs overflow-x-auto select-all">
-                {htmlSnippet}
-              </pre>
+              <pre className="p-4 text-thistle-100 font-mono text-xs overflow-x-auto select-all">{item.code}</pre>
             </div>
-          </div>
-        )}
-
-        {activeSnippetTab === 'nextjs' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Initialize the universal client (<code className="font-mono bg-thistle-100 px-1 rounded">npm install @midas-aem/client</code>) to subscribe directly from Server Actions or route handlers:
-            </p>
-            <div className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
-              <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-gold-500/35 font-mono text-[11px] text-thistle-300">
-                <span>subscribe.ts</span>
-                <button
-                  type="button"
-                  onClick={() => copyCode(nextJsSnippet, 'Next.js Snippet')}
-                  className="text-xs text-thistle-100 hover:text-gold-300 font-bold flex items-center gap-1"
-                >
-                  {copiedLabel === 'Next.js Snippet' ? <Icons.CheckCircle className="text-emerald-400" /> : <Icons.Copy className="text-gold-400" />}
-                  <span>{copiedLabel === 'Next.js Snippet' ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-              <pre className="p-4 text-thistle-100 font-mono text-xs overflow-x-auto select-all">
-                {nextJsSnippet}
-              </pre>
-            </div>
-          </div>
-        )}
-
-        {activeSnippetTab === 'curl' && (
-          <div className="space-y-3">
-            <p className="text-royal-950/75">
-              Trigger a test subscription from your terminal to verify the channel and welcome autoresponder:
-            </p>
-            <div className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
-              <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-gold-500/35 font-mono text-[11px] text-thistle-300">
-                <span>terminal cURL</span>
-                <button
-                  type="button"
-                  onClick={() => copyCode(curlSnippet, 'cURL Command')}
-                  className="text-xs text-thistle-100 hover:text-gold-300 font-bold flex items-center gap-1"
-                >
-                  {copiedLabel === 'cURL Command' ? <Icons.CheckCircle className="text-emerald-400" /> : <Icons.Copy className="text-gold-400" />}
-                  <span>{copiedLabel === 'cURL Command' ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-              <pre className="p-4 text-thistle-100 font-mono text-xs overflow-x-auto select-all">
-                {curlSnippet}
-              </pre>
-            </div>
-          </div>
-        )}
+          ))}
 
         <div className="pt-3 border-t border-gold-500/35 flex justify-end">
           <button

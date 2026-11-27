@@ -50,7 +50,7 @@ async function detectFramework(cwd: string): Promise<'nextjs-app' | 'nextjs-page
   return 'node';
 }
 
-async function appendEnvKeys(cwd: string, apiKey: string, baseUrl: string) {
+async function appendEnvKeys(cwd: string, apiKey: string, pubKey: string, baseUrl: string) {
   const envFile = (await fileExists(path.join(cwd, '.env.local')))
     ? path.join(cwd, '.env.local')
     : path.join(cwd, '.env');
@@ -64,6 +64,9 @@ async function appendEnvKeys(cwd: string, apiKey: string, baseUrl: string) {
   if (!content.includes('MIDAS_API_KEY=')) {
     linesToAppend.push(`MIDAS_API_KEY=${apiKey}`);
   }
+  if (pubKey && !content.includes('MIDAS_PUBLISHABLE_KEY=')) {
+    linesToAppend.push(`MIDAS_PUBLISHABLE_KEY=${pubKey}`);
+  }
   if (!content.includes('MIDAS_BASE_URL=')) {
     linesToAppend.push(`MIDAS_BASE_URL=${baseUrl}`);
   }
@@ -71,7 +74,7 @@ async function appendEnvKeys(cwd: string, apiKey: string, baseUrl: string) {
   if (linesToAppend.length > 0) {
     const prefix = content.length > 0 && !content.endsWith('\n') ? '\n' : '';
     await fs.writeFile(envFile, `${content}${prefix}${linesToAppend.join('\n')}\n`, 'utf8');
-    console.log(`${GREEN}✓ Updated ${path.basename(envFile)} with MIDAS_API_KEY & MIDAS_BASE_URL${RESET}`);
+    console.log(`${GREEN}✓ Updated ${path.basename(envFile)} with MIDAS variables${RESET}`);
   } else {
     console.log(`${DIM}• ${path.basename(envFile)} already contains MIDAS variables (left untouched)${RESET}`);
   }
@@ -162,15 +165,17 @@ async function scaffoldInit() {
     const detected = await detectFramework(cwd);
     console.log(`${DIM}Detected environment:${RESET} ${BOLD}${detected}${RESET}\n`);
 
-    const apiKeyInput = await ask(rl, `${BOLD}1. Enter your Midas API Key${RESET} ${DIM}(leave blank for placeholder)${RESET}: `);
-    const gongSlugInput = await ask(rl, `${BOLD}2. Target Gong Slug${RESET} ${DIM}(default: weekly-alpha)${RESET}: `);
-    const baseUrlInput = await ask(rl, `${BOLD}3. Midas Host URL${RESET} ${DIM}(default: https://midas-aem.vercel.app)${RESET}: `);
+    const apiKeyInput = await ask(rl, `${BOLD}1. Server Secret Key (midas_live_...)${RESET} ${DIM}(leave blank for placeholder)${RESET}: `);
+    const pubKeyInput = await ask(rl, `${BOLD}2. Gong Publishable Key (midas_pk_...)${RESET} ${DIM}(optional for direct browser embeds)${RESET}: `);
+    const gongSlugInput = await ask(rl, `${BOLD}3. Target Gong Slug${RESET} ${DIM}(default: weekly-alpha)${RESET}: `);
+    const baseUrlInput = await ask(rl, `${BOLD}4. Midas Host URL${RESET} ${DIM}(default: https://midas-aem.vercel.app)${RESET}: `);
 
     const apiKey = apiKeyInput.trim() || 'midas_live_replace_me';
+    const pubKey = pubKeyInput.trim() || 'midas_pk_replace_me';
     const gongSlug = gongSlugInput.trim() || 'weekly-alpha';
     const baseUrl = (baseUrlInput.trim() || 'https://midas-aem.vercel.app').replace(/\/$/, '');
 
-    await appendEnvKeys(cwd, apiKey, baseUrl);
+    await appendEnvKeys(cwd, apiKey, pubKey, baseUrl);
 
     if (detected === 'nextjs-app') {
       const appBase = (await fileExists(path.join(cwd, 'src/app'))) ? 'src/app' : 'app';
@@ -181,33 +186,10 @@ async function scaffoldInit() {
       if (!(await fileExists(routePath))) {
         await fs.writeFile(
           routePath,
-          `import { NextResponse } from 'next/server';
-import { MidasClient } from '@midas-aem/client';
-
-const midas = new MidasClient({
-  apiKey: process.env.MIDAS_API_KEY!,
-  baseUrl: process.env.MIDAS_BASE_URL,
-});
-
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const result = await midas.subscribe({
-      email: body.email,
-      name: body.name,
-      gongId: body.gongId || '${gongSlug}',
-      cadence: body.cadence || 'weekly',
-      metadata: body.metadata,
-    });
-    return NextResponse.json(result, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Subscription failed' }, { status: 400 });
-  }
-}
-`,
+          `export { POST } from '@midas-aem/client/next';\n`,
           'utf8'
         );
-        console.log(`${GREEN}✓ Created Next.js App Router endpoint: ${appBase}/api/midas/subscribe/route.ts${RESET}`);
+        console.log(`${GREEN}✓ Created 1-line Next.js App Router proxy: ${appBase}/api/midas/subscribe/route.ts${RESET}`);
       }
 
       const compDir = (await fileExists(path.join(cwd, 'src')))
@@ -226,11 +208,11 @@ import { MidasModal } from '@midas-aem/client/react';
 export function MidasNewsletterButton() {
   return (
     <MidasModal
-      apiKey={process.env.NEXT_PUBLIC_MIDAS_KEY}
+      endpoint="/api/midas/subscribe"
       baseUrl="${baseUrl}"
       gongId="${gongSlug}"
+      themeMode="match-host"
       headline="Join Our Weekly Dispatch"
-      accent="#4A2559"
       developerToggle
       className="px-4 py-2 rounded-xl bg-[#4A2559] text-white font-bold hover:opacity-90 transition"
     >
@@ -241,7 +223,7 @@ export function MidasNewsletterButton() {
 `,
           'utf8'
         );
-        console.log(`${GREEN}✓ Created React component: ${path.relative(cwd, compPath)}${RESET}`);
+        console.log(`${GREEN}✓ Created zero-secret React component: ${path.relative(cwd, compPath)}${RESET}`);
       }
     } else if (detected === 'vite-react') {
       const compDir = path.join(cwd, 'src', 'components');
@@ -256,11 +238,11 @@ import { MidasModal } from '@midas-aem/client/react';
 export function MidasNewsletterButton() {
   return (
     <MidasModal
-      apiKey={import.meta.env.VITE_MIDAS_API_KEY}
+      apiKey={import.meta.env.VITE_MIDAS_PUBLISHABLE_KEY || '${pubKey}'}
       baseUrl="${baseUrl}"
       gongId="${gongSlug}"
+      themeMode="match-host"
       headline="Join Our Newsletter"
-      accent="#4A2559"
       developerToggle
       className="px-4 py-2 rounded-xl bg-[#4A2559] text-white font-bold"
     >
@@ -271,7 +253,7 @@ export function MidasNewsletterButton() {
 `,
           'utf8'
         );
-        console.log(`${GREEN}✓ Created Vite React component: src/components/MidasNewsletterButton.tsx${RESET}`);
+        console.log(`${GREEN}✓ Created Vite React component using publishable key: src/components/MidasNewsletterButton.tsx${RESET}`);
       }
     } else {
       const demoPath = path.join(cwd, 'midas-quickstart.mjs');
@@ -295,7 +277,7 @@ console.log('Connected to MIDAS:', stats);
     }
 
     console.log(`\n${GOLD}${BOLD}Next steps:${RESET}`);
-    console.log(`  1. Replace any placeholder API key in your .env file with a key from ${baseUrl}/profile?tab=apiKeys`);
+    console.log(`  1. Never expose midas_live_ keys in client code; use midas_pk_ or @midas-aem/client/next.`);
     console.log(`  2. Read full docs at ${baseUrl}/docs\n`);
   } finally {
     rl.close();
@@ -317,7 +299,7 @@ async function main() {
 ${PURPLE}${BOLD}@midas-aem/client CLI${RESET}
 
 Usage:
-  npx @midas-aem/client init     Scaffold Midas SDK, env variables & modal component
+  npx @midas-aem/client init     Scaffold Midas SDK, Next.js Zero-CLI proxy & modal component
   npx @midas-aem/client mcp      Start stdio-to-HTTP MCP bridge for Claude Code / Cursor
 `);
 }

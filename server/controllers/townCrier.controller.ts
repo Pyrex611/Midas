@@ -4,9 +4,15 @@ import Papa from 'papaparse';
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { isEmailBlocked } from '../lib/blocklist';
+import { generatePublishableKey } from '../lib/apiKeys';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { newsletterQueueService } from '../services/newsletterQueue.service';
 import { planGuardService } from '../services/billing/planGuard.service';
+import { emailService } from '../services/email.service';
+import { personalisationService } from '../services/personalisation.service';
+import { senderService } from '../services/sender.service';
+import { artifactService } from '../services/artifact.service';
+import { sandboxService } from '../services/sandbox.service';
 import { logger } from '../config/logger';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
@@ -18,16 +24,32 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const [totalSubscribers, unsubscribedCount, netGrowth30d, broadcastsCount, totalSent] = await Promise.all([
+    const [
+      totalSubscribers,
+      unsubscribedCount,
+      netGrowth30d,
+      broadcastsCount,
+      totalSent,
+      partialCaptures,
+      recoveriesSent,
+      recoveredSubscribers,
+    ] = await Promise.all([
       prisma.newsletterRecipient.count({ where: { userId, status: 'SUBSCRIBED' } }),
       prisma.newsletterRecipient.count({ where: { userId, status: 'UNSUBSCRIBED' } }),
       prisma.newsletterRecipient.count({ where: { userId, createdAt: { gte: thirtyDaysAgo } } }),
       prisma.newsletterBroadcast.count({ where: { userId } }),
       prisma.newsletterQueueItem.count({ where: { userId, status: 'SENT' } }),
+      prisma.captureSession.count({ where: { userId } }),
+      prisma.captureSession.count({ where: { userId, recoverySentAt: { not: null } } }),
+      prisma.captureSession.count({ where: { userId, status: 'RECOVERED' } }),
     ]);
 
     const churnRate = totalSubscribers > 0
       ? Number(((unsubscribedCount / (totalSubscribers + unsubscribedCount)) * 100).toFixed(1))
+      : 0;
+
+    const recoveryRate = recoveriesSent > 0
+      ? Number(((recoveredSubscribers / recoveriesSent) * 100).toFixed(1))
       : 0;
 
     res.json({
@@ -37,6 +59,12 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
       broadcastsCount,
       totalSent,
       churnRate,
+      captureRecovery: {
+        partialCaptures,
+        recoveriesSent,
+        recoveredSubscribers,
+        recoveryRate,
+      },
     });
   } catch (error) { next(error); }
 };
@@ -171,6 +199,19 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
       },
     });
 
+    if (resolvedGongId) {
+      await prisma.gongSubscription.upsert({
+        where: { gongId_recipientId: { gongId: resolvedGongId, recipientId: recipient.id } },
+        update: { status: 'SUBSCRIBED', cadence: recipient.cadence },
+        create: {
+          gongId: resolvedGongId,
+          recipientId: recipient.id,
+          cadence: recipient.cadence,
+          status: 'SUBSCRIBED',
+        },
+      });
+    }
+
     res.status(201).json(recipient);
   } catch (error) { next(error); }
 };
@@ -301,7 +342,7 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
 export const createBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const { subject, body, tagFilter, gongId, templateStyle, knowledgeBaseId } = req.body;
+    const { subject, body, tagFilter, gongId, templateStyle, knowledgeBaseId, isPublicArchive } = req.body;
 
     if (!subject?.trim() || !body?.trim()) {
       return res.status(400).json({ error: 'Subject and body are required' });
@@ -344,6 +385,7 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
         body: body.trim(),
         status: 'DRAFT',
         templateStyle: chosenStyle,
+        isPublicArchive: isPublicArchive === undefined ? true : Boolean(isPublicArchive),
         tagFilter: tagFilter?.trim() || null,
       },
       include: {
@@ -390,10 +432,134 @@ export const triggerNewsletterSweep = async (_req: AuthRequest, res: Response) =
   }
 };
 
+export const sendPreviewToSelf = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const userEmail = req.user!.email;
+    const { subject, body, templateStyle = 'card', gongId, gongName } = req.body || {};
+
+    if (!subject?.trim() || !body?.trim()) {
+      return res.status(400).json({ error: 'Subject and body are required to send a preview' });
+    }
+
+    const [userSettings, artifacts, gong] = await Promise.all([
+      prisma.userSettings.findUnique({
+        where: { userId },
+        include: { dedicatedNewsletterSender: { include: { domain: true } } },
+      }),
+      artifactService.getArtifactMapForUser(userId),
+      gongId
+        ? prisma.gong.findFirst({
+            where: { userId, id: String(gongId) },
+            include: { dedicatedSender: { include: { domain: true } } },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
+    const previewLead = {
+      name: userEmail.split('@')[0],
+      email: userEmail,
+      company: userSettings?.companyName || 'Acme Corp',
+      position: 'Founder',
+    };
+
+    const rawSubj = String(subject)
+      .replace(/\{\{gongName\}\}/gi, gongName || gong?.name || 'Weekly Dispatch');
+    const rawBody = String(body)
+      .replace(/\{\{gongName\}\}/gi, gongName || gong?.name || 'Weekly Dispatch')
+      .replace(/\{\{complete_url\}\}/gi, `${appBaseUrl}/g/${gong?.slug || 'preview'}`)
+      .replace(/\{\{resume_url\}\}/gi, `${appBaseUrl}/g/${gong?.slug || 'preview'}`);
+
+    const { subject: pSubject, body: pBody } = personalisationService.personalise(
+      previewLead,
+      rawSubj,
+      rawBody,
+      null,
+      gong?.dedicatedSender?.displayName || userSettings?.companyName || 'MIDAS Preview',
+      undefined,
+      {
+        companyName: userSettings?.companyName,
+        physicalAddress: userSettings?.physicalAddress,
+        customOptOutText: userSettings?.customOptOutText,
+        artifacts,
+      }
+    );
+
+    let activeSender: any = null;
+    if (gong?.dedicatedSender?.status === 'active' && gong.dedicatedSender.domain?.status === 'active') {
+      activeSender = await senderService.ensureSenderDailyReset(gong.dedicatedSender.id);
+    } else if (
+      userSettings?.dedicatedNewsletterSender?.status === 'active' &&
+      userSettings.dedicatedNewsletterSender.domain?.status === 'active'
+    ) {
+      activeSender = await senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
+    } else {
+      const candidate = await prisma.sender.findFirst({
+        where: { userId, status: 'active', domain: { status: 'active' } },
+        include: { domain: true },
+      });
+      if (candidate) {
+        activeSender = await senderService.ensureSenderDailyReset(candidate.id);
+      }
+    }
+
+    if (activeSender) {
+      const sendRes = await emailService.sendEmailNow(
+        { ...activeSender.domain, senderLocalPart: activeSender.localPart },
+        userEmail,
+        `[PREVIEW] ${pSubject}`,
+        pBody.replace(/\n/g, '<br>'),
+        pBody,
+        `tc_preview_${Date.now()}`,
+        activeSender.displayName || userSettings?.companyName || null,
+        undefined,
+        undefined,
+        undefined,
+        {
+          brandName: userSettings?.companyName,
+          brandInitials: userSettings?.brandInitials,
+          brandColorHex: userSettings?.brandColorHex,
+          logoUrl: userSettings?.logoUrl,
+          brandingEnabled: userSettings?.brandingEnabled ?? true,
+          templateStyle,
+        }
+      );
+
+      if (!sendRes.success) {
+        throw new Error(sendRes.error || 'Preview dispatch rejected by ESP');
+      }
+
+      return res.json({
+        success: true,
+        via: `${activeSender.localPart}@${activeSender.domain.domainName}`,
+        to: userEmail,
+      });
+    }
+
+    // Fallback to Zero-Setup Sandbox if user has no domain connected yet
+    const sbRes = await sandboxService.sendSandboxTest({
+      userId,
+      userEmail,
+      toEmail: userEmail,
+      subject: `[PREVIEW] ${pSubject}`,
+      body: pBody,
+    });
+
+    res.json({
+      success: true,
+      via: `sandbox@${sbRes.sandboxDomain}`,
+      to: userEmail,
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Could not send preview email' });
+  }
+};
+
 export const listGongs = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const gongs = await prisma.gong.findMany({
+    const rawGongs = await prisma.gong.findMany({
       where: { userId },
       include: {
         dedicatedSender: {
@@ -404,18 +570,80 @@ export const listGongs = async (req: AuthRequest, res: Response, next: NextFunct
             domain: { select: { domainName: true } },
           },
         },
-        _count: { select: { recipients: true, broadcasts: true } },
+        _count: { select: { recipients: true, broadcasts: true, captureSessions: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    // Self-heal publishableKey for legacy Gongs created prior to migration
+    const gongs = await Promise.all(
+      rawGongs.map(async (g) => {
+        if (!g.publishableKey) {
+          const pk = generatePublishableKey();
+          return prisma.gong.update({
+            where: { id: g.id },
+            data: { publishableKey: pk },
+            include: {
+              dedicatedSender: {
+                select: {
+                  id: true,
+                  localPart: true,
+                  displayName: true,
+                  domain: { select: { domainName: true } },
+                },
+              },
+              _count: { select: { recipients: true, broadcasts: true, captureSessions: true } },
+            },
+          });
+        }
+        return g;
+      })
+    );
+
     res.json({ gongs });
   } catch (error) { next(error); }
 };
 
+export const rotateGongPublishableKey = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+
+    const existing = await prisma.gong.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!existing) return res.status(404).json({ error: 'Gong channel not found' });
+
+    const updated = await prisma.gong.update({
+      where: { id },
+      data: { publishableKey: generatePublishableKey() },
+    });
+
+    res.json({ success: true, publishableKey: updated.publishableKey });
+  } catch (error) { next(error); }
+};
+
 const GONG_WRITABLE_FIELDS = [
-  'description', 'cadence', 'templateStyle',
-  'welcomeEmailEnabled', 'welcomeSubject', 'welcomeBody',
-  'embedTheme', 'accentColor', 'headline', 'subheadline', 'buttonText', 'successMessage',
+  'description',
+  'cadence',
+  'templateStyle',
+  'archiveEnabled',
+  'welcomeEmailEnabled',
+  'welcomeSubject',
+  'welcomeBody',
+  'cartRecoveryEnabled',
+  'cartRecoveryMode',
+  'cartRecoveryDelayMinutes',
+  'cartRecoverySubject',
+  'cartRecoveryBody',
+  'embedTheme',
+  'themeMode',
+  'accentColor',
+  'bgColor',
+  'textColor',
+  'buttonTextColor',
+  'headline',
+  'subheadline',
+  'buttonText',
+  'successMessage',
 ] as const;
 
 function cleanSlug(raw: string): string {
@@ -425,11 +653,13 @@ function cleanSlug(raw: string): string {
 export const createGong = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const { name, slug, dedicatedSenderId, knowledgeBaseId } = req.body;
+    const { name, slug, dedicatedSenderId, knowledgeBaseId, allowedOrigins, tags, showMidasBranding } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'Gong channel name is required' });
 
+    let planTier = 'SCOUT';
     try {
-      await planGuardService.assertGongCapacity(userId);
+      const cfg = await planGuardService.assertGongCapacity(userId);
+      planTier = cfg.tier;
     } catch (guardErr: any) {
       return res.status(403).json({ error: guardErr.message });
     }
@@ -458,8 +688,16 @@ export const createGong = async (req: AuthRequest, res: Response, next: NextFunc
       userId,
       name: name.trim(),
       slug: cleanSlug(slug || name),
+      publishableKey: generatePublishableKey(),
       dedicatedSenderId: validSenderId,
       knowledgeBaseId: validKbId,
+      allowedOrigins: Array.isArray(allowedOrigins)
+        ? allowedOrigins.map((o: any) => String(o).trim()).filter(Boolean)
+        : [],
+      tags: Array.isArray(tags) ? tags.map((t: any) => String(t).trim()).filter(Boolean) : [],
+      // White-label hide toggle only permitted on paid plans or admin
+      showMidasBranding:
+        showMidasBranding === false && (planTier !== 'SCOUT' || req.user?.isAdmin) ? false : true,
     };
     for (const field of GONG_WRITABLE_FIELDS) {
       if (req.body[field] !== undefined) data[field] = req.body[field];
@@ -493,6 +731,24 @@ export const updateGong = async (req: AuthRequest, res: Response, next: NextFunc
 
     if (req.body.name?.trim()) data.name = req.body.name.trim();
     if (req.body.slug) data.slug = cleanSlug(req.body.slug);
+
+    if (Array.isArray(req.body.allowedOrigins)) {
+      data.allowedOrigins = req.body.allowedOrigins.map((o: any) => String(o).trim()).filter(Boolean);
+    }
+    if (Array.isArray(req.body.tags)) {
+      data.tags = req.body.tags.map((t: any) => String(t).trim()).filter(Boolean);
+    }
+    if (req.body.showMidasBranding !== undefined) {
+      if (req.body.showMidasBranding === false && !req.user?.isAdmin) {
+        const sub = await planGuardService.getOrInitSubscription(userId);
+        if (sub.config.tier === 'SCOUT' && !sub.isAdmin) {
+          return res.status(403).json({
+            error: 'Removing the "Powered by MIDAS" badge requires Chief ($35/mo) or Syndicate ($99/mo).',
+          });
+        }
+      }
+      data.showMidasBranding = Boolean(req.body.showMidasBranding);
+    }
 
     if (req.body.dedicatedSenderId !== undefined) {
       if (!req.body.dedicatedSenderId) {

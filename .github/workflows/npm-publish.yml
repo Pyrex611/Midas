@@ -25,14 +25,12 @@ jobs:
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-          cache-dependency-path: packages/client/package.json
 
       - name: Install client package dependencies
         working-directory: packages/client
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
-      - name: Build dual ESM/CJS SDK & CLI
+      - name: Build dual ESM/CJS SDK, Next.js handler & CLI
         working-directory: packages/client
         run: npm run build
 

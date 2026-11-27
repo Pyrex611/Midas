@@ -1,4 +1,4 @@
-name: midas-ci-check
+name: ci
 
 on:
   push:
@@ -7,30 +7,29 @@ on:
     branches: [main, vercel]
 
 jobs:
-  typecheck-and-build:
+  build-and-typecheck:
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas_ci
-      VITE_CLERK_PUBLISHABLE_KEY: pk_test_ci_placeholder
+
     steps:
       - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v6
         with:
-          node-version: '24'
-          cache: 'npm'
+          node-version: '20'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install root dependencies
+        run: npm install --no-audit --no-fund
 
       - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas
         run: npx prisma generate
 
-      - name: Run dual TypeScript check
+      - name: Typecheck server & client
         run: npm run typecheck
 
-      - name: Build server and client
+      - name: Build server & frontend bundle
         run: npm run build
 
       - name: Build @midas-aem/client package
-        run: cd packages/client && npm ci && npm run build
+        run: cd packages/client && npm install --no-audit --no-fund && npm run build

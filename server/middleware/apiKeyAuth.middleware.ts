@@ -8,12 +8,59 @@ export interface ApiKeyRequest extends Request {
     id: string;
     scopes: string[];
     keyId: string;
+    isPublishableKey?: boolean;
+    pinnedGongId?: string;
+    pinnedGong?: any;
   };
+}
+
+function isOriginAllowed(req: Request, allowedOrigins: string[]): boolean {
+  if (!allowedOrigins || allowedOrigins.length === 0) return true;
+
+  const rawOrigin = (req.headers.origin as string) || (req.headers.referer as string) || '';
+  if (!rawOrigin.trim()) {
+    // Allow direct non-browser testing or server-originating requests lacking Origin/Referer,
+    // or enforce strictly if origin header is present
+    return true;
+  }
+
+  let requestHost = '';
+  let requestOrigin = '';
+  try {
+    const u = new URL(rawOrigin);
+    requestHost = u.hostname.toLowerCase();
+    requestOrigin = `${u.protocol}//${u.host}`.toLowerCase();
+  } catch {
+    return false;
+  }
+
+  return allowedOrigins.some((pattern) => {
+    const clean = pattern.trim().toLowerCase().replace(/\/$/, '');
+    if (!clean) return false;
+    if (clean === '*') return true;
+    if (clean.startsWith('https://*.') || clean.startsWith('http://*.') || clean.startsWith('*.')) {
+      const domainSuffix = clean.replace(/^https?:\/\/\*\./, '').replace(/^\*\./, '');
+      return requestHost === domainSuffix || requestHost.endsWith(`.${domainSuffix}`);
+    }
+    return requestOrigin === clean || requestHost === clean;
+  });
 }
 
 export async function requireApiKey(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || (!authHeader.startsWith('Bearer midas_live_') && !authHeader.startsWith('Bearer tc_live_'))) {
+  if (!authHeader) {
+    return res.status(401).json({
+      error: 'Unauthorized: Missing API Key. Expected Bearer midas_live_... or Bearer tc_live_...',
+    });
+  }
+
+  if (authHeader.startsWith('Bearer midas_pk_')) {
+    return res.status(403).json({
+      error: 'Forbidden: Publishable keys (midas_pk_) are restricted strictly to public Town Crier signup endpoints.',
+    });
+  }
+
+  if (!authHeader.startsWith('Bearer midas_live_') && !authHeader.startsWith('Bearer tc_live_')) {
     return res.status(401).json({
       error: 'Unauthorized: Invalid or missing API Key. Expected Bearer midas_live_... or Bearer tc_live_...',
     });
@@ -43,6 +90,7 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
       id: keyRecord.userId,
       scopes: keyRecord.scopes || ['*'],
       keyId: keyRecord.id,
+      isPublishableKey: false,
     };
 
     prisma.apiKey.update({
@@ -57,6 +105,49 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
     logger.error({ error }, 'API key authentication failure');
     res.status(500).json({ error: 'API key authentication failed' });
   }
+}
+
+/**
+ * Accepts EITHER a per-Gong Publishable Key (`Bearer midas_pk_...`, strictly
+ * pinned to that single Gong and single-contact ingestion) OR a standard
+ * secret API Key (`Bearer midas_live_...` / `tc_live_...`).
+ */
+export async function requirePublishableOrApiKey(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer midas_pk_')) {
+    const rawKey = authHeader.replace(/^Bearer\s+/i, '').trim();
+    try {
+      const gong = await prisma.gong.findUnique({
+        where: { publishableKey: rawKey },
+        include: {
+          dedicatedSender: { include: { domain: true } },
+        },
+      });
+
+      if (!gong) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid or rotated Gong publishable key' });
+      }
+
+      if (!isOriginAllowed(req, gong.allowedOrigins || [])) {
+        return res.status(403).json({ error: 'Forbidden: Request origin is not authorized for this publishable key' });
+      }
+
+      (req as ApiKeyRequest).apiUser = {
+        id: gong.userId,
+        scopes: ['town_crier:ingest'],
+        keyId: gong.id,
+        isPublishableKey: true,
+        pinnedGongId: gong.id,
+        pinnedGong: gong,
+      };
+      return next();
+    } catch (error) {
+      logger.error({ error }, 'Publishable key verification failure');
+      return res.status(500).json({ error: 'Authentication verification failed' });
+    }
+  }
+
+  return requireApiKey(req, res, next);
 }
 
 /**

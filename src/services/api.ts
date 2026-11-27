@@ -20,7 +20,7 @@ api.interceptors.request.use((config) => {
 export const getErrorMessage = (err: any, fallback: string = 'An unexpected error occurred'): string => {
   if (!err) return fallback;
   if (typeof err === 'string') return err;
-  
+
   const data = err.response?.data;
   if (data) {
     if (typeof data.error === 'string') return data.error;
@@ -31,7 +31,7 @@ export const getErrorMessage = (err: any, fallback: string = 'An unexpected erro
       return JSON.stringify(data.error);
     }
   }
-  
+
   if (err.message && typeof err.message === 'string') return err.message;
   return fallback;
 };
@@ -321,6 +321,7 @@ export const townCrierAPI = {
   createGong: (data: any) => api.post('/town-crier/gongs', data),
   updateGong: (id: string, data: any) => api.put(`/town-crier/gongs/${id}`, data),
   deleteGong: (id: string) => api.delete(`/town-crier/gongs/${id}`),
+  rotateGongKey: (id: string) => api.post(`/town-crier/gongs/${id}/rotate-key`),
 
   getBroadcasts: () => api.get('/town-crier/broadcasts'),
   createBroadcast: (data: {
@@ -330,10 +331,18 @@ export const townCrierAPI = {
     gongId?: string;
     templateStyle?: string;
     knowledgeBaseId?: string;
+    isPublicArchive?: boolean;
   }) => api.post('/town-crier/broadcasts', data),
   queueBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/queue`),
   deleteBroadcast: (id: string) => api.delete(`/town-crier/broadcasts/${id}`),
   triggerSweep: () => api.post('/town-crier/sweep'),
+  sendTestPreview: (data: {
+    subject: string;
+    body: string;
+    templateStyle?: string;
+    gongId?: string;
+    gongName?: string;
+  }) => api.post('/town-crier/test-preview', data),
 
   getRecipients: (page = 1, pageSize = 20, status?: string, tag?: string, gongId?: string) =>
     api.get('/town-crier/recipients', { params: { page, pageSize, status, tag, gongId } }),

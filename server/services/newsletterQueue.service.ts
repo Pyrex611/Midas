@@ -7,6 +7,7 @@ import { senderService } from './sender.service';
 import { notificationService } from './notification.service';
 import { artifactService } from './artifact.service';
 import { planGuardService } from './billing/planGuard.service';
+import { captureRecoveryService } from './captureRecovery.service';
 import { EspAttachment } from './esp/types';
 import { env } from '../config/env';
 
@@ -21,8 +22,20 @@ export class NewsletterQueueService {
     return token;
   }
 
-  async processNewsletterQueue(): Promise<{ claimed: number; sent: number; deferred: number; failed: number }> {
-    const summary = { claimed: 0, sent: 0, deferred: 0, failed: 0 };
+  async processNewsletterQueue(): Promise<{
+    claimed: number;
+    sent: number;
+    deferred: number;
+    failed: number;
+    recoveries?: { claimed: number; sent: number; suppressed: number; deferred: number };
+  }> {
+    const summary: {
+      claimed: number;
+      sent: number;
+      deferred: number;
+      failed: number;
+      recoveries?: { claimed: number; sent: number; suppressed: number; deferred: number };
+    } = { claimed: 0, sent: 0, deferred: 0, failed: 0 };
     const batchSize = env.SEND_SWEEP_BATCH_SIZE || 5;
     const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
@@ -63,207 +76,217 @@ export class NewsletterQueueService {
         }, { maxWait: 5000, timeout: 8000 });
       } catch (txErr: any) {
         logger.warn({ err: txErr?.message }, 'Newsletter queue claim transaction rolled back');
-        return summary;
       }
 
-      if (itemIds.length === 0) return summary;
-      summary.claimed = itemIds.length;
+      if (itemIds.length > 0) {
+        summary.claimed = itemIds.length;
 
-      const itemsToProcess = await prisma.newsletterQueueItem.findMany({
-        where: { id: { in: itemIds } },
-        include: {
-          broadcast: {
-            include: {
-              gong: {
-                include: {
-                  dedicatedSender: { include: { domain: true } },
+        const itemsToProcess = await prisma.newsletterQueueItem.findMany({
+          where: { id: { in: itemIds } },
+          include: {
+            broadcast: {
+              include: {
+                gong: {
+                  include: {
+                    dedicatedSender: { include: { domain: true } },
+                  },
                 },
               },
             },
           },
-        },
-      });
+        });
 
-      for (const item of itemsToProcess) {
-        try {
-          const recipient = await prisma.newsletterRecipient.findUnique({
-            where: { id: item.recipientId },
-          });
-
-          if (!recipient || recipient.status !== 'SUBSCRIBED') {
-            await prisma.newsletterQueueItem.update({
-              where: { id: item.id },
-              data: { status: 'FAILED', error: 'Recipient is unsubscribed or removed' },
+        for (const item of itemsToProcess) {
+          try {
+            const recipient = await prisma.newsletterRecipient.findUnique({
+              where: { id: item.recipientId },
             });
-            summary.failed++;
-            continue;
-          }
 
-          if (!planLimitCache.has(item.userId)) {
-            planLimitCache.set(item.userId, await planGuardService.isOverMonthlyEmailLimit(item.userId));
-          }
-          if (planLimitCache.get(item.userId)) {
-            await prisma.newsletterQueueItem.update({
-              where: { id: item.id },
-              data: { status: 'PENDING' },
+            if (!recipient || recipient.status !== 'SUBSCRIBED') {
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'FAILED', error: 'Recipient is unsubscribed or removed' },
+              });
+              summary.failed++;
+              continue;
+            }
+
+            if (!planLimitCache.has(item.userId)) {
+              planLimitCache.set(item.userId, await planGuardService.isOverMonthlyEmailLimit(item.userId));
+            }
+            if (planLimitCache.get(item.userId)) {
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'PENDING' },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            const userSettings = await prisma.userSettings.findUnique({
+              where: { userId: item.userId },
+              include: { dedicatedNewsletterSender: { include: { domain: true } } },
             });
-            summary.deferred++;
-            continue;
-          }
 
-          const userSettings = await prisma.userSettings.findUnique({
-            where: { userId: item.userId },
-            include: { dedicatedNewsletterSender: { include: { domain: true } } },
-          });
+            let eligibleSender: any = null;
 
-          let eligibleSender: any = null;
+            const gongSender = item.broadcast.gong?.dedicatedSender;
+            if (gongSender && gongSender.status === 'active' && gongSender.domain?.status === 'active') {
+              eligibleSender = await senderService.ensureSenderDailyReset(gongSender.id);
+            } else if (
+              userSettings?.dedicatedNewsletterSender &&
+              userSettings.dedicatedNewsletterSender.status === 'active' &&
+              userSettings.dedicatedNewsletterSender.domain?.status === 'active'
+            ) {
+              eligibleSender = await senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
+            } else {
+              const rawSenders = await prisma.sender.findMany({
+                where: {
+                  userId: item.userId,
+                  status: 'active',
+                  domain: { status: 'active' },
+                },
+                include: { domain: true },
+              });
 
-          const gongSender = item.broadcast.gong?.dedicatedSender;
-          if (gongSender && gongSender.status === 'active' && gongSender.domain?.status === 'active') {
-            eligibleSender = await senderService.ensureSenderDailyReset(gongSender.id);
-          } else if (
-            userSettings?.dedicatedNewsletterSender &&
-            userSettings.dedicatedNewsletterSender.status === 'active' &&
-            userSettings.dedicatedNewsletterSender.domain?.status === 'active'
-          ) {
-            eligibleSender = await senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
-          } else {
-            const rawSenders = await prisma.sender.findMany({
-              where: {
-                userId: item.userId,
-                status: 'active',
-                domain: { status: 'active' },
+              if (rawSenders.length === 0) {
+                await prisma.newsletterQueueItem.update({
+                  where: { id: item.id },
+                  data: { status: 'PENDING' },
+                });
+                summary.deferred++;
+                continue;
+              }
+
+              const activeSenders = await Promise.all(
+                rawSenders.map(s => senderService.ensureSenderDailyReset(s.id))
+              );
+
+              eligibleSender = activeSenders.find(s => {
+                if (!s) return false;
+                const fairShareCap = Math.max(5, Math.floor(s.dailyLimit * 0.5));
+                const isUnderCap = s.sentCountToday < fairShareCap;
+                const isCooledDown = !s.lastDispatchedAt || (Date.now() - new Date(s.lastDispatchedAt).getTime()) >= cooldownSeconds * 1000;
+                return isUnderCap && isCooledDown;
+              }) || activeSenders.find(s => s && s.sentCountToday < s.dailyLimit);
+            }
+
+            if (!eligibleSender) {
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'PENDING' },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            if (eligibleSender.lastDispatchedAt) {
+              const msSinceLast = Date.now() - new Date(eligibleSender.lastDispatchedAt).getTime();
+              if (msSinceLast < cooldownSeconds * 1000) {
+                await prisma.newsletterQueueItem.update({
+                  where: { id: item.id },
+                  data: { status: 'PENDING' },
+                });
+                summary.deferred++;
+                continue;
+              }
+            }
+
+            const claimResult = await prisma.$queryRaw<{ id: string }[]>`
+              UPDATE "Sender"
+              SET "sent_count_today" = "sent_count_today" + 1,
+                  "last_dispatched_at" = NOW()
+              WHERE id = ${eligibleSender.id} AND "sent_count_today" < "daily_limit"
+              RETURNING id
+            `;
+
+            if (claimResult.length === 0) {
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'PENDING' },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            if (!artifactMapCache.has(item.userId)) {
+              artifactMapCache.set(item.userId, await artifactService.getArtifactMapForUser(item.userId));
+            }
+            const scopeKey = `${item.broadcastId}:${item.broadcast.gongId || 'none'}`;
+            if (!attachmentsCache.has(scopeKey)) {
+              attachmentsCache.set(
+                scopeKey,
+                await artifactService.resolveMimeAttachmentsForScope(item.userId, {
+                  broadcastId: item.broadcastId,
+                  gongId: item.broadcast.gongId,
+                })
+              );
+            }
+
+            const artifacts = artifactMapCache.get(item.userId);
+            const mimeAttachments = attachmentsCache.get(scopeKey);
+
+            const token = await this.ensureRecipientUnsubscribeToken(recipient.id, recipient.unsubscribeToken);
+            const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
+            const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${token}`;
+
+            const { subject, body } = personalisationService.personalise(
+              recipient,
+              item.broadcast.subject,
+              item.broadcast.body,
+              null,
+              eligibleSender.displayName || userSettings?.companyName || 'The Team',
+              unsubUrl,
+              {
+                companyName: userSettings?.companyName,
+                physicalAddress: userSettings?.physicalAddress,
+                customOptOutText: userSettings?.customOptOutText,
+                artifacts,
+              }
+            );
+
+            const chosenTemplateStyle = item.broadcast.templateStyle || item.broadcast.gong?.templateStyle || 'card';
+
+            const result = await emailService.sendEmailNow(
+              { ...eligibleSender.domain, senderLocalPart: eligibleSender.localPart },
+              recipient.email,
+              subject,
+              body.replace(/\n/g, '<br>'),
+              body,
+              `tc_${item.id}`,
+              eligibleSender.displayName || userSettings?.companyName || null,
+              undefined,
+              unsubUrl,
+              undefined,
+              {
+                brandName: userSettings?.companyName,
+                brandInitials: userSettings?.brandInitials,
+                brandColorHex: userSettings?.brandColorHex,
+                logoUrl: userSettings?.logoUrl,
+                brandingEnabled: userSettings?.brandingEnabled ?? true,
+                templateStyle: chosenTemplateStyle,
               },
-              include: { domain: true },
-            });
-
-            if (rawSenders.length === 0) {
-              await prisma.newsletterQueueItem.update({
-                where: { id: item.id },
-                data: { status: 'PENDING' },
-              });
-              summary.deferred++;
-              continue;
-            }
-
-            const activeSenders = await Promise.all(
-              rawSenders.map(s => senderService.ensureSenderDailyReset(s.id))
+              mimeAttachments
             );
 
-            eligibleSender = activeSenders.find(s => {
-              if (!s) return false;
-              const fairShareCap = Math.max(5, Math.floor(s.dailyLimit * 0.5));
-              const isUnderCap = s.sentCountToday < fairShareCap;
-              const isCooledDown = !s.lastDispatchedAt || (Date.now() - new Date(s.lastDispatchedAt).getTime()) >= cooldownSeconds * 1000;
-              return isUnderCap && isCooledDown;
-            }) || activeSenders.find(s => s && s.sentCountToday < s.dailyLimit);
-          }
-
-          if (!eligibleSender) {
-            await prisma.newsletterQueueItem.update({
-              where: { id: item.id },
-              data: { status: 'PENDING' },
-            });
-            summary.deferred++;
-            continue;
-          }
-
-          if (eligibleSender.lastDispatchedAt) {
-            const msSinceLast = Date.now() - new Date(eligibleSender.lastDispatchedAt).getTime();
-            if (msSinceLast < cooldownSeconds * 1000) {
+            if (result.success) {
               await prisma.newsletterQueueItem.update({
                 where: { id: item.id },
-                data: { status: 'PENDING' },
+                data: { status: 'SENT' },
               });
-              summary.deferred++;
-              continue;
+              await planGuardService.recordEmailSent(item.userId, 1);
+              summary.sent++;
+            } else {
+              await prisma.sender.update({
+                where: { id: eligibleSender.id },
+                data: { sentCountToday: { decrement: 1 } },
+              });
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'FAILED', error: result.error },
+              });
+              summary.failed++;
             }
-          }
-
-          const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-            UPDATE "Sender"
-            SET "sent_count_today" = "sent_count_today" + 1,
-                "last_dispatched_at" = NOW()
-            WHERE id = ${eligibleSender.id} AND "sent_count_today" < "daily_limit"
-            RETURNING id
-          `;
-
-          if (claimResult.length === 0) {
-            await prisma.newsletterQueueItem.update({
-              where: { id: item.id },
-              data: { status: 'PENDING' },
-            });
-            summary.deferred++;
-            continue;
-          }
-
-          if (!artifactMapCache.has(item.userId)) {
-            artifactMapCache.set(item.userId, await artifactService.getArtifactMapForUser(item.userId));
-          }
-          const scopeKey = `${item.broadcastId}:${item.broadcast.gongId || 'none'}`;
-          if (!attachmentsCache.has(scopeKey)) {
-            attachmentsCache.set(
-              scopeKey,
-              await artifactService.resolveMimeAttachmentsForScope(item.userId, {
-                broadcastId: item.broadcastId,
-                gongId: item.broadcast.gongId,
-              })
-            );
-          }
-
-          const artifacts = artifactMapCache.get(item.userId);
-          const mimeAttachments = attachmentsCache.get(scopeKey);
-
-          const token = await this.ensureRecipientUnsubscribeToken(recipient.id, recipient.unsubscribeToken);
-          const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
-          const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${token}`;
-
-          const { subject, body } = personalisationService.personalise(
-            recipient,
-            item.broadcast.subject,
-            item.broadcast.body,
-            null,
-            eligibleSender.displayName || userSettings?.companyName || 'The Team',
-            unsubUrl,
-            {
-              companyName: userSettings?.companyName,
-              physicalAddress: userSettings?.physicalAddress,
-              customOptOutText: userSettings?.customOptOutText,
-              artifacts,
-            }
-          );
-
-          const chosenTemplateStyle = item.broadcast.templateStyle || item.broadcast.gong?.templateStyle || 'card';
-
-          const result = await emailService.sendEmailNow(
-            { ...eligibleSender.domain, senderLocalPart: eligibleSender.localPart },
-            recipient.email,
-            subject,
-            body.replace(/\n/g, '<br>'),
-            body,
-            `tc_${item.id}`,
-            eligibleSender.displayName || userSettings?.companyName || null,
-            undefined,
-            unsubUrl,
-            undefined,
-            {
-              brandName: userSettings?.companyName,
-              brandInitials: userSettings?.brandInitials,
-              brandColorHex: userSettings?.brandColorHex,
-              logoUrl: userSettings?.logoUrl,
-              brandingEnabled: userSettings?.brandingEnabled ?? true,
-              templateStyle: chosenTemplateStyle,
-            },
-            mimeAttachments
-          );
-
-          if (result.success) {
-            await prisma.newsletterQueueItem.update({
-              where: { id: item.id },
-              data: { status: 'SENT' },
-            });
-            await planGuardService.recordEmailSent(item.userId, 1);
-            summary.sent++;
 
             const remaining = await prisma.newsletterQueueItem.count({
               where: { broadcastId: item.broadcastId, status: { in: ['PENDING', 'PROCESSING'] } },
@@ -287,25 +310,18 @@ export class NewsletterQueueService {
                 data: { status: 'SENDING' },
               });
             }
-          } else {
-            await prisma.sender.update({
-              where: { id: eligibleSender.id },
-              data: { sentCountToday: { decrement: 1 } },
-            });
+          } catch (itemErr: any) {
+            summary.failed++;
             await prisma.newsletterQueueItem.update({
               where: { id: item.id },
-              data: { status: 'FAILED', error: result.error },
+              data: { status: 'FAILED', error: itemErr.message },
             });
-            summary.failed++;
           }
-        } catch (itemErr: any) {
-          summary.failed++;
-          await prisma.newsletterQueueItem.update({
-            where: { id: item.id },
-            data: { status: 'FAILED', error: itemErr.message },
-          });
         }
       }
+
+      // Piggyback bounded Cart Recovery sweep onto newsletter cron tick
+      summary.recoveries = await captureRecoveryService.processDueRecoveries();
     } catch (error) {
       logger.error({ error }, 'Fatal error during newsletter queue drain');
     }
@@ -325,7 +341,14 @@ export class NewsletterQueueService {
       where: {
         userId,
         status: 'SUBSCRIBED',
-        ...(broadcast.gongId ? { gongId: broadcast.gongId } : {}),
+        ...(broadcast.gongId
+          ? {
+              OR: [
+                { gongId: broadcast.gongId },
+                { gongSubscriptions: { some: { gongId: broadcast.gongId, status: 'SUBSCRIBED' } } },
+              ],
+            }
+          : {}),
         ...(cleanTag ? { tags: { has: cleanTag } } : {}),
       },
       select: { id: true },

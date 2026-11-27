@@ -28,7 +28,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
         </div>
         <h3 className="text-base font-bold text-royal-950">No Gong Channels Created Yet</h3>
         <p className="text-xs text-thistle-500 max-w-sm mx-auto">
-          Create publication channels (e.g. "Weekly Alpha", "Deal Alerts") with automated welcome lead magnets and dedicated isolated inboxes.
+          Create publication channels (e.g. &quot;Weekly Alpha&quot;, &quot;Deal Alerts&quot;) with publishable keys, automated welcome magnets, and Cart Recovery.
         </p>
         <button
           onClick={onOpenCreateGong}
@@ -86,15 +86,21 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gold-500/30 text-[11px] text-royal-950">
+            <div className="grid grid-cols-4 gap-2 pt-3 border-t border-gold-500/30 text-[11px] text-royal-950">
               <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
                 <span className="block text-[9px] uppercase font-bold text-thistle-500">Cadence</span>
                 <span className="font-bold text-royal-950 uppercase">{gong.cadence || 'weekly'}</span>
               </div>
               <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
-                <span className="block text-[9px] uppercase font-bold text-thistle-500">Welcome Email</span>
+                <span className="block text-[9px] uppercase font-bold text-thistle-500">Welcome</span>
                 <span className={`font-bold ${gong.welcomeEmailEnabled ? 'text-emerald-700' : 'text-thistle-500'}`}>
                   {gong.welcomeEmailEnabled ? 'ACTIVE' : 'OFF'}
+                </span>
+              </div>
+              <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
+                <span className="block text-[9px] uppercase font-bold text-thistle-500">Cart Recovery</span>
+                <span className={`font-bold ${gong.cartRecoveryEnabled ? 'text-royal-700' : 'text-thistle-500'}`}>
+                  {gong.cartRecoveryEnabled ? `${gong.cartRecoveryDelayMinutes || 30}m` : 'OFF'}
                 </span>
               </div>
               <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
@@ -102,13 +108,17 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
                 <span className="font-bold text-royal-800 font-mono truncate block">
                   {gong.dedicatedSender
                     ? `${gong.dedicatedSender.localPart}@${gong.dedicatedSender.domain?.domainName}`
-                    : gong.embedTheme || 'Pool'}
+                    : gong.themeMode === 'match-host'
+                    ? 'Match Host'
+                    : 'Pool'}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-gold-500/25 text-[11px] text-thistle-500 font-mono">
-              <span>Channel ID: <code className="bg-thistle-50 px-1 py-0.5 rounded border border-gold-500/30 text-royal-800">{gong.id}</code></span>
+            <div className="flex items-center justify-between pt-2 border-t border-gold-500/25 text-[11px] text-thistle-500 font-mono flex-wrap gap-2">
+              <span className="truncate max-w-[260px]">
+                Public Key: <code className="bg-thistle-50 px-1 py-0.5 rounded border border-gold-500/30 text-royal-800">{gong.publishableKey || gong.id}</code>
+              </span>
               <span className="text-royal-950 font-bold">{gong._count?.recipients || 0} Subscribers</span>
             </div>
           </div>
