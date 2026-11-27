@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { userSettingsAPI, aiAPI } from '../services/api';
+import { userSettingsAPI, aiAPI, getErrorMessage } from '../services/api';
 import { Sheet } from './common/Sheet';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { useToast } from '../context/ToastContext';
@@ -7,20 +7,8 @@ import { Link } from 'react-router-dom';
 import { Icons } from '../lib/icons';
 
 const MODEL_PRESETS: Record<string, string[]> = {
-  aigateway: [
-    'openai/gpt-4o-mini',
-    'deepseek/deepseek-chat',
-    'google/gemini-1.5-flash',
-    'anthropic/claude-3-5-sonnet',
-    'meta-llama/llama-3.3-70b-instruct',
-  ],
-  openrouter: [
-    'deepseek/deepseek-chat',
-    'anthropic/claude-3.5-sonnet',
-    'google/gemini-2.0-flash-exp:free',
-    'meta-llama/llama-3.3-70b-instruct',
-    'openai/gpt-4o-mini',
-  ],
+  aigateway: ['openai/gpt-4o-mini', 'deepseek/deepseek-chat', 'google/gemini-1.5-flash', 'anthropic/claude-3-5-sonnet', 'meta-llama/llama-3.3-70b-instruct'],
+  openrouter: ['deepseek/deepseek-chat', 'anthropic/claude-3.5-sonnet', 'google/gemini-2.0-flash-exp:free', 'meta-llama/llama-3.3-70b-instruct', 'openai/gpt-4o-mini'],
   gemini: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash'],
   openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'],
   deepseek: ['deepseek-chat', 'deepseek-reasoner'],
@@ -36,6 +24,8 @@ export const UserSettings: React.FC = () => {
   const [companyName, setCompanyName] = useState('');
   const [physicalAddress, setPhysicalAddress] = useState('');
   const [customOptOutText, setCustomOptOutText] = useState('');
+  const [publicHandle, setPublicHandle] = useState('');
+  const [digestEnabled, setDigestEnabled] = useState(true);
 
   const [brandingEnabled, setBrandingEnabled] = useState(false);
   const [brandColorHex, setBrandColorHex] = useState('#4A2559');
@@ -81,6 +71,8 @@ export const UserSettings: React.FC = () => {
           setCompanyName(res.data.companyName ?? '');
           setPhysicalAddress(res.data.physicalAddress ?? '');
           setCustomOptOutText(res.data.customOptOutText ?? '');
+          setPublicHandle(res.data.publicHandle ?? '');
+          setDigestEnabled(res.data.digestEnabled !== false);
           setBrandingEnabled(Boolean(res.data.brandingEnabled));
           setBrandColorHex(res.data.brandColorHex || '#4A2559');
           setBrandInitials(res.data.brandInitials || 'PX');
@@ -194,14 +186,16 @@ export const UserSettings: React.FC = () => {
         companyName: companyName.trim() || null,
         physicalAddress: physicalAddress.trim() || null,
         customOptOutText: customOptOutText.trim() || null,
+        publicHandle: publicHandle.trim() || null,
+        digestEnabled,
         brandColorHex: brandColorHex.trim() || '#4A2559',
         brandInitials: brandInitials.trim() || 'PX',
         logoUrl: logoUrl.trim() || null,
         brandingEnabled,
       });
       toast.success('Workspace preferences & branding saved', 'Preferences Saved');
-    } catch {
-      toast.error('Failed to update workspace settings', 'Save Error');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to update workspace settings'), 'Save Error');
     } finally {
       setSaving(false);
     }
@@ -391,7 +385,54 @@ export const UserSettings: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. SENDER LOGO, AVATARS & EMAIL BRAND IDENTITY */}
+      {/* 2. HOSTED PUBLIC HANDLE & OWNER WEEKLY DIGEST */}
+      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+        <div>
+          <h3 className="text-base font-black text-royal-950 tracking-tight">Public Publication Directory &amp; Owner Digest</h3>
+          <p className="text-xs text-thistle-500 mt-0.5">
+            Claim a clean workspace URL (<code className="font-mono">/g/your-handle/gong-slug</code>) for hosted Gong pages and RSS 2.0 feeds.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Public Handle</label>
+            <div className="flex items-center">
+              <span className="px-3 py-2 bg-thistle-100 border border-r-0 border-gold-500/40 rounded-l-xl text-xs font-mono text-royal-800">/g/</span>
+              <input
+                type="text"
+                value={publicHandle}
+                onChange={(e) => setPublicHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                placeholder="pyrexx"
+                className="flex-1 px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-r-xl text-xs font-mono font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+              />
+            </div>
+            {publicHandle.trim() && (
+              <p className="mt-1 text-[10px] text-thistle-500">
+                Directory live at{' '}
+                <a href={`/g/${publicHandle.trim()}`} target="_blank" rel="noreferrer" className="text-royal-700 font-bold underline">
+                  /g/{publicHandle.trim()}
+                </a>
+              </p>
+            )}
+          </div>
+
+          <label className="flex items-center justify-between p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl cursor-pointer">
+            <div>
+              <span className="block text-xs font-bold text-royal-950">Monday Morning Owner Growth Digest</span>
+              <span className="block text-[11px] text-thistle-500 mt-0.5">Weekly 7-day summary of opens, replies, and Cart Recovery conversions.</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={digestEnabled}
+              onChange={(e) => setDigestEnabled(e.target.checked)}
+              className="h-4 w-4 rounded border-thistle-400 text-royal-700"
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* 3. SENDER LOGO, AVATARS & EMAIL BRAND IDENTITY */}
       <div className="space-y-6 pt-6 border-t border-gold-500/40">
         <div className="flex items-center justify-between">
           <div>
@@ -457,7 +498,6 @@ export const UserSettings: React.FC = () => {
                     placeholder="e.g. PX"
                     className="w-full px-3.5 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-bold font-mono focus:outline-none focus:border-gold-500"
                   />
-                  <p className="mt-1 text-[10px] text-thistle-500">Renders inside the 32x32 rounded header avatar badge.</p>
                 </div>
 
                 <div>
@@ -488,7 +528,6 @@ export const UserSettings: React.FC = () => {
                     placeholder="https://yourdomain.com/logo.png"
                     className="w-full px-3.5 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
                   />
-                  <p className="mt-1 text-[10px] text-thistle-500">If set, overrides initials badge with your direct company logo image.</p>
                 </div>
               </div>
             </div>
@@ -499,32 +538,15 @@ export const UserSettings: React.FC = () => {
                 <div className="bg-white rounded-xl border border-gold-500/40 p-4 shadow-sm space-y-3 text-[11px]">
                   <div className="flex items-center gap-2 pb-2 border-b border-gold-500/30">
                     {logoUrl ? (
-                      <img
-                        src={logoUrl}
-                        alt="Logo Preview"
-                        className="w-6 h-6 rounded-md object-cover"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
+                      <img src={logoUrl} alt="Logo Preview" className="w-6 h-6 rounded-md object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     ) : (
-                      <div
-                        style={{ backgroundColor: brandColorHex }}
-                        className="w-6 h-6 rounded-md text-white font-extrabold text-[10px] flex items-center justify-center"
-                      >
+                      <div style={{ backgroundColor: brandColorHex }} className="w-6 h-6 rounded-md text-white font-extrabold text-[10px] flex items-center justify-center">
                         {brandInitials || 'PX'}
                       </div>
                     )}
                     <span className="font-bold text-royal-950">{companyName || 'PyrexxAI'}</span>
                   </div>
-                  <p className="text-royal-950/80 leading-relaxed font-sans">
-                    Hi Sarah,<br /><br />
-                    I noticed your clinic faces missed calls after hours...
-                  </p>
-                  <div className="p-2 bg-thistle-100 border-l-2 border-gold-500 rounded-r text-[10px] text-royal-800">
-                    Next step: 15-minute consultation
-                  </div>
-                  <div className="pt-2 border-t border-gold-500/25 text-[9px] text-thistle-500">
-                    Unsubscribe · {physicalAddress || '100 Market St, San Francisco'}
-                  </div>
+                  <p className="text-royal-950/80 leading-relaxed font-sans">Hi Sarah, I noticed your team is scaling...</p>
                 </div>
               </div>
             </div>
@@ -532,20 +554,16 @@ export const UserSettings: React.FC = () => {
         )}
       </div>
 
-      {/* 3. DELIVERY THROTTLING */}
+      {/* 4. DELIVERY THROTTLING */}
       <div className="space-y-4 pt-6 border-t border-gold-500/40">
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Global Delivery Throttling</h3>
-          <p className="text-xs text-thistle-500 mt-0.5">
-            Configure account-wide sending ceilings across all rotating mailboxes combined.
-          </p>
+          <p className="text-xs text-thistle-500 mt-0.5">Configure account-wide sending ceilings across all rotating mailboxes combined.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
-              Account Maximum Send Ceiling
-            </label>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Account Maximum Send Ceiling</label>
             <input
               type="number"
               min="1"
@@ -557,9 +575,7 @@ export const UserSettings: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
-              Throttling Period Window
-            </label>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Throttling Period Window</label>
             <select
               value={sendPeriod}
               onChange={(e) => setSendPeriod(e.target.value)}
@@ -572,7 +588,7 @@ export const UserSettings: React.FC = () => {
         </div>
       </div>
 
-      {/* 4. CAN-SPAM LEGAL & POSTAL COMPLIANCE */}
+      {/* 5. CAN-SPAM LEGAL & POSTAL COMPLIANCE */}
       <div className="space-y-4 pt-6 border-t border-gold-500/40">
         <div>
           <div className="flex items-center gap-2">
@@ -588,9 +604,7 @@ export const UserSettings: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
-              Company / Entity Name
-            </label>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Company / Entity Name</label>
             <input
               type="text"
               value={companyName}
@@ -601,9 +615,7 @@ export const UserSettings: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
-              Registered Physical Postal Address
-            </label>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Registered Physical Postal Address</label>
             <input
               type="text"
               value={physicalAddress}
@@ -614,9 +626,7 @@ export const UserSettings: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
-              Custom Opt-Out Wording (Optional)
-            </label>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Custom Opt-Out Wording (Optional)</label>
             <input
               type="text"
               value={customOptOutText}
@@ -642,7 +652,7 @@ export const UserSettings: React.FC = () => {
         isOpen={isSetupSheetOpen}
         onClose={() => setIsSetupSheetOpen(false)}
         title="Set Up AI Provider Integration"
-        description="Verify credentials and model in real-time. Upon successful test, the provider is saved as a confirmed integration."
+        description="Verify credentials and model in real-time."
         width="lg"
       >
         <form onSubmit={handleConfirmNewProvider} className="space-y-4">
@@ -668,7 +678,6 @@ export const UserSettings: React.FC = () => {
               type="text"
               value={newModel}
               onChange={(e) => setNewModel(e.target.value)}
-              placeholder="e.g. openai/gpt-4o-mini or deepseek/deepseek-chat"
               required
               className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono font-bold text-royal-700 focus:outline-none focus:border-gold-500"
             />
@@ -695,7 +704,6 @@ export const UserSettings: React.FC = () => {
               placeholder="Leave blank to use platform environment variables"
               className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
             />
-            <p className="mt-1 text-[10px] text-thistle-500">Stored encrypted with AES-256-GCM.</p>
           </div>
 
           {(newProvider === 'aigateway' || newProvider === 'ollama') && (
@@ -707,25 +715,16 @@ export const UserSettings: React.FC = () => {
                 type="text"
                 value={newGatewayUrl}
                 onChange={(e) => setNewGatewayUrl(e.target.value)}
-                placeholder={newProvider === 'ollama' ? 'http://localhost:11434' : 'https://ai-gateway.vercel.sh/v1'}
                 className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none"
               />
             </div>
           )}
 
           <div className="pt-4 border-t border-gold-500/35 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setIsSetupSheetOpen(false)}
-              className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950"
-            >
+            <button type="button" onClick={() => setIsSetupSheetOpen(false)} className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950">
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={verifyingNewProvider || !newModel.trim()}
-              className="px-5 py-2 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
-            >
+            <button type="submit" disabled={verifyingNewProvider || !newModel.trim()} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5">
               <Icons.Bolt className="text-gold-300" />
               <span>{verifyingNewProvider ? 'Verifying Connection...' : 'Test & Confirm Integration'}</span>
             </button>

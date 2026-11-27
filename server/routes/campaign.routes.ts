@@ -32,6 +32,7 @@ import {
   createInvite,
   updateCampaignStrategy,
   gradeCampaignDraft,
+  sendCampaignDraftPreviewToSelf,
   pauseCampaign,
   resumeCampaign,
   getCampaignHealth,
@@ -74,6 +75,7 @@ router.post('/:id/senders', requireScopeIfApiKey('campaigns:write'), requireCamp
 router.delete('/:id/senders/:senderId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), removeSenderFromCampaign);
 
 router.post('/:id/drafts/grade', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), gradeCampaignDraft);
+router.post('/:campaignId/drafts/test-preview', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendCampaignDraftPreviewToSelf);
 
 router.put('/:id', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateCampaign);
 router.delete('/:id', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('OWNER'), deleteCampaign);

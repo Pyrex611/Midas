@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { campaignAPI, getErrorMessage } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { DeliverabilityGrader } from '../DeliverabilityGrader';
 import { SpintaxSimulator } from '../SpintaxSimulator';
 import { ArtifactsPanel } from '../../artifacts/ArtifactsPanel';
@@ -25,6 +27,24 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
   onDeleteDraft,
   generatingDraft,
 }) => {
+  const { toast } = useToast();
+  const [previewingDraftId, setPreviewingDraftId] = useState<string | null>(null);
+
+  const handleSendPreview = async (draft: any) => {
+    setPreviewingDraftId(draft.id);
+    try {
+      const res = await campaignAPI.sendDraftPreview(campaignId, {
+        subject: draft.subject,
+        body: draft.body,
+      });
+      toast.success(`Test preview sent to ${res.data.to} via ${res.data.via}`, 'Preview Sent');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not send preview email'), 'Preview Error');
+    } finally {
+      setPreviewingDraftId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <ArtifactsPanel campaignId={campaignId} canEdit={canEdit} />
@@ -55,20 +75,31 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {drafts.map((draft: any) => (
           <div key={draft.id} className="p-5 card-midas rounded-2xl space-y-4">
-            <div className="flex justify-between items-start">
+            <div className="flex justify-between items-start gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/35">
                 {draft.tone} ({draft.useCase}{draft.stepNumber ? ` #${draft.stepNumber}` : ''})
               </span>
-              {canEdit && (
-                <div className="flex gap-3 text-xs font-bold">
-                  <button onClick={() => onEditDraft(draft)} className="text-royal-700 hover:underline">
-                    Edit
-                  </button>
-                  <button onClick={() => onDeleteDraft(draft.id)} className="text-rose-600 hover:underline">
-                    Delete
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center gap-3 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => handleSendPreview(draft)}
+                  disabled={previewingDraftId === draft.id}
+                  className="text-royal-700 hover:underline flex items-center gap-1"
+                >
+                  <Icons.Send className="text-gold-600 text-[12px]" />
+                  <span>{previewingDraftId === draft.id ? 'Sending...' : 'Preview to Me'}</span>
+                </button>
+                {canEdit && (
+                  <>
+                    <button onClick={() => onEditDraft(draft)} className="text-royal-700 hover:underline">
+                      Edit
+                    </button>
+                    <button onClick={() => onDeleteDraft(draft.id)} className="text-rose-600 hover:underline">
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             <h4 className="text-sm font-bold text-royal-950">{draft.subject}</h4>

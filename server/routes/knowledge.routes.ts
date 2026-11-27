@@ -1,12 +1,13 @@
 import { Router, Response } from 'express';
 import multer from 'multer';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 import { knowledgeBaseService } from '../services/knowledgeBase.service';
 
 const router = Router();
 const upload = multer({ limits: { fileSize: 15 * 1024 * 1024 } });
 
-router.get('/', async (req: AuthRequest, res: Response) => {
+router.get('/', requireScopeIfApiKey('knowledge:read'), async (req: AuthRequest, res: Response) => {
   try {
     const bases = await knowledgeBaseService.listKnowledgeBases(req.user!.id);
     res.json(bases);
@@ -15,7 +16,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/bases', async (req: AuthRequest, res: Response) => {
+router.post('/bases', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { name, description, isDefault } = req.body;
     const kb = await knowledgeBaseService.createKnowledgeBase(req.user!.id, { name, description, isDefault });
@@ -25,7 +26,7 @@ router.post('/bases', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.put('/bases/:id', async (req: AuthRequest, res: Response) => {
+router.put('/bases/:id', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { name, description, isDefault } = req.body;
     const updated = await knowledgeBaseService.updateKnowledgeBase(req.user!.id, req.params.id, {
@@ -39,7 +40,7 @@ router.put('/bases/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.delete('/bases/:id', async (req: AuthRequest, res: Response) => {
+router.delete('/bases/:id', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     await knowledgeBaseService.deleteKnowledgeBase(req.user!.id, req.params.id);
     res.json({ success: true });
@@ -48,7 +49,7 @@ router.delete('/bases/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/bases/:id/resources/text', async (req: AuthRequest, res: Response) => {
+router.post('/bases/:id/resources/text', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { title, content } = req.body;
     const item = await knowledgeBaseService.addTextResource(req.user!.id, req.params.id, { title, content });
@@ -58,7 +59,7 @@ router.post('/bases/:id/resources/text', async (req: AuthRequest, res: Response)
   }
 });
 
-router.post('/bases/:id/resources/url', async (req: AuthRequest, res: Response) => {
+router.post('/bases/:id/resources/url', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { url, title } = req.body;
     if (!url) return res.status(400).json({ error: 'url is required' });
@@ -69,7 +70,7 @@ router.post('/bases/:id/resources/url', async (req: AuthRequest, res: Response) 
   }
 });
 
-router.post('/bases/:id/resources/file', upload.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/bases/:id/resources/file', requireScopeIfApiKey('knowledge:write'), upload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No document file uploaded (.md, .txt, .docx, .pdf)' });
     const item = await knowledgeBaseService.uploadFileResource(
@@ -84,7 +85,7 @@ router.post('/bases/:id/resources/file', upload.single('file'), async (req: Auth
   }
 });
 
-router.put('/resources/:resourceId', async (req: AuthRequest, res: Response) => {
+router.put('/resources/:resourceId', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { title, content, isActive } = req.body;
     const updated = await knowledgeBaseService.toggleOrUpdateResource(req.user!.id, req.params.resourceId, {
@@ -98,7 +99,7 @@ router.put('/resources/:resourceId', async (req: AuthRequest, res: Response) => 
   }
 });
 
-router.delete('/resources/:resourceId', async (req: AuthRequest, res: Response) => {
+router.delete('/resources/:resourceId', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     await knowledgeBaseService.deleteResource(req.user!.id, req.params.resourceId);
     res.json({ success: true });
@@ -107,7 +108,7 @@ router.delete('/resources/:resourceId', async (req: AuthRequest, res: Response) 
   }
 });
 
-router.post('/attach', async (req: AuthRequest, res: Response) => {
+router.post('/attach', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
   try {
     const { targetType, targetId, knowledgeBaseId } = req.body;
     if (!['campaign', 'gong', 'broadcast'].includes(targetType) || !targetId) {

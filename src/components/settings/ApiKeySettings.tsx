@@ -90,7 +90,7 @@ export const ApiKeySettings: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-thistle-500 mt-0.5">
-              Programmatic keys for CLI automation, external website forms, and CRM integrations. Supports granular wildcard scopes.
+              Secret keys (<code className="font-mono">midas_live_</code>) for CLI, MCP, backend proxies, Domains, Knowledge Base, Inbox, and Behavioral Events.
             </p>
           </div>
 
@@ -114,7 +114,7 @@ export const ApiKeySettings: React.FC = () => {
               </button>
             </div>
             <p className="text-amber-900 text-[11px]">
-              Copy this key immediately. For security, it will <strong>never be displayed again</strong>.
+              Copy this key immediately. For security, it will <strong>never be displayed again</strong>. For public HTML embeds, use per-Gong <code className="font-mono">midas_pk_</code> keys instead.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -144,7 +144,7 @@ export const ApiKeySettings: React.FC = () => {
             <div className="py-12 text-center text-xs text-thistle-500 space-y-2">
               <p>No active API keys found for this workspace.</p>
               <button onClick={() => setIsCreateOpen(true)} className="text-royal-700 font-bold hover:underline">
-                Generate your first key for programmatic access
+                Generate your first secret key for server/MCP access
               </button>
             </div>
           ) : (
@@ -195,7 +195,7 @@ export const ApiKeySettings: React.FC = () => {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title="Provision Developer API Key"
-        description="Create a secret key for CLI access, external webhooks, or website newsletter forms."
+        description="Create a server secret key for Next.js proxies, MCP, CLI access, or infrastructure automation."
         width="md"
       >
         <form onSubmit={handleCreate} className="space-y-4 text-xs">
@@ -205,7 +205,7 @@ export const ApiKeySettings: React.FC = () => {
               type="text"
               value={keyLabel}
               onChange={(e) => setKeyLabel(e.target.value)}
-              placeholder="e.g. Production Next.js App / Terminal CLI"
+              placeholder="e.g. Production Next.js Proxy / Claude Code MCP"
               required
               className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500 font-medium"
             />
@@ -215,11 +215,15 @@ export const ApiKeySettings: React.FC = () => {
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Assign Permission Scopes</label>
             <div className="space-y-2 p-3 bg-thistle-50 border border-gold-500/35 rounded-xl">
               {[
-                ['*', 'Super Admin (* - Full Access)'],
-                ['campaigns:*', 'Outreach Campaigns (Read/Write/Dispatch)'],
-                ['leads:*', 'Leads Management (Read/Upload/Delete)'],
-                ['town_crier:*', 'Town Crier Newsletters & Gongs'],
-                ['analytics:*', 'Analytics & Reporting Telemetry'],
+                ['*', 'Super Admin (* - Full Workspace API Access)'],
+                ['campaigns:*', 'Outreach Campaigns, Artifacts & Sandbox'],
+                ['leads:*', 'Leads Management (Read/Upload/Enrich/Delete)'],
+                ['town_crier:*', 'Town Crier Newsletters, Gongs & Preferences'],
+                ['events:*', 'Behavioral Events Tracking & Trigger Rules'],
+                ['domains:*', 'Sending Domains, DNS, BIMI & Senders'],
+                ['knowledge:*', 'Knowledge Bases & Document Resources'],
+                ['inbox:*', 'Unified Inbox Threads & Direct Replies'],
+                ['analytics:read', 'Analytics & Reporting Telemetry'],
               ].map(([scope, label]) => {
                 const checked = selectedScopes.includes(scope);
                 return (
@@ -270,7 +274,7 @@ export const ApiKeySettings: React.FC = () => {
         onClose={() => setRevokeTarget(null)}
         onConfirm={handleConfirmRevoke}
         title={`Revoke API Key "${revokeTarget?.label}"`}
-        description="Any external apps, embeds, or CLI scripts authenticating with this key will fail immediately."
+        description="Any external apps, MCP servers, or CLI scripts authenticating with this key will fail immediately."
         confirmLabel="Revoke Key"
         loading={revoking}
       />

@@ -34,6 +34,7 @@ import billingRoutes from './routes/billing.routes';
 import authChallengeRoutes from './routes/authChallenge.routes';
 import seoRoutes from './routes/seo.routes';
 import mcpRoutes from './routes/mcp.routes';
+import eventRoutes from './routes/event.routes';
 
 const app = express();
 
@@ -77,6 +78,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/api/public/town-crier') ||
     req.path.startsWith('/api/track') ||
     req.path.startsWith('/api/unsubscribe') ||
+    req.path.startsWith('/g/') ||
+    req.path.startsWith('/p/') ||
     req.path === '/llms.txt' ||
     req.path === '/llms-full.txt' ||
     req.path === '/docs.md' ||
@@ -125,7 +128,7 @@ const publicTelemetryLimiter = createRateLimiter({
   keyPrefix: 'pub_tel',
 });
 
-// Stage 3B: Crawlable Public Discovery & SSR SEO/AEO Routes
+// Public Discovery, Hosted Gong Pages (/g/*), Preference Center (/p/*), & SSR SEO/AEO Routes
 app.use('/', seoRoutes);
 
 app.use('/api/auth', authChallengeRoutes);
@@ -139,19 +142,22 @@ app.post('/api/public/town-crier/subscribe', publicSubscribeLimiter, limitMetada
 app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
 app.use('/api/public/town-crier', townCrierPublicRoutes);
 
-// Stage 3B: Stateless Remote MCP Server (Streamable HTTP JSON-RPC 2.0)
+// Remote Stateless MCP Server
 app.use('/api/mcp', requireAuthOrApiKey, mcpRoutes);
 app.use('/mcp', requireAuthOrApiKey, mcpRoutes);
 
+// Dual-Auth APIs (Session JWT OR Scoped midas_live_ API Key)
 app.use('/api/campaigns', requireAuthOrApiKey, campaignRoutes);
 app.use('/api/leads', requireAuthOrApiKey, leadRoutes);
 app.use('/api/sandbox', requireAuthOrApiKey, sandboxRoutes);
 app.use('/api/artifacts', requireAuthOrApiKey, artifactRoutes);
+app.use('/api/domains', requireAuthOrApiKey, domainRoutes);
+app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
+app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
+app.use('/api/events', requireAuthOrApiKey, eventRoutes);
 
-app.use('/api/domains', requireAuth, domainRoutes);
-app.use('/api/inbox', requireAuth, inboxRoutes);
+// Session-Only Workspace & Billing Management
 app.use('/api/ai', requireAuth, aiRoutes);
-app.use('/api/knowledge', requireAuth, knowledgeRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);

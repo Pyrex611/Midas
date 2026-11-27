@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { campaignAPI, senderAPI, getErrorMessage } from '../services/api';
 import { Sheet } from '../components/common/Sheet';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { TokenTextarea } from '../components/common/TokenTextarea';
 import { SequenceCanvas } from '../components/campaigns/SequenceCanvas';
 import { LeadDrawer } from '../components/leads/LeadDrawer';
 import { UploadArea } from '../components/UploadArea';
@@ -57,6 +58,7 @@ export const CampaignDetail: React.FC = () => {
   const [draftSubject, setDraftSubject] = useState('');
   const [draftBody, setDraftBody] = useState('');
   const [savingDraft, setSavingDraft] = useState(false);
+  const [sendingPreview, setSendingPreview] = useState(false);
   const [generatingDraft, setGeneratingDraft] = useState(false);
 
   const [pendingDeleteDraftId, setPendingDeleteDraftId] = useState<string | null>(null);
@@ -73,6 +75,8 @@ export const CampaignDetail: React.FC = () => {
   const [activeStartHour, setActiveStartHour] = useState<number | ''>('');
   const [activeEndHour, setActiveEndHour] = useState<number | ''>('');
   const [timezone, setTimezone] = useState('UTC');
+  const [useRecipientTimezone, setUseRecipientTimezone] = useState(false);
+  const [pauseOnNewsletterSignup, setPauseOnNewsletterSignup] = useState(true);
   const [savingActiveHours, setSavingActiveHours] = useState(false);
   const [followUpSteps, setFollowUpSteps] = useState<any[]>([]);
   const [savingSteps, setSavingSteps] = useState(false);
@@ -84,9 +88,7 @@ export const CampaignDetail: React.FC = () => {
 
   const fetchCampaign = useCallback(async () => {
     if (!id) return;
-    if (isFirstLoadRef.current) {
-      setInitialLoading(true);
-    }
+    if (isFirstLoadRef.current) setInitialLoading(true);
 
     try {
       const [res, healthRes] = await Promise.all([
@@ -100,6 +102,8 @@ export const CampaignDetail: React.FC = () => {
       setActiveStartHour(res.data.activeStartHour ?? '');
       setActiveEndHour(res.data.activeEndHour ?? '');
       setTimezone(res.data.timezone || 'UTC');
+      setUseRecipientTimezone(Boolean(res.data.useRecipientTimezone));
+      setPauseOnNewsletterSignup(res.data.pauseOnNewsletterSignup !== false);
       setFollowUpSteps((res.data.followUpSteps || []).sort((a: any, b: any) => a.stepNumber - b.stepNumber));
       setHealthAlerts(healthRes.data?.alerts || []);
     } catch {
@@ -284,6 +288,21 @@ export const CampaignDetail: React.FC = () => {
     }
   };
 
+  const handleSendDraftPreview = async () => {
+    if (!id || !draftSubject.trim() || !draftBody.trim()) {
+      return toast.warning('Enter subject and body before sending preview', 'Validation');
+    }
+    setSendingPreview(true);
+    try {
+      const res = await campaignAPI.sendDraftPreview(id, { subject: draftSubject, body: draftBody });
+      toast.success(`Preview dispatched to ${res.data.to} via ${res.data.via}`, 'Preview Sent');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not send preview'), 'Preview Error');
+    } finally {
+      setSendingPreview(false);
+    }
+  };
+
   const handleConfirmDeleteDraft = async () => {
     if (!id || !pendingDeleteDraftId) return;
     setDeletingDraft(true);
@@ -363,10 +382,12 @@ export const CampaignDetail: React.FC = () => {
         activeStartHour: activeStartHour === '' ? null : Number(activeStartHour),
         activeEndHour: activeEndHour === '' ? null : Number(activeEndHour),
         timezone,
+        useRecipientTimezone,
+        pauseOnNewsletterSignup,
       });
-      toast.success('Active sending hours and timezone updated', 'Saved');
+      toast.success('Automation window and deliverability guardrails updated', 'Saved');
     } catch {
-      toast.error('Could not update active hours window', 'Error');
+      toast.error('Could not update automation settings', 'Error');
     } finally {
       setSavingActiveHours(false);
     }
@@ -651,10 +672,14 @@ export const CampaignDetail: React.FC = () => {
           activeStartHour={activeStartHour}
           activeEndHour={activeEndHour}
           timezone={timezone}
+          useRecipientTimezone={useRecipientTimezone}
+          pauseOnNewsletterSignup={pauseOnNewsletterSignup}
           savingActiveHours={savingActiveHours}
           onStartHourChange={setActiveStartHour}
           onEndHourChange={setActiveEndHour}
           onTimezoneChange={setTimezone}
+          onUseRecipientTimezoneChange={setUseRecipientTimezone}
+          onPauseOnNewsletterChange={setPauseOnNewsletterSignup}
           onSaveActiveHours={handleSaveActiveHours}
         />
       )}
@@ -717,20 +742,31 @@ export const CampaignDetail: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Subject Line</label>
-            <input
-              type="text"
-              value={draftSubject}
-              onChange={(e) => setDraftSubject(e.target.value)}
-              className="w-full px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={draftSubject}
+                onChange={(e) => setDraftSubject(e.target.value)}
+                className="flex-1 px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              />
+              <button
+                type="button"
+                onClick={handleSendDraftPreview}
+                disabled={sendingPreview}
+                className="px-3 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1"
+              >
+                <Icons.Send className="text-gold-600" />
+                <span>{sendingPreview ? 'Sending...' : 'Preview to Me'}</span>
+              </button>
+            </div>
           </div>
           <div>
             <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Body Text</label>
-            <textarea
+            <TokenTextarea
               rows={10}
               value={draftBody}
-              onChange={(e) => setDraftBody(e.target.value)}
-              className="w-full p-3 border border-gold-500/35 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+              onChange={setDraftBody}
+              placeholder="Write your cold email template... Type {{ for token autocomplete."
             />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-gold-500/35">

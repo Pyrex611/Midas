@@ -2,6 +2,11 @@ import { Response, NextFunction } from 'express';
 import prisma from '../../lib/prisma';
 import { aiService } from '../../services/ai.service';
 import { complianceService } from '../../services/compliance.service';
+import { personalisationService } from '../../services/personalisation.service';
+import { artifactService } from '../../services/artifact.service';
+import { emailService } from '../../services/email.service';
+import { senderService } from '../../services/sender.service';
+import { sandboxService } from '../../services/sandbox.service';
 import { AuthRequest } from '../../middleware/auth.middleware';
 import { logger } from '../../config/logger';
 
@@ -143,6 +148,89 @@ export const gradeCampaignDraft = async (req: AuthRequest, res: Response, next: 
     res.json(grade);
   } catch (error) {
     next(error);
+  }
+};
+
+export const sendCampaignDraftPreviewToSelf = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const userEmail = req.user!.email;
+    const campaignId = req.params.campaignId as string;
+    const { subject, body } = req.body || {};
+
+    if (!subject?.trim() || !body?.trim()) {
+      return res.status(400).json({ error: 'Subject and body are required to send a preview' });
+    }
+
+    const [campaign, userSettings, artifacts] = await Promise.all([
+      prisma.campaign.findUnique({
+        where: { id: campaignId },
+        include: { senderLinks: { include: { sender: { include: { domain: true } } } } },
+      }),
+      prisma.userSettings.findUnique({ where: { userId } }),
+      artifactService.getArtifactMapForUser(userId),
+    ]);
+
+    const activeSender = campaign?.senderLinks
+      .map((l) => l.sender)
+      .find((s) => s.status === 'active' && s.domain?.status === 'active');
+
+    const previewLead = {
+      name: userEmail.split('@')[0],
+      email: userEmail,
+      company: userSettings?.companyName || 'Acme Robotics',
+      position: 'VP Growth',
+    };
+
+    const { subject: pSubject, body: pBody } = personalisationService.personalise(
+      previewLead,
+      subject,
+      body,
+      campaign?.reference,
+      activeSender?.displayName || campaign?.senderName || 'MIDAS Preview',
+      undefined,
+      {
+        companyName: userSettings?.companyName,
+        physicalAddress: userSettings?.physicalAddress,
+        artifacts,
+      }
+    );
+
+    if (activeSender) {
+      const freshSender = await senderService.ensureSenderDailyReset(activeSender.id);
+      const resMail = await emailService.sendEmailNow(
+        { ...freshSender.domain, senderLocalPart: freshSender.localPart },
+        userEmail,
+        `[PREVIEW] ${pSubject}`,
+        pBody.replace(/\n/g, '<br>'),
+        pBody,
+        `tc_cprev_${Date.now()}`,
+        freshSender.displayName || campaign?.senderName || null,
+        undefined,
+        undefined,
+        undefined,
+        {
+          brandName: userSettings?.companyName,
+          brandInitials: userSettings?.brandInitials,
+          brandColorHex: userSettings?.brandColorHex,
+          logoUrl: userSettings?.logoUrl,
+          brandingEnabled: userSettings?.brandingEnabled,
+        }
+      );
+      if (!resMail.success) throw new Error(resMail.error || 'Preview dispatch rejected');
+      return res.json({ success: true, to: userEmail, via: `${freshSender.localPart}@${freshSender.domain.domainName}` });
+    }
+
+    const sb = await sandboxService.sendSandboxTest({
+      userId,
+      userEmail,
+      toEmail: userEmail,
+      subject: `[PREVIEW] ${pSubject}`,
+      body: pBody,
+    });
+    res.json({ success: true, to: userEmail, via: `sandbox@${sb.sandboxDomain}` });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Failed to send preview email' });
   }
 };
 

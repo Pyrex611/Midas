@@ -15,6 +15,8 @@ export const getSettings = async (req: AuthRequest, res: Response, next: NextFun
         hasAiApiKey: false,
         aiKeyDecryptionFailed: false,
         brandingEnabled: false,
+        digestEnabled: true,
+        publicHandle: null,
         onboardingPersona: null,
         onboardingCompletedAt: null,
       });
@@ -46,6 +48,8 @@ export const updateSettings = async (req: AuthRequest, res: Response, next: Next
       companyName,
       physicalAddress,
       customOptOutText,
+      publicHandle,
+      digestEnabled,
       onboardingPersona,
       completeOnboarding,
       aiProvider,
@@ -75,6 +79,24 @@ export const updateSettings = async (req: AuthRequest, res: Response, next: Next
         return res.status(400).json({ error: `sendPeriod must be one of: ${VALID_PERIODS.join(', ')}` });
       }
       data.sendPeriod = sendPeriod;
+    }
+
+    if (publicHandle !== undefined) {
+      if (!publicHandle || !String(publicHandle).trim()) {
+        data.publicHandle = null;
+      } else {
+        const cleanHandle = String(publicHandle).trim().toLowerCase();
+        if (!/^[a-z0-9-]{3,40}$/.test(cleanHandle)) {
+          return res.status(400).json({
+            error: 'Public handle must be 3–40 characters using lowercase letters, numbers, and hyphens only.',
+          });
+        }
+        data.publicHandle = cleanHandle;
+      }
+    }
+
+    if (digestEnabled !== undefined) {
+      data.digestEnabled = Boolean(digestEnabled);
     }
 
     if (onboardingPersona !== undefined) {
@@ -161,7 +183,10 @@ export const updateSettings = async (req: AuthRequest, res: Response, next: Next
       hasAiApiKey: Boolean(aiApiKeyEncrypted),
       aiKeyDecryptionFailed: false,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'This public handle (/g/handle) is already claimed by another workspace.' });
+    }
     next(error);
   }
 };

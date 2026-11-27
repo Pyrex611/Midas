@@ -2,6 +2,8 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.ts" },
     { "source": "/mcp", "destination": "/api/index.ts" },
+    { "source": "/g/(.*)", "destination": "/api/index.ts" },
+    { "source": "/p/(.*)", "destination": "/api/index.ts" },
     { "source": "/robots.txt", "destination": "/api/index.ts" },
     { "source": "/sitemap.xml", "destination": "/api/index.ts" },
     { "source": "/llms.txt", "destination": "/api/index.ts" },

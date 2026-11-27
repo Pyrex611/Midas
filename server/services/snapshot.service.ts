@@ -1,8 +1,13 @@
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
+import { digestService } from './digest.service';
 
 export class SnapshotService {
-  async captureDailySnapshots(): Promise<{ domainsProcessed: number; snapshotDate: string }> {
+  async captureDailySnapshots(): Promise<{
+    domainsProcessed: number;
+    snapshotDate: string;
+    digestSummary?: { sent: number; skipped: number };
+  }> {
     const todayStart = new Date();
     todayStart.setUTCHours(0, 0, 0, 0);
     const snapshotDate = todayStart.toISOString().split('T')[0];
@@ -109,7 +114,9 @@ export class SnapshotService {
       }
     }
 
-    return { domainsProcessed, snapshotDate };
+    const digestSummary = await digestService.sendWeeklyOwnerDigests().catch(() => ({ sent: 0, skipped: 0 }));
+
+    return { domainsProcessed, snapshotDate, digestSummary };
   }
 
   async getDomainSnapshots(userId: string, domainId: string, days: number = 30) {

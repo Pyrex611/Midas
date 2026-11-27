@@ -47,7 +47,6 @@ const partialCaptureLimiter = createRateLimiter({
   message: 'Partial capture rate limit reached. Please try again shortly.',
 });
 
-// Public Bearer API-key & drop-in widget endpoints do not use session cookies
 router.use(cors({ origin: '*', credentials: false }));
 
 function safeWaitUntil(promise: Promise<any>): void {
@@ -105,8 +104,9 @@ async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient
     artifactService.resolveMimeAttachmentsForScope(userId, { gongId: gong.id }),
   ]);
 
-  const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
-  const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
+  const appBaseUrl = (process.env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
+  const unsubUrl = `${appBaseUrl}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
+  const managePreferencesUrl = `${appBaseUrl}/p/${recipient.unsubscribeToken}`;
 
   const { subject, body } = personalisationService.personalise(
     recipient,
@@ -119,6 +119,7 @@ async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient
       companyName: userSettings?.companyName,
       physicalAddress: userSettings?.physicalAddress,
       customOptOutText: userSettings?.customOptOutText,
+      managePreferencesUrl,
       artifacts,
     }
   );
@@ -159,6 +160,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
   const script = `
 (function() {
   window.TownCrier = window.TownCrier || {};
+  var configCache = {};
 
   var defaultBackend = (function() {
     try {
@@ -174,41 +176,22 @@ router.get('/widget.js', (_req: Request, res: Response) => {
   })();
 
   var TYPO_DOMAINS = {
-    'gmial.com': 'gmail.com',
-    'gmai.com': 'gmail.com',
-    'gmal.com': 'gmail.com',
-    'gnail.com': 'gmail.com',
-    'gmail.co': 'gmail.com',
-    'gmail.cm': 'gmail.com',
-    'yaho.com': 'yahoo.com',
-    'yahooo.com': 'yahoo.com',
-    'yhoo.com': 'yahoo.com',
-    'hotnail.com': 'hotmail.com',
-    'hotmal.com': 'hotmail.com',
-    'outlok.com': 'outlook.com',
-    'outllok.com': 'outlook.com',
-    'icloud.cm': 'icloud.com',
-    'protonmal.com': 'protonmail.com'
+    'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com',
+    'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.cm': 'gmail.com',
+    'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yhoo.com': 'yahoo.com',
+    'hotnail.com': 'hotmail.com', 'hotmal.com': 'hotmail.com',
+    'outlok.com': 'outlook.com', 'outllok.com': 'outlook.com',
+    'icloud.cm': 'icloud.com', 'protonmal.com': 'protonmail.com'
   };
 
   var DISPOSABLE_DOMAINS = {
-    'mailinator.com': true,
-    'guerrillamail.com': true,
-    '10minutemail.com': true,
-    'temp-mail.org': true,
-    'yopmail.com': true,
-    'throwawaymail.com': true,
-    'sharklasers.com': true
+    'mailinator.com': true, 'guerrillamail.com': true, '10minutemail.com': true,
+    'temp-mail.org': true, 'yopmail.com': true, 'throwawaymail.com': true, 'sharklasers.com': true
   };
 
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function isValidEmail(val) {
@@ -219,15 +202,27 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     var clean = String(val || '').trim().toLowerCase();
     var parts = clean.split('@');
     if (parts.length !== 2) return null;
-    var dom = parts[1];
-    if (DISPOSABLE_DOMAINS[dom]) {
-      return { type: 'disposable', message: 'Please use a real work or personal email address.' };
-    }
-    if (TYPO_DOMAINS[dom]) {
-      var suggested = parts[0] + '@' + TYPO_DOMAINS[dom];
-      return { type: 'typo', suggested: suggested };
-    }
+    if (DISPOSABLE_DOMAINS[parts[1]]) return { type: 'disposable', message: 'Please use a real work or personal email address.' };
+    if (TYPO_DOMAINS[parts[1]]) return { type: 'typo', suggested: parts[0] + '@' + TYPO_DOMAINS[parts[1]] };
     return null;
+  }
+
+  async function fetchRemoteGongConfig(key, gongId) {
+    if (!key && !gongId) return null;
+    var cacheKey = String(key || gongId);
+    if (configCache[cacheKey]) return configCache[cacheKey];
+    try {
+      var target = encodeURIComponent((key && key.indexOf('midas_pk_') === 0) ? key : (gongId || 'default'));
+      var res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/config', {
+        headers: key ? { 'Authorization': 'Bearer ' + key } : {}
+      });
+      if (!res.ok) return null;
+      var data = await res.json();
+      configCache[cacheKey] = data;
+      return data;
+    } catch (e) {
+      return null;
+    }
   }
 
   function collectUtmAndReferrer() {
@@ -303,36 +298,26 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     try {
       var rootStyle = getComputedStyle(document.documentElement);
       var bodyStyle = getComputedStyle(document.body || document.documentElement);
-
       if (bodyStyle && bodyStyle.fontFamily) out.fontFamily = bodyStyle.fontFamily;
 
-      // 1. Sample surface background walking up from anchorEl -> body
       var curr = anchorEl;
       var foundBg = null;
       while (curr && curr !== document) {
         var cs = getComputedStyle(curr);
-        var rgb = parseColorRgb(cs.backgroundColor);
-        if (rgb) {
+        if (parseColorRgb(cs.backgroundColor)) {
           foundBg = cs.backgroundColor;
           break;
         }
         curr = curr.parentElement;
       }
-      if (!foundBg && bodyStyle) {
-        var bodyBgRgb = parseColorRgb(bodyStyle.backgroundColor);
-        if (bodyBgRgb) foundBg = bodyStyle.backgroundColor;
+      if (!foundBg && bodyStyle && parseColorRgb(bodyStyle.backgroundColor)) {
+        foundBg = bodyStyle.backgroundColor;
       }
       if (foundBg) out.bg = foundBg;
 
-      // 2. Sample text color from host container/body
       var hostText = (anchorEl ? getComputedStyle(anchorEl).color : null) || (bodyStyle ? bodyStyle.color : null);
-      if (parseColorRgb(hostText)) {
-        out.text = hostText;
-      } else {
-        out.text = getContrastColor(out.bg);
-      }
+      out.text = parseColorRgb(hostText) ? hostText : getContrastColor(out.bg);
 
-      // 3. Sample accent from clicked button bg, CSS vars, or primary CTA button
       var anchorBg = anchorEl ? getComputedStyle(anchorEl).backgroundColor : null;
       if (anchorEl && anchorEl.tagName === 'BUTTON' && parseColorRgb(anchorBg)) {
         out.accent = anchorBg;
@@ -444,7 +429,6 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       });
     }
 
-    // Ensure email is always first for Progressive Capture & Cart Recovery reliability
     var emailFields = list.filter(function(f) { return f.name === 'email' || f.type === 'email'; });
     var otherFields = list.filter(function(f) { return f.name !== 'email' && f.type !== 'email'; });
     if (emailFields.length === 0) {
@@ -530,9 +514,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     function sendPartialNow() {
       var state = collectPartialState();
-      if (isValidEmail(state.email)) {
-        window.TownCrier.capturePartial(state);
-      }
+      if (isValidEmail(state.email)) window.TownCrier.capturePartial(state);
     }
 
     if (emailInp) {
@@ -572,7 +554,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
   async function hydrateReaderCount(apiKey, gongId, targetEl, prefixText) {
     if (!apiKey && !gongId) return;
     try {
-      var target = encodeURIComponent(gongId || 'default');
+      var target = encodeURIComponent((apiKey && apiKey.indexOf('midas_pk_') === 0) ? apiKey : (gongId || 'default'));
       var res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/count', {
         headers: apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}
       });
@@ -585,7 +567,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     } catch (e) {}
   }
 
-  window.TownCrier.openModal = function(options) {
+  window.TownCrier.openModal = async function(options) {
     options = options || {};
     var existingBackdrop = document.getElementById('tc-modal-backdrop');
     if (existingBackdrop && existingBackdrop.parentNode) {
@@ -594,31 +576,34 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     var key = options.apiKey || options.key || '';
     var gongId = options.gongId || options.gong || '';
+    var remoteCfg = await fetchRemoteGongConfig(key, gongId);
+
     var endpoint = options.endpoint || (defaultBackend + '/api/public/town-crier/subscribe');
-    var headline = escapeHtml(options.headline || 'Join Our Newsletter');
-    var subheadline = escapeHtml(options.subheadline || 'Get high-signal insights and product updates delivered to your inbox.');
+    var headline = escapeHtml(options.headline || (remoteCfg && remoteCfg.headline) || 'Join Our Newsletter');
+    var subheadline = escapeHtml(options.subheadline || (remoteCfg && remoteCfg.subheadline) || 'Get high-signal insights and product updates delivered to your inbox.');
     var radius = options.radius || '20px';
-    var btnText = escapeHtml(options.buttonText || 'Subscribe');
+    var btnText = escapeHtml(options.buttonText || (remoteCfg && remoteCfg.buttonText) || 'Subscribe');
     var redirectUrl = options.redirectUrl || '';
     var tags = Array.isArray(options.tags) ? options.tags : (options.tags ? String(options.tags).split(',').map(function(s) { return s.trim(); }).filter(Boolean) : ['modal_embed']);
-    var showBranding = options.showBranding !== false;
+    var showBranding = options.showBranding !== undefined ? options.showBranding !== false : (remoteCfg ? remoteCfg.showMidasBranding !== false : true);
     var showCount = Boolean(options.showCount);
 
     var palette = resolveHostPalette(options.anchorEl || document.body, {
-      themeMode: options.themeMode || 'custom',
-      accent: options.accent || '#4A2559',
-      bg: options.bg || '#FFFFFF',
-      text: options.text || '#1F1124',
-      btnText: options.buttonTextColor || ''
+      themeMode: options.themeMode || (remoteCfg && remoteCfg.themeMode) || 'custom',
+      accent: options.accent || (remoteCfg && remoteCfg.accentColor) || '#4A2559',
+      bg: options.bg || (remoteCfg && remoteCfg.bgColor) || '#FFFFFF',
+      text: options.text || (remoteCfg && remoteCfg.textColor) || '#1F1124',
+      btnText: options.buttonTextColor || (remoteCfg && remoteCfg.buttonTextColor) || ''
     });
 
     var schema = Array.isArray(options.schema) && options.schema.length > 0
       ? resolveSchema(JSON.stringify(options.schema), null)
-      : resolveSchema(null, Array.isArray(options.fields) ? options.fields.join(',') : (options.fields || 'name,email,cadence'));
+      : resolveSchema(null, Array.isArray(options.fields) ? options.fields.join(',') : (options.fields || 'email,name,cadence'));
 
     var emailField = schema[0];
     var step2Fields = schema.slice(1);
-    var useProgressiveSteps = Boolean(options.progressiveSteps) && step2Fields.length > 0;
+    var effectiveProgressive = options.progressiveSteps !== undefined ? Boolean(options.progressiveSteps) : Boolean(remoteCfg && remoteCfg.cartRecoveryEnabled);
+    var useProgressiveSteps = effectiveProgressive && step2Fields.length > 0;
 
     if (typeof options.onOpen === 'function') options.onOpen();
 
@@ -685,11 +670,9 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     document.body.appendChild(backdrop);
     document.body.style.overflow = 'hidden';
 
-    if (showCount) {
-      hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
-    }
+    if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
 
-    var chosenCadence = 'weekly';
+    var chosenCadence = (remoteCfg && remoteCfg.cadence) || 'weekly';
     shadow.querySelectorAll('.tc-pill').forEach(function(p) {
       p.onclick = function() {
         shadow.querySelectorAll('.tc-pill').forEach(function(x) { x.classList.remove('active'); });
@@ -743,15 +726,10 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       };
     }
 
-    function pageHideHandler() {
-      helper.sendPartialNow();
-    }
+    function pageHideHandler() { helper.sendPartialNow(); }
     window.addEventListener('pagehide', pageHideHandler);
 
-    function escHandler(e) {
-      if (e.key === 'Escape') closeModal();
-    }
-
+    function escHandler(e) { if (e.key === 'Escape') closeModal(); }
     function closeModal() {
       document.removeEventListener('keydown', escHandler);
       window.removeEventListener('pagehide', pageHideHandler);
@@ -830,7 +808,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     e.preventDefault();
 
     var gongIdentifier = btn.getAttribute('data-gong') || btn.getAttribute('data-gong-id') || btn.getAttribute('data-gong-slug') || '';
-    var schema = resolveSchema(btn.getAttribute('data-schema'), btn.getAttribute('data-fields') || 'name,email,cadence');
+    var schema = resolveSchema(btn.getAttribute('data-schema'), btn.getAttribute('data-fields') || 'email,name,cadence');
     var rawTags = btn.getAttribute('data-tags');
 
     window.TownCrier.openModal({
@@ -839,18 +817,18 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       apiKey: btn.getAttribute('data-key') || '',
       gongId: gongIdentifier,
       schema: schema,
-      themeMode: btn.getAttribute('data-theme-mode') || 'custom',
-      headline: btn.getAttribute('data-headline') || 'Join our Newsletter',
-      subheadline: btn.getAttribute('data-subheadline') || 'Get high-signal insights delivered to your inbox.',
-      accent: btn.getAttribute('data-accent') || '#4A2559',
-      bg: btn.getAttribute('data-bg') || '#FFFFFF',
-      text: btn.getAttribute('data-text') || '#1F1124',
-      buttonTextColor: btn.getAttribute('data-btn-text') || '',
-      radius: btn.getAttribute('data-radius') || '20px',
-      buttonText: btn.getAttribute('data-button') || 'Subscribe',
+      themeMode: btn.getAttribute('data-theme-mode') || undefined,
+      headline: btn.getAttribute('data-headline') || undefined,
+      subheadline: btn.getAttribute('data-subheadline') || undefined,
+      accent: btn.getAttribute('data-accent') || undefined,
+      bg: btn.getAttribute('data-bg') || undefined,
+      text: btn.getAttribute('data-text') || undefined,
+      buttonTextColor: btn.getAttribute('data-btn-text') || undefined,
+      radius: btn.getAttribute('data-radius') || undefined,
+      buttonText: btn.getAttribute('data-button') || undefined,
       redirectUrl: btn.getAttribute('data-redirect-url') || '',
-      progressiveSteps: btn.getAttribute('data-progressive-steps') === 'true',
-      showBranding: btn.getAttribute('data-branding') !== 'false',
+      progressiveSteps: btn.hasAttribute('data-progressive-steps') ? btn.getAttribute('data-progressive-steps') === 'true' : undefined,
+      showBranding: btn.hasAttribute('data-branding') ? btn.getAttribute('data-branding') !== 'false' : undefined,
       showCount: btn.getAttribute('data-show-count') === 'true',
       tags: rawTags ? rawTags.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : undefined
     });
@@ -868,30 +846,32 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       );
     });
 
-    document.querySelectorAll('[data-town-crier-embed], [data-town-crier-widget]').forEach(function(el) {
+    document.querySelectorAll('[data-town-crier-embed], [data-town-crier-widget]').forEach(async function(el) {
       if (el.getAttribute('data-tc-ready')) return;
       el.setAttribute('data-tc-ready', 'true');
 
       var key = el.getAttribute('data-key') || '';
       var gongId = el.getAttribute('data-gong') || el.getAttribute('data-gong-id') || '';
+      var remoteCfg = await fetchRemoteGongConfig(key, gongId);
+
       var endpoint = el.getAttribute('data-endpoint') || (defaultBackend + '/api/public/town-crier/subscribe');
       var radius = el.getAttribute('data-radius') || '14px';
       var layout = el.getAttribute('data-layout') || el.getAttribute('data-theme') || 'card';
-      var btnText = escapeHtml(el.getAttribute('data-button') || 'Subscribe');
-      var headline = escapeHtml(el.getAttribute('data-headline') || 'Join our newsletter');
-      var subheadline = escapeHtml(el.getAttribute('data-subheadline') || 'Get updates in your inbox.');
+      var btnText = escapeHtml(el.getAttribute('data-button') || (remoteCfg && remoteCfg.buttonText) || 'Subscribe');
+      var headline = escapeHtml(el.getAttribute('data-headline') || (remoteCfg && remoteCfg.headline) || 'Join our newsletter');
+      var subheadline = escapeHtml(el.getAttribute('data-subheadline') || (remoteCfg && remoteCfg.subheadline) || 'Get updates in your inbox.');
       var redirectUrl = el.getAttribute('data-redirect-url') || '';
       var rawTags = el.getAttribute('data-tags');
       var tags = rawTags ? rawTags.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : ['embed_inline'];
-      var showBranding = el.getAttribute('data-branding') !== 'false';
+      var showBranding = el.hasAttribute('data-branding') ? el.getAttribute('data-branding') !== 'false' : (remoteCfg ? remoteCfg.showMidasBranding !== false : true);
       var showCount = el.getAttribute('data-show-count') === 'true';
 
       var palette = resolveHostPalette(el, {
-        themeMode: el.getAttribute('data-theme-mode') || 'custom',
-        accent: el.getAttribute('data-accent') || '#4A2559',
-        bg: el.getAttribute('data-bg') || '#FFFFFF',
-        text: el.getAttribute('data-text') || '#1F1124',
-        btnText: el.getAttribute('data-btn-text') || ''
+        themeMode: el.getAttribute('data-theme-mode') || (remoteCfg && remoteCfg.themeMode) || 'custom',
+        accent: el.getAttribute('data-accent') || (remoteCfg && remoteCfg.accentColor) || '#4A2559',
+        bg: el.getAttribute('data-bg') || (remoteCfg && remoteCfg.bgColor) || '#FFFFFF',
+        text: el.getAttribute('data-text') || (remoteCfg && remoteCfg.textColor) || '#1F1124',
+        btnText: el.getAttribute('data-btn-text') || (remoteCfg && remoteCfg.buttonTextColor) || ''
       });
 
       var schema = resolveSchema(el.getAttribute('data-schema'), el.getAttribute('data-fields') || 'email');
@@ -941,11 +921,9 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         </div>
       \`;
 
-      if (showCount) {
-        hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
-      }
+      if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
 
-      var chosenCadence = 'weekly';
+      var chosenCadence = (remoteCfg && remoteCfg.cadence) || 'weekly';
       shadow.querySelectorAll('.tc-pill').forEach(function(p) {
         p.onclick = function() {
           shadow.querySelectorAll('.tc-pill').forEach(function(x) { x.classList.remove('active'); });
@@ -1010,9 +988,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
           });
           form.style.display = 'none';
           shadow.querySelector('#tc-ok').style.display = 'block';
-          if (redirectUrl) {
-            setTimeout(function() { window.location.href = redirectUrl; }, 650);
-          }
+          if (redirectUrl) setTimeout(function() { window.location.href = redirectUrl; }, 650);
         } catch (err) {
           errEl.innerText = err.message || 'Subscription failed';
           errEl.style.display = 'block';
@@ -1034,27 +1010,61 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       });
 
       function attach() {
-        if (document.body) {
-          observer.observe(document.body, { childList: true, subtree: true });
-        } else {
-          document.addEventListener('DOMContentLoaded', function() {
-            observer.observe(document.body, { childList: true, subtree: true });
-          });
-        }
+        if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+        else document.addEventListener('DOMContentLoaded', function() { observer.observe(document.body, { childList: true, subtree: true }); });
       }
       attach();
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupSpaObserver);
-  } else {
-    setupSpaObserver();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupSpaObserver);
+  else setupSpaObserver();
 })();
   `.trim();
 
   res.send(script);
+});
+
+router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const identifier = decodeURIComponent(req.params.identifier || '').trim();
+    const pk = authHeader.startsWith('Bearer midas_pk_')
+      ? authHeader.replace(/^Bearer\s+/i, '').trim()
+      : identifier.startsWith('midas_pk_')
+      ? identifier
+      : null;
+
+    if (!pk) {
+      return res.status(401).json({ error: 'Publishable key (midas_pk_) required' });
+    }
+
+    const gong = await prisma.gong.findUnique({
+      where: { publishableKey: pk },
+      select: {
+        slug: true,
+        name: true,
+        cadence: true,
+        themeMode: true,
+        accentColor: true,
+        bgColor: true,
+        textColor: true,
+        buttonTextColor: true,
+        headline: true,
+        subheadline: true,
+        buttonText: true,
+        showMidasBranding: true,
+        cartRecoveryEnabled: true,
+      },
+    });
+
+    if (!gong) return res.status(404).json({ error: 'Gong configuration not found' });
+
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json(gong);
+  } catch {
+    res.status(500).json({ error: 'Could not load Gong configuration' });
+  }
 });
 
 router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
@@ -1065,28 +1075,17 @@ router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
 
     if (authHeader.startsWith('Bearer midas_pk_')) {
       const pk = authHeader.replace(/^Bearer\s+/i, '').trim();
-      gong = await prisma.gong.findUnique({
-        where: { publishableKey: pk },
-        select: { id: true, slug: true, name: true },
-      });
+      gong = await prisma.gong.findUnique({ where: { publishableKey: pk }, select: { id: true, slug: true, name: true } });
     } else if (identifier.startsWith('midas_pk_')) {
-      gong = await prisma.gong.findUnique({
-        where: { publishableKey: identifier },
-        select: { id: true, slug: true, name: true },
-      });
+      gong = await prisma.gong.findUnique({ where: { publishableKey: identifier }, select: { id: true, slug: true, name: true } });
     }
 
-    if (!gong) {
-      return res.status(404).json({ error: 'Gong publishable key not found' });
-    }
+    if (!gong) return res.status(404).json({ error: 'Gong publishable key not found' });
 
     const subscriberCount = await prisma.newsletterRecipient.count({
       where: {
         status: 'SUBSCRIBED',
-        OR: [
-          { gongId: gong.id },
-          { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } },
-        ],
+        OR: [{ gongId: gong.id }, { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } }],
       },
     });
 
@@ -1098,11 +1097,7 @@ router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
         : `${subscriberCount} subscriber${subscriberCount === 1 ? '' : 's'}`;
 
     res.setHeader('Cache-Control', 'public, max-age=120');
-    res.json({
-      gongSlug: gong.slug,
-      subscriberCount,
-      roundedLabel,
-    });
+    res.json({ gongSlug: gong.slug, subscriberCount, roundedLabel });
   } catch {
     res.status(500).json({ error: 'Could not resolve reader count' });
   }
@@ -1127,10 +1122,7 @@ router.post(
       if (!targetGongId && (payload.gongId || payload.gong)) {
         const identifier = String(payload.gongId || payload.gong).trim();
         const gong = await prisma.gong.findFirst({
-          where: {
-            userId,
-            OR: [{ id: identifier }, { slug: identifier.toLowerCase() }],
-          },
+          where: { userId, OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] },
           select: { id: true },
         });
         targetGongId = gong?.id || null;
@@ -1141,7 +1133,6 @@ router.post(
       }
 
       const enrichedPartial = extractEnrichedContext(req, payload.partialData || payload.metadata);
-
       const result = await captureRecoveryService.capturePartial({
         userId,
         gongId: targetGongId,
@@ -1164,13 +1155,7 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
 
     const outcome = await captureRecoveryService.recoverByToken(resumeToken, completeNow);
     if (!outcome) {
-      return res.status(404).send(`
-        <!DOCTYPE html>
-        <html><body style="font-family:-apple-system,sans-serif;max-width:480px;margin:80px auto;text-align:center;color:#1F1124;">
-          <h2>Recovery Link Expired</h2>
-          <p>This signup link is invalid or has already expired.</p>
-        </body></html>
-      `);
+      return res.status(404).send(`<html><body style="font-family:sans-serif;text-align:center;margin:80px auto;"><h2>Recovery Link Expired</h2></body></html>`);
     }
 
     if (outcome.completed && 'recipient' in outcome && outcome.recipient) {
@@ -1179,7 +1164,7 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
       return res.send(`
         <!DOCTYPE html>
         <html><body style="font-family:-apple-system,sans-serif;max-width:520px;margin:80px auto;text-align:center;color:#1F1124;background:#F3EBF6;padding:24px;">
-          <div style="background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:20px;padding:36px;box-shadow:0 8px 24px rgba(31,17,36,0.08);">
+          <div style="background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:20px;padding:36px;">
             <div style="width:44px;height:44px;border-radius:12px;background:#4A2559;color:#F3D98B;font-weight:900;font-size:20px;line-height:44px;margin:0 auto 14px;">✓</div>
             <h2 style="margin:0 0 8px 0;">You&apos;re Subscribed to ${outcome.gong.name}</h2>
             <p style="font-size:14px;color:#33183E;margin:0 0 18px 0;">${outcome.gong.successMessage || 'Thank you for completing your subscription!'}</p>
@@ -1189,22 +1174,16 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
       `);
     }
 
-    // Resume flow returning hydrated partial state
     res.json({
       success: true,
-      gong: {
-        id: outcome.gong.id,
-        slug: outcome.gong.slug,
-        name: outcome.gong.name,
-        publishableKey: outcome.gong.publishableKey,
-      },
+      gong: { id: outcome.gong.id, slug: outcome.gong.slug, name: outcome.gong.name, publishableKey: outcome.gong.publishableKey },
       email: outcome.session.email,
       partialData: outcome.session.partialData,
       completeUrl: `/api/public/town-crier/recover/${resumeToken}?complete=1`,
     });
   } catch (error: any) {
     logger.error({ error: error?.message }, '[CART-RECOVERY] Token recovery failed');
-    res.status(500).send('Unable to complete signup recovery. Please try again.');
+    res.status(500).send('Unable to complete signup recovery.');
   }
 });
 
@@ -1213,44 +1192,17 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
     const recipient = await prisma.newsletterRecipient.findFirst({
       where: isToken ? { unsubscribeToken: identifier } : { OR: [{ id: identifier }, { unsubscribeToken: identifier }] },
     });
-
-    if (!recipient) {
-      return res.status(404).send(`
-        <!DOCTYPE html>
-        <html><body style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 80px auto; text-align: center; color: #18181b;">
-          <h2>Unsubscribe Link Expired</h2>
-          <p>We could not find a subscriber associated with this link.</p>
-        </body></html>
-      `);
-    }
+    if (!recipient) return res.status(404).send('<h2>Unsubscribe Link Expired</h2>');
 
     if (recipient.status !== 'UNSUBSCRIBED') {
-      await prisma.newsletterRecipient.update({
-        where: { id: recipient.id },
-        data: { status: 'UNSUBSCRIBED' },
-      });
-
-      await prisma.gongSubscription.updateMany({
-        where: { recipientId: recipient.id },
-        data: { status: 'UNSUBSCRIBED' },
-      });
-
-      await prisma.newsletterQueueItem.deleteMany({
-        where: { recipientId: recipient.id, status: 'PENDING' },
-      });
-      logger.info({ recipientId: recipient.id, email: recipient.email }, 'Town Crier subscriber unsubscribed');
+      await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
+      await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
+      await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
     }
 
-    res.send(`
-      <!DOCTYPE html>
-      <html><body style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 80px auto; text-align: center; color: #18181b;">
-        <h2>You Have Been Unsubscribed</h2>
-        <p>${recipient.email} will no longer receive broadcast newsletters from this sender.</p>
-      </body></html>
-    `);
-  } catch (error) {
-    logger.error({ error }, 'Town Crier unsubscribe failure');
-    res.status(500).send('Unsubscribe failed. Please try again later.');
+    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>You Have Been Unsubscribed</h2><p>${recipient.email} will no longer receive broadcast newsletters.</p></body></html>`);
+  } catch {
+    res.status(500).send('Unsubscribe failed.');
   }
 }
 
@@ -1264,364 +1216,402 @@ router.get('/recipients/:id/unsubscribe', async (req: Request, res: Response) =>
 
 router.post('/recipients/unsubscribe/:token', async (req: Request, res: Response) => {
   try {
-    const { token } = req.params;
-    const recipient = await prisma.newsletterRecipient.findFirst({
-      where: { unsubscribeToken: token },
-    });
+    const recipient = await prisma.newsletterRecipient.findFirst({ where: { unsubscribeToken: req.params.token } });
     if (!recipient) return res.status(404).send('Not Found');
-
-    await prisma.newsletterRecipient.update({
-      where: { id: recipient.id },
-      data: { status: 'UNSUBSCRIBED' },
-    });
-    await prisma.gongSubscription.updateMany({
-      where: { recipientId: recipient.id },
-      data: { status: 'UNSUBSCRIBED' },
-    });
-    await prisma.newsletterQueueItem.deleteMany({
-      where: { recipientId: recipient.id, status: 'PENDING' },
-    });
+    await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
+    await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
+    await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
     res.status(200).send('OK');
   } catch {
     res.status(500).send('Error');
   }
 });
 
-router.post(
-  '/subscribe',
-  requirePublishableOrApiKey,
-  async (req: Request, res: Response) => {
-    const apiReq = req as ApiKeyRequest;
-    const userId = apiReq.apiUser!.id;
-    const isPublishableKey = Boolean(apiReq.apiUser?.isPublishableKey);
-    const payload = req.body || {};
+router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: Response) => {
+  const apiReq = req as ApiKeyRequest;
+  const userId = apiReq.apiUser!.id;
+  const isPublishableKey = Boolean(apiReq.apiUser?.isPublishableKey);
+  const payload = req.body || {};
 
-    if (!isPublishableKey) {
-      const scopes = apiReq.apiUser?.scopes || [];
-      const hasWriteScope =
-        scopes.includes('*') || scopes.includes('town_crier:*') || scopes.includes('town_crier:write');
-      if (!hasWriteScope) {
-        return res.status(403).json({ error: 'Forbidden: API Key lacks required permission "town_crier:write"' });
+  if (!isPublishableKey) {
+    const scopes = apiReq.apiUser?.scopes || [];
+    if (!scopes.includes('*') && !scopes.includes('town_crier:*') && !scopes.includes('town_crier:write')) {
+      return res.status(403).json({ error: 'Forbidden: API Key lacks required permission "town_crier:write"' });
+    }
+  }
+
+  if (payload._hp && String(payload._hp).trim().length > 0) {
+    return res.status(201).json({ success: true, ignored: true });
+  }
+
+  try {
+    const blocklist = await prisma.blocklist.findMany({ where: { userId } });
+
+    if (Array.isArray(payload.subscribers)) {
+      if (isPublishableKey) {
+        return res.status(403).json({ error: 'Forbidden: Bulk subscriber ingestion requires a secret midas_live_ API key.' });
       }
-    }
 
-    if (payload._hp && String(payload._hp).trim().length > 0) {
-      return res.status(201).json({ success: true, ignored: true });
-    }
+      const userGongs = await prisma.gong.findMany({ where: { userId }, select: { id: true, slug: true } });
+      const gongLookup = new Map<string, { id: string; slug: string }>();
+      for (const g of userGongs) {
+        gongLookup.set(g.id, g);
+        gongLookup.set(g.slug.toLowerCase(), g);
+      }
 
-    try {
-      const blocklist = await prisma.blocklist.findMany({ where: { userId } });
+      const defaultIdentifier = (payload.gongId || payload.gong || '').trim();
+      const defaultGong = defaultIdentifier
+        ? gongLookup.get(defaultIdentifier) || gongLookup.get(defaultIdentifier.toLowerCase()) || null
+        : null;
 
-      if (Array.isArray(payload.subscribers)) {
-        if (isPublishableKey) {
-          return res.status(403).json({
-            error: 'Forbidden: Bulk subscriber ingestion requires a secret midas_live_ API key.',
-          });
-        }
+      const validSubscribers: BulkSubscriberRow[] = (payload.subscribers as any[])
+        .map((s: any): BulkSubscriberRow => {
+          const itemIdentifier = String(s.gongId || s.gong || '').trim();
+          const resolvedGong = itemIdentifier
+            ? gongLookup.get(itemIdentifier) || gongLookup.get(itemIdentifier.toLowerCase()) || defaultGong
+            : defaultGong;
 
-        const userGongs = await prisma.gong.findMany({
-          where: { userId },
-          select: { id: true, slug: true },
-        });
-        const gongLookup = new Map<string, { id: string; slug: string }>();
-        for (const g of userGongs) {
-          gongLookup.set(g.id, g);
-          gongLookup.set(g.slug.toLowerCase(), g);
-        }
-
-        const defaultIdentifier = (payload.gongId || payload.gong || '').trim();
-        const defaultGong = defaultIdentifier
-          ? gongLookup.get(defaultIdentifier) || gongLookup.get(defaultIdentifier.toLowerCase()) || null
-          : null;
-
-        const validSubscribers: BulkSubscriberRow[] = (payload.subscribers as any[])
-          .map((s: any): BulkSubscriberRow => {
-            const itemIdentifier = String(s.gongId || s.gong || '').trim();
-            const resolvedGong = itemIdentifier
-              ? gongLookup.get(itemIdentifier) || gongLookup.get(itemIdentifier.toLowerCase()) || defaultGong
-              : defaultGong;
-
-            const baseTags: string[] = Array.isArray(s.tags) ? s.tags.map((t: any) => String(t).trim()) : ['api_bulk'];
-            if (resolvedGong && !baseTags.includes(`gong:${resolvedGong.slug}`)) {
-              baseTags.push(`gong:${resolvedGong.slug}`);
-            }
-
-            return {
-              email: String(s.email || '').trim().toLowerCase(),
-              name: s.name ? String(s.name).trim() : null,
-              cadence: String(s.cadence || 'weekly'),
-              tags: baseTags,
-              userId,
-              gongId: resolvedGong?.id || null,
-              source: 'api_bulk',
-              status: 'SUBSCRIBED',
-              unsubscribeToken: crypto.randomBytes(16).toString('hex'),
-            };
-          })
-          .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist));
-
-        const uniqueEmails: string[] = Array.from(new Set<string>(validSubscribers.map((s) => s.email)));
-        const existingRows = uniqueEmails.length > 0
-          ? await prisma.newsletterRecipient.findMany({
-              where: { userId, email: { in: uniqueEmails } },
-              select: { email: true },
-            })
-          : [];
-        const existingSet = new Set<string>(existingRows.map(r => r.email));
-        const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
-
-        if (netNewCount > 0) {
-          try {
-            await planGuardService.assertSubscriberCapacity(userId, netNewCount);
-          } catch (guardErr: any) {
-            return res.status(403).json({ error: guardErr.message });
+          const baseTags: string[] = Array.isArray(s.tags) ? s.tags.map((t: any) => String(t).trim()) : ['api_bulk'];
+          if (resolvedGong && !baseTags.includes(`gong:${resolvedGong.slug}`)) {
+            baseTags.push(`gong:${resolvedGong.slug}`);
           }
-        }
 
-        let insertedCount = 0;
-        const CHUNK = 500;
-        for (let i = 0; i < validSubscribers.length; i += CHUNK) {
-          const batch = validSubscribers.slice(i, i + CHUNK);
-          const r = await prisma.newsletterRecipient.createMany({
-            data: batch,
-            skipDuplicates: true,
-          });
-          insertedCount += r.count;
-        }
-
-        safeWaitUntil(
-          webhookDispatchService.dispatch({
+          return {
+            email: String(s.email || '').trim().toLowerCase(),
+            name: s.name ? String(s.name).trim() : null,
+            cadence: String(s.cadence || 'weekly'),
+            tags: baseTags,
             userId,
-            event: 'gong.subscribed',
-            payload: {
-              bulk: true,
-              processed: payload.subscribers.length,
-              inserted: insertedCount,
-              gongSlug: defaultGong?.slug || null,
-            },
-          })
-        );
+            gongId: resolvedGong?.id || null,
+            source: 'api_bulk',
+            status: 'SUBSCRIBED',
+            unsubscribeToken: crypto.randomBytes(16).toString('hex'),
+          };
+        })
+        .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist));
 
-        return res.status(201).json({ success: true, processed: payload.subscribers.length, inserted: insertedCount });
-      }
+      const uniqueEmails: string[] = Array.from(new Set<string>(validSubscribers.map((s) => s.email)));
+      const existingRows = uniqueEmails.length > 0
+        ? await prisma.newsletterRecipient.findMany({ where: { userId, email: { in: uniqueEmails } }, select: { email: true } })
+        : [];
+      const existingSet = new Set<string>(existingRows.map(r => r.email));
+      const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
 
-      const cleanEmail = (payload.email || '').trim().toLowerCase();
-      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        return res.status(400).json({ error: 'A valid email address is required' });
-      }
-
-      if (isEmailBlocked(cleanEmail, blocklist)) {
-        return res.status(400).json({ error: 'This email is suppressed by workspace blocklist rules.' });
-      }
-
-      const existingSub = await prisma.newsletterRecipient.findUnique({
-        where: { userId_email: { userId, email: cleanEmail } },
-        select: { id: true, tags: true },
-      });
-      if (!existingSub) {
+      if (netNewCount > 0) {
         try {
-          await planGuardService.assertSubscriberCapacity(userId, 1);
+          await planGuardService.assertSubscriberCapacity(userId, netNewCount);
         } catch (guardErr: any) {
           return res.status(403).json({ error: guardErr.message });
         }
       }
 
-      let targetGong: any = null;
-      if (isPublishableKey) {
-        targetGong = apiReq.apiUser!.pinnedGong;
-      } else {
-        const gongIdentifier = (payload.gongId || payload.gong || '').trim();
-        if (gongIdentifier) {
-          targetGong = await prisma.gong.findFirst({
-            where: {
-              userId,
-              OR: [{ id: gongIdentifier }, { slug: gongIdentifier.toLowerCase() }],
-            },
-            include: {
-              dedicatedSender: { include: { domain: true } },
-            },
-          });
-        }
+      let insertedCount = 0;
+      const CHUNK = 500;
+      for (let i = 0; i < validSubscribers.length; i += CHUNK) {
+        const batch = validSubscribers.slice(i, i + CHUNK);
+        const r = await prisma.newsletterRecipient.createMany({ data: batch, skipDuplicates: true });
+        insertedCount += r.count;
       }
-
-      const unsubToken = crypto.randomBytes(16).toString('hex');
-      const incomingTags = Array.isArray(payload.tags)
-        ? payload.tags.map((t: any) => String(t).trim()).filter(Boolean)
-        : [];
-      const gongTags = Array.isArray(targetGong?.tags) ? targetGong.tags : [];
-
-      const mergedTags = Array.from(
-        new Set<string>([
-          ...(existingSub?.tags || []),
-          ...(incomingTags.length > 0 ? incomingTags : ['website_form']),
-          ...gongTags,
-          ...(targetGong ? [`gong:${targetGong.slug}`] : []),
-        ])
-      );
-
-      const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
-      const enrichedMeta = extractEnrichedContext(req, payload.metadata);
-
-      const recipient = await prisma.newsletterRecipient.upsert({
-        where: {
-          userId_email: { userId, email: cleanEmail },
-        },
-        update: {
-          name: payload.name ? String(payload.name).trim() : undefined,
-          cadence: requestedCadence,
-          status: 'SUBSCRIBED',
-          gongId: targetGong?.id || undefined,
-          tags: mergedTags,
-          metadata: enrichedMeta,
-        },
-        create: {
-          userId,
-          email: cleanEmail,
-          name: payload.name ? String(payload.name).trim() : null,
-          cadence: requestedCadence,
-          gongId: targetGong?.id || null,
-          source: isPublishableKey ? 'publishable_embed' : 'website_form',
-          status: 'SUBSCRIBED',
-          tags: mergedTags,
-          metadata: enrichedMeta,
-          unsubscribeToken: unsubToken,
-        },
-      });
-
-      if (targetGong) {
-        await prisma.gongSubscription.upsert({
-          where: { gongId_recipientId: { gongId: targetGong.id, recipientId: recipient.id } },
-          update: { cadence: requestedCadence, status: 'SUBSCRIBED' },
-          create: {
-            gongId: targetGong.id,
-            recipientId: recipient.id,
-            cadence: requestedCadence,
-            status: 'SUBSCRIBED',
-          },
-        });
-
-        await captureRecoveryService.markCompletedForSubscription(
-          targetGong.id,
-          userId,
-          cleanEmail,
-          typeof payload.captureSessionToken === 'string' ? payload.captureSessionToken : undefined
-        );
-      }
-
-      if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
-        safeWaitUntil(dispatchWelcomeAutoresponder(userId, targetGong, recipient));
-      }
-
-      // Cross-Engine Collision Protection: flag and optionally pause active cold sequence leads
-      safeWaitUntil(
-        (async () => {
-          try {
-            const activeLead = await prisma.lead.findUnique({
-              where: { userId_email: { userId, email: cleanEmail } },
-              include: { campaign: { select: { id: true, name: true, status: true, pauseOnNewsletterSignup: true } } },
-            });
-
-            if (activeLead) {
-              const shouldPause =
-                Boolean(activeLead.campaignId) &&
-                activeLead.campaign?.status === 'ACTIVE' &&
-                activeLead.campaign?.pauseOnNewsletterSignup !== false;
-
-              await prisma.lead.update({
-                where: { id: activeLead.id },
-                data: {
-                  engagedViaNewsletter: true,
-                  ...(shouldPause ? { outreachStatus: 'PAUSED_NEWSLETTER' } : {}),
-                },
-              });
-
-              if (shouldPause && activeLead.campaignId) {
-                await prisma.pendingEmail.deleteMany({
-                  where: { leadId: activeLead.id, campaignId: activeLead.campaignId },
-                });
-
-                await prisma.leadActivityEvent.create({
-                  data: {
-                    leadId: activeLead.id,
-                    campaignId: activeLead.campaignId,
-                    eventType: 'NEWSLETTER_ENGAGED_PAUSED',
-                    metadata: {
-                      gongId: targetGong?.id || null,
-                      gongSlug: targetGong?.slug || null,
-                    },
-                  },
-                });
-
-                await notificationService.create({
-                  userId,
-                  title: `Cross-Engine Shield: ${activeLead.name} Joined ${targetGong?.name || 'Newsletter'}`,
-                  message: `Paused active cold sequence "${activeLead.campaign?.name}" automatically to avoid awkward double-emailing.`,
-                  type: 'INFO',
-                  link: '/inbox',
-                });
-              }
-            }
-          } catch (collisionErr: any) {
-            logger.warn({ err: collisionErr?.message }, '[CROSS-ENGINE] Collision guard failed');
-          }
-        })()
-      );
 
       safeWaitUntil(
         webhookDispatchService.dispatch({
           userId,
           event: 'gong.subscribed',
-          payload: {
-            recipientId: recipient.id,
-            email: recipient.email,
-            name: recipient.name,
-            cadence: recipient.cadence,
-            gongId: targetGong?.id || null,
-            gongSlug: targetGong?.slug || null,
-            tags: recipient.tags,
-            metadata: recipient.metadata,
-          },
+          payload: { bulk: true, processed: payload.subscribers.length, inserted: insertedCount, gongSlug: defaultGong?.slug || null },
         })
       );
 
-      if (payload.campaignId && typeof payload.campaignId === 'string') {
-        if (isPublishableKey) {
-          return res.status(403).json({
-            error: 'Forbidden: Cold campaign enrollment requires a secret midas_live_ API key.',
-          });
-        }
-        const campaign = await prisma.campaign.findFirst({
-          where: { id: payload.campaignId.trim(), userId },
-        });
-        if (campaign) {
-          await prisma.lead.upsert({
-            where: { userId_email: { userId, email: cleanEmail } },
-            update: { campaignId: campaign.id, outreachStatus: 'PENDING' },
-            create: {
-              userId,
-              email: cleanEmail,
-              name: payload.name ? String(payload.name).trim() : cleanEmail.split('@')[0],
-              campaignId: campaign.id,
-              outreachStatus: 'PENDING',
-            },
-          });
-          safeWaitUntil(reconcileCampaignQueue(campaign.id, userId));
-        }
-      }
-
-      res.status(201).json({
-        success: true,
-        subscriber: recipient,
-        gong: targetGong ? { id: targetGong.id, name: targetGong.name, slug: targetGong.slug } : null,
-      });
-    } catch (error: any) {
-      logger.error({ error: error.message }, 'Failed to ingest newsletter subscriber');
-      res.status(500).json({ error: 'Failed to process subscription' });
+      return res.status(201).json({ success: true, processed: payload.subscribers.length, inserted: insertedCount });
     }
+
+    const cleanEmail = (payload.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'A valid email address is required' });
+    }
+
+    if (isEmailBlocked(cleanEmail, blocklist)) {
+      return res.status(400).json({ error: 'This email is suppressed by workspace blocklist rules.' });
+    }
+
+    const existingSub = await prisma.newsletterRecipient.findUnique({
+      where: { userId_email: { userId, email: cleanEmail } },
+      select: { id: true, tags: true },
+    });
+    if (!existingSub) {
+      try {
+        await planGuardService.assertSubscriberCapacity(userId, 1);
+      } catch (guardErr: any) {
+        return res.status(403).json({ error: guardErr.message });
+      }
+    }
+
+    let targetGong: any = null;
+    if (isPublishableKey) {
+      targetGong = apiReq.apiUser!.pinnedGong;
+    } else {
+      const gongIdentifier = (payload.gongId || payload.gong || '').trim();
+      if (gongIdentifier) {
+        targetGong = await prisma.gong.findFirst({
+          where: { userId, OR: [{ id: gongIdentifier }, { slug: gongIdentifier.toLowerCase() }] },
+          include: { dedicatedSender: { include: { domain: true } } },
+        });
+      }
+    }
+
+    const unsubToken = crypto.randomBytes(16).toString('hex');
+    const incomingTags = Array.isArray(payload.tags) ? payload.tags.map((t: any) => String(t).trim()).filter(Boolean) : [];
+    const gongTags = Array.isArray(targetGong?.tags) ? targetGong.tags : [];
+
+    const mergedTags = Array.from(
+      new Set<string>([
+        ...(existingSub?.tags || []),
+        ...(incomingTags.length > 0 ? incomingTags : ['website_form']),
+        ...gongTags,
+        ...(targetGong ? [`gong:${targetGong.slug}`] : []),
+      ])
+    );
+
+    const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
+    const enrichedMeta = extractEnrichedContext(req, payload.metadata);
+
+    const recipient = await prisma.newsletterRecipient.upsert({
+      where: { userId_email: { userId, email: cleanEmail } },
+      update: {
+        name: payload.name ? String(payload.name).trim() : undefined,
+        cadence: requestedCadence,
+        status: 'SUBSCRIBED',
+        gongId: targetGong?.id || undefined,
+        tags: mergedTags,
+        metadata: enrichedMeta,
+      },
+      create: {
+        userId,
+        email: cleanEmail,
+        name: payload.name ? String(payload.name).trim() : null,
+        cadence: requestedCadence,
+        gongId: targetGong?.id || null,
+        source: isPublishableKey ? 'publishable_embed' : 'website_form',
+        status: 'SUBSCRIBED',
+        tags: mergedTags,
+        metadata: enrichedMeta,
+        unsubscribeToken: unsubToken,
+      },
+    });
+
+    if (targetGong) {
+      await prisma.gongSubscription.upsert({
+        where: { gongId_recipientId: { gongId: targetGong.id, recipientId: recipient.id } },
+        update: { cadence: requestedCadence, status: 'SUBSCRIBED' },
+        create: { gongId: targetGong.id, recipientId: recipient.id, cadence: requestedCadence, status: 'SUBSCRIBED' },
+      });
+
+      await captureRecoveryService.markCompletedForSubscription(
+        targetGong.id,
+        userId,
+        cleanEmail,
+        typeof payload.captureSessionToken === 'string' ? payload.captureSessionToken : undefined
+      );
+    }
+
+    if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
+      safeWaitUntil(dispatchWelcomeAutoresponder(userId, targetGong, recipient));
+    }
+
+    safeWaitUntil(
+      (async () => {
+        try {
+          const activeLead = await prisma.lead.findUnique({
+            where: { userId_email: { userId, email: cleanEmail } },
+            include: { campaign: { select: { id: true, name: true, status: true, pauseOnNewsletterSignup: true } } },
+          });
+
+          if (activeLead) {
+            const shouldPause =
+              Boolean(activeLead.campaignId) &&
+              activeLead.campaign?.status === 'ACTIVE' &&
+              activeLead.campaign?.pauseOnNewsletterSignup !== false;
+
+            await prisma.lead.update({
+              where: { id: activeLead.id },
+              data: {
+                engagedViaNewsletter: true,
+                ...(shouldPause ? { outreachStatus: 'PAUSED_NEWSLETTER' } : {}),
+              },
+            });
+
+            if (shouldPause && activeLead.campaignId) {
+              await prisma.pendingEmail.deleteMany({
+                where: { leadId: activeLead.id, campaignId: activeLead.campaignId },
+              });
+              await prisma.leadActivityEvent.create({
+                data: {
+                  leadId: activeLead.id,
+                  campaignId: activeLead.campaignId,
+                  eventType: 'NEWSLETTER_ENGAGED_PAUSED',
+                  metadata: { gongId: targetGong?.id || null, gongSlug: targetGong?.slug || null },
+                },
+              });
+              await notificationService.create({
+                userId,
+                title: `Cross-Engine Shield: ${activeLead.name} Joined ${targetGong?.name || 'Newsletter'}`,
+                message: `Paused active cold sequence "${activeLead.campaign?.name}" automatically to avoid awkward double-emailing.`,
+                type: 'INFO',
+                link: '/inbox',
+              });
+            }
+          }
+        } catch {}
+      })()
+    );
+
+    safeWaitUntil(
+      webhookDispatchService.dispatch({
+        userId,
+        event: 'gong.subscribed',
+        payload: {
+          recipientId: recipient.id,
+          email: recipient.email,
+          name: recipient.name,
+          cadence: recipient.cadence,
+          gongId: targetGong?.id || null,
+          gongSlug: targetGong?.slug || null,
+          tags: recipient.tags,
+          metadata: recipient.metadata,
+        },
+      })
+    );
+
+    if (payload.campaignId && typeof payload.campaignId === 'string') {
+      if (isPublishableKey) {
+        return res.status(403).json({ error: 'Forbidden: Cold campaign enrollment requires a secret midas_live_ API key.' });
+      }
+      const campaign = await prisma.campaign.findFirst({ where: { id: payload.campaignId.trim(), userId } });
+      if (campaign) {
+        await prisma.lead.upsert({
+          where: { userId_email: { userId, email: cleanEmail } },
+          update: { campaignId: campaign.id, outreachStatus: 'PENDING' },
+          create: {
+            userId,
+            email: cleanEmail,
+            name: payload.name ? String(payload.name).trim() : cleanEmail.split('@')[0],
+            campaignId: campaign.id,
+            outreachStatus: 'PENDING',
+          },
+        });
+        safeWaitUntil(reconcileCampaignQueue(campaign.id, userId));
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      subscriber: recipient,
+      gong: targetGong ? { id: targetGong.id, name: targetGong.name, slug: targetGong.slug } : null,
+    });
+  } catch (error: any) {
+    logger.error({ error: error.message }, 'Failed to ingest newsletter subscriber');
+    res.status(500).json({ error: 'Failed to process subscription' });
   }
-);
+});
 
 router.use(requireApiKey);
+
+router.get('/subscribers/status', requireApiKeyScope('town_crier:read'), async (req: Request, res: Response) => {
+  const apiReq = req as ApiKeyRequest;
+  const userId = apiReq.apiUser!.id;
+  const cleanEmail = String(req.query.email || '').trim().toLowerCase();
+  const gongFilter = String(req.query.gong || '').trim().toLowerCase();
+
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return res.status(400).json({ error: 'Valid email query parameter is required' });
+  }
+
+  const recipient = await prisma.newsletterRecipient.findUnique({
+    where: { userId_email: { userId, email: cleanEmail } },
+    include: {
+      gong: { select: { id: true, name: true, slug: true } },
+      gongSubscriptions: {
+        include: { gong: { select: { id: true, name: true, slug: true } } },
+      },
+    },
+  });
+
+  if (!recipient) {
+    return res.json({ exists: false, subscribed: false, status: null });
+  }
+
+  let gongMatched = recipient.status === 'SUBSCRIBED';
+  if (gongFilter) {
+    gongMatched =
+      recipient.status === 'SUBSCRIBED' &&
+      (recipient.gong?.slug === gongFilter ||
+        recipient.gong?.id === gongFilter ||
+        recipient.gongSubscriptions.some(
+          (gs) => gs.status === 'SUBSCRIBED' && (gs.gong.slug === gongFilter || gs.gong.id === gongFilter)
+        ));
+  }
+
+  res.json({
+    exists: true,
+    subscribed: gongMatched,
+    status: recipient.status,
+    cadence: recipient.cadence,
+    tags: recipient.tags,
+    primaryGong: recipient.gong,
+    gongSubscriptions: recipient.gongSubscriptions.map((gs) => ({
+      gongId: gs.gongId,
+      slug: gs.gong.slug,
+      name: gs.gong.name,
+      status: gs.status,
+      cadence: gs.cadence,
+    })),
+    updatedAt: recipient.updatedAt,
+  });
+});
+
+router.patch('/subscribers/preferences', requireApiKeyScope('town_crier:write'), async (req: Request, res: Response) => {
+  const apiReq = req as ApiKeyRequest;
+  const userId = apiReq.apiUser!.id;
+  const { email, name, cadence, tags, gongIds } = req.body || {};
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return res.status(400).json({ error: 'Valid email is required' });
+  }
+
+  const recipient = await prisma.newsletterRecipient.findUnique({
+    where: { userId_email: { userId, email: cleanEmail } },
+  });
+  if (!recipient) return res.status(404).json({ error: 'Subscriber not found' });
+
+  const cleanCadence =
+    cadence && ['daily', 'weekly', 'biweekly', 'monthly'].includes(String(cadence))
+      ? String(cadence)
+      : recipient.cadence;
+
+  const updated = await prisma.newsletterRecipient.update({
+    where: { id: recipient.id },
+    data: {
+      ...(name !== undefined ? { name: name ? String(name).trim() : null } : {}),
+      cadence: cleanCadence,
+      ...(Array.isArray(tags) ? { tags: tags.map((t: any) => String(t).trim()).filter(Boolean) } : {}),
+    },
+  });
+
+  if (Array.isArray(gongIds)) {
+    const userGongs = await prisma.gong.findMany({ where: { userId }, select: { id: true, slug: true } });
+    const chosenSet = new Set<string>(gongIds.map(String));
+    for (const g of userGongs) {
+      const st = chosenSet.has(g.id) || chosenSet.has(g.slug) ? 'SUBSCRIBED' : 'UNSUBSCRIBED';
+      await prisma.gongSubscription.upsert({
+        where: { gongId_recipientId: { gongId: g.id, recipientId: recipient.id } },
+        update: { status: st, cadence: cleanCadence },
+        create: { gongId: g.id, recipientId: recipient.id, status: st, cadence: cleanCadence },
+      });
+    }
+  }
+
+  res.json({ success: true, subscriber: updated });
+});
 
 router.get('/stats', requireApiKeyScope('analytics:read'), async (req: Request, res: Response) => {
   const apiReq = req as ApiKeyRequest;
@@ -1635,13 +1625,7 @@ router.get('/stats', requireApiKeyScope('analytics:read'), async (req: Request, 
       prisma.newsletterBroadcast.count({ where: { userId } }),
     ]);
 
-    res.json({
-      totalSubscribers,
-      activeGongs,
-      totalSent,
-      broadcastsCount,
-      timestamp: new Date().toISOString(),
-    });
+    res.json({ totalSubscribers, activeGongs, totalSent, broadcastsCount, timestamp: new Date().toISOString() });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch stats' });
   }
@@ -1654,12 +1638,9 @@ router.get('/gongs', requireApiKeyScope('town_crier:read'), async (req: Request,
   try {
     const gongs = await prisma.gong.findMany({
       where: { userId },
-      include: {
-        _count: { select: { recipients: true, broadcasts: true } },
-      },
+      include: { _count: { select: { recipients: true, broadcasts: true } } },
       orderBy: { createdAt: 'desc' },
     });
-
     res.json({ gongs });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch gongs' });
@@ -1670,27 +1651,14 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
   const {
-    name,
-    slug,
-    description,
-    cadence = 'weekly',
-    templateStyle = 'card',
-    welcomeEmailEnabled = false,
-    welcomeSubject,
-    welcomeBody,
-    embedTheme = 'minimal',
-    themeMode = 'custom',
-    accentColor = '#4A2559',
-    bgColor = '#FFFFFF',
-    textColor = '#1F1124',
-    buttonTextColor,
-    headline = 'Join our newsletter',
-    buttonText = 'Subscribe',
+    name, slug, description, cadence = 'weekly', templateStyle = 'card',
+    welcomeEmailEnabled = false, welcomeSubject, welcomeBody,
+    embedTheme = 'minimal', themeMode = 'custom', accentColor = '#4A2559',
+    bgColor = '#FFFFFF', textColor = '#1F1124', buttonTextColor,
+    headline = 'Join our newsletter', buttonText = 'Subscribe',
   } = req.body;
 
-  if (!name?.trim()) {
-    return res.status(400).json({ error: 'Gong channel name is required' });
-  }
+  if (!name?.trim()) return res.status(400).json({ error: 'Gong channel name is required' });
 
   try {
     await planGuardService.assertGongCapacity(userId);
@@ -1698,10 +1666,7 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
     return res.status(403).json({ error: guardErr.message });
   }
 
-  const generatedSlug = (slug || name)
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9_-]/g, '-');
+  const generatedSlug = (slug || name).toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-');
 
   try {
     const gong = await prisma.gong.create({
@@ -1726,7 +1691,6 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
         buttonText,
       },
     });
-
     res.status(201).json({ success: true, gong });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to create Gong channel' });
@@ -1745,10 +1709,7 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
 
   try {
     const gong = await prisma.gong.findFirst({
-      where: {
-        userId,
-        OR: [{ id }, { slug: id.toLowerCase().trim() }],
-      },
+      where: { userId, OR: [{ id }, { slug: id.toLowerCase().trim() }] },
     });
     if (!gong) return res.status(404).json({ error: 'Gong channel not found' });
 
@@ -1772,22 +1733,13 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
       where: {
         userId,
         status: 'SUBSCRIBED',
-        OR: [
-          { gongId: gong.id },
-          { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } },
-        ],
+        OR: [{ gongId: gong.id }, { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } }],
         ...(cleanTag ? { tags: { has: cleanTag } } : {}),
       },
       select: { id: true },
     });
 
-    const queueItems = recipients.map((r) => ({
-      broadcastId: broadcast.id,
-      recipientId: r.id,
-      userId,
-      status: 'PENDING',
-    }));
-
+    const queueItems = recipients.map((r) => ({ broadcastId: broadcast.id, recipientId: r.id, userId, status: 'PENDING' }));
     if (queueItems.length > 0) {
       await prisma.newsletterQueueItem.createMany({ data: queueItems });
       safeWaitUntil(newsletterQueueService.processNewsletterQueue());
@@ -1807,32 +1759,22 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
 router.post('/recipients/import', requireApiKeyScope('town_crier:write'), upload.single('file'), async (req: Request, res: Response) => {
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
-
-  if (!req.file) {
-    return res.status(400).json({ error: 'A CSV file is required' });
-  }
+  if (!req.file) return res.status(400).json({ error: 'A CSV file is required' });
 
   try {
     const csvText = req.file.buffer.toString('utf8');
     const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
     const rows = parsed.data as any[];
-
     const blocklist = await prisma.blocklist.findMany({ where: { userId } });
+
     const validRecipients: Array<{
-      email: string;
-      name: string | null;
-      userId: string;
-      source: string;
-      status: string;
-      tags: string[];
-      unsubscribeToken: string;
+      email: string; name: string | null; userId: string; source: string; status: string; tags: string[]; unsubscribeToken: string;
     }> = [];
 
     for (const row of rows) {
       const keys = Object.keys(row);
       const emailKey = keys.find((k) => /email/i.test(k));
       const nameKey = keys.find((k) => /^(full ?name|name)$/i.test(k));
-
       const email = emailKey ? String(row[emailKey] || '').trim().toLowerCase() : '';
       const name = nameKey ? String(row[nameKey] || '').trim() : null;
 
@@ -1840,22 +1782,14 @@ router.post('/recipients/import', requireApiKeyScope('town_crier:write'), upload
       if (isEmailBlocked(email, blocklist)) continue;
 
       validRecipients.push({
-        email,
-        name: name || null,
-        userId,
-        source: 'api_import',
-        status: 'SUBSCRIBED',
-        tags: ['csv_import'],
-        unsubscribeToken: crypto.randomBytes(16).toString('hex'),
+        email, name: name || null, userId, source: 'api_import', status: 'SUBSCRIBED',
+        tags: ['csv_import'], unsubscribeToken: crypto.randomBytes(16).toString('hex'),
       });
     }
 
     const uniqueEmails: string[] = Array.from(new Set<string>(validRecipients.map((r) => r.email)));
     const existingRows = uniqueEmails.length > 0
-      ? await prisma.newsletterRecipient.findMany({
-          where: { userId, email: { in: uniqueEmails } },
-          select: { email: true },
-        })
+      ? await prisma.newsletterRecipient.findMany({ where: { userId, email: { in: uniqueEmails } }, select: { email: true } })
       : [];
     const existingSet = new Set<string>(existingRows.map((r) => r.email));
     const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
@@ -1869,13 +1803,8 @@ router.post('/recipients/import', requireApiKeyScope('town_crier:write'), upload
     }
 
     let insertedCount = 0;
-    const CHUNK = 500;
-    for (let i = 0; i < validRecipients.length; i += CHUNK) {
-      const batch = validRecipients.slice(i, i + CHUNK);
-      const r = await prisma.newsletterRecipient.createMany({
-        data: batch,
-        skipDuplicates: true,
-      });
+    for (let i = 0; i < validRecipients.length; i += 500) {
+      const r = await prisma.newsletterRecipient.createMany({ data: validRecipients.slice(i, i + 500), skipDuplicates: true });
       insertedCount += r.count;
     }
 
@@ -1893,20 +1822,12 @@ router.get('/recipients', requireApiKeyScope('town_crier:read'), async (req: Req
 
   try {
     const [recipients, total] = await Promise.all([
-      prisma.newsletterRecipient.findMany({
-        where: { userId },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        orderBy: { createdAt: 'desc' },
-      }),
+      prisma.newsletterRecipient.findMany({ where: { userId }, skip: (page - 1) * pageSize, take: pageSize, orderBy: { createdAt: 'desc' } }),
       prisma.newsletterRecipient.count({ where: { userId } }),
     ]);
 
-    res.json({
-      data: recipients,
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-    });
-  } catch (error) {
+    res.json({ data: recipients, pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
+  } catch {
     res.status(500).json({ error: 'Failed to fetch recipients' });
   }
 });

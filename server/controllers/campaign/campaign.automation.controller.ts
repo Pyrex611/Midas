@@ -46,10 +46,16 @@ export const updateSendHour = async (req: AuthRequest, res: Response, next: Next
 export const updateActiveHours = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const { activeStartHour, activeEndHour, timezone } = req.body;
+    const { activeStartHour, activeEndHour, timezone, useRecipientTimezone, pauseOnNewsletterSignup } = req.body;
     const updated = await prisma.campaign.update({
       where: { id },
-      data: { activeStartHour, activeEndHour, timezone },
+      data: {
+        activeStartHour,
+        activeEndHour,
+        timezone,
+        ...(useRecipientTimezone !== undefined ? { useRecipientTimezone: Boolean(useRecipientTimezone) } : {}),
+        ...(pauseOnNewsletterSignup !== undefined ? { pauseOnNewsletterSignup: Boolean(pauseOnNewsletterSignup) } : {}),
+      },
     });
     res.json(updated);
   } catch (error) { next(error); }

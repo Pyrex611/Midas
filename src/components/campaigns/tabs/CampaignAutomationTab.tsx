@@ -17,10 +17,14 @@ interface CampaignAutomationTabProps {
   activeStartHour: number | '';
   activeEndHour: number | '';
   timezone: string;
+  useRecipientTimezone: boolean;
+  pauseOnNewsletterSignup: boolean;
   savingActiveHours: boolean;
   onStartHourChange: (val: number | '') => void;
   onEndHourChange: (val: number | '') => void;
   onTimezoneChange: (val: string) => void;
+  onUseRecipientTimezoneChange: (checked: boolean) => void;
+  onPauseOnNewsletterChange: (checked: boolean) => void;
   onSaveActiveHours: () => void;
 }
 
@@ -36,10 +40,14 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
   activeStartHour,
   activeEndHour,
   timezone,
+  useRecipientTimezone,
+  pauseOnNewsletterSignup,
   savingActiveHours,
   onStartHourChange,
   onEndHourChange,
   onTimezoneChange,
+  onUseRecipientTimezoneChange,
+  onPauseOnNewsletterChange,
   onSaveActiveHours,
 }) => {
   return (
@@ -100,12 +108,12 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
         </div>
       </div>
 
-      {/* Active Sending Hours & Timezone */}
-      <div className="p-5 card-midas rounded-2xl space-y-3">
+      {/* Active Business Hours, Recipient Local Timezone & Cross-Engine Guard */}
+      <div className="p-5 card-midas rounded-2xl space-y-4">
         <div className="pb-2 border-b border-gold-500/30">
-          <h3 className="text-sm font-bold text-royal-950">Active Business Hours Window</h3>
+          <h3 className="text-sm font-bold text-royal-950">Active Business Hours &amp; Deliverability Guardrails</h3>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Emails are dispatched strictly during this window in the target prospect timezone. Leave hours blank to allow 24-hour dispatch.
+            Emails dispatch strictly during this window. Enable Recipient Local Timezone to infer each buyer&apos;s local morning from their domain/enrichment.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -119,7 +127,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
               disabled={!canEdit}
               onChange={(e) => onStartHourChange(e.target.value === '' ? '' : Number(e.target.value))}
               className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
-              placeholder="e.g. 8"
+              placeholder="e.g. 7"
             />
           </div>
           <div>
@@ -136,7 +144,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Timezone</label>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Fallback Timezone</label>
             <select
               value={timezone}
               disabled={!canEdit}
@@ -154,9 +162,39 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
               disabled={savingActiveHours}
               className="px-4 py-2 btn-royal rounded-xl text-xs font-bold"
             >
-              {savingActiveHours ? 'Saving...' : 'Save Window'}
+              {savingActiveHours ? 'Saving...' : 'Save Rules'}
             </button>
           )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gold-500/25 text-xs">
+          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-gold-500/30 rounded-xl cursor-pointer">
+            <input
+              type="checkbox"
+              checked={useRecipientTimezone}
+              disabled={!canEdit}
+              onChange={(e) => onUseRecipientTimezoneChange(e.target.checked)}
+              className="mt-0.5 rounded text-royal-700"
+            />
+            <div>
+              <span className="font-bold text-royal-950 block">Infer Recipient Local Timezone</span>
+              <span className="text-[11px] text-thistle-500">Schedules each lead inside their local morning window (default 7am–6pm) using TLD/enrichment.</span>
+            </div>
+          </label>
+
+          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-gold-500/30 rounded-xl cursor-pointer">
+            <input
+              type="checkbox"
+              checked={pauseOnNewsletterSignup}
+              disabled={!canEdit}
+              onChange={(e) => onPauseOnNewsletterChange(e.target.checked)}
+              className="mt-0.5 rounded text-royal-700"
+            />
+            <div>
+              <span className="font-bold text-royal-950 block">Cross-Engine Collision Protection</span>
+              <span className="text-[11px] text-thistle-500">Auto-pause cold outreach for a lead if they voluntarily subscribe to a Town Crier Gong.</span>
+            </div>
+          </label>
         </div>
       </div>
     </div>

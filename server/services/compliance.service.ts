@@ -1,7 +1,9 @@
 import prisma from '../lib/prisma';
+import { artifactService } from './artifact.service';
+import { assertSafePublicUrl } from '../lib/ssrfGuard';
 
 export interface ComplianceGrade {
-  score: number; // 0 to 100
+  score: number;
   rating: 'OPTIMAL' | 'ACCEPTABLE' | 'AT_RISK' | 'CRITICAL';
   metrics: {
     spamScore: number;
@@ -10,125 +12,34 @@ export interface ComplianceGrade {
     hasUnsubscribeMechanism: boolean;
     hasSpamTriggers: boolean;
     spamTriggersFound: string[];
+    checkedLinksCount: number;
+    brokenLinks: Array<{ url: string; reason: string }>;
     warnings: string[];
   };
 }
 
 const HIGH_RISK_TRIGGERS = [
-  '100% free',
-  '100% satisfied',
-  'act now',
-  'all natural',
-  'apply now',
-  'as seen on',
-  'bad credit',
-  'best price',
-  'big bucks',
-  'billion dollars',
-  'buy direct',
-  'call now',
-  'cancel at any time',
-  'cash bonus',
-  'certified',
-  'cheap',
-  'claim',
-  'clearance',
-  'click here',
-  'compare rates',
-  'congratulations',
-  'credit card offers',
-  'cures',
-  'dear friend',
-  'direct email',
-  'direct marketing',
-  'discount',
-  'double your income',
-  'earn extra cash',
-  'earn money',
-  'eliminate debt',
-  'exclusive deal',
-  'expect to earn',
-  'extra income',
-  'fast cash',
-  'financial freedom',
-  'free consultation',
-  'free gift',
-  'free info',
-  'free membership',
-  'free preview',
-  'free quote',
-  'free sample',
-  'free trial',
-  'full refund',
-  'get out of debt',
-  'get paid',
-  'giveaway',
-  'guaranteed',
-  'hidden assets',
-  'income from home',
-  'increase sales',
-  'instant',
-  'investment',
-  'join millions',
-  'lowest price',
-  'make money',
-  'million dollars',
-  'miracle',
-  'money back',
-  'mortgage rates',
-  'multi-level marketing',
-  'no catch',
-  'no cost',
-  'no credit check',
-  'no experience',
-  'no fees',
-  'no gimmick',
-  'no hidden costs',
-  'no interest',
-  'no investment',
-  'no obligation',
-  'no purchase necessary',
-  'no risk',
-  'no strings attached',
-  'not spam',
-  'obligation',
-  'once in a lifetime',
-  'one time',
-  'online marketing',
-  'open immediately',
-  'order now',
-  'pennies a day',
-  'potential earnings',
-  'prize',
-  'promise',
-  'pure profit',
-  'refund',
-  'remove',
-  'reverse aging',
-  'risk free',
-  'save big',
-  'save money',
-  'score',
-  'see for yourself',
-  'special promotion',
-  'stop snoring',
-  'terms and conditions',
-  'this isn\'t spam',
-  'unlimited',
-  'unsecured credit',
-  'urgent',
-  'valuable',
-  'viagra',
-  'vicodin',
-  'warranty',
-  'weight loss',
-  'while supplies last',
-  'win',
-  'winner',
-  'winning',
-  'work from home',
-  'you have been selected',
-  'your income',
+  '100% free', '100% satisfied', 'act now', 'all natural', 'apply now', 'as seen on',
+  'bad credit', 'best price', 'big bucks', 'billion dollars', 'buy direct', 'call now',
+  'cancel at any time', 'cash bonus', 'certified', 'cheap', 'claim', 'clearance',
+  'click here', 'compare rates', 'congratulations', 'credit card offers', 'cures',
+  'dear friend', 'direct email', 'direct marketing', 'discount', 'double your income',
+  'earn extra cash', 'earn money', 'eliminate debt', 'exclusive deal', 'expect to earn',
+  'extra income', 'fast cash', 'financial freedom', 'free consultation', 'free gift',
+  'free info', 'free membership', 'free preview', 'free quote', 'free sample', 'free trial',
+  'full refund', 'get out of debt', 'get paid', 'giveaway', 'guaranteed', 'hidden assets',
+  'income from home', 'increase sales', 'instant', 'investment', 'join millions',
+  'lowest price', 'make money', 'million dollars', 'miracle', 'money back', 'mortgage rates',
+  'multi-level marketing', 'no catch', 'no cost', 'no credit check', 'no experience',
+  'no fees', 'no gimmick', 'no hidden costs', 'no interest', 'no investment', 'no obligation',
+  'no purchase necessary', 'no risk', 'no strings attached', 'not spam', 'obligation',
+  'once in a lifetime', 'one time', 'online marketing', 'open immediately', 'order now',
+  'pennies a day', 'potential earnings', 'prize', 'promise', 'pure profit', 'refund',
+  'remove', 'reverse aging', 'risk free', 'save big', 'save money', 'score',
+  'see for yourself', 'special promotion', 'stop snoring', 'terms and conditions',
+  "this isn't spam", 'unlimited', 'unsecured credit', 'urgent', 'valuable', 'viagra',
+  'vicodin', 'warranty', 'weight loss', 'while supplies last', 'win', 'winner', 'winning',
+  'work from home', 'you have been selected', 'your income',
 ];
 
 export class ComplianceService {
@@ -162,6 +73,69 @@ export class ComplianceService {
     }
 
     return found;
+  }
+
+  private async checkEmbeddedLinksHealth(
+    userId: string,
+    text: string
+  ): Promise<{ checkedLinksCount: number; brokenLinks: Array<{ url: string; reason: string }> }> {
+    const artifacts = await artifactService.getArtifactMapForUser(userId).catch(() => ({} as Record<string, any>));
+    const unresolvedArtifactSlugs: string[] = [];
+
+    const resolvedText = text.replace(/\{\{artifact:([a-z0-9_-]+)\}\}/gi, (_m, slug) => {
+      const key = String(slug).toLowerCase();
+      const entry = artifacts[key];
+      if (!entry?.url) {
+        unresolvedArtifactSlugs.push(key);
+        return '';
+      }
+      return entry.url;
+    });
+
+    const brokenLinks: Array<{ url: string; reason: string }> = unresolvedArtifactSlugs.map((s) => ({
+      url: `{{artifact:${s}}}`,
+      reason: 'Artifact slug not found in workspace',
+    }));
+
+    const matches = resolvedText.match(/https?:\/\/[^\s<>"')]+/gi) || [];
+    const uniqueUrls = Array.from(
+      new Set<string>(matches.map((u) => u.replace(/[.,;:!?]+$/, '')))
+    ).slice(0, 5);
+
+    const results = await Promise.all(
+      uniqueUrls.map(async (targetUrl) => {
+        try {
+          await assertSafePublicUrl(targetUrl);
+          let res = await fetch(targetUrl, {
+            method: 'HEAD',
+            redirect: 'follow',
+            signal: AbortSignal.timeout(2_500),
+          });
+          if (res.status === 405 || res.status === 403) {
+            res = await fetch(targetUrl, {
+              method: 'GET',
+              redirect: 'follow',
+              signal: AbortSignal.timeout(2_500),
+            });
+          }
+          if (res.status >= 400) {
+            return { url: targetUrl, reason: `HTTP ${res.status}` };
+          }
+          return null;
+        } catch (err: any) {
+          return { url: targetUrl, reason: err?.message || 'Unreachable URL' };
+        }
+      })
+    );
+
+    for (const r of results) {
+      if (r) brokenLinks.push(r);
+    }
+
+    return {
+      checkedLinksCount: uniqueUrls.length + unresolvedArtifactSlugs.length,
+      brokenLinks,
+    };
   }
 
   async gradeEmail(
@@ -204,12 +178,22 @@ export class ComplianceService {
       warnings.push(`Low Spintax diversity (${permutations} variants). Aim for at least 10+ permutations.`);
     }
 
-    const settings = await prisma.userSettings.findUnique({ where: { userId } });
-    const hasPhysicalAddress = Boolean(settings?.physicalAddress && settings.physicalAddress.trim().length > 5);
+    const [settings, linkCheck] = await Promise.all([
+      prisma.userSettings.findUnique({ where: { userId } }),
+      this.checkEmbeddedLinksHealth(userId, `${subject}\n${body}`),
+    ]);
 
+    const hasPhysicalAddress = Boolean(settings?.physicalAddress && settings.physicalAddress.trim().length > 5);
     if (!hasPhysicalAddress) {
       score -= 15;
       warnings.push('CAN-SPAM Non-Compliance: Missing registered physical business postal address in Workspace Settings.');
+    }
+
+    if (linkCheck.brokenLinks.length > 0) {
+      score -= Math.min(25, linkCheck.brokenLinks.length * 10);
+      for (const b of linkCheck.brokenLinks) {
+        warnings.push(`Broken or unresolved link detected (${b.url} -> ${b.reason}).`);
+      }
     }
 
     let rating: ComplianceGrade['rating'] = 'OPTIMAL';
@@ -227,6 +211,8 @@ export class ComplianceService {
         hasUnsubscribeMechanism: true,
         hasSpamTriggers: allTriggers.length > 0,
         spamTriggersFound: allTriggers,
+        checkedLinksCount: linkCheck.checkedLinksCount,
+        brokenLinks: linkCheck.brokenLinks,
         warnings,
       },
     };

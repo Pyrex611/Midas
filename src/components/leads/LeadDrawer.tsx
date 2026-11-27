@@ -8,7 +8,7 @@ import { Icons } from '../../lib/icons';
 interface LeadDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  lead: Lead | null;
+  lead: (Lead & { engagedViaNewsletter?: boolean; timezone?: string | null }) | null;
   campaignId?: string;
   onUpdate?: () => void;
 }
@@ -170,6 +170,16 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
             <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-royal-700 text-white">
               Outreach: {lead.outreachStatus || 'UNCONTACTED'}
             </span>
+            {lead.engagedViaNewsletter && (
+              <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Engaged via Newsletter
+              </span>
+            )}
+            {lead.timezone && (
+              <span className="px-2.5 py-1 text-xs font-mono rounded-lg bg-thistle-50 text-royal-800 border border-gold-500/30">
+                TZ: {lead.timezone}
+              </span>
+            )}
           </div>
 
           <button
@@ -183,7 +193,6 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
           </button>
         </div>
 
-        {/* Enriched Corporate Intelligence */}
         {enriched && (
           <div className="p-4 bg-thistle-50/80 border border-gold-500/45 rounded-2xl space-y-2 text-xs">
             <div className="flex items-center justify-between">
@@ -234,26 +243,17 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                     <div className="flex items-center gap-2">
                       {!isEditing ? (
                         <>
-                          <button
-                            onClick={() => handleStartEditScheduled(item)}
-                            className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 font-bold rounded-lg border border-gold-500/35 text-[10px]"
-                          >
+                          <button onClick={() => handleStartEditScheduled(item)} className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 font-bold rounded-lg border border-gold-500/35 text-[10px]">
                             Edit
                           </button>
-                          <button
-                            onClick={() => handleSendNow(item.id)}
-                            disabled={isSending}
-                            className="px-3 py-1 btn-royal font-bold rounded-lg text-[10px] flex items-center gap-1"
-                          >
+                          <button onClick={() => handleSendNow(item.id)} disabled={isSending} className="px-3 py-1 btn-royal font-bold rounded-lg text-[10px] flex items-center gap-1">
                             <Icons.Send className="text-gold-300 text-[11px]" />
                             <span>{isSending ? 'Sending...' : 'Send Now'}</span>
                           </button>
                         </>
                       ) : (
                         <div className="flex gap-1.5">
-                          <button onClick={() => setEditingScheduledId(null)} className="px-2.5 py-1 text-thistle-500 text-[10px]">
-                            Cancel
-                          </button>
+                          <button onClick={() => setEditingScheduledId(null)} className="px-2.5 py-1 text-thistle-500 text-[10px]">Cancel</button>
                           <button onClick={() => handleSaveScheduled(item.id)} disabled={savingScheduled} className="px-3 py-1 btn-royal font-bold rounded-lg text-[10px]">
                             {savingScheduled ? 'Saving...' : 'Save'}
                           </button>
@@ -264,18 +264,8 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
 
                   {isEditing ? (
                     <div className="space-y-2">
-                      <input
-                        type="text"
-                        value={editSubject}
-                        onChange={(e) => setEditSubject(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg text-xs font-mono"
-                      />
-                      <textarea
-                        rows={6}
-                        value={editBody}
-                        onChange={(e) => setEditBody(e.target.value)}
-                        className="w-full p-3 bg-white border border-gold-500/40 rounded-lg text-xs font-mono"
-                      />
+                      <input type="text" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg text-xs font-mono" />
+                      <textarea rows={6} value={editBody} onChange={(e) => setEditBody(e.target.value)} className="w-full p-3 bg-white border border-gold-500/40 rounded-lg text-xs font-mono" />
                     </div>
                   ) : (
                     <div className="space-y-1">
@@ -347,9 +337,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                   <p className="text-xs text-royal-950/85 whitespace-pre-wrap">{replyDraft.body}</p>
                 </div>
                 <div className="flex justify-end gap-2 pt-2 border-t border-gold-500/35">
-                  <button onClick={() => setReplyDraft(null)} className="px-3 py-1 text-xs text-thistle-500 font-bold">
-                    Discard
-                  </button>
+                  <button onClick={() => setReplyDraft(null)} className="px-3 py-1 text-xs text-thistle-500 font-bold">Discard</button>
                   <button onClick={handleSendReply} disabled={sending} className="px-4 py-1.5 btn-royal text-xs font-bold rounded-lg">
                     {sending ? 'Sending...' : 'Approve & Send Reply'}
                   </button>

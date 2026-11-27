@@ -4,10 +4,11 @@ import { senderService } from '../services/sender.service';
 import { dnsService } from '../services/dns.service';
 import { snapshotService } from '../services/snapshot.service';
 import { idempotencyGuard } from '../middleware/idempotency.middleware';
+import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 
 const router = Router();
 
-router.get('/', async (req: any, res) => {
+router.get('/', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const domains = await domainService.getDomains(req.user.id);
     res.json(domains);
@@ -16,7 +17,7 @@ router.get('/', async (req: any, res) => {
   }
 });
 
-router.post('/', idempotencyGuard(), async (req: any, res) => {
+router.post('/', requireScopeIfApiKey('domains:write'), idempotencyGuard(), async (req: any, res) => {
   try {
     const { domainName, mailgunApiKey, region, testRecipientEmail } = req.body;
     if (!domainName) return res.status(400).json({ error: 'domainName is required' });
@@ -35,7 +36,7 @@ router.post('/', idempotencyGuard(), async (req: any, res) => {
   }
 });
 
-router.post('/esp', idempotencyGuard(), async (req: any, res) => {
+router.post('/esp', requireScopeIfApiKey('domains:write'), idempotencyGuard(), async (req: any, res) => {
   try {
     const { domainName, espProvider, apiKey, smtpConfig } = req.body;
     if (!domainName) return res.status(400).json({ error: 'domainName is required' });
@@ -54,7 +55,7 @@ router.post('/esp', idempotencyGuard(), async (req: any, res) => {
   }
 });
 
-router.post('/:id/send-test', async (req: any, res) => {
+router.post('/:id/send-test', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { testRecipientEmail } = req.body;
     const domain = await domainService.runSendTest(req.user.id, req.params.id, testRecipientEmail || req.user.email);
@@ -64,7 +65,7 @@ router.post('/:id/send-test', async (req: any, res) => {
   }
 });
 
-router.post('/:id/receiving-test/reset', async (req: any, res) => {
+router.post('/:id/receiving-test/reset', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const domain = await domainService.resetReceivingTest(req.user.id, req.params.id);
     res.json(domain);
@@ -73,7 +74,7 @@ router.post('/:id/receiving-test/reset', async (req: any, res) => {
   }
 });
 
-router.get('/:id/receiving-test', async (req: any, res) => {
+router.get('/:id/receiving-test', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const result = await domainService.checkReceivingTest(req.user.id, req.params.id);
     res.json(result);
@@ -82,7 +83,7 @@ router.get('/:id/receiving-test', async (req: any, res) => {
   }
 });
 
-router.get('/:id/dns-inspect', async (req: any, res) => {
+router.get('/:id/dns-inspect', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const report = await dnsService.inspectDomainDns(
       req.user.id,
@@ -95,7 +96,7 @@ router.get('/:id/dns-inspect', async (req: any, res) => {
   }
 });
 
-router.post('/:id/tracking-domain', async (req: any, res) => {
+router.post('/:id/tracking-domain', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { trackingDomain } = req.body;
     if (!trackingDomain) return res.status(400).json({ error: 'trackingDomain is required' });
@@ -106,7 +107,7 @@ router.post('/:id/tracking-domain', async (req: any, res) => {
   }
 });
 
-router.get('/:id/snapshots', async (req: any, res) => {
+router.get('/:id/snapshots', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const days = parseInt((req.query.days as string) || '30', 10);
     const snapshots = await snapshotService.getDomainSnapshots(req.user.id, req.params.id, days);
@@ -116,7 +117,7 @@ router.get('/:id/snapshots', async (req: any, res) => {
   }
 });
 
-router.get('/:id/dmarc-bimi', async (req: any, res) => {
+router.get('/:id/dmarc-bimi', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const domains = await domainService.getDomains(req.user.id);
     const domain = domains.find((d: any) => d.id === req.params.id);
@@ -129,7 +130,7 @@ router.get('/:id/dmarc-bimi', async (req: any, res) => {
   }
 });
 
-router.post('/:id/bimi', async (req: any, res) => {
+router.post('/:id/bimi', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { bimiEnabled, bimiSvgUrl, bimiVmcUrl } = req.body;
     const updated = await domainService.updateBimiSettings(req.user.id, req.params.id, {
@@ -143,7 +144,7 @@ router.post('/:id/bimi', async (req: any, res) => {
   }
 });
 
-router.delete('/:id', async (req: any, res) => {
+router.delete('/:id', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     await domainService.deleteDomain(req.user.id, req.params.id);
     res.json({ success: true });
@@ -152,7 +153,7 @@ router.delete('/:id', async (req: any, res) => {
   }
 });
 
-router.get('/senders/all', async (req: any, res) => {
+router.get('/senders/all', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const senders = await senderService.listAllSendersForUser(req.user.id);
     res.json(senders);
@@ -161,7 +162,7 @@ router.get('/senders/all', async (req: any, res) => {
   }
 });
 
-router.get('/:id/senders', async (req: any, res) => {
+router.get('/:id/senders', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
     const senders = await senderService.listSendersForDomain(req.user.id, req.params.id);
     res.json(senders);
@@ -170,7 +171,7 @@ router.get('/:id/senders', async (req: any, res) => {
   }
 });
 
-router.post('/:id/senders', async (req: any, res) => {
+router.post('/:id/senders', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { localPart, displayName, dailyLimit } = req.body;
     if (!localPart) return res.status(400).json({ error: 'localPart is required' });
@@ -181,7 +182,7 @@ router.post('/:id/senders', async (req: any, res) => {
   }
 });
 
-router.patch('/senders/:senderId', async (req: any, res) => {
+router.patch('/senders/:senderId', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { displayName, dailyLimit, status } = req.body;
     const sender = await senderService.updateSender(req.user.id, req.params.senderId, { displayName, dailyLimit, status });
@@ -191,7 +192,7 @@ router.patch('/senders/:senderId', async (req: any, res) => {
   }
 });
 
-router.delete('/senders/:senderId', async (req: any, res) => {
+router.delete('/senders/:senderId', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     await senderService.deleteSender(req.user.id, req.params.senderId);
     res.json({ success: true });

@@ -2,6 +2,7 @@ export interface ComplianceOptions {
   companyName?: string | null;
   physicalAddress?: string | null;
   customOptOutText?: string | null;
+  managePreferencesUrl?: string | null;
   artifacts?: Record<string, { url: string; type: string; title: string }>;
 }
 
@@ -90,7 +91,6 @@ export class PersonalisationService {
     let pSubject = this.resolveVariablesAndFallbacks(subject, vars);
     let pBody = this.resolveVariablesAndFallbacks(body, vars);
 
-    // Resolve {{artifact:slug}} tokens into CDN/hosted URLs (auto-tracked at send time)
     pSubject = this.resolveArtifacts(pSubject, compliance?.artifacts);
     pBody = this.resolveArtifacts(pBody, compliance?.artifacts);
 
@@ -116,7 +116,11 @@ export class PersonalisationService {
         legalLines.push(entity);
       }
 
-      legalLines.push(`${optOutLabel} Unsubscribe: ${unsubscribeUrl}`);
+      if (compliance?.managePreferencesUrl) {
+        legalLines.push(`Manage Preferences: ${compliance.managePreferencesUrl} · Unsubscribe: ${unsubscribeUrl}`);
+      } else {
+        legalLines.push(`${optOutLabel} Unsubscribe: ${unsubscribeUrl}`);
+      }
       pBody = `${pBody}\n\n---\n${legalLines.join('\n')}`;
     }
 

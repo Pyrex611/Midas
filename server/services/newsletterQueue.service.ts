@@ -227,8 +227,9 @@ export class NewsletterQueueService {
             const mimeAttachments = attachmentsCache.get(scopeKey);
 
             const token = await this.ensureRecipientUnsubscribeToken(recipient.id, recipient.unsubscribeToken);
-            const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
-            const unsubUrl = `${appBaseUrl.replace(/\/$/, '')}/api/public/town-crier/recipients/unsubscribe/${token}`;
+            const appBaseUrl = (process.env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
+            const unsubUrl = `${appBaseUrl}/api/public/town-crier/recipients/unsubscribe/${token}`;
+            const managePreferencesUrl = `${appBaseUrl}/p/${token}`;
 
             const { subject, body } = personalisationService.personalise(
               recipient,
@@ -241,6 +242,7 @@ export class NewsletterQueueService {
                 companyName: userSettings?.companyName,
                 physicalAddress: userSettings?.physicalAddress,
                 customOptOutText: userSettings?.customOptOutText,
+                managePreferencesUrl,
                 artifacts,
               }
             );
@@ -320,7 +322,6 @@ export class NewsletterQueueService {
         }
       }
 
-      // Piggyback bounded Cart Recovery sweep onto newsletter cron tick
       summary.recoveries = await captureRecoveryService.processDueRecoveries();
     } catch (error) {
       logger.error({ error }, 'Fatal error during newsletter queue drain');

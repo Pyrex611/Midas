@@ -62,6 +62,16 @@ export const sandboxAPI = {
   sendTest: (data?: { subject?: string; body?: string }) => api.post('/sandbox/test-send', data || {}),
 };
 
+export const eventAPI = {
+  track: (data: { email: string; eventName: string; properties?: Record<string, any>; idempotencyKey?: string }) =>
+    api.post('/events/track', data),
+  listLogs: () => api.get('/events/logs'),
+  listRules: () => api.get('/events/rules'),
+  createRule: (data: any) => api.post('/events/rules', data),
+  toggleRule: (id: string, isActive: boolean) => api.patch(`/events/rules/${id}`, { isActive }),
+  deleteRule: (id: string) => api.delete(`/events/rules/${id}`),
+};
+
 export const knowledgeAPI = {
   listBases: () => api.get('/knowledge'),
   createBase: (data: { name: string; description?: string; isDefault?: boolean }) =>
@@ -247,13 +257,24 @@ export const campaignAPI = {
     api.post(`/campaigns/${campaignId}/drafts/custom`, data),
   generateDraft: (campaignId: string) =>
     api.post(`/campaigns/${campaignId}/drafts/generate`),
-  updateActiveHours: (id: string, data: { activeStartHour?: number | null; activeEndHour?: number | null; timezone?: string }) =>
-    api.put(`/campaigns/${id}/active-hours`, data),
+  updateActiveHours: (
+    id: string,
+    data: {
+      activeStartHour?: number | null;
+      activeEndHour?: number | null;
+      timezone?: string;
+      useRecipientTimezone?: boolean;
+      pauseOnNewsletterSignup?: boolean;
+    }
+  ) => api.put(`/campaigns/${id}/active-hours`, data),
   generateStepDraft: (campaignId: string, stepNumber: number) =>
     api.post(`/campaigns/${campaignId}/steps/${stepNumber}/generate-draft`),
 
   gradeDraft: (campaignId: string, data: { subject: string; body: string }) =>
     api.post(`/campaigns/${campaignId}/drafts/grade`, data),
+
+  sendDraftPreview: (campaignId: string, data: { subject: string; body: string }) =>
+    api.post(`/campaigns/${campaignId}/drafts/test-preview`, data),
 
   getCampaignSenders: (campaignId: string) => api.get(`/campaigns/${campaignId}/senders`),
   addSenderToCampaign: (campaignId: string, senderId: string) => api.post(`/campaigns/${campaignId}/senders`, { senderId }),

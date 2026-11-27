@@ -87,7 +87,6 @@ export const TownCrier: React.FC = () => {
     }
   };
 
-  // Load gongs on initial mount so Composer Drawer always has channels populated
   useEffect(() => {
     fetchAnalytics();
     fetchGongs();
@@ -221,6 +220,7 @@ export const TownCrier: React.FC = () => {
       <TownCrierEmbedDrawer
         isOpen={isEmbedDrawerOpen}
         onClose={() => setIsEmbedDrawerOpen(false)}
+        gongs={gongs}
       />
     </div>
   );
