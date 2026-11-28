@@ -20,9 +20,9 @@ function buildEnvelopePreviewHtml(style: EnvelopeStyle): string {
     return `<!DOCTYPE html><html><body style="margin:0;padding:24px;font-family:-apple-system,sans-serif;background:#fff;"><div style="max-width:520px;margin:0 auto;border-top:3px solid #4A2559;padding-top:16px;"><div style="font-size:13px;font-weight:800;color:#1F1124;margin-bottom:16px;">Pyrexx AI</div><div style="font-size:14px;line-height:1.65;color:#27272a;">${sampleBody}</div></div></body></html>`;
   }
   if (style === 'editorial') {
-    return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F3EBF6;font-family:Georgia,serif;"><div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid rgba(212,175,55,0.45);border-radius:8px;overflow:hidden;"><div style="padding:24px 28px 14px;text-align:center;border-bottom:2px solid #D4AF37;"><div style="font-family:-apple-system,sans-serif;font-size:18px;font-weight:900;color:#1F1124;text-transform:uppercase;">Pyrexx AI</div><div style="font-family:-apple-system,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#9E6E9E;margin-top:4px;">Official Publication Edition</div></div><div style="padding:28px;color:#27272a;font-size:15px;line-height:1.7;">${sampleBody}</div></div></body></html>`;
+    return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F3EBF6;font-family:Georgia,serif;"><div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid rgba(212,175,55,0.45);border-radius:8px;overflow:hidden;"><div style="padding:24px 28px 14px;text-align:center;border-bottom:2px solid #D4AF37;"><div style="font-family:-apple-system,sans-serif;font-size:18px;font-weight:900;color:#1F1124;letter-spacing:-0.02em;text-transform:uppercase;">Pyrexx AI</div><div style="font-family:-apple-system,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#9E6E9E;margin-top:4px;">Official Publication Edition</div></div><div style="padding:28px;color:#27272a;font-size:15px;line-height:1.7;">${sampleBody}</div></div></body></html>`;
   }
-  return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F3EBF6;font-family:-apple-system,sans-serif;"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid rgba(212,175,55,0.45);overflow:hidden;"><div style="padding:20px 24px 16px;border-bottom:1px solid rgba(212,175,55,0.35);display:flex;align-items:center;gap:10px;"><div style="width:28px;height:28px;border-radius:8px;background:#4A2559;color:#F3D98B;font-weight:800;font-size:11px;line-height:28px;text-align:center;">PX</div><span style="font-size:14px;font-weight:700;color:#1F1124;">Pyrexx AI</span></div><div style="padding:24px;color:#1F1124;font-size:14px;line-height:1.65;">${sampleBody}</div></div></body></html>`;
+  return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F3EBF6;font-family:-apple-system,sans-serif;"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid rgba(212,175,55,0.45);box-shadow:0 4px 12px rgba(31,17,36,0.06);overflow:hidden;"><div style="padding:20px 24px 16px;border-bottom:1px solid rgba(212,175,55,0.35);display:flex;align-items:center;gap:10px;"><div style="width:28px;height:28px;border-radius:8px;background:#4A2559;color:#F3D98B;font-weight:800;font-size:11px;line-height:28px;text-align:center;">PX</div><span style="font-size:14px;font-weight:700;color:#1F1124;">Pyrexx AI</span></div><div style="padding:24px;color:#1F1124;font-size:14px;line-height:1.65;">${sampleBody}</div></div></body></html>`;
 }
 
 const NAV_GROUPS = [
@@ -31,7 +31,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'overview', label: 'Architecture Overview' },
       { id: 'env-vars', label: 'Environment Variable Matrix' },
-      { id: 'auth-model', label: 'Publishable vs Secret Keys & Limits' },
+      { id: 'auth-model', label: 'Auth Planes, Scopes & Limits' },
       { id: 'quickstart', label: 'Node.js / TS SDK & Sandbox' },
       { id: 'python-sdk', label: 'Python SDK (midas-aem)' },
     ],
@@ -47,18 +47,20 @@ const NAV_GROUPS = [
     ],
   },
   {
-    group: 'REST API, Events & MCP',
+    group: 'REST API & AI Agents',
     items: [
       { id: 'api-events', label: 'Behavioral & Transactional Events' },
-      { id: 'api-campaigns', label: 'Campaigns, Leads & Artifacts' },
+      { id: 'api-campaigns', label: 'Campaigns & Sequences' },
+      { id: 'api-leads', label: 'Leads, Jobs & Enrichment' },
+      { id: 'api-artifacts', label: 'Artifacts & Attachments' },
       { id: 'api-workspace', label: 'Domains, Knowledge Base & Inbox' },
       { id: 'mcp-server', label: 'Remote MCP Server & llms.txt' },
     ],
   },
   {
-    group: 'Webhooks, Recipes & CLI',
+    group: 'Webhooks, Automation & CLI',
     items: [
-      { id: 'webhooks', label: 'Webhooks & HMAC Verification' },
+      { id: 'webhooks', label: 'Webhooks, Payloads & HMAC' },
       { id: 'ecosystems', label: 'Astro, Webflow, Zapier & n8n' },
       { id: 'cli', label: 'CLI Scaffolder & Ops CLI' },
       { id: 'errors', label: 'Status Codes & Diagnostics' },
@@ -201,95 +203,258 @@ export const DeveloperDocs: React.FC = () => {
         </aside>
 
         <main className="flex-1 min-w-0 px-5 sm:px-10 lg:px-14 py-10 space-y-14 max-w-4xl">
+          {/* 1. ARCHITECTURE OVERVIEW */}
           <section id="overview" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white border border-gold-500/40 text-[11px] font-bold text-royal-800">
               <Icons.Book className="text-gold-600" />
               <span>MIDAS Infrastructure Reference (v3.4)</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-royal-950 tracking-tight">
-              Dual-Engine Outbound, Newsletter &amp; Event Infrastructure
+              Dual-Engine Outbound, Audience &amp; Behavioral Email Platform
             </h1>
             <p className="text-sm text-royal-950/80 leading-relaxed">
-              MIDAS unifies cold B2B outbound sequences, Town Crier Gong newsletters (with Shadow-DOM embeds, Cart Recovery, Hosted Web Archives, and RSS 2.0), and real-time Behavioral Event triggers across Mailgun, Resend (newsletters/events), and Custom SMTP.
+              MIDAS is a deliverability-first orchestration layer sitting across <strong>Mailgun</strong>, <strong>Resend</strong> (newsletters &amp; behavioral events only), and <strong>Custom SMTP</strong>. It strictly isolates cold outreach sequences (rotated across burner mailboxes with bounded <code>&le;5</code>-send sweeps and 20s per-sender cooldowns) from permission-based newsletters via <strong>Town Crier Gong</strong> channels.
             </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-2xl card-midas space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-royal-800">
+                  <Icons.Campaigns className="text-gold-600" />
+                  <span>Cold Sequence Engine</span>
+                </div>
+                <p className="text-xs text-royal-950/75 leading-relaxed">
+                  Multi-sender rotation, recipient local timezone inference, recursive Spintax, link-health grading, Knowledge Base grounding, and OOO-aware AI State-Graph replies.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl card-midas space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-royal-800">
+                  <Icons.TownCrier className="text-gold-600" />
+                  <span>Town Crier &amp; Gongs</span>
+                </div>
+                <p className="text-xs text-royal-950/75 leading-relaxed">
+                  Write-only publishable keys (<code>midas_pk_</code>), Shadow-DOM modals, match-host palette syncing, Cart Recovery, Hosted Web Archives + RSS 2.0, and Preference Centers.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl card-midas space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-royal-800">
+                  <Icons.Bolt className="text-gold-600" />
+                  <span>Events, SDKs &amp; MCP</span>
+                </div>
+                <p className="text-xs text-royal-950/75 leading-relaxed">
+                  Real-time behavioral triggers (<code>/api/events/track</code>), stateless remote MCP (<code>/api/mcp</code>), Zero-CLI Next.js proxy, TypeScript/React &amp; Python SDKs.
+                </p>
+              </div>
+            </div>
           </section>
 
+          {/* 2. ENVIRONMENT VARIABLE MATRIX */}
           <section id="env-vars" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Client Application Environment Variable Matrix</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Configure these variables in the software integrating MIDAS (Next.js, Vite, Node.js, or Python). Never expose <code className="font-mono">MIDAS_API_KEY</code> or <code className="font-mono">MIDAS_WEBHOOK_SECRET</code> to client browsers.
+            </p>
             <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
               <table className="min-w-full divide-y divide-gold-500/25 text-left">
                 <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
                   <tr><th className="py-2.5 px-4">Variable</th><th className="py-2.5 px-4">Exposure</th><th className="py-2.5 px-4">Purpose</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gold-500/20">
-                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_API_KEY</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Scoped secret key (<code className="font-mono">midas_live_...</code>) for Next.js proxies, Node/Python SDKs, Events API, MCP, and CLI.</td></tr>
-                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_PUBLISHABLE_KEY</td><td className="py-2.5 px-4 font-bold text-emerald-700">Public Browser Safe</td><td className="py-2.5 px-4">Per-Gong write-only key (<code className="font-mono">midas_pk_...</code>) for static HTML, Vite (<code className="font-mono">VITE_MIDAS_PUBLISHABLE_KEY</code>), and client modals.</td></tr>
+                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_API_KEY</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Scoped secret key (<code className="font-mono">midas_live_...</code>) used by <code className="font-mono">@midas-aem/client/next</code>, Node/Python SDKs, Events API, MCP, and CLI.</td></tr>
+                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_PUBLISHABLE_KEY</td><td className="py-2.5 px-4 font-bold text-emerald-700">Public Browser Safe</td><td className="py-2.5 px-4">Per-Gong write-only key (<code className="font-mono">midas_pk_...</code>) for static HTML, Webflow, or Vite (<code className="font-mono">VITE_MIDAS_PUBLISHABLE_KEY</code>).</td></tr>
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_BASE_URL</td><td className="py-2.5 px-4">Server / Client</td><td className="py-2.5 px-4">Target MIDAS host URL (defaults to <code className="font-mono">https://midas-aem.vercel.app</code>).</td></tr>
-                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_WEBHOOK_SECRET</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Signing secret (<code className="font-mono">whsec_...</code>) used to verify <code className="font-mono">X-Midas-Signature</code> HMAC payloads.</td></tr>
+                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_WEBHOOK_SECRET</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Signing secret (<code className="font-mono">whsec_...</code>) from your webhook subscription used to verify <code className="font-mono">X-Midas-Signature</code>.</td></tr>
                 </tbody>
               </table>
             </div>
           </section>
 
+          {/* 3. AUTH PLANES, SCOPES & RATE LIMITS */}
           <section id="auth-model" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Key Architecture: Publishable (<code className="font-mono">midas_pk_</code>) vs. Secret (<code className="font-mono">midas_live_</code>)</h2>
-            <EndpointTable
-              rows={[
-                ['Bearer midas_pk_... (Gong Key)', 'Write-only, single-contact ingestion on /subscribe, /capture-partial, /gongs/:key/config, and /count. Rejects bulk arrays, campaignId enrollment, and all private routes. Supports allowedOrigins pinning.'],
-                ['Bearer midas_live_... (API Key)', 'Full scoped server key supporting *, campaigns:*, leads:*, town_crier:*, events:*, domains:*, knowledge:*, inbox:*, and analytics:read.'],
-                ['Idempotency-Key Header', '5-minute replay cache on POST /api/campaigns and POST /api/domains (plus idempotencyKey body field on /api/events/track).'],
-              ]}
-            />
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Auth Planes, Permission Scopes &amp; Rate Limits</h2>
+            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden">
+              <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
+                <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
+                  <tr><th className="py-3 px-4">Plane</th><th className="py-3 px-4">Credential Format</th><th className="py-3 px-4">Authorized Surfaces</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gold-500/20 text-royal-950/80">
+                  <tr>
+                    <td className="py-3 px-4 font-bold text-emerald-700">Publishable Gong Key</td>
+                    <td className="py-3 px-4 font-mono">Bearer midas_pk_...</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">Write-only single-contact POST /subscribe &amp; /capture-partial, plus GET /gongs/:key/config &amp; /count. Rejects bulk arrays, campaignId enrollment, and all private routes.</td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-4 font-bold text-royal-800">Secret API Key</td>
+                    <td className="py-3 px-4 font-mono">Bearer midas_live_...</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">/api/public/town-crier/*, /api/campaigns/*, /api/leads/*, /api/artifacts/*, /api/sandbox/*, /api/domains/*, /api/knowledge/*, /api/inbox/*, /api/events/*, /api/mcp</td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-4 font-bold text-royal-800">Dashboard Session</td>
+                    <td className="py-3 px-4 font-mono">Supabase / Clerk Bearer JWT</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">All API routes including /api/ai, /api/billing, /api/api-keys, /api/user/*, and /api/admin/*</td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-4 font-bold text-royal-800">Cron Scheduler</td>
+                    <td className="py-3 px-4 font-mono">Bearer CRON_SECRET / QStash</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">/api/cron/queue, /leads, /followups, /newsletter, /snapshots</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+                <p className="font-bold text-royal-800 uppercase text-[10px]">Permission Scopes Matrix (<code className="font-mono">midas_live_</code>)</p>
+                <ul className="space-y-1 font-mono text-[11px] text-royal-950/80">
+                  <li><strong>*</strong> — Full workspace API access (default)</li>
+                  <li><strong>campaigns:read | write | *</strong> — Outreach, Artifacts &amp; Sandbox</li>
+                  <li><strong>leads:read | write | *</strong> — Leads, CSV jobs, enrichment &amp; blocklist</li>
+                  <li><strong>town_crier:read | write | send | *</strong> — Gongs, broadcasts &amp; preferences</li>
+                  <li><strong>events:read | write | *</strong> — Behavioral event tracking &amp; rules</li>
+                  <li><strong>domains:read | write | *</strong> — Domains, DNS, BIMI &amp; Senders</li>
+                  <li><strong>knowledge:read | write | *</strong> — Knowledge Bases &amp; resources</li>
+                  <li><strong>inbox:read | write | *</strong> — Unified Inbox threads &amp; replies</li>
+                  <li><strong>analytics:read</strong> — Telemetry stats probe</li>
+                </ul>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+                <p className="font-bold text-royal-800 uppercase text-[10px]">Idempotency, Headers &amp; Rate Limits</p>
+                <ul className="space-y-1 text-[11px] text-royal-950/80 leading-relaxed">
+                  <li><code className="font-mono font-bold">Idempotency-Key</code>: Supported on <code className="font-mono">POST /api/campaigns</code> and <code className="font-mono">POST /api/domains</code> (5m TTL; replays return <code className="font-mono">X-Idempotent-Replay: true</code>). Events support <code className="font-mono">idempotencyKey</code> in body.</li>
+                  <li><strong>Rate Limit Headers:</strong> Responses include <code className="font-mono">X-RateLimit-Limit</code>, <code className="font-mono">X-RateLimit-Remaining</code>, <code className="font-mono">X-RateLimit-Reset</code>, and <code className="font-mono">Retry-After</code> on <code className="font-mono">429</code>.</li>
+                  <li><strong>Public Ingestion Limits:</strong> <code className="font-mono">/subscribe</code> 60 req/min/IP, <code className="font-mono">/capture-partial</code> 30 req/min/IP, <code className="font-mono">/track/*</code> 300 req/min/IP.</li>
+                  <li><strong>Payload Caps:</strong> Subscriber <code className="font-mono">metadata</code> max 16 KB (<code className="font-mono">413</code> if exceeded). File uploads max 10 MB (leads) / 5–50 MB (artifacts by plan).</li>
+                </ul>
+              </div>
+            </div>
           </section>
 
+          {/* 4. NODE / TS SDK */}
           <section id="quickstart" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Node.js / TypeScript SDK (<code className="font-mono">@midas-aem/client</code>)</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Node.js / TypeScript SDK (<code className="font-mono">@midas-aem/client</code> v1.3)</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Zero-dependency, browser-safe TypeScript client (ESM + CJS + React + Next.js + CLI). Automatically resolves <code className="font-mono">MIDAS_API_KEY</code> (or <code className="font-mono">MIDAS_PUBLISHABLE_KEY</code>) and <code className="font-mono">MIDAS_BASE_URL</code>.
+            </p>
             <CodeBlock id="install" filename="Terminal" code={`npm install @midas-aem/client\nnpx @midas-aem/client init`} />
             <CodeBlock
               id="sdk-init"
-              filename="lib/midas.ts"
+              filename="lib/midas.ts (Server / Node.js)"
               code={`import { MidasClient } from '@midas-aem/client';
 
-const midas = new MidasClient({ baseUrl: '${origin}' });
+const midas = new MidasClient({
+  apiKey: process.env.MIDAS_API_KEY,
+  baseUrl: process.env.MIDAS_BASE_URL || '${origin}',
+});
 
-await midas.sendSandboxTest({ subject: 'Sandbox Check' });
-await midas.subscribe({ email: 'alex@acme.com', name: 'Alex', gongId: 'weekly-alpha', cadence: 'weekly' });
-await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', properties: { plan: 'chief' } });
-await midas.getSubscriberStatus('alex@acme.com', 'weekly-alpha');`}
+// 1. Zero-Setup Sandbox test email to your own account inbox (no DNS required)
+await midas.sendSandboxTest({ subject: 'Hello from Midas SDK' });
+
+// 2. Town Crier subscriptions, Gongs & Preferences
+await midas.subscribe({
+  email: 'alex@acme.com',
+  name: 'Alex Mercer',
+  gongId: 'weekly-alpha',
+  cadence: 'weekly',
+  tags: ['enterprise', 'founder'],
+  metadata: { company: 'Acme Corp', isDeveloper: true },
+});
+await midas.getSubscriberStatus('alex@acme.com', 'weekly-alpha');
+await midas.updateSubscriberPreferences({ email: 'alex@acme.com', cadence: 'monthly' });
+
+// 3. Behavioral / Transactional Events
+await midas.trackEvent({
+  email: 'alex@acme.com',
+  eventName: 'trial.expiring',
+  idempotencyKey: 'trial_expiring_alex_2026',
+  properties: { daysLeft: 3, plan: 'Chief' },
+});
+
+// 4. Cold Outbound Campaigns, Leads Enrichment & Artifacts
+const campaigns = await midas.getCampaigns();
+await midas.addLeadsToCampaign(campaigns[0].id, ['lead_cuid_1']);
+await midas.dispatchCampaign(campaigns[0].id); // Bounded <=5 sends
+await midas.enrichLead('lead_cuid_1'); // 2 AI credits (bypassed with BYO key)
+await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guide', slug: 'api-guide' });`}
             />
+
+            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
+              <div className="px-4 py-2.5 bg-thistle-100/80 border-b border-gold-500/35 font-bold text-royal-800 text-[11px] uppercase">
+                Complete <code className="font-mono">@midas-aem/client</code> Method Reference (19 Methods)
+              </div>
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] text-royal-950/85">
+                <div>• subscribe(payload)</div>
+                <div>• bulkSubscribe(subscribers[])</div>
+                <div>• getStats()</div>
+                <div>• listGongs()</div>
+                <div>• createGong(payload)</div>
+                <div>• broadcast(gongIdOrSlug, payload)</div>
+                <div>• getSubscriberStatus(email, gong?)</div>
+                <div>• updateSubscriberPreferences(data)</div>
+                <div>• trackEvent(payload)</div>
+                <div>• getCampaigns()</div>
+                <div>• dispatchCampaign(campaignId)</div>
+                <div>• addLeadsToCampaign(id, leadIds)</div>
+                <div>• enrichLead(leadId)</div>
+                <div>• listArtifacts(filters?)</div>
+                <div>• createArtifactLink(payload)</div>
+                <div>• deleteArtifact(artifactId)</div>
+                <div>• getSandboxStatus()</div>
+                <div>• sendSandboxTest(payload?)</div>
+                <div>• MidasClient.verifyWebhookSignature(...)</div>
+              </div>
+            </div>
           </section>
 
+          {/* 5. PYTHON SDK */}
           <section id="python-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Python SDK (<code className="font-mono">midas-aem</code>)</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Python SDK (<code className="font-mono text-royal-700">midas-aem</code>)</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Official synchronous and <code className="font-mono">asyncio</code> client built on <code className="font-mono">httpx</code> for FastAPI, Django, and Python AI agent pipelines. Reads <code className="font-mono">MIDAS_API_KEY</code> and <code className="font-mono">MIDAS_BASE_URL</code> from env.
+            </p>
             <CodeBlock
               id="py-install"
-              filename="Python (Sync & Async)"
+              filename="Python (Sync, Async & Webhook Verification)"
               code={`pip install midas-aem
 
 from midas_aem import MidasClient, AsyncMidasClient, verify_webhook_signature
 
 client = MidasClient(api_key="midas_live_YOUR_KEY", base_url="${origin}")
-client.subscribe(email="lead@acme.com", name="Alex Mercer", gong_id="weekly-alpha")
-client.send_sandbox_test()`}
+client.subscribe(
+    email="lead@acme.com",
+    name="Alex Mercer",
+    gong_id="weekly-alpha",
+    cadence="weekly",
+    metadata={"is_developer": True},
+)
+client.create_artifact_link(title="Pricing Deck", url="https://acme.com/pricing.pdf", slug="pricing-deck")
+client.send_sandbox_test()
+
+# Async FastAPI / LangGraph usage
+async with AsyncMidasClient(api_key="midas_live_YOUR_KEY", base_url="${origin}") as async_client:
+    stats = await async_client.get_stats()
+    await async_client.dispatch_campaign("campaign_cuid_123")
+
+# Verify webhook signature (X-Midas-Signature)
+is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`}
             />
           </section>
 
+          {/* 6. HTML WIDGET, LIVE COLOR PALETTE & ATTRIBUTE REFERENCE */}
           <section id="dropin-widget" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">HTML Embeds, Live Color Palette Sync &amp; Typo Protection</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">HTML Embeds, Color Palettes, Live Config Sync &amp; Typo Protection</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
-              Every Gong saves your chosen Color Palette (<code className="font-mono">themeMode: custom | match-host</code>, <code className="font-mono">accentColor</code>, <code className="font-mono">bgColor</code>, <code className="font-mono">textColor</code>, <code className="font-mono">buttonTextColor</code>) in the Midas UI. When <code className="font-mono">widget.js</code> loads with a <code className="font-mono">midas_pk_</code> key, it fetches <code className="font-mono">GET /gongs/:key/config</code> automatically—applying your saved UI palette unless explicitly overridden by inline <code className="font-mono">data-*</code> attributes. In <code className="font-mono">match-host</code> mode, <code className="font-mono">widget.js</code> samples your host site&apos;s computed colors, typography, and CSS variables (<code className="font-mono">--primary</code>, <code className="font-mono">--accent</code>). Built-in guards catch email typos (<code className="font-mono">gmial.com</code>) and disposable domains inline.
+              Load <code className="font-mono">widget.js</code> once. It isolates CSS in Shadow DOM, binds modals globally, auto-hydrates SPA embeds via <code className="font-mono">MutationObserver</code>, catches email domain typos (<code className="font-mono">gmial.com</code> &rarr; <code className="font-mono">gmail.com</code>) &amp; disposable emails inline, and captures <code className="font-mono">utm_*</code> / <code className="font-mono">referrer</code> / Geo country / device type automatically. When called with a Gong&apos;s <code className="font-mono">midas_pk_</code> key, it fetches <code className="font-mono">GET /gongs/:key/config</code> so colors (<code className="font-mono">custom</code> or <code className="font-mono">match-host</code>) and copy updated in the Midas UI sync automatically unless overridden by inline <code className="font-mono">data-*</code> attributes.
             </p>
             <CodeBlock
               id="html-modal"
-              filename="modal-inline-and-counter.html"
-              code={`<script src="${origin}/api/public/town-crier/widget.js" async></script>
+              filename="modal-inline-counter-and-js.html"
+              code={`<!-- 1. Universal Script (include once in <head> or <body>) -->
+<script src="${origin}/api/public/town-crier/widget.js" async></script>
 
-<!-- Minimal Modal Trigger (Inherits live Gong palette from Midas UI) -->
+<!-- 2A. Minimal Click-to-Open Modal (Inherits saved Gong palette & copy from Midas UI) -->
 <button data-town-crier-modal data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha">
   Subscribe
 </button>
 
-<!-- In-Page Horizontal Bar Matching Host Software Theme -->
+<!-- 2B. Customized In-Page Horizontal Bar Matching Host Software Theme -->
 <div
   data-town-crier-embed
   data-key="midas_pk_YOUR_GONG_KEY"
@@ -301,51 +466,112 @@ client.send_sandbox_test()`}
   data-tags="homepage,hero">
 </div>
 
-<!-- Live Reader Counter Badge -->
-<span data-town-crier-count data-key="midas_pk_YOUR_GONG_KEY" data-prefix="Join "></span>`}
+<!-- 2C. Embeddable Live Reader Social-Proof Counter -->
+<span data-town-crier-count data-key="midas_pk_YOUR_GONG_KEY" data-prefix="Join "></span>
+
+<!-- 2D. Imperative JavaScript API -->
+<script>
+  window.TownCrier?.openModal({
+    apiKey: 'midas_pk_YOUR_GONG_KEY',
+    gongId: 'weekly-alpha',
+    themeMode: 'custom',
+    accent: '#4A2559',
+    bg: '#FFFFFF',
+    text: '#1F1124',
+    progressiveSteps: true,
+    onOpen: () => console.log('Modal opened'),
+    onStepChange: (step) => console.log('Moved to step', step),
+    onSuccess: (res) => console.log('Subscribed:', res),
+    onError: (err) => console.error(err),
+  });
+
+  async function customFormSubmit(email, name) {
+    return window.TownCrier.subscribe({
+      apiKey: 'midas_pk_YOUR_GONG_KEY',
+      gongId: 'weekly-alpha',
+      email,
+      name,
+      cadence: 'weekly',
+      tags: ['custom_html'],
+    });
+  }
+</script>`}
             />
+
+            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
+              <table className="min-w-full divide-y divide-gold-500/25 text-left">
+                <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
+                  <tr><th className="py-2.5 px-4">Attribute</th><th className="py-2.5 px-4">Default</th><th className="py-2.5 px-4">Description</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gold-500/20">
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-key</td><td className="py-2 px-4 font-mono">required</td><td className="py-2 px-4">Gong Publishable Key (<code className="font-mono">midas_pk_...</code>) or omit when using <code className="font-mono">data-endpoint=&quot;/api/midas/subscribe&quot;</code></td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-gong</td><td className="py-2 px-4 font-mono">auto from pk</td><td className="py-2 px-4">Target Gong slug or CUID (also accepts <code className="font-mono">data-gong-id</code> / <code className="font-mono">data-gong-slug</code>)</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-fields / data-schema</td><td className="py-2 px-4 font-mono">email,name,cadence</td><td className="py-2 px-4">Preset list or declarative JSON schema; <code className="font-mono">email</code> is always anchored first</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-layout</td><td className="py-2 px-4 font-mono">card</td><td className="py-2 px-4">Inline embeds only: <code className="font-mono">card</code> (vertical) or <code className="font-mono">horizontal</code> (flex row)</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-theme-mode</td><td className="py-2 px-4 font-mono">Gong UI</td><td className="py-2 px-4"><code className="font-mono">custom</code> (explicit 4-color palette) or <code className="font-mono">match-host</code> (samples host CSS vars &amp; colors)</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-accent / -bg / -text / -btn-text</td><td className="py-2 px-4 font-mono">Gong UI</td><td className="py-2 px-4">Override individual colors inline; button text auto-computes WCAG contrast if omitted</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-progressive-steps</td><td className="py-2 px-4 font-mono">Gong UI</td><td className="py-2 px-4"><code className="font-mono">true</code> splits Email (Step 1) &rarr; Profiling (Step 2) + checkpoints Cart Recovery</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-tags / data-redirect-url</td><td className="py-2 px-4 font-mono">optional</td><td className="py-2 px-4">Comma-separated tags merged on subscribe + optional post-signup redirect URL</td></tr>
+                  <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-show-count / data-branding</td><td className="py-2 px-4 font-mono">false / Gong UI</td><td className="py-2 px-4">Displays live reader counter pill and controls &quot;Powered by MIDAS&quot; footer badge</td></tr>
+                </tbody>
+              </table>
+            </div>
           </section>
 
+          {/* 7. NEXT.JS PROXY & REACT SDK */}
           <section id="react-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Zero-CLI Next.js Proxy &amp; React SDK</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Use <code className="font-mono">@midas-aem/client/next</code> for a 1-line App Router endpoint keeping <code className="font-mono">MIDAS_API_KEY</code> strictly on your server, or pass a write-only <code className="font-mono">midas_pk_</code> key directly to <code className="font-mono">&lt;MidasModal /&gt;</code> / <code className="font-mono">&lt;MidasEmbed /&gt;</code> / <code className="font-mono">useMidasModal()</code>.
+            </p>
             <CodeBlock
               id="nextjs-zero"
               filename="app/api/midas/subscribe/route.ts + SubscribeCTA.tsx"
-              code={`// 1. Zero-CLI Server Route (reads server-only process.env.MIDAS_API_KEY)
+              code={`// 1. app/api/midas/subscribe/route.ts (reads server-only process.env.MIDAS_API_KEY)
 export { POST } from '@midas-aem/client/next';
 
-// 2. React Client Component
+// 2. components/SubscribeCTA.tsx
 'use client';
-import { MidasModal, MidasEmbed } from '@midas-aem/client/react';
+import { MidasModal, MidasEmbed, useMidasModal } from '@midas-aem/client/react';
 
 export function SubscribeCTA() {
+  const { open } = useMidasModal({ endpoint: '/api/midas/subscribe', gongId: 'weekly-alpha', themeMode: 'match-host' });
+
   return (
-    <>
+    <div className="space-y-4">
       <MidasModal
         endpoint="/api/midas/subscribe"
         gongId="weekly-alpha"
         themeMode="match-host"
         progressiveSteps
+        showCount
+        tags={['react_hero']}
         onSuccess={(res) => console.log('Subscribed:', res)}
         className="px-4 py-2 rounded-xl bg-[#4A2559] text-white font-bold"
       >
         Subscribe
       </MidasModal>
-      <MidasEmbed endpoint="/api/midas/subscribe" gongId="weekly-alpha" layout="horizontal" showCount />
-    </>
+
+      <button onClick={(e) => open({ fields: ['email', 'name', 'company'] }, e.currentTarget)}>
+        Open Imperatively
+      </button>
+
+      <MidasEmbed endpoint="/api/midas/subscribe" gongId="weekly-alpha" layout="horizontal" themeMode="match-host" />
+    </div>
   );
 }`}
             />
           </section>
 
+          {/* 8. PROGRESSIVE PROFILING & CART RECOVERY */}
           <section id="progressive" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Progressive Profiling, Partial Capture &amp; Cart Recovery</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
-              MIDAS automatically anchors <code className="font-mono">email</code> first. When <code className="font-mono">cartRecoveryEnabled</code> (or <code className="font-mono">data-progressive-steps=&quot;true&quot;</code>) is active, moving from Step 1 to Step 2 or blurring the email field checkpoints partial metadata to <code className="font-mono">POST /api/public/town-crier/capture-partial</code> (capturing Geo country, device type, UTM params, and referrer). Abandoned sessions trigger a 1-click completion nudge (<code className="font-mono">/api/public/town-crier/recover/:token?complete=1</code>) protected by a 14-day anti-spam cooldown.
+              Supported JSON schema field types: <code className="font-mono">email</code>, <code className="font-mono">text</code>, <code className="font-mono">url</code>, <code className="font-mono">number</code>, <code className="font-mono">tel</code>, <code className="font-mono">select</code> (<code className="font-mono">options: string[]</code>), <code className="font-mono">cadence</code>, and <code className="font-mono">boolean</code> (with conditional <code className="font-mono">followUp</code> expansion). MIDAS always anchors <code className="font-mono">email</code> first. On Step 1 continuation, input blur, or tab close (<code className="font-mono">pagehide</code> beacon), partial data checkpoints to <code className="font-mono">POST /api/public/town-crier/capture-partial</code>. If enabled on the Gong, abandoned sessions receive a recovery nudge with 1-click completion (<code className="font-mono">/api/public/town-crier/recover/:token?complete=1</code>), guarded by a 14-day per-email cooldown and suppression checks.
             </p>
             <CodeBlock
               id="schema-demo"
-              filename="progressive-schema.html"
+              filename="progressive-schema-and-cart-recovery.html"
               code={`<button
   data-town-crier-modal
   data-key="midas_pk_YOUR_GONG_KEY"
@@ -355,33 +581,42 @@ export function SubscribeCTA() {
   data-schema='[
     {"name":"email","type":"email","label":"Work Email","required":true},
     {"name":"name","type":"text","label":"Full Name"},
-    {"name":"role","type":"select","label":"Team Role","options":["Founder","Engineer","Growth"]},
-    {"name":"isDeveloper","type":"boolean","label":"Building with our API?","followUp":{"name":"githubUrl","type":"url","label":"GitHub URL"}}
+    {"name":"role","type":"select","label":"Team Role","options":["Founder","Staff Engineer","Growth"]},
+    {"name":"cadence","type":"cadence","label":"Delivery Frequency"},
+    {
+      "name":"isDeveloper",
+      "type":"boolean",
+      "label":"Are you building with our API?",
+      "followUp":{"name":"githubUrl","type":"url","label":"GitHub URL","placeholder":"https://github.com/you"}
+    }
   ]'>
   Join Developer Preview
 </button>`}
             />
           </section>
 
+          {/* 9. HOSTED GONG PAGES, RSS & PREFERENCE CENTER */}
           <section id="hosted-pages" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Hosted Gong Archives, RSS 2.0 &amp; Preference Center</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Hosted Gong Archives, RSS 2.0 &amp; Self-Serve Preference Center</h2>
             <EndpointTable
               rows={[
-                ['GET /g/:handle', 'Public workspace newsletter directory (claim handle in Account -> Settings).'],
-                ['GET /g/:handle/:gongSlug | /g/:gongId', 'Hosted SSR landing page + live midas_pk_ signup form + past public broadcast archive.'],
-                ['GET /g/:handle/:gongSlug/issues/:broadcastId', 'SEO-indexed issue permalink with Article JSON-LD & OpenGraph social cards.'],
+                ['GET /g/:handle', 'Public workspace newsletter directory (claim handle under Account -> Settings).'],
+                ['GET /g/:handle/:gongSlug | /g/:gongId', 'Hosted SSR landing page + embedded midas_pk_ signup form + public broadcast archive.'],
+                ['GET /g/:handle/:gongSlug/issues/:broadcastId', 'SEO-indexed broadcast issue permalink with Article JSON-LD & OpenGraph unfurls.'],
                 ['GET /g/:handle/:gongSlug/rss.xml', 'Auto-generated RSS 2.0 XML feed of completed public issues.'],
-                ['GET | POST /p/:token', 'Self-Serve Subscriber Preference Center (name, cadence, multi-Gong toggles, or unsubscribe).'],
-                ['GET /api/public/town-crier/subscribers/status', 'Check subscriber status & active Gongs (midas_live_ town_crier:read).'],
-                ['PATCH /api/public/town-crier/subscribers/preferences', 'Update subscriber cadence & Gongs programmatically (midas_live_ town_crier:write).'],
+                ['GET | POST /p/:token', 'Self-Serve Subscriber Preference Center (edit name, cadence, multi-Gong toggles, or unsubscribe all).'],
+                ['GET /api/public/town-crier/subscribers/status', 'Check subscriber status, cadence & active Gongs (midas_live_ town_crier:read).'],
+                ['PATCH /api/public/town-crier/subscribers/preferences', 'Update subscriber cadence, tags & Gongs programmatically (midas_live_ town_crier:write).'],
+                ['POST /api/public/town-crier/gongs | /:id/broadcast', 'Create Gong channels or queue broadcasts headlessly via midas_live_ key.'],
               ]}
             />
           </section>
 
+          {/* 10. EMAIL ENVELOPES & PERSONALIZATION TOKENS */}
           <section id="email-envelopes" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Email Envelopes &amp; Personalization Tokens</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
-              Tokens: <code className="font-mono">{'{{name|there}}'}</code>, <code className="font-mono">{'{{firstName|there}}'}</code>, <code className="font-mono">{'{{company|your company}}'}</code>, <code className="font-mono">{'{{senderName}}'}</code>, <code className="font-mono">{'{{artifact:slug}}'}</code>, <code className="font-mono">{'{{event.property}}'}</code>, <code className="font-mono">{'{Spintax|Variants}'}</code>, and Cart Recovery <code className="font-mono">{'{{complete_url}}'}</code> / <code className="font-mono">{'{{resume_url}}'}</code>.
+              Interpolation order: (1) Variables &amp; Fallbacks (<code className="font-mono">{'{{name|there}}'}</code>, <code className="font-mono">{'{{firstName|there}}'}</code>, <code className="font-mono">{'{{lastName}}'}</code>, <code className="font-mono">{'{{company|your company}}'}</code>, <code className="font-mono">{'{{position|your role}}'}</code>, <code className="font-mono">{'{{senderName}}'}</code>, <code className="font-mono">{'{{reference_company}}'}</code>, <code className="font-mono">{'{{event.property}}'}</code>, <code className="font-mono">{'{{complete_url}}'}</code>, <code className="font-mono">{'{{resume_url}}'}</code>); (2) Tracked Artifacts (<code className="font-mono">{'{{artifact:slug}}'}</code>); (3) Pipe-delimited Spintax (<code className="font-mono">{'{Hi|Hey|Hello}'}</code>); (4) CAN-SPAM postal address + Manage Preferences + RFC-8058 Unsubscribe footer.
             </p>
             <div className="rounded-2xl border border-gold-500/45 bg-white overflow-hidden shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-thistle-50 border-b border-gold-500/35">
@@ -405,6 +640,7 @@ export function SubscribeCTA() {
             </div>
           </section>
 
+          {/* 11. BEHAVIORAL & TRANSACTIONAL EVENTS */}
           <section id="api-events" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Behavioral &amp; Transactional Events API</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
@@ -423,37 +659,83 @@ export function SubscribeCTA() {
     "properties": { "name": "Alex", "daysLeft": 3, "plan": "Chief" }
   }'`}
             />
-          </section>
-
-          <section id="api-campaigns" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Campaigns, Leads &amp; Artifacts</h2>
             <EndpointTable
               rows={[
-                ['GET / POST /api/campaigns', 'List or create campaigns (supports Idempotency-Key & recipient local timezone routing)'],
-                ['GET /api/campaigns/:id/health · POST /dispatch-now', 'Inspect alerts or trigger bounded <=5 send sweep'],
-                ['POST /api/campaigns/:id/drafts/grade', 'Pre-flight spam, Spintax, CAN-SPAM & live HTTP link-health check'],
-                ['POST /api/leads/upload · POST /api/leads/:id/enrich', 'CSV/XLSX ingestion job or 2-credit B2B corporate enrichment'],
-                ['POST /api/artifacts/link | /upload', 'Create tracked {{artifact:slug}} smart link or MIME attachment'],
-                ['POST /api/sandbox/test-send', 'Send Zero-Setup Sandbox test email to your account inbox'],
+                ['POST /api/events/track', 'Ingest behavioral event with optional JSON properties and idempotencyKey'],
+                ['GET /api/events/logs', 'Retrieve latest 50 processed behavioral events'],
+                ['GET / POST / PATCH / DELETE /api/events/rules', 'Manage EventTriggerRule actions (SEND_TRANSACTIONAL, ENROLL_CAMPAIGN, SUBSCRIBE_GONG)'],
               ]}
             />
           </section>
 
+          {/* 12. CAMPAIGNS */}
+          <section id="api-campaigns" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Campaigns, Sequences &amp; Sandbox</h2>
+            <EndpointTable
+              rows={[
+                ['GET / POST /api/campaigns', 'List sequences or create one (supports Idempotency-Key)'],
+                ['GET /api/campaigns/:id/health', 'Inspect queue count, active senders, and actionable diagnostic alerts'],
+                ['POST /api/campaigns/:id/leads', 'Attach owned leadIds and reconcile sequence queue'],
+                ['PUT /api/campaigns/:id/active-hours', 'Configure timezone, useRecipientTimezone (local morning window), and pauseOnNewsletterSignup'],
+                ['POST /api/campaigns/:id/pause | /resume', 'Halt or resume outreach and reconcile pending steps'],
+                ['POST /api/campaigns/:id/dispatch-now', 'Trigger a bounded send sweep (<= 5 emails)'],
+                ['POST /api/campaigns/:id/drafts/grade', 'Pre-flight spam lexicon, Spintax, CAN-SPAM, and live HTTP link-health check'],
+                ['POST /api/campaigns/:id/drafts/test-preview', 'Dispatch 1-click resolved preview to your own account inbox'],
+                ['GET /api/sandbox/status · POST /api/sandbox/test-send', 'Send Zero-Setup Sandbox test email strictly to your account email'],
+              ]}
+            />
+          </section>
+
+          {/* 13. LEADS */}
+          <section id="api-leads" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Leads, Ingestion Jobs &amp; Enrichment</h2>
+            <EndpointTable
+              rows={[
+                ['POST /api/leads/upload', 'Multipart CSV/XLSX upload with optional columnMapping, verifyEmails, and campaignId'],
+                ['GET /api/leads/jobs', 'Poll latest 5 async ingestion job statuses and valid/blocked/duplicate counts'],
+                ['GET /api/leads · GET / PUT / DELETE /api/leads/:id', 'Paginated lead CRUD with status and campaignId filters'],
+                ['POST /api/leads/:id/enrich', 'Run B2B corporate snapshot & hook enrichment (2 AI credits; bypassed with BYO key)'],
+                ['GET / POST / DELETE /api/leads/blocklist', 'Manage domain and email suppression rules'],
+              ]}
+            />
+          </section>
+
+          {/* 14. ARTIFACTS */}
+          <section id="api-artifacts" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Tracked Artifacts &amp; MIME Attachments</h2>
+            <EndpointTable
+              rows={[
+                ['GET /api/artifacts', 'List artifacts filtered by campaignId, gongId, or broadcastId'],
+                ['POST /api/artifacts/link', 'Create SSRF-validated {{artifact:slug}} smart link with AI usagePrompt'],
+                ['POST /api/artifacts/upload', 'Upload file as tracked LINK or MIME_ATTACHMENT (multipart file)'],
+                ['DELETE /api/artifacts/:id', 'Delete artifact by ID'],
+              ]}
+            />
+          </section>
+
+          {/* 15. DOMAINS, KB & INBOX */}
           <section id="api-workspace" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Domains, Knowledge Base &amp; Inbox (API Key Enabled)</h2>
-            <p className="text-xs text-royal-950/80">Supports both Dashboard Session JWTs and scoped <code className="font-mono">midas_live_</code> keys (<code className="font-mono">domains:*</code>, <code className="font-mono">knowledge:*</code>, <code className="font-mono">inbox:*</code>).</p>
+            <p className="text-xs text-royal-950/80">Supports both Dashboard Session JWTs and scoped <code className="font-mono">midas_live_</code> API keys (<code className="font-mono">domains:*</code>, <code className="font-mono">knowledge:*</code>, <code className="font-mono">inbox:*</code>).</p>
             <EndpointTable
               rows={[
                 ['POST /api/domains · /api/domains/esp · /:id/senders', 'Connect Mailgun/Resend/SMTP domains & manage individual mailbox senders'],
-                ['GET /api/domains/:id/dns-inspect · POST /bimi', 'Authoritative SPF/DKIM/MX/DMARC/CNAME checks & BIMI avatar config'],
-                ['GET /api/knowledge · POST /api/knowledge/bases/:id/resources/{url,text,file}', 'Manage multi-resource Knowledge Bases via API'],
-                ['GET /api/inbox · POST /api/inbox/start · POST /api/inbox/:leadId/reply', 'Read threads filtered by domain/sender and dispatch direct replies'],
+                ['GET /api/domains/:id/dns-inspect · POST /bimi · /tracking-domain', 'Authoritative SPF/DKIM/MX/DMARC/CNAME checks, BIMI config, and Cloudflare SaaS tracking CNAMEs'],
+                ['GET /api/domains/:id/snapshots', 'Retrieve 30-day Human Open vs. Bounce time-series snapshots'],
+                ['GET /api/knowledge · POST /api/knowledge/bases', 'List or create Knowledge Bases for AI grounding'],
+                ['POST /api/knowledge/bases/:id/resources/{url,text,file}', 'Ingest SSRF-guarded URL scrapes, playbooks, or PDF/DOCX/MD files'],
+                ['POST /api/knowledge/attach', 'Bind a Knowledge Base to a campaign, gong, or broadcast'],
+                ['GET /api/inbox · POST /api/inbox/start · POST /api/inbox/:leadId/reply', 'Read threads filtered by domainId/senderId and dispatch direct replies'],
               ]}
             />
           </section>
 
+          {/* 16. REMOTE MCP & DISCOVERY */}
           <section id="mcp-server" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Stateless Remote MCP Server &amp; LLM Discovery</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Connect Claude Code, Cursor, or Codex directly to MIDAS via our stateless Streamable HTTP JSON-RPC 2.0 endpoint at <code className="font-mono">POST {origin}/api/mcp</code> or using the zero-config stdio bridge.
+            </p>
             <CodeBlock
               id="mcp-config"
               filename=".mcp.json (Claude Code / Cursor)"
@@ -470,14 +752,42 @@ export function SubscribeCTA() {
   }
 }`}
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+                <p className="font-bold text-royal-800 uppercase text-[10px]">7 Scope-Guarded MCP Tools</p>
+                <ul className="space-y-1 font-mono text-[11px] text-royal-950/85">
+                  <li>• midas_create_gong_channel (town_crier:write)</li>
+                  <li>• midas_get_embed_snippet (town_crier:read)</li>
+                  <li>• midas_subscribe_contact (town_crier:write)</li>
+                  <li>• midas_track_event (events:write)</li>
+                  <li>• midas_send_sandbox_test (campaigns:write)</li>
+                  <li>• midas_get_campaign_health (campaigns:read)</li>
+                  <li>• midas_create_artifact (campaigns:write)</li>
+                </ul>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+                <p className="font-bold text-royal-800 uppercase text-[10px]">Machine-Readable Discovery Endpoints</p>
+                <ul className="space-y-1 font-mono text-[11px] text-royal-800">
+                  <li><a className="hover:underline" href="/llms.txt" target="_blank" rel="noreferrer">GET /llms.txt</a> — llmstxt.org v2 index</li>
+                  <li><a className="hover:underline" href="/llms-full.txt" target="_blank" rel="noreferrer">GET /llms-full.txt</a> — Full bundled context</li>
+                  <li><a className="hover:underline" href="/docs.md" target="_blank" rel="noreferrer">GET /docs.md</a> — Markdown technical manual</li>
+                  <li><a className="hover:underline" href="/openapi.json" target="_blank" rel="noreferrer">GET /openapi.json</a> — OpenAPI 3.1.0 schema</li>
+                </ul>
+              </div>
+            </div>
           </section>
 
+          {/* 17. WEBHOOKS & HMAC */}
           <section id="webhooks" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Webhooks &amp; HMAC-SHA256 Verification</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Outbound CRM Webhooks, Payloads &amp; HMAC Verification</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Every delivery signs the JSON body with your <code className="font-mono">whsec_...</code> secret using <code className="font-mono">X-Midas-Signature: t=&lt;unix_sec&gt;,v1=&lt;hmac_sha256_hex&gt;</code> (with a 5-minute timestamp replay window and up to 3 retry attempts). Active events: <code className="font-mono">*</code>, <code className="font-mono">lead.replied</code>, <code className="font-mono">gong.subscribed</code>, <code className="font-mono">gong.abandoned</code>, <code className="font-mono">event.tracked</code>, <code className="font-mono">deliverability.circuit_tripped</code>, and <code className="font-mono">deal.booked</code>.
+            </p>
             <CodeBlock
               id="wh-verify"
-              filename="Active Events: lead.replied | gong.subscribed | gong.abandoned | event.tracked | deliverability.circuit_tripped | deal.booked"
-              code={`import { MidasClient } from '@midas-aem/client';
+              filename="Next.js & Python Webhook Signature Verification"
+              code={`// Node.js / Next.js
+import { MidasClient } from '@midas-aem/client';
 
 export async function POST(req: Request) {
   const rawBody = await req.text();
@@ -487,39 +797,86 @@ export async function POST(req: Request) {
   }
   const evt = JSON.parse(rawBody);
   return Response.json({ received: true, event: evt.event });
+}
+
+# Python
+# verify_webhook_signature(raw_body, request.headers.get("X-Midas-Signature"), secret)`}
+            />
+            <CodeBlock
+              id="wh-payloads"
+              filename="Webhook Event Payloads"
+              code={`// lead.replied
+{
+  "id": "evt_1731560000_ab12cd",
+  "event": "lead.replied",
+  "timestamp": 1731560000,
+  "data": { "leadId": "cm2...", "leadEmail": "sarah@acme.com", "campaignId": "cm1...", "subject": "Re: Quick question", "snippet": "Send calendar link." }
+}
+
+// gong.subscribed | gong.abandoned
+{
+  "event": "gong.subscribed",
+  "data": { "recipientId": "cm3...", "email": "alex@co.com", "gongSlug": "weekly-alpha", "cadence": "weekly", "metadata": { "country": "US", "deviceType": "Desktop" } }
 }`}
             />
           </section>
 
+          {/* 18. ECOSYSTEM STACK RECIPES */}
           <section id="ecosystems" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Stack Recipes: Astro, SvelteKit, Webflow, Zapier &amp; n8n</h2>
             <CodeBlock
               id="stack-rec"
-              filename="Webflow / Astro / n8n"
-              code={`<!-- Astro / Webflow / Framer / WordPress Universal Drop-In -->
+              filename="Webflow / Astro / WordPress + n8n HTTP Request"
+              code={`<!-- 1. Astro / SvelteKit / Webflow / Framer / WordPress -->
 <script src="${origin}/api/public/town-crier/widget.js" async></script>
-<div data-town-crier-embed data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-theme-mode="match-host" data-layout="horizontal"></div>`}
+<div data-town-crier-embed data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-theme-mode="match-host" data-layout="horizontal"></div>
+
+/* 2. n8n / Make / Zapier HTTP Request Node */
+Method: POST
+URL: ${origin}/api/public/town-crier/subscribe
+Header: Authorization: Bearer midas_live_YOUR_SECRET_KEY
+JSON Body:
+{
+  "email": "{{ $json.email }}",
+  "name": "{{ $json.full_name }}",
+  "gong": "weekly-alpha",
+  "tags": ["n8n_crm_sync"]
+}`}
             />
           </section>
 
+          {/* 19. CLI */}
           <section id="cli" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <h2 className="text-2xl font-black text-royal-950 tracking-tight">CLI Scaffolder &amp; Ops CLI</h2>
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">CLI Scaffolder, MCP Bridge &amp; Operations CLI</h2>
             <CodeBlock
               id="cli-ref"
               filename="Terminal"
-              code={`npx @midas-aem/client init\nMIDAS_API_KEY=midas_live_YOUR_KEY npx @midas-aem/client mcp\nnode cli/midas.js login --key midas_live_YOUR_KEY --url ${origin}`}
+              code={`# 1. Interactive scaffolder (Next.js Zero-CLI Proxy, Vite React, Node.js)
+npx @midas-aem/client init
+
+# 2. Stdio MCP bridge for Claude Code / Cursor / Codex
+MIDAS_API_KEY=midas_live_YOUR_KEY npx @midas-aem/client mcp
+
+# 3. Direct operational CLI (repository root)
+node cli/midas.js login --key midas_live_YOUR_KEY --url ${origin}
+node cli/midas.js stats
+node cli/midas.js gongs list
+node cli/midas.js subscribers add --email "lead@acme.com" --name "Alex" --gong weekly-alpha`}
             />
           </section>
 
+          {/* 20. STATUS CODES */}
           <section id="errors" className="space-y-4 scroll-mt-24 pb-16">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">HTTP Status &amp; Diagnostics Matrix</h2>
             <EndpointTable
               rows={[
                 ['400', 'Validation error, blocklist suppression match, Resend cold-outreach AUP guard, or Mailgun rejection.'],
                 ['401', 'Invalid/revoked midas_live_ or midas_pk_ key or expired session JWT.'],
-                ['403', 'Missing scope, midas_pk_ origin mismatch / bulk rejection, VIEWER role, or PlanGuard cap.'],
-                ['409', 'Duplicate slug, duplicate public handle, or in-flight Idempotency-Key collision.'],
-                ['413 / 429 / 503', 'Metadata >16 KB (413), Rate limit / daily quota (429), 15s request timeout guard (503).'],
+                ['403', 'Missing API scope, midas_pk_ bulk/campaign/origin rejection, VIEWER role mutation, or PlanGuard tier limit.'],
+                ['409', 'Duplicate slug, duplicate public handle, or concurrent in-flight Idempotency-Key collision.'],
+                ['413', 'Subscriber metadata exceeds 16 KB or uploaded file exceeds plan attachment limit.'],
+                ['429', 'Rate limit (60 req/min subscribe, 30 req/min partial capture), sandbox daily cap (15/day), or sender quota exhausted.'],
+                ['503', '15s request timeout guard triggered due to upstream AI or database latency.'],
               ]}
             />
           </section>

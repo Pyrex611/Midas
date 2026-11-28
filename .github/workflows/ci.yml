@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-typecheck:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas
 
     steps:
       - uses: actions/checkout@v6
@@ -21,8 +23,6 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Generate Prisma client
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas
         run: npx prisma generate
 
       - name: Typecheck server & client
