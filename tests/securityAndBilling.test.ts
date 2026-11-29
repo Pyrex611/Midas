@@ -138,14 +138,18 @@ describe('Cryptographic Webhook Signature Verifiers', () => {
     ).toBe(true);
   });
 
-  it('verifies Mailgun HMAC-SHA256 webhook signatures', () => {
-    process.env.MAILGUN_WEBHOOK_KEY = 'mg-webhook-signing-key';
+  it('verifies Mailgun HMAC-SHA256 webhook signatures with global and custom signing keys', () => {
+    process.env.MAILGUN_WEBHOOK_KEY = 'mg-global-key';
     const wh = new WebhooksService();
     const ts = '1731560000';
     const token = 'randomtoken';
-    const sig = crypto.createHmac('sha256', 'mg-webhook-signing-key').update(ts + token).digest('hex');
 
-    expect(wh.verifyMailgunSignature(ts, token, sig)).toBe(true);
+    const globalSig = crypto.createHmac('sha256', 'mg-global-key').update(ts + token).digest('hex');
+    expect(wh.verifyMailgunSignature(ts, token, globalSig)).toBe(true);
     expect(wh.verifyMailgunSignature(ts, token, 'bad')).toBe(false);
+
+    const customKey = 'mg-byo-custom-key';
+    const customSig = crypto.createHmac('sha256', customKey).update(ts + token).digest('hex');
+    expect(wh.verifyMailgunSignature(ts, token, customSig, customKey)).toBe(true);
   });
 });
