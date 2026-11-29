@@ -5,16 +5,28 @@ build-backend = "hatchling.build"
 [project]
 name = "midas-aem"
 version = "0.1.0"
-description = "Official Python SDK (sync & async) for MIDAS Golden Email Infrastructure"
+description = "Official Python SDK (sync & async) for MIDAS Cold Email Infrastructure, Town Crier Newsletters, Behavioral Events & Deliverability APIs"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Pyrexx", email = "gamboclifford11@gmail.com" }]
-keywords = ["email", "newsletter", "outreach", "midas", "mailgun", "sdk"]
+authors = [{ name = "Pyrexx Technologies Inc.", email = "hello@pyrexxai.com" }]
+keywords = [
+  "cold-email",
+  "email-deliverability",
+  "newsletter",
+  "outbound",
+  "midas",
+  "town-crier",
+  "mailgun",
+  "fastapi",
+  "mcp",
+  "sdk"
+]
 dependencies = [
   "httpx>=0.25.0,<1.0.0"
 ]
 
 [project.urls]
-Homepage = "https://midas-aem.vercel.app/docs"
-Repository = "https://github.com/Pyrex611/Midas"
+Homepage = "https://midas.pyrexxai.com/docs"
+Documentation = "https://midas.pyrexxai.com/docs/outbound-api"
+Repository = "https://github.com/PyrexxAI/midas-python"

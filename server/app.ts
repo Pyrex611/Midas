@@ -2,10 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import { env } from './config/env';
 import { logger } from './config/logger';
-import {
-  getDashboardBasePath,
-  isVercelOriginHost,
-} from './lib/urls';
 import { requireAuth } from './middleware/auth.middleware';
 import { requireAdmin } from './middleware/requireAdmin.middleware';
 import { requireAuthOrApiKey } from './middleware/dualAuth.middleware';
@@ -44,7 +40,7 @@ const app = express();
 
 const allowedOrigins = (env.CORS_ORIGIN || '')
   .split(',')
-  .map(o => o.trim().replace(/\/$/, ''))
+  .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
 const dashboardCors = cors({
@@ -67,28 +63,56 @@ const dashboardCors = cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'x-operator-token', 'x-action-passphrase', 'Idempotency-Key'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'Accept',
+    'x-operator-token',
+    'x-action-passphrase',
+    'Idempotency-Key',
+  ],
 });
 
 const publicWildcardCors = cors({
   origin: '*',
   credentials: false,
   methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
 });
 
+// Host-aware SEO header guard & bare origin root redirect
 app.use((req, res, next) => {
-  // Prevent duplicate search indexing if hit directly via *.vercel.app instead of PUBLIC_APP_URL
-  if (isVercelOriginHost(req) && !req.path.startsWith('/api/')) {
+  const host = (req.get('x-forwarded-host') || req.get('host') || '').toLowerCase();
+  const isVercelOrigin = host.endsWith('.vercel.app');
+
+  if (isVercelOrigin) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   }
 
+  if (req.path === '/' && isVercelOrigin && env.PUBLIC_APP_URL) {
+    const publicOrigin = env.PUBLIC_APP_URL.replace(/\/$/, '');
+    if (!publicOrigin.includes(host)) {
+      const queryString = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(308, `${publicOrigin}/${queryString}`);
+    }
+  }
+
+  next();
+});
+
+app.use((req, res, next) => {
   if (
     req.path.startsWith('/api/public/town-crier') ||
     req.path.startsWith('/api/track') ||
     req.path.startsWith('/api/unsubscribe') ||
+    req.path.startsWith('/api/mcp') ||
+    req.path === '/mcp' ||
     req.path.startsWith('/g/') ||
     req.path.startsWith('/p/') ||
+    req.path.startsWith('/docs') ||
+    req.path.startsWith('/developers') ||
+    req.path.startsWith('/.well-known') ||
     req.path === '/llms.txt' ||
     req.path === '/llms-full.txt' ||
     req.path === '/docs.md' ||
@@ -114,21 +138,14 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Root origin guard: once cut over, midas-aem.vercel.app/ redirects cleanly to flagship midas.pyrexxai.com
-app.get('/', (req, res) => {
-  if (env.REDIRECT_ROOT_TO_PUBLIC === 'true' && env.PUBLIC_APP_URL && isVercelOriginHost(req)) {
-    return res.redirect(308, env.PUBLIC_APP_URL.replace(/\/+$/, '') + '/');
-  }
-  const dashBase = getDashboardBasePath() || '/dashboard';
-  return res.redirect(302, `${dashBase}/`);
-});
-
-app.use(express.json({
-  limit: '10mb',
-  verify: (req: any, _res, buf) => {
-    req.rawBody = buf;
-  },
-}));
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.use(requestTimeoutGuard(15000));
@@ -160,8 +177,9 @@ app.post('/api/public/town-crier/capture-partial', limitMetadataSize(16384));
 app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
 app.use('/api/public/town-crier', townCrierPublicRoutes);
 
-app.use('/api/mcp', requireAuthOrApiKey, mcpRoutes);
-app.use('/mcp', requireAuthOrApiKey, mcpRoutes);
+// MCP handles discovery unauthenticated and guards tools/call internally via mcpAuthGate
+app.use('/api/mcp', mcpRoutes);
+app.use('/mcp', mcpRoutes);
 
 app.use('/api/campaigns', requireAuthOrApiKey, campaignRoutes);
 app.use('/api/leads', requireAuthOrApiKey, leadRoutes);

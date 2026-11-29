@@ -1,5 +1,7 @@
 export interface MidasConfig {
+  /** Secret API key (`midas_live_...`) or write-only publishable Gong key (`midas_pk_...`). */
   apiKey?: string;
+  /** Target MIDAS origin URL (defaults to `process.env.MIDAS_BASE_URL` or `https://midas-aem.vercel.app`). */
   baseUrl?: string;
 }
 
@@ -86,7 +88,6 @@ function getNodeCrypto(): any {
       const mod = (process as any).getBuiltinModule('crypto');
       if (mod) return mod;
     }
-    // Dynamic indirect lookup prevents Vite/Webpack client bundlers from choking on 'crypto'
     const dynamicRequire = Function('return typeof require !== "undefined" ? require : null')();
     if (dynamicRequire) return dynamicRequire('crypto');
     const evalRequire = (0, eval)('typeof require === "function" ? require : null');
@@ -234,10 +235,17 @@ function timingSafeHexCompare(aHex: string, bHex: string): boolean {
   return diff === 0;
 }
 
+/**
+ * Official TypeScript client for MIDAS Cold Email Infrastructure,
+ * Town Crier Newsletters, Behavioral Events, and Webhook Verification.
+ */
 export class MidasClient {
   private apiKey: string;
   private baseUrl: string;
 
+  /**
+   * @param config Optional API key and base URL (auto-resolves `MIDAS_API_KEY` & `MIDAS_BASE_URL` from env).
+   */
   constructor(config?: MidasConfig) {
     const resolvedKey =
       config?.apiKey ||
@@ -284,6 +292,7 @@ export class MidasClient {
     return data as T;
   }
 
+  /** Subscribe a contact to a Town Crier Gong newsletter channel and trigger welcome autoresponders. */
   async subscribe(payload: SubscribePayload) {
     return this.request('/api/public/town-crier/subscribe', {
       method: 'POST',
@@ -291,6 +300,7 @@ export class MidasClient {
     });
   }
 
+  /** Bulk-ingest subscribers onto Town Crier using a secret `midas_live_` key. */
   async bulkSubscribe(subscribers: SubscribePayload[]) {
     return this.request('/api/public/town-crier/subscribe', {
       method: 'POST',
@@ -298,14 +308,17 @@ export class MidasClient {
     });
   }
 
+  /** Fetch workspace subscriber, Gong, and delivery counts (`analytics:read`). */
   async getStats() {
     return this.request('/api/public/town-crier/stats', { method: 'GET' });
   }
 
+  /** List all Town Crier Gong newsletter channels (`town_crier:read`). */
   async listGongs() {
     return this.request('/api/public/town-crier/gongs', { method: 'GET' });
   }
 
+  /** Create a new Town Crier Gong channel with auto-provisioned `midas_pk_` publishable key (`town_crier:write`). */
   async createGong(payload: GongPayload) {
     return this.request('/api/public/town-crier/gongs', {
       method: 'POST',
@@ -313,6 +326,7 @@ export class MidasClient {
     });
   }
 
+  /** Queue a broadcast issue across a Gong's subscribers in bounded sweeps (`town_crier:send`). */
   async broadcast(gongIdOrSlug: string, payload: BroadcastPayload) {
     return this.request(`/api/public/town-crier/gongs/${encodeURIComponent(gongIdOrSlug)}/broadcast`, {
       method: 'POST',
@@ -320,12 +334,14 @@ export class MidasClient {
     });
   }
 
+  /** Look up a subscriber's status, cadence, and Gong memberships (`town_crier:read`). */
   async getSubscriberStatus(email: string, gongIdOrSlug?: string) {
     const qs = new URLSearchParams({ email });
     if (gongIdOrSlug) qs.set('gong', gongIdOrSlug);
     return this.request(`/api/public/town-crier/subscribers/status?${qs.toString()}`, { method: 'GET' });
   }
 
+  /** Programmatically update subscriber cadence, tags, and Gong memberships (`town_crier:write`). */
   async updateSubscriberPreferences(payload: {
     email: string;
     name?: string;
@@ -339,6 +355,7 @@ export class MidasClient {
     });
   }
 
+  /** Emit a behavioral product event to trigger transactional emails, Gong signups, or cold campaigns (`events:write`). */
   async trackEvent(payload: TrackEventPayload) {
     return this.request('/api/events/track', {
       method: 'POST',
@@ -346,14 +363,17 @@ export class MidasClient {
     });
   }
 
+  /** List cold outbound outreach campaigns (`campaigns:read`). */
   async getCampaigns() {
     return this.request('/api/campaigns', { method: 'GET' });
   }
 
+  /** Trigger a bounded send sweep (<= 5 emails/tick) on a campaign (`campaigns:write`). */
   async dispatchCampaign(campaignId: string) {
     return this.request(`/api/campaigns/${encodeURIComponent(campaignId)}/dispatch-now`, { method: 'POST' });
   }
 
+  /** Attach owned leads to a cold outreach sequence and queue initial outreach (`campaigns:write`). */
   async addLeadsToCampaign(campaignId: string, leadIds: string[]) {
     return this.request(`/api/campaigns/${encodeURIComponent(campaignId)}/leads`, {
       method: 'POST',
@@ -361,10 +381,12 @@ export class MidasClient {
     });
   }
 
+  /** Run AI corporate website enrichment on a lead (`leads:write`, consumes 2 AI credits unless BYO key). */
   async enrichLead(leadId: string) {
     return this.request(`/api/leads/${encodeURIComponent(leadId)}/enrich`, { method: 'POST' });
   }
 
+  /** List tracked `{{artifact:slug}}` smart links and attachments (`campaigns:read`). */
   async listArtifacts(filters?: { campaignId?: string; gongId?: string; broadcastId?: string }) {
     const qs = new URLSearchParams();
     if (filters?.campaignId) qs.set('campaignId', filters.campaignId);
@@ -374,6 +396,7 @@ export class MidasClient {
     return this.request(`/api/artifacts${query}`, { method: 'GET' });
   }
 
+  /** Register a tracked `{{artifact:slug}}` smart link (`campaigns:write`). */
   async createArtifactLink(payload: ArtifactLinkPayload) {
     return this.request('/api/artifacts/link', {
       method: 'POST',
@@ -381,14 +404,17 @@ export class MidasClient {
     });
   }
 
+  /** Delete an artifact by ID (`campaigns:write`). */
   async deleteArtifact(artifactId: string) {
     return this.request(`/api/artifacts/${encodeURIComponent(artifactId)}`, { method: 'DELETE' });
   }
 
+  /** Check remaining Zero-Setup Sandbox quota (`campaigns:read`). */
   async getSandboxStatus() {
     return this.request('/api/sandbox/status', { method: 'GET' });
   }
 
+  /** Send a guarded Zero-Setup Sandbox test email strictly to your workspace owner email (`campaigns:write`). */
   async sendSandboxTest(payload?: { subject?: string; body?: string }) {
     return this.request('/api/sandbox/test-send', {
       method: 'POST',
@@ -396,6 +422,10 @@ export class MidasClient {
     });
   }
 
+  /**
+   * Verify an outbound MIDAS webhook (`X-Midas-Signature`) with constant-time HMAC-SHA256 comparison
+   * and 5-minute timestamp replay protection. Must run in a server/worker environment.
+   */
   static verifyWebhookSignature(rawBody: string | Uint8Array, signatureHeader: string, secret: string): boolean {
     if (!signatureHeader || !secret) return false;
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {

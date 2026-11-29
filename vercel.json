@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.ts" },
     { "source": "/mcp", "destination": "/api/index.ts" },
+    { "source": "/.well-known/(.*)", "destination": "/api/index.ts" },
     { "source": "/g/(.*)", "destination": "/api/index.ts" },
     { "source": "/p/(.*)", "destination": "/api/index.ts" },
     { "source": "/robots.txt", "destination": "/api/index.ts" },
@@ -15,12 +16,13 @@
     { "source": "/deliverability-benchmarks", "destination": "/api/index.ts" },
     { "source": "/vs/(.*)", "destination": "/api/index.ts" },
     { "source": "/docs", "destination": "/api/index.ts" },
+    { "source": "/docs/(.*)", "destination": "/api/index.ts" },
     { "source": "/developers", "destination": "/api/index.ts" },
+    { "source": "/developers/(.*)", "destination": "/api/index.ts" },
     { "source": "/dashboard/assets/(.*)", "destination": "/assets/$1" },
     { "source": "/dashboard/vite.svg", "destination": "/vite.svg" },
     { "source": "/dashboard", "destination": "/index.html" },
     { "source": "/dashboard/(.*)", "destination": "/index.html" },
-    { "source": "/", "destination": "/api/index.ts" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "crons": [

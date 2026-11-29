@@ -25,13 +25,14 @@ interface McpToolDef {
 const MCP_TOOLS: McpToolDef[] = [
   {
     name: 'midas_create_gong_channel',
-    description: 'Create a Town Crier Gong newsletter publication channel with auto-provisioned publishable key and optional welcome autoresponder.',
+    description:
+      'Create a Town Crier Gong newsletter or lead-magnet channel with an auto-provisioned write-only midas_pk_ publishable key, isolated mailbox option, and sub-60s welcome autoresponder.',
     requiredScope: 'town_crier:write',
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string' },
-        slug: { type: 'string' },
+        name: { type: 'string', description: 'Human-readable channel title' },
+        slug: { type: 'string', description: 'URL-safe slug (e.g. weekly-alpha)' },
         cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'] },
         welcomeEmailEnabled: { type: 'boolean' },
         welcomeSubject: { type: 'string' },
@@ -42,12 +43,13 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: 'midas_get_embed_snippet',
-    description: 'Generate ready-to-paste HTML Shadow-DOM modal and Next.js/React snippets pre-filled with the Gong publishable key (midas_pk_...).',
+    description:
+      'Generate ready-to-paste zero-CSS-conflict Shadow DOM Web Component HTML modal, Next.js 1-line proxy (@midas-aem/client/next), and React <MidasModal /> snippets pre-filled with the Gong midas_pk_ key.',
     requiredScope: 'town_crier:read',
     inputSchema: {
       type: 'object',
       properties: {
-        gongSlug: { type: 'string' },
+        gongSlug: { type: 'string', description: 'Slug or ID of the target Gong channel' },
         headline: { type: 'string' },
         themeMode: { type: 'string', enum: ['custom', 'match-host'] },
       },
@@ -56,7 +58,8 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: 'midas_subscribe_contact',
-    description: 'Subscribe or update a contact onto a Town Crier Gong newsletter channel.',
+    description:
+      'Subscribe or update a contact on a Town Crier Gong newsletter channel, triggering any preset welcome lead-magnet email and cross-engine cold-outreach pause protection.',
     requiredScope: 'town_crier:write',
     inputSchema: {
       type: 'object',
@@ -72,13 +75,14 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: 'midas_track_event',
-    description: 'Emit a behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns.',
+    description:
+      'Emit a SaaS behavioral product event (with idempotencyKey) to trigger matching transactional emails, Gong newsletter subscriptions, or cold outbound sequence enrollments.',
     requiredScope: 'events:write',
     inputSchema: {
       type: 'object',
       properties: {
         email: { type: 'string' },
-        eventName: { type: 'string' },
+        eventName: { type: 'string', description: 'Event name such as trial.expiring or user.upgraded' },
         properties: { type: 'object' },
       },
       required: ['email', 'eventName'],
@@ -86,7 +90,8 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: 'midas_send_sandbox_test',
-    description: 'Send a guarded Zero-Setup Sandbox test email strictly to the authenticated workspace owner email.',
+    description:
+      'Send a guarded Zero-Setup Sandbox test email strictly to the authenticated workspace owner inbox—no custom DNS configuration required.',
     requiredScope: 'campaigns:write',
     inputSchema: {
       type: 'object',
@@ -98,18 +103,20 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: 'midas_get_campaign_health',
-    description: 'Inspect active cold outreach campaigns, queue counts, sender assignment, and health diagnostics.',
+    description:
+      'Inspect cold B2B email outreach campaigns, bounded queue depth, multi-sender rotation assignments, and deliverability health diagnostics.',
     requiredScope: 'campaigns:read',
     inputSchema: {
       type: 'object',
       properties: {
-        campaignId: { type: 'string' },
+        campaignId: { type: 'string', description: 'Optional campaign CUID; omit to list recent campaigns' },
       },
     },
   },
   {
     name: 'midas_create_artifact',
-    description: 'Register a tracked {{artifact:slug}} smart link resource scoped optionally to a campaign or Gong.',
+    description:
+      'Register a tracked {{artifact:slug}} smart link resource scoped to a campaign or Gong channel for automatic AI insertion and click telemetry.',
     requiredScope: 'campaigns:write',
     inputSchema: {
       type: 'object',
@@ -182,7 +189,7 @@ export class McpService {
           const pubKey = gong?.publishableKey || 'midas_pk_YOUR_GONG_KEY';
           const headline = String(args.headline || gong?.headline || 'Join our newsletter');
           const themeMode = String(args.themeMode || gong?.themeMode || 'match-host');
-          const origin = actor.baseUrl || env.APP_URL || 'https://midas-aem.vercel.app';
+          const origin = env.PUBLIC_APP_URL || actor.baseUrl || env.APP_URL || 'https://midas.pyrexxai.com';
 
           result = {
             gongSlug: resolvedSlug,

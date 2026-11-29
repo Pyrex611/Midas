@@ -1,0 +1,57 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Pyrex611/midas",
+  "title": "MIDAS Email & Newsletter MCP",
+  "description": "Cold email outreach & Shadow-DOM newsletter engine with paced delivery, AI replies & webhooks.",
+  "websiteUrl": "https://midas.pyrexxai.com/docs/mcp-server",
+  "repository": {
+    "url": "https://github.com/PyrexxAI/midas-mcp",
+    "source": "github"
+  },
+  "version": "1.3.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@midas-aem/client",
+      "version": "1.3.2",
+      "runtimeHint": "npx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MIDAS_API_KEY",
+          "description": "MIDAS secret API key (midas_live_...) generated under Account -> Developer API Keys.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "MIDAS_BASE_URL",
+          "description": "MIDAS API host URL (defaults to https://midas.pyrexxai.com).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://midas.pyrexxai.com/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer midas_live_YOUR_SECRET_KEY",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

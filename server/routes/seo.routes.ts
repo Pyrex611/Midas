@@ -1,11 +1,20 @@
 import { Router, Request, Response } from 'express';
 import cors from 'cors';
 import prisma from '../lib/prisma';
-import { getPublicOrigin } from '../lib/urls';
+import { env } from '../config/env';
 import { seoRendererService } from '../services/seoRenderer.service';
+import { mcpService } from '../services/mcp.service';
 
 const router = Router();
 router.use(cors({ origin: '*', credentials: false }));
+
+function resolveBaseUrl(req: Request): string {
+  if (env.PUBLIC_APP_URL) return env.PUBLIC_APP_URL.replace(/\/$/, '');
+  if (env.APP_URL) return env.APP_URL.replace(/\/$/, '');
+  const host = req.get('x-forwarded-host') || req.get('host');
+  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+  return host ? `${proto}://${host}` : 'https://midas.pyrexxai.com';
+}
 
 async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
   if (gongSlug) {
@@ -51,7 +60,7 @@ async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
 router.get('/robots.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildRobotsTxt(getPublicOrigin(req)));
+  res.send(seoRendererService.buildRobotsTxt(resolveBaseUrl(req)));
 });
 
 router.get('/sitemap.xml', async (req: Request, res: Response) => {
@@ -84,67 +93,145 @@ router.get('/sitemap.xml', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=1800');
-    res.send(seoRendererService.buildSitemapXml(getPublicOrigin(req), dynamicPaths));
+    res.send(seoRendererService.buildSitemapXml(resolveBaseUrl(req), dynamicPaths));
   } catch {
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.send(seoRendererService.buildSitemapXml(getPublicOrigin(req), []));
+    res.send(seoRendererService.buildSitemapXml(resolveBaseUrl(req), []));
   }
 });
 
 router.get('/llms.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildLlmsTxt(getPublicOrigin(req)));
+  res.send(seoRendererService.buildLlmsTxt(resolveBaseUrl(req)));
 });
 
 router.get('/llms-full.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildLlmsFullTxt(getPublicOrigin(req)));
+  res.send(seoRendererService.buildLlmsFullTxt(resolveBaseUrl(req)));
 });
 
 router.get('/docs.md', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildDocsMarkdown(getPublicOrigin(req)));
+  res.send(seoRendererService.buildDocsMarkdown(resolveBaseUrl(req)));
 });
 
 router.get('/openapi.json', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.json(seoRendererService.buildOpenApiSpec(getPublicOrigin(req)));
+  res.json(seoRendererService.buildOpenApiSpec(resolveBaseUrl(req)));
 });
 
-// Retire duplicate /overview in favor of marketing root /#overview
+// Machine-Readable MCP Server Discovery & Registry Auth Surfaces
+router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
+  const baseUrl = resolveBaseUrl(req);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({
+    name: 'midas-mcp',
+    displayName: 'MIDAS — Cold Email & Shadow-DOM Newsletter MCP Server',
+    version: '1.3.2',
+    description:
+      'Autonomous B2B cold email outbound sequences, Town Crier Shadow-DOM newsletter channels, Cart Recovery, and behavioral triggers.',
+    transport: {
+      type: 'streamable-http',
+      url: `${baseUrl}/api/mcp`,
+    },
+    stdio: {
+      command: 'npx',
+      args: ['-y', '@midas-aem/client', 'mcp'],
+      env: ['MIDAS_API_KEY', 'MIDAS_BASE_URL'],
+    },
+    documentation: `${baseUrl}/docs/mcp-server`,
+    openapi: `${baseUrl}/openapi.json`,
+    tools: mcpService.listTools(),
+  });
+});
+
+router.get(
+  ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/api/mcp'],
+  (req: Request, res: Response) => {
+    const baseUrl = resolveBaseUrl(req);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.json({
+      resource: `${baseUrl}/api/mcp`,
+      bearer_methods_supported: ['header'],
+      resource_documentation: `${baseUrl}/docs/mcp-server`,
+      scopes_supported: [
+        'campaigns:read',
+        'campaigns:write',
+        'town_crier:read',
+        'town_crier:write',
+        'events:write',
+      ],
+    });
+  }
+);
+
+router.get('/.well-known/mcp-registry-auth', (_req: Request, res: Response) => {
+  const signature = process.env.MCP_REGISTRY_AUTH_PUBLIC_KEY?.trim();
+  if (!signature) {
+    return res.status(404).type('text/plain').send('MCP registry HTTP auth key not configured');
+  }
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(signature);
+});
+
 router.get('/overview', (req: Request, res: Response) => {
-  res.redirect(301, `${getPublicOrigin(req)}/#overview`);
+  const targetBase = resolveBaseUrl(req);
+  res.redirect(301, `${targetBase}/#overview`);
 });
 
 router.get('/pricing', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderPricingHtml(getPublicOrigin(req)));
+  res.send(seoRendererService.renderPricingHtml(resolveBaseUrl(req)));
 });
 
 router.get('/deliverability-benchmarks', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderBenchmarksHtml(getPublicOrigin(req)));
+  res.send(seoRendererService.renderBenchmarksHtml(resolveBaseUrl(req)));
 });
 
 router.get('/vs/:competitor', (req: Request, res: Response) => {
-  const html = seoRendererService.renderComparisonHtml(getPublicOrigin(req), req.params.competitor.toLowerCase());
+  const html = seoRendererService.renderComparisonHtml(resolveBaseUrl(req), req.params.competitor.toLowerCase());
   if (!html) return res.status(404).send('Comparison page not found');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
   res.send(html);
 });
 
-// Option A: Unified SSR Developer Docs served to BOTH humans & crawlers at /docs & /developers
+// Dedicated Topical SSR Documentation Routes
 router.get(['/docs', '/developers'], (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderDocsHtml(getPublicOrigin(req)));
+  res.send(seoRendererService.renderDocsHtml(resolveBaseUrl(req)));
+});
+
+router.get(['/docs/mcp-server', '/developers/mcp-server'], (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.send(seoRendererService.renderMcpDocsHtml(resolveBaseUrl(req)));
+});
+
+router.get(['/docs/shadow-dom-embeds', '/developers/shadow-dom-embeds'], (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.send(seoRendererService.renderShadowDomDocsHtml(resolveBaseUrl(req)));
+});
+
+router.get(['/docs/outbound-api', '/developers/outbound-api'], (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.send(seoRendererService.renderOutboundDocsHtml(resolveBaseUrl(req)));
+});
+
+router.get(['/docs/events-and-webhooks', '/developers/events-and-webhooks'], (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.send(seoRendererService.renderEventsWebhooksDocsHtml(resolveBaseUrl(req)));
 });
 
 // Hosted Public Gong Archive RSS 2.0 Feeds
@@ -166,7 +253,7 @@ router.get(['/g/:handleOrId/rss.xml', '/g/:handle/:gongSlug/rss.xml'], async (re
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.send(
     seoRendererService.buildRssXml({
-      baseUrl: getPublicOrigin(req),
+      baseUrl: resolveBaseUrl(req),
       archivePath: resolved.canonicalPath,
       gong: resolved.gong,
       brandName,
@@ -200,7 +287,7 @@ router.get(
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800');
     res.send(
       seoRendererService.renderIssuePermalinkHtml({
-        baseUrl: getPublicOrigin(req),
+        baseUrl: resolveBaseUrl(req),
         archivePath: resolved.canonicalPath,
         issuePath: `${resolved.canonicalPath}/issues/${broadcast.id}`,
         gong: resolved.gong,
@@ -216,7 +303,7 @@ router.get(
 
 // Hosted Public Gong Landing Page & Workspace Directory
 router.get(['/g/:handleOrId', '/g/:handle/:gongSlug'], async (req: Request, res: Response) => {
-  const baseUrl = getPublicOrigin(req);
+  const baseUrl = resolveBaseUrl(req);
 
   if (!req.params.gongSlug) {
     const dirOwner = await prisma.userSettings.findUnique({
@@ -283,7 +370,7 @@ router.get('/p/:token', async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     seoRendererService.renderPreferenceCenterHtml({
-      baseUrl: getPublicOrigin(req),
+      baseUrl: resolveBaseUrl(req),
       token: req.params.token,
       recipient,
       gongs,
@@ -357,7 +444,7 @@ router.post('/p/:token', async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     seoRendererService.renderPreferenceCenterHtml({
-      baseUrl: getPublicOrigin(req),
+      baseUrl: resolveBaseUrl(req),
       token: req.params.token,
       recipient: freshRecipient!,
       gongs,
