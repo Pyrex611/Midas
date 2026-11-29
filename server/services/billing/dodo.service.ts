@@ -1,36 +1,60 @@
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { env } from '../../config/env';
-import { buildDashboardUrl } from '../../lib/urls';
 import { logger } from '../../config/logger';
 import { PlanTier } from './plans';
 
 export class DodoService {
+  private getMode(): 'test_mode' | 'live_mode' {
+    const mode = process.env.DODO_PAYMENTS_MODE || env.DODO_PAYMENTS_MODE;
+    return mode === 'live_mode' ? 'live_mode' : 'test_mode';
+  }
+
+  private getApiKey(): string | undefined {
+    return process.env.DODO_PAYMENTS_API_KEY || env.DODO_PAYMENTS_API_KEY;
+  }
+
+  private getWebhookSecret(): string | undefined {
+    return process.env.DODO_PAYMENTS_WEBHOOK_SECRET || env.DODO_PAYMENTS_WEBHOOK_SECRET;
+  }
+
   private baseUrl(): string {
-    return env.DODO_PAYMENTS_MODE === 'live_mode'
+    return this.getMode() === 'live_mode'
       ? 'https://live.dodopayments.com'
       : 'https://test.dodopayments.com';
   }
 
   public isConfigured(): boolean {
-    return Boolean(env.DODO_PAYMENTS_API_KEY);
+    return Boolean(this.getApiKey());
   }
 
   public isMonthlyConfigured(): boolean {
-    return Boolean(env.DODO_PRODUCT_CHIEF_MONTHLY && env.DODO_PRODUCT_SYNDICATE_MONTHLY);
+    return Boolean(
+      (process.env.DODO_PRODUCT_CHIEF_MONTHLY || env.DODO_PRODUCT_CHIEF_MONTHLY) &&
+        (process.env.DODO_PRODUCT_SYNDICATE_MONTHLY || env.DODO_PRODUCT_SYNDICATE_MONTHLY)
+    );
   }
 
   public isAnnualConfigured(): boolean {
-    return Boolean(env.DODO_PRODUCT_CHIEF_ANNUAL && env.DODO_PRODUCT_SYNDICATE_ANNUAL);
+    return Boolean(
+      (process.env.DODO_PRODUCT_CHIEF_ANNUAL || env.DODO_PRODUCT_CHIEF_ANNUAL) &&
+        (process.env.DODO_PRODUCT_SYNDICATE_ANNUAL || env.DODO_PRODUCT_SYNDICATE_ANNUAL)
+    );
   }
 
   private resolveProductId(plan: 'CHIEF' | 'SYNDICATE', cycle: 'monthly' | 'annual'): string {
     if (plan === 'CHIEF') {
-      const id = cycle === 'annual' ? env.DODO_PRODUCT_CHIEF_ANNUAL : env.DODO_PRODUCT_CHIEF_MONTHLY;
+      const id =
+        cycle === 'annual'
+          ? process.env.DODO_PRODUCT_CHIEF_ANNUAL || env.DODO_PRODUCT_CHIEF_ANNUAL
+          : process.env.DODO_PRODUCT_CHIEF_MONTHLY || env.DODO_PRODUCT_CHIEF_MONTHLY;
       if (!id) throw new Error(`Dodo product ID not configured for CHIEF (${cycle})`);
       return id.trim();
     }
-    const id = cycle === 'annual' ? env.DODO_PRODUCT_SYNDICATE_ANNUAL : env.DODO_PRODUCT_SYNDICATE_MONTHLY;
+    const id =
+      cycle === 'annual'
+        ? process.env.DODO_PRODUCT_SYNDICATE_ANNUAL || env.DODO_PRODUCT_SYNDICATE_ANNUAL
+        : process.env.DODO_PRODUCT_SYNDICATE_MONTHLY || env.DODO_PRODUCT_SYNDICATE_MONTHLY;
     if (!id) throw new Error(`Dodo product ID not configured for SYNDICATE (${cycle})`);
     return id.trim();
   }
@@ -38,8 +62,18 @@ export class DodoService {
   private inferPlanFromProduct(productId?: string | null): PlanTier | null {
     if (!productId) return null;
     const clean = productId.trim();
-    if (clean === env.DODO_PRODUCT_CHIEF_MONTHLY || clean === env.DODO_PRODUCT_CHIEF_ANNUAL) return 'CHIEF';
-    if (clean === env.DODO_PRODUCT_SYNDICATE_MONTHLY || clean === env.DODO_PRODUCT_SYNDICATE_ANNUAL) return 'SYNDICATE';
+    if (
+      clean === (process.env.DODO_PRODUCT_CHIEF_MONTHLY || env.DODO_PRODUCT_CHIEF_MONTHLY) ||
+      clean === (process.env.DODO_PRODUCT_CHIEF_ANNUAL || env.DODO_PRODUCT_CHIEF_ANNUAL)
+    ) {
+      return 'CHIEF';
+    }
+    if (
+      clean === (process.env.DODO_PRODUCT_SYNDICATE_MONTHLY || env.DODO_PRODUCT_SYNDICATE_MONTHLY) ||
+      clean === (process.env.DODO_PRODUCT_SYNDICATE_ANNUAL || env.DODO_PRODUCT_SYNDICATE_ANNUAL)
+    ) {
+      return 'SYNDICATE';
+    }
     return null;
   }
 
@@ -50,16 +84,26 @@ export class DodoService {
     plan: 'CHIEF' | 'SYNDICATE';
     billingCycle: 'monthly' | 'annual';
   }): Promise<{ checkoutUrl: string; sessionId: string }> {
-    if (!env.DODO_PAYMENTS_API_KEY) {
+    const apiKey = this.getApiKey();
+    if (!apiKey) {
       throw new Error('DODO_PAYMENTS_API_KEY is not configured on this server');
     }
 
     const productId = this.resolveProductId(options.plan, options.billingCycle);
+    const publicOrigin = (
+      process.env.PUBLIC_APP_URL ||
+      env.PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      env.APP_URL ||
+      'https://midas-aem.vercel.app'
+    ).replace(/\/$/, '');
+    const dashPrefix = (process.env.DASHBOARD_BASE_PATH ?? env.DASHBOARD_BASE_PATH ?? '/dashboard').replace(/\/$/, '');
+    const returnUrl = `${publicOrigin}${dashPrefix}/profile?tab=billing&checkout=success`;
 
     const res = await fetch(`${this.baseUrl()}/checkouts`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.DODO_PAYMENTS_API_KEY.trim()}`,
+        Authorization: `Bearer ${apiKey.trim()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -73,7 +117,7 @@ export class DodoService {
           plan: options.plan,
           billingCycle: options.billingCycle,
         },
-        return_url: buildDashboardUrl('/profile?tab=billing&checkout=success'),
+        return_url: returnUrl,
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -98,11 +142,12 @@ export class DodoService {
       throw new Error('No active paid subscription to cancel');
     }
 
-    if (sub.dodoSubscriptionId && env.DODO_PAYMENTS_API_KEY) {
+    const apiKey = this.getApiKey();
+    if (sub.dodoSubscriptionId && apiKey) {
       const res = await fetch(`${this.baseUrl()}/subscriptions/${sub.dodoSubscriptionId}`, {
         method: 'PATCH',
         headers: {
-          Authorization: `Bearer ${env.DODO_PAYMENTS_API_KEY.trim()}`,
+          Authorization: `Bearer ${apiKey.trim()}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ cancel_at_next_billing_date: true }),
@@ -125,7 +170,7 @@ export class DodoService {
     rawBody: Buffer | string,
     headers: { webhookId?: string; webhookTimestamp?: string; webhookSignature?: string }
   ): boolean {
-    const secret = env.DODO_PAYMENTS_WEBHOOK_SECRET;
+    const secret = this.getWebhookSecret();
     if (!secret) return false;
 
     const { webhookId, webhookTimestamp, webhookSignature } = headers;

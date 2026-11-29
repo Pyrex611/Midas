@@ -191,7 +191,7 @@ function sha256Bytes(input: Uint8Array): Uint8Array {
 
 function pureHmacSha256Hex(secret: string, message: string): string {
   const encoder = new TextEncoder();
-  let keyBytes = encoder.encode(secret);
+  let keyBytes: Uint8Array = encoder.encode(secret);
   if (keyBytes.length > 64) {
     keyBytes = sha256Bytes(keyBytes);
   }
@@ -205,7 +205,7 @@ function pureHmacSha256Hex(secret: string, message: string): string {
     opad[i] = paddedKey[i] ^ 0x5c;
   }
 
-  const msgBytes = encoder.encode(message);
+  const msgBytes: Uint8Array = encoder.encode(message);
   const innerInput = new Uint8Array(64 + msgBytes.length);
   innerInput.set(ipad);
   innerInput.set(msgBytes, 64);

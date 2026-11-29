@@ -8,16 +8,28 @@ const mocks = vi.hoisted(() => ({
     $executeRaw: vi.fn(),
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
-    pendingEmail: { findMany: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    pendingEmail: {
+      findMany: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
+    },
     userSettings: { findUnique: vi.fn() },
-    outboundEmail: { count: vi.fn(), create: vi.fn(), update: vi.fn() },
-    campaign: { update: vi.fn() },
-    lead: { update: vi.fn() },
-    leadActivityEvent: { create: vi.fn() },
-    draft: { update: vi.fn() },
-    sender: { update: vi.fn() },
+    outboundEmail: {
+      count: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    campaign: { update: vi.fn().mockResolvedValue({}) },
+    lead: { update: vi.fn().mockResolvedValue({}) },
+    leadActivityEvent: { create: vi.fn().mockResolvedValue({}) },
+    draft: { update: vi.fn().mockResolvedValue({}) },
+    sender: { update: vi.fn().mockResolvedValue({}) },
     user: { findUnique: vi.fn() },
-    subscription: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    subscription: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+    },
   },
   sendEmailNowMock: vi.fn(),
   ensureResetMock: vi.fn(),
@@ -89,6 +101,15 @@ describe('Timezone Inference & Compliance Permutations', () => {
 describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.prismaMock.pendingEmail.update.mockResolvedValue({});
+    mocks.prismaMock.pendingEmail.delete.mockResolvedValue({});
+    mocks.prismaMock.outboundEmail.update.mockResolvedValue({});
+    mocks.prismaMock.campaign.update.mockResolvedValue({});
+    mocks.prismaMock.lead.update.mockResolvedValue({});
+    mocks.prismaMock.leadActivityEvent.create.mockResolvedValue({});
+    mocks.prismaMock.draft.update.mockResolvedValue({});
+    mocks.prismaMock.sender.update.mockResolvedValue({});
+    mocks.prismaMock.subscription.update.mockResolvedValue({});
   });
 
   it('rotates across 2 active senders within a single sweep without colliding on sender 0 cooldown', async () => {

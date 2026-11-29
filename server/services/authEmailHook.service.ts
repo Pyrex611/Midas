@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
-import { buildDashboardUrl } from '../lib/urls';
 import { logger } from '../config/logger';
 import { emailTemplateService } from './emailTemplate.service';
 import { espRouter } from './esp';
@@ -13,12 +12,20 @@ interface HookHeaders {
 }
 
 export class AuthEmailHookService {
+  private getSupabaseUrl(): string | undefined {
+    return process.env.SUPABASE_URL || env.SUPABASE_URL;
+  }
+
+  private getServiceRoleKey(): string | undefined {
+    return process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+
   isAdminServiceConfigured(): boolean {
-    return Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+    return Boolean(this.getSupabaseUrl() && this.getServiceRoleKey());
   }
 
   verifySignature(rawBody: Buffer | string, headers: HookHeaders): boolean {
-    const rawSecret = env.SUPABASE_SEND_EMAIL_HOOK_SECRET;
+    const rawSecret = process.env.SUPABASE_SEND_EMAIL_HOOK_SECRET || env.SUPABASE_SEND_EMAIL_HOOK_SECRET;
     if (!rawSecret) return false;
 
     const webhookId = headers['webhook-id'];
@@ -64,42 +71,57 @@ export class AuthEmailHookService {
     rawApiKey?: string;
   }> {
     const resolvedAuthMailgunKey =
-      env.AUTH_EMAIL_MAILGUN_KEY?.trim() ||
-      env.MAILGUN_API_KEY?.trim() ||
-      env.SANDBOX_MAILGUN_KEY?.trim();
+      (process.env.AUTH_EMAIL_MAILGUN_KEY || env.AUTH_EMAIL_MAILGUN_KEY)?.trim() ||
+      (process.env.MAILGUN_API_KEY || env.MAILGUN_API_KEY)?.trim() ||
+      (process.env.SANDBOX_MAILGUN_KEY || env.SANDBOX_MAILGUN_KEY)?.trim();
 
-    if (env.AUTH_EMAIL_DOMAIN && resolvedAuthMailgunKey) {
-      const cleanDomain = env.AUTH_EMAIL_DOMAIN.trim();
-      const fromEmail = env.AUTH_EMAIL_FROM_ADDRESS?.trim() || `auth@${cleanDomain}`;
+    const authEmailDomain = process.env.AUTH_EMAIL_DOMAIN || env.AUTH_EMAIL_DOMAIN;
+    const authFromAddress = process.env.AUTH_EMAIL_FROM_ADDRESS || env.AUTH_EMAIL_FROM_ADDRESS;
+    const authRegion = (process.env.AUTH_EMAIL_REGION as 'us' | 'eu') || env.AUTH_EMAIL_REGION;
+    const mailgunRegion = (process.env.MAILGUN_REGION as 'us' | 'eu') || env.MAILGUN_REGION;
+
+    if (authEmailDomain && resolvedAuthMailgunKey) {
+      const cleanDomain = authEmailDomain.trim();
+      const fromEmail = authFromAddress?.trim() || `auth@${cleanDomain}`;
       return {
         domain: {
           domainName: cleanDomain,
           espProvider: 'mailgun',
-          mailgunRegion: env.AUTH_EMAIL_REGION || env.MAILGUN_REGION || 'us',
+          mailgunRegion: authRegion || mailgunRegion || 'us',
         },
         fromEmail,
         rawApiKey: resolvedAuthMailgunKey,
       };
     }
 
-    const resolvedSandboxKey = env.SANDBOX_MAILGUN_KEY?.trim() || env.MAILGUN_API_KEY?.trim();
-    if (env.SANDBOX_DOMAIN && resolvedSandboxKey) {
-      const cleanDomain = env.SANDBOX_DOMAIN.trim();
-      const fromEmail = env.AUTH_EMAIL_FROM_ADDRESS?.trim() || `auth@${cleanDomain}`;
+    const sandboxDomain = process.env.SANDBOX_DOMAIN || env.SANDBOX_DOMAIN;
+    const resolvedSandboxKey =
+      (process.env.SANDBOX_MAILGUN_KEY || env.SANDBOX_MAILGUN_KEY)?.trim() ||
+      (process.env.MAILGUN_API_KEY || env.MAILGUN_API_KEY)?.trim();
+
+    if (sandboxDomain && resolvedSandboxKey) {
+      const cleanDomain = sandboxDomain.trim();
+      const fromEmail = authFromAddress?.trim() || `auth@${cleanDomain}`;
       return {
-        domain: { domainName: cleanDomain, espProvider: 'mailgun', mailgunRegion: env.SANDBOX_REGION },
+        domain: {
+          domainName: cleanDomain,
+          espProvider: 'mailgun',
+          mailgunRegion: (process.env.SANDBOX_REGION as 'us' | 'eu') || env.SANDBOX_REGION,
+        },
         fromEmail,
         rawApiKey: resolvedSandboxKey,
       };
     }
 
-    if (env.MAILGUN_API_KEY && env.EMAIL_FROM && env.EMAIL_FROM.includes('.') && !env.EMAIL_FROM.includes('vercel.app')) {
-      const cleanDomain = env.EMAIL_FROM.trim();
-      const fromEmail = env.AUTH_EMAIL_FROM_ADDRESS?.trim() || `auth@${cleanDomain}`;
+    const mgKey = process.env.MAILGUN_API_KEY || env.MAILGUN_API_KEY;
+    const emailFrom = process.env.EMAIL_FROM || env.EMAIL_FROM;
+    if (mgKey && emailFrom && emailFrom.includes('.') && !emailFrom.includes('vercel.app')) {
+      const cleanDomain = emailFrom.trim();
+      const fromEmail = authFromAddress?.trim() || `auth@${cleanDomain}`;
       return {
-        domain: { domainName: cleanDomain, espProvider: 'mailgun', mailgunRegion: env.MAILGUN_REGION },
+        domain: { domainName: cleanDomain, espProvider: 'mailgun', mailgunRegion },
         fromEmail,
-        rawApiKey: env.MAILGUN_API_KEY.trim(),
+        rawApiKey: mgKey.trim(),
       };
     }
 
@@ -117,7 +139,7 @@ export class AuthEmailHookService {
       const localPart = activeDomain.senders?.[0]?.localPart || 'auth';
       return {
         domain: activeDomain,
-        fromEmail: env.AUTH_EMAIL_FROM_ADDRESS?.trim() || `${localPart}@${activeDomain.domainName}`,
+        fromEmail: authFromAddress?.trim() || `${localPart}@${activeDomain.domainName}`,
       };
     }
 
@@ -131,6 +153,19 @@ export class AuthEmailHookService {
     return `${base}/auth/v1/verify?${qs.toString()}`;
   }
 
+  private getDashboardUrl(path: string): string {
+    const publicBase = (
+      process.env.PUBLIC_APP_URL ||
+      env.PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      env.APP_URL ||
+      'https://midas-aem.vercel.app'
+    ).replace(/\/$/, '');
+    const prefix = (process.env.DASHBOARD_BASE_PATH ?? env.DASHBOARD_BASE_PATH ?? '/dashboard').replace(/\/$/, '');
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    return `${publicBase}${prefix}${cleanPath}`;
+  }
+
   private buildDirectAppMagicLink(
     tokenHash: string,
     type: string = 'email',
@@ -140,7 +175,7 @@ export class AuthEmailHookService {
     if (intent === 'reset') {
       qs.set('intent', 'reset');
     }
-    return buildDashboardUrl(`/login?${qs.toString()}`);
+    return this.getDashboardUrl(`/login?${qs.toString()}`);
   }
 
   private renderOtpEmail(options: {
@@ -231,12 +266,14 @@ export class AuthEmailHookService {
     name?: string;
     intent?: 'signin' | 'signup' | 'reset';
   }): Promise<void> {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    const supaUrl = this.getSupabaseUrl();
+    const rawServiceKey = this.getServiceRoleKey();
+    if (!supaUrl || !rawServiceKey) {
       throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
     }
 
-    const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
-    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY.trim();
+    const baseUrl = supaUrl.replace(/\/$/, '');
+    const serviceKey = rawServiceKey.trim();
     const cleanEmail = options.email.trim().toLowerCase();
     const deliveryType = options.deliveryType || 'both';
     const intent = options.intent || 'signin';
@@ -312,12 +349,14 @@ export class AuthEmailHookService {
     password: string;
     name?: string;
   }): Promise<void> {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    const supaUrl = this.getSupabaseUrl();
+    const rawServiceKey = this.getServiceRoleKey();
+    if (!supaUrl || !rawServiceKey) {
       throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
     }
 
-    const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
-    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY.trim();
+    const baseUrl = supaUrl.replace(/\/$/, '');
+    const serviceKey = rawServiceKey.trim();
     const cleanEmail = options.email.trim().toLowerCase();
 
     const genRes = await fetch(`${baseUrl}/auth/v1/admin/generate_link`, {
@@ -376,8 +415,8 @@ export class AuthEmailHookService {
     const user = payload?.user || {};
     const emailData = payload?.email_data || {};
     const actionType: string = emailData.email_action_type || 'magiclink';
-    const supabaseUrl = env.SUPABASE_URL || emailData.site_url || '';
-    const redirectTo = emailData.redirect_to || buildDashboardUrl('/');
+    const supabaseUrl = this.getSupabaseUrl() || emailData.site_url || '';
+    const redirectTo = emailData.redirect_to || this.getDashboardUrl('/');
 
     const dispatches: Array<{ to: string; subject: string; html: string; text: string }> = [];
 

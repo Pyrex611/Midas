@@ -247,10 +247,12 @@ export class PlanGuardService {
 
     const { config, isAdmin } = await this.getOrInitSubscription(userId);
     if (isAdmin) {
-      await prisma.subscription.update({
-        where: { userId },
-        data: { aiCreditsUsed: { increment: cost } },
-      }).catch(() => {});
+      try {
+        await prisma.subscription.update({
+          where: { userId },
+          data: { aiCreditsUsed: { increment: cost } },
+        });
+      } catch {}
       return;
     }
 
@@ -272,10 +274,12 @@ export class PlanGuardService {
 
   async recordEmailSent(userId: string, count: number = 1): Promise<void> {
     await this.getOrInitSubscription(userId);
-    await prisma.subscription.update({
-      where: { userId },
-      data: { emailsSentThisMonth: { increment: count } },
-    }).catch(() => {});
+    try {
+      await prisma.subscription.update({
+        where: { userId },
+        data: { emailsSentThisMonth: { increment: count } },
+      });
+    } catch {}
   }
 
   async isOverMonthlyEmailLimit(userId: string): Promise<boolean> {
