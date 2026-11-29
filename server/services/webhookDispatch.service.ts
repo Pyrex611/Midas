@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
-import { assertSafePublicUrl } from '../lib/ssrfGuard';
+import { safePublicFetch } from '../lib/ssrfGuard';
 import { logger } from '../config/logger';
 
 export interface DispatchWebhookInput {
@@ -43,28 +43,10 @@ export class WebhookDispatchService {
     let status: 'DELIVERED' | 'FAILED' = 'FAILED';
     let attempts = 0;
 
-    try {
-      await assertSafePublicUrl(subscription.targetUrl);
-    } catch (ssrfErr: any) {
-      return prisma.webhookDelivery.create({
-        data: {
-          subscriptionId: subscription.id,
-          event,
-          payload: envelope,
-          statusCode: null,
-          responseBody: null,
-          error: ssrfErr?.message || 'Blocked unsafe webhook target URL',
-          attempts: 1,
-          status: 'FAILED',
-          durationMs: Date.now() - startedAt,
-        },
-      });
-    }
-
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       attempts = attempt;
       try {
-        const res = await fetch(subscription.targetUrl, {
+        const res = await safePublicFetch(subscription.targetUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -74,9 +56,8 @@ export class WebhookDispatchService {
             'X-Midas-Signature': signatureHeader,
           },
           body: rawBody,
-          // Prevent redirect-based SSRF to internal/metadata endpoints
-          redirect: 'manual',
-          signal: AbortSignal.timeout(8_000),
+          allowRedirects: false,
+          timeoutMs: 8_000,
         });
 
         statusCode = res.status;
@@ -99,6 +80,9 @@ export class WebhookDispatchService {
         }
       } catch (err: any) {
         error = err?.message || 'Webhook HTTP delivery failed';
+        if (error.includes('restricted private') || error.includes('not allowed')) {
+          break;
+        }
       }
 
       if (attempt < MAX_ATTEMPTS) {
@@ -127,10 +111,7 @@ export class WebhookDispatchService {
   async dispatch(input: DispatchWebhookInput): Promise<void> {
     try {
       const subscriptions = await prisma.webhookSubscription.findMany({
-        where: {
-          userId: input.userId,
-          isActive: true,
-        },
+        where: { userId: input.userId, isActive: true },
       });
 
       const matching = subscriptions.filter(

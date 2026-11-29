@@ -71,50 +71,51 @@ model Subscription {
 
 // --- Domain & Deliverability Engine ---
 model Domain {
-  id               String   @id @default(cuid())
-  userId           String   @map("user_id") @db.Uuid
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                         String   @id @default(cuid())
+  userId                     String   @map("user_id") @db.Uuid
+  user                       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  domainName       String   @unique @map("domain_name")
-  status           String   @default("pending_setup")
-  espProvider      String   @default("mailgun") @map("esp_provider")
+  domainName                 String   @unique @map("domain_name")
+  status                     String   @default("pending_setup")
+  espProvider                String   @default("mailgun") @map("esp_provider")
 
-  dkimStatus       Boolean  @default(false)
-  spfStatus        Boolean  @default(false)
-  mxStatus         Boolean  @default(false)
-  trackingStatus   Boolean  @default(false)
-  dnsRecords       String?  @db.Text
-  mailgunApiKeyEncrypted String? @db.Text @map("mailgun_api_key_encrypted")
-  smtpConfigEncrypted    String? @db.Text @map("smtp_config_encrypted")
-  mailgunRegion    String?  @map("mailgun_region")
+  dkimStatus                 Boolean  @default(false)
+  spfStatus                  Boolean  @default(false)
+  mxStatus                   Boolean  @default(false)
+  trackingStatus             Boolean  @default(false)
+  dnsRecords                 String?  @db.Text
+  mailgunApiKeyEncrypted     String?  @db.Text @map("mailgun_api_key_encrypted")
+  mailgunWebhookKeyEncrypted String?  @db.Text @map("mailgun_webhook_key_encrypted")
+  smtpConfigEncrypted        String?  @db.Text @map("smtp_config_encrypted")
+  mailgunRegion              String?  @map("mailgun_region")
 
-  trackingDomain         String? @map("tracking_domain")
-  trackingHostnameStatus String? @map("tracking_hostname_status")
+  trackingDomain             String?  @map("tracking_domain")
+  trackingHostnameStatus     String?  @map("tracking_hostname_status")
 
-  sendTestPassedAt     DateTime? @map("send_test_passed_at")
-  receivingTestCode    String?   @map("receiving_test_code")
-  receivingTestAddress String?   @map("receiving_test_address")
-  receivingConfirmedAt DateTime? @map("receiving_confirmed_at")
+  sendTestPassedAt           DateTime? @map("send_test_passed_at")
+  receivingTestCode          String?   @map("receiving_test_code")
+  receivingTestAddress       String?   @map("receiving_test_address")
+  receivingConfirmedAt       DateTime? @map("receiving_confirmed_at")
 
-  bounceCount      Int      @default(0) @map("bounce_count")
-  replyCount       Int      @default(0) @map("reply_count")
-  bounceRate       Float    @default(0.0)
-  complaintRate    Float    @default(0.0)
+  bounceCount                Int      @default(0) @map("bounce_count")
+  replyCount                 Int      @default(0) @map("reply_count")
+  bounceRate                 Float    @default(0.0)
+  complaintRate              Float    @default(0.0)
 
-  routeId          String?  @map("route_id")
+  routeId                    String?  @map("route_id")
 
-  bimiEnabled      Boolean  @default(false) @map("bimi_enabled")
-  bimiSvgUrl       String?  @map("bimi_svg_url")
-  bimiVmcUrl       String?  @map("bimi_vmc_url")
-  dmarcPolicy      String?  @map("dmarc_policy")
+  bimiEnabled                Boolean  @default(false) @map("bimi_enabled")
+  bimiSvgUrl                 String?  @map("bimi_svg_url")
+  bimiVmcUrl                 String?  @map("bimi_vmc_url")
+  dmarcPolicy                String?  @map("dmarc_policy")
 
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  createdAt                  DateTime @default(now()) @map("created_at")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
 
-  senders                Sender[]
-  outboundEmails         OutboundEmail[]  @relation("OutboundEmailDomain")
-  pendingEmails          PendingEmail[]   @relation("PendingEmailDomain")
-  healthSnapshots        DomainHealthSnapshot[]
+  senders                    Sender[]
+  outboundEmails             OutboundEmail[]  @relation("OutboundEmailDomain")
+  pendingEmails              PendingEmail[]   @relation("PendingEmailDomain")
+  healthSnapshots            DomainHealthSnapshot[]
 
   @@index([userId])
 }
@@ -778,17 +779,17 @@ model BehavioralEvent {
 }
 
 model PendingEventDispatch {
-  id                String          @id @default(cuid())
-  userId            String          @map("user_id") @db.Uuid
-  ruleId            String          @map("rule_id")
+  id                String           @id @default(cuid())
+  userId            String           @map("user_id") @db.Uuid
+  ruleId            String           @map("rule_id")
   rule              EventTriggerRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  behavioralEventId String          @map("behavioral_event_id")
-  behavioralEvent   BehavioralEvent @relation(fields: [behavioralEventId], references: [id], onDelete: Cascade)
+  behavioralEventId String           @map("behavioral_event_id")
+  behavioralEvent   BehavioralEvent  @relation(fields: [behavioralEventId], references: [id], onDelete: Cascade)
   email             String
-  scheduledAt       DateTime        @map("scheduled_at")
-  status            String          @default("PENDING")
-  error             String?         @db.Text
-  createdAt         DateTime        @default(now()) @map("created_at")
+  scheduledAt       DateTime         @map("scheduled_at")
+  status            String           @default("PENDING")
+  error             String?          @db.Text
+  createdAt         DateTime         @default(now()) @map("created_at")
 
   @@index([status, scheduledAt])
 }

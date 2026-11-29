@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
+import { getInfraOrigin, getPublicOrigin } from '../lib/urls';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
 import { senderService } from './sender.service';
@@ -95,6 +96,9 @@ export class NewsletterQueueService {
             },
           },
         });
+
+        const infraOrigin = getInfraOrigin();
+        const publicOrigin = getPublicOrigin();
 
         for (const item of itemsToProcess) {
           try {
@@ -227,9 +231,8 @@ export class NewsletterQueueService {
             const mimeAttachments = attachmentsCache.get(scopeKey);
 
             const token = await this.ensureRecipientUnsubscribeToken(recipient.id, recipient.unsubscribeToken);
-            const appBaseUrl = (process.env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
-            const unsubUrl = `${appBaseUrl}/api/public/town-crier/recipients/unsubscribe/${token}`;
-            const managePreferencesUrl = `${appBaseUrl}/p/${token}`;
+            const unsubUrl = `${infraOrigin}/api/public/town-crier/recipients/unsubscribe/${token}`;
+            const managePreferencesUrl = `${publicOrigin}/p/${token}`;
 
             const { subject, body } = personalisationService.personalise(
               recipient,

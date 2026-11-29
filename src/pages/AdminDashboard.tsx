@@ -25,6 +25,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [neonSourceUrl, setNeonSourceUrl] = useState('');
   const [migratingNeon, setMigratingNeon] = useState(false);
+  const [migrationProgressText, setMigrationProgressText] = useState('');
   const [migrationReport, setMigrationReport] = useState<any | null>(null);
 
   const [actionTargetDomain, setActionTargetDomain] = useState<{ id: string; name: string; type: 'pause' | 'unpause' } | null>(null);
@@ -40,6 +41,7 @@ export const AdminDashboard: React.FC = () => {
 
   const lastActivityRef = useRef<number>(Date.now());
   const inactivityTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const hasInitializedRef = useRef(false);
 
   const lockSession = useCallback(() => {
     sessionStorage.removeItem('midas_operator_token');
@@ -65,7 +67,7 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -87,7 +89,7 @@ export const AdminDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   const verifyAccessAndLoad = useCallback(async () => {
     try {
@@ -119,10 +121,13 @@ export const AdminDashboard: React.FC = () => {
     } catch {
       navigate('/', { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, fetchAll]);
 
   useEffect(() => {
-    verifyAccessAndLoad();
+    if (!hasInitializedRef.current) {
+      hasInitializedRef.current = true;
+      verifyAccessAndLoad();
+    }
 
     window.addEventListener('mousemove', recordActivity);
     window.addEventListener('keydown', recordActivity);
@@ -189,20 +194,53 @@ export const AdminDashboard: React.FC = () => {
 
   const handleRunNeonMigration = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!neonSourceUrl.trim()) return;
+    const cleanSource = neonSourceUrl.trim();
+    if (!cleanSource) return;
+
     setMigratingNeon(true);
     setMigrationReport(null);
+    setMigrationProgressText('Fetching table list...');
+
     try {
-      const res = await adminAPI.migrateFromNeon(neonSourceUrl.trim());
-      setMigrationReport(res.data);
+      const tablesRes = await adminAPI.getMigrationTables();
+      const allTables: string[] = tablesRes.data?.tables || [];
+      const BATCH_SIZE = 4;
+
+      let totalDurationMs = 0;
+      let totalSourceRows = 0;
+      let totalInsertedRows = 0;
+      const allTableResults: any[] = [];
+
+      const totalBatches = Math.max(1, Math.ceil(allTables.length / BATCH_SIZE));
+      for (let i = 0; i < allTables.length; i += BATCH_SIZE) {
+        const batchIdx = Math.floor(i / BATCH_SIZE) + 1;
+        const batchTables = allTables.slice(i, i + BATCH_SIZE);
+        setMigrationProgressText(`Migrating batch ${batchIdx}/${totalBatches} (${batchTables.join(', ')})...`);
+
+        const res = await adminAPI.migrateFromNeon(cleanSource, batchTables);
+        totalDurationMs += res.data.durationMs || 0;
+        totalSourceRows += res.data.totalSourceRows || 0;
+        totalInsertedRows += res.data.totalInsertedRows || 0;
+        allTableResults.push(...(res.data.tables || []));
+      }
+
+      setMigrationReport({
+        success: true,
+        durationMs: totalDurationMs,
+        totalSourceRows,
+        totalInsertedRows,
+        tables: allTableResults,
+      });
       setNeonSourceUrl('');
+      setMigrationProgressText('');
       toast.success(
-        `Transferred ${res.data.totalInsertedRows} rows in ${res.data.durationMs}ms`,
+        `Transferred ${totalInsertedRows} rows in ${totalDurationMs}ms across ${totalBatches} safe batches`,
         'Database Migration Complete'
       );
       await fetchAll();
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Database migration failed'), 'Migration Error');
+      setMigrationProgressText('');
     } finally {
       setMigratingNeon(false);
     }
@@ -344,10 +382,10 @@ export const AdminDashboard: React.FC = () => {
         <div className="pb-3 border-b border-gold-500/35">
           <div className="flex items-center gap-2">
             <Icons.Bolt className="text-gold-600" />
-            <h2 className="text-base font-black text-royal-950 tracking-tight">One-Time Neon &rarr; Supabase Data Migration</h2>
+            <h2 className="text-base font-black text-royal-950 tracking-tight">Resumable Neon &rarr; Supabase Data Migration</h2>
           </div>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Copy legacy records safely with <code className="font-mono">ON CONFLICT DO NOTHING</code>.
+            Transfers tables in safe 4-table batches (<code className="font-mono">ON CONFLICT DO NOTHING</code>) so Vercel timeouts never abort mid-migration.
           </p>
         </div>
 
@@ -365,9 +403,13 @@ export const AdminDashboard: React.FC = () => {
             disabled={migratingNeon || !neonSourceUrl.trim()}
             className="px-5 py-2 btn-royal rounded-xl text-xs font-bold whitespace-nowrap"
           >
-            {migratingNeon ? 'Transferring Tables...' : 'Migrate Data from Neon'}
+            {migratingNeon ? 'Transferring Batches...' : 'Migrate Data from Neon'}
           </button>
         </form>
+
+        {migrationProgressText && (
+          <p className="text-xs font-mono font-bold text-royal-700 animate-pulse">{migrationProgressText}</p>
+        )}
 
         {migrationReport && (
           <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-xl space-y-2 text-xs">

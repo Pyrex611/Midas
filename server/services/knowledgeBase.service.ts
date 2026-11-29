@@ -2,7 +2,7 @@ import prisma from '../lib/prisma';
 import { blobService } from './blob.service';
 import { extractTextFromDocument } from '../utils/documentExtractor';
 import { planGuardService } from './billing/planGuard.service';
-import { assertSafePublicUrl } from '../lib/ssrfGuard';
+import { safePublicFetch } from '../lib/ssrfGuard';
 
 export class KnowledgeBaseService {
   async listKnowledgeBases(userId: string) {
@@ -103,19 +103,20 @@ export class KnowledgeBaseService {
     if (!kb) throw new Error('Knowledge Base not found');
     await planGuardService.assertKnowledgeResourceCapacity(userId, knowledgeBaseId);
 
-    const parsedUrl = await assertSafePublicUrl(urlString);
-
-    const res = await fetch(parsedUrl.toString(), {
+    const res = await safePublicFetch(urlString, {
       headers: { 'User-Agent': 'MidasKnowledgeBot/1.0 (+https://midas-aem.vercel.app)' },
-      signal: AbortSignal.timeout(8_000),
+      timeoutMs: 8_000,
+      allowRedirects: true,
+      maxRedirects: 3,
     });
     if (!res.ok) throw new Error(`Website returned HTTP ${res.status}`);
 
     const rawHtml = await res.text();
+    const parsedHost = new URL(urlString.trim()).hostname;
     const extractedTitle =
       title?.trim() ||
       rawHtml.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ||
-      parsedUrl.hostname;
+      parsedHost;
 
     const cleanText = rawHtml
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -139,7 +140,7 @@ export class KnowledgeBaseService {
         userId,
         title: extractedTitle,
         sourceType: 'URL',
-        sourceUrl: parsedUrl.toString(),
+        sourceUrl: urlString.trim(),
         content: cleanText,
       },
     });

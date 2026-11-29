@@ -16,13 +16,17 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().default('3000'),
   DATABASE_URL: z.string().url(),
-  CORS_ORIGIN: z.string().default('http://localhost:5173,https://midas-aem.vercel.app'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173,https://midas-aem.vercel.app,https://midas.pyrexxai.com'),
   CORS_VERCEL_PROJECT_PREFIX: z.string().default('midas-aem'),
   MAX_FILE_SIZE_MB: z.string().default('10'),
   ENCRYPTION_KEY: z.string().optional(),
   EMAIL_SERVICE: z.enum(['ethereal', 'smtp', 'mailgun']).default('mailgun'),
   EMAIL_FROM: z.string().default('midas-aem.vercel.app'),
   APP_URL: z.string().url().optional(),
+  PUBLIC_APP_URL: z.string().url().optional(),
+  INFRA_BASE_URL: z.string().url().optional(),
+  DASHBOARD_BASE_PATH: z.string().default('/dashboard'),
+  REDIRECT_ROOT_TO_PUBLIC: z.enum(['true', 'false']).default('false'),
 
   // Authentication Mode ('clerk' | 'supabase' | 'dual')
   AUTH_PROVIDER: z.enum(['clerk', 'supabase', 'dual']).default('dual'),
@@ -82,6 +86,7 @@ const envSchema = z.object({
   // Send Rate Safety Guards
   SEND_SWEEP_BATCH_SIZE: z.string().default('5').transform((v) => Math.min(Math.max(1, Number(v) || 5), 10)),
   SENDER_COOLDOWN_SECONDS: z.string().default('20').transform((v) => Math.max(5, Number(v) || 20)),
+  MAX_WARMUP_DAILY_LIMIT: z.string().default('50').transform((v) => Math.max(10, Number(v) || 50)),
 
   // Optional Upstash QStash signature verification
   QSTASH_CURRENT_SIGNING_KEY: z.string().optional(),

@@ -2,15 +2,6 @@ import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
 
 export class FollowUpService {
-  /**
-   * Batched O(1)-roundtrip-per-campaign follow-up sequencer:
-   * - Excludes UNSUBSCRIBED, BOUNCED, and terminal REPLIED leads.
-   * - Supports OOO_FROZEN leads: pauses scheduling until `frozenUntil` expires,
-   *   ignoring prior OOO inbound messages while stopping permanently on any real reply.
-   * - Stores raw draft template (`subject`, `body`) into `PendingEmail` so
-   *   `emailQueueService` resolves Spintax, {{artifact:slug}} links, sender
-   *   display names, and RFC-8058 unsubscribe footers accurately at dispatch time.
-   */
   async checkFollowUps(): Promise<{ queued: number; campaignsScanned: number }> {
     let queued = 0;
     let campaignsScanned = 0;
@@ -26,9 +17,7 @@ export class FollowUpService {
             where: { enabled: true },
             orderBy: { stepNumber: 'asc' },
           },
-          senderLinks: {
-            include: { sender: true },
-          },
+          senderLinks: { include: { sender: true } },
           drafts: {
             where: { useCase: 'followup', isActive: true },
             orderBy: { createdAt: 'desc' },
@@ -52,26 +41,16 @@ export class FollowUpService {
 
         const [allEmails, allPending, oooEvents] = await Promise.all([
           prisma.outboundEmail.findMany({
-            where: {
-              campaignId: campaign.id,
-              leadId: { in: leadIds },
-            },
+            where: { campaignId: campaign.id, leadId: { in: leadIds } },
             include: { draft: { select: { stepNumber: true } } },
             orderBy: { sentAt: 'asc' },
           }),
           prisma.pendingEmail.findMany({
-            where: {
-              campaignId: campaign.id,
-              leadId: { in: leadIds },
-            },
+            where: { campaignId: campaign.id, leadId: { in: leadIds } },
             include: { draft: { select: { stepNumber: true } } },
           }),
           prisma.leadActivityEvent.findMany({
-            where: {
-              campaignId: campaign.id,
-              leadId: { in: leadIds },
-              eventType: 'EMAIL_REPLIED',
-            },
+            where: { campaignId: campaign.id, leadId: { in: leadIds }, eventType: 'EMAIL_REPLIED' },
             orderBy: { createdAt: 'desc' },
           }),
         ]);
@@ -96,9 +75,7 @@ export class FollowUpService {
           const meta = ev.metadata as any;
           if (meta?.intent === 'OUT_OF_OFFICE' && meta?.frozenUntil) {
             const parsed = new Date(meta.frozenUntil);
-            if (!isNaN(parsed.getTime())) {
-              latestOooUntilByLead.set(ev.leadId, parsed);
-            }
+            if (!isNaN(parsed.getTime())) latestOooUntilByLead.set(ev.leadId, parsed);
           }
         }
 
@@ -122,16 +99,12 @@ export class FollowUpService {
           const leadEmails = emailsByLead.get(lead.id) || [];
           const leadPending = pendingByLead.get(lead.id) || [];
 
-          // Stop follow-ups permanently if prospect sent any real non-OOO reply
           const hasHumanReply = leadEmails.some(e => e.isIncoming && e.intent !== 'OUT_OF_OFFICE');
           if (hasHumanReply) continue;
 
-          // Respect active OOO freeze window until prospect returns
           if (lead.outreachStatus === 'OOO_FROZEN') {
             const frozenUntil = latestOooUntilByLead.get(lead.id);
-            if (frozenUntil && now < frozenUntil) {
-              continue;
-            }
+            if (frozenUntil && now < frozenUntil) continue;
           }
 
           if (leadPending.some(p => p.status === 'PENDING' || p.status === 'PROCESSING')) continue;
@@ -139,20 +112,29 @@ export class FollowUpService {
           const initialEmail = leadEmails.find(e => !e.isIncoming);
           if (!initialEmail) continue;
 
-          const completedStepNumbers = new Set<number>();
+          const sentStepNumbers = new Set<number>();
           for (const e of leadEmails) {
-            if (e.id !== initialEmail.id && e.draft?.stepNumber) {
-              completedStepNumbers.add(e.draft.stepNumber);
-            }
-          }
-          for (const p of leadPending) {
-            if (p.draft?.stepNumber) {
-              completedStepNumbers.add(p.draft.stepNumber);
+            if (e.id !== initialEmail.id && !e.isIncoming && e.status === 'SENT' && e.draft?.stepNumber) {
+              sentStepNumbers.add(e.draft.stepNumber);
             }
           }
 
-          for (const step of campaign.followUpSteps) {
-            if (completedStepNumbers.has(step.stepNumber)) continue;
+          const queuedOrSentStepNumbers = new Set<number>(sentStepNumbers);
+          for (const p of leadPending) {
+            if (p.draft?.stepNumber) queuedOrSentStepNumbers.add(p.draft.stepNumber);
+          }
+
+          for (let i = 0; i < campaign.followUpSteps.length; i++) {
+            const step = campaign.followUpSteps[i];
+            if (queuedOrSentStepNumbers.has(step.stepNumber)) continue;
+
+            // Enforce strict sequential step order even if step delays were misconfigured
+            if (i > 0) {
+              const prevStepNum = campaign.followUpSteps[i - 1].stepNumber;
+              if (!sentStepNumbers.has(prevStepNum)) {
+                break;
+              }
+            }
 
             const targetDate = new Date(initialEmail.sentAt);
             targetDate.setDate(targetDate.getDate() + step.delayDays);
@@ -164,9 +146,7 @@ export class FollowUpService {
                 break;
               }
 
-              const preferredSenderId = initialEmail.domainId
-                ? senderByDomain.get(initialEmail.domainId) || null
-                : null;
+              const preferredSenderId = initialEmail.domainId ? senderByDomain.get(initialEmail.domainId) || null : null;
 
               try {
                 await prisma.pendingEmail.create({
@@ -199,7 +179,6 @@ export class FollowUpService {
                 logger.error({ error: queueErr?.message, leadId: lead.id, campaignId: campaign.id }, 'Failed to queue follow-up');
               }
 
-              // Queue strictly one step per lead per tick to preserve sequential cadence
               break;
             }
           }

@@ -1,10 +1,32 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireApiKeyScope, ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
 import { eventTriggerService } from '../services/eventTrigger.service';
 
 const router = Router();
+
+const TrackEventSchema = z.object({
+  email: z.string().email().max(255),
+  eventName: z.string().trim().min(1).max(120),
+  properties: z.record(z.any()).optional(),
+  idempotencyKey: z.string().max(160).optional(),
+});
+
+const CreateRuleSchema = z.object({
+  name: z.string().trim().min(1).max(150),
+  eventName: z.string().trim().min(1).max(120),
+  actionType: z.enum(['SEND_TRANSACTIONAL', 'ENROLL_CAMPAIGN', 'SUBSCRIBE_GONG']).default('SEND_TRANSACTIONAL'),
+  delayMinutes: z.number().int().min(0).max(43200).default(0),
+  templateSubject: z.string().max(300).optional().nullable(),
+  templateBody: z.string().max(50000).optional().nullable(),
+  templateStyle: z.enum(['card', 'editorial', 'minimal', 'plain']).default('card'),
+  senderId: z.string().optional().nullable(),
+  targetCampaignId: z.string().optional().nullable(),
+  targetGongId: z.string().optional().nullable(),
+  conditionsJson: z.record(z.any()).optional().nullable(),
+});
 
 function checkEventScope(scope: 'events:read' | 'events:write', fallbackScope: 'campaigns:read' | 'campaigns:write') {
   return (req: any, res: Response, next: any) => {
@@ -26,12 +48,15 @@ function checkEventScope(scope: 'events:read' | 'events:write', fallbackScope: '
 
 router.post('/track', checkEventScope('events:write', 'campaigns:write'), async (req: AuthRequest, res: Response) => {
   try {
-    const { email, eventName, properties, idempotencyKey } = req.body || {};
+    const parsed = TrackEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid event payload' });
+    }
     const outcome = await eventTriggerService.trackEvent(req.user!.id, {
-      email,
-      eventName,
-      properties,
-      idempotencyKey,
+      email: parsed.data.email,
+      eventName: parsed.data.eventName,
+      properties: parsed.data.properties,
+      idempotencyKey: parsed.data.idempotencyKey,
     });
     res.status(outcome.duplicate ? 200 : 201).json({ success: true, ...outcome });
   } catch (err: any) {
@@ -59,38 +84,26 @@ router.get('/rules', checkEventScope('events:read', 'campaigns:read'), async (re
 router.post('/rules', checkEventScope('events:write', 'campaigns:write'), async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const {
-      name,
-      eventName,
-      actionType = 'SEND_TRANSACTIONAL',
-      delayMinutes = 0,
-      templateSubject,
-      templateBody,
-      templateStyle = 'card',
-      senderId,
-      targetCampaignId,
-      targetGongId,
-      conditionsJson,
-    } = req.body || {};
-
-    if (!name?.trim() || !eventName?.trim()) {
-      return res.status(400).json({ error: 'name and eventName are required' });
+    const parsed = CreateRuleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid trigger rule payload' });
     }
 
+    const d = parsed.data;
     const rule = await prisma.eventTriggerRule.create({
       data: {
         userId,
-        name: name.trim(),
-        eventName: eventName.trim(),
-        actionType,
-        delayMinutes: Math.max(0, Number(delayMinutes) || 0),
-        templateSubject: templateSubject?.trim() || null,
-        templateBody: templateBody?.trim() || null,
-        templateStyle,
-        senderId: senderId || null,
-        targetCampaignId: targetCampaignId || null,
-        targetGongId: targetGongId || null,
-        conditionsJson: conditionsJson || null,
+        name: d.name,
+        eventName: d.eventName,
+        actionType: d.actionType,
+        delayMinutes: d.delayMinutes,
+        templateSubject: d.templateSubject?.trim() || null,
+        templateBody: d.templateBody?.trim() || null,
+        templateStyle: d.templateStyle,
+        senderId: d.senderId || null,
+        targetCampaignId: d.targetCampaignId || null,
+        targetGongId: d.targetGongId || null,
+        conditionsJson: d.conditionsJson || null,
       },
     });
     res.status(201).json(rule);

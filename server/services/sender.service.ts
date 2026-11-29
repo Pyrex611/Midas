@@ -1,37 +1,32 @@
 import prisma from '../lib/prisma';
+import { env } from '../config/env';
 import { planGuardService } from './billing/planGuard.service';
 
 export class SenderService {
   /**
-   * Evaluates whether a sender has crossed into a new calendar day (UTC)
-   * relative to its lastSentReset timestamp. If so, atomically resets
-   * sentCountToday to 0, advances warmupDay by 1, and increases dailyLimit by 5.
-   * Returns the fresh, updated sender record.
+   * Atomically evaluates whether a sender has crossed into a new calendar day (UTC)
+   * relative to its lastSentReset timestamp. Using a conditional SQL update prevents
+   * concurrent non-cron paths (send-now, direct inbox sends) from double-incrementing
+   * warmup or wiping out concurrent intraday send counts, and caps auto-warmup
+   * growth at MAX_WARMUP_DAILY_LIMIT while preserving higher manual dailyLimits.
    */
   async ensureSenderDailyReset(senderId: string): Promise<any> {
-    const sender = await prisma.sender.findUnique({
+    const maxWarmupLimit = env.MAX_WARMUP_DAILY_LIMIT || 50;
+
+    await prisma.$executeRaw`
+      UPDATE "Sender"
+      SET "sent_count_today" = 0,
+          "last_sent_reset" = NOW(),
+          "warmup_day" = "warmup_day" + 1,
+          "daily_limit" = GREATEST("daily_limit", LEAST("daily_limit" + 5, ${maxWarmupLimit}))
+      WHERE id = ${senderId}
+      AND ("last_sent_reset" AT TIME ZONE 'UTC')::date < (NOW() AT TIME ZONE 'UTC')::date
+    `;
+
+    return prisma.sender.findUnique({
       where: { id: senderId },
       include: { domain: true },
     });
-    if (!sender) return null;
-
-    const today = new Date().toISOString().split('T')[0];
-    const lastReset = new Date(sender.lastSentReset).toISOString().split('T')[0];
-
-    if (today !== lastReset) {
-      return prisma.sender.update({
-        where: { id: sender.id },
-        data: {
-          sentCountToday: 0,
-          lastSentReset: new Date(),
-          warmupDay: { increment: 1 },
-          dailyLimit: { increment: 5 },
-        },
-        include: { domain: true },
-      });
-    }
-
-    return sender;
   }
 
   async createSender(
@@ -71,7 +66,6 @@ export class SenderService {
     });
   }
 
-  /** Every sender the user has, across all their domains — used to populate a campaign's sender picker. */
   async listAllSendersForUser(userId: string) {
     return prisma.sender.findMany({
       where: { userId },

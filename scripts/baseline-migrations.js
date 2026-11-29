@@ -1,18 +1,14 @@
 // scripts/baseline-migrations.js
 //
-// Safely transitions db-push-provisioned databases (e.g. Supabase / Neon)
-// onto `prisma migrate deploy` without triggering P3005 ("database schema is
-// not empty").
+// Safely transitions db-push-provisioned databases onto `prisma migrate deploy`
+// without triggering P3005 ("database schema is not empty").
 //
-// Modes:
-//   node scripts/baseline-migrations.js --auto
-//     1. Connects to the direct Postgres URL.
-//     2. If `public.users` is missing (brand-new empty DB), runs `prisma db push`
-//        to bootstrap tables (bypassing legacy broken "User" vs "users" DDL).
-//     3. If `_prisma_migrations` is missing or empty, marks historical migrations
-//        up through `20260926000000_add_domain_route_id` as applied, leaving
-//        `20261117000000_enterprise_schema_sync` for `prisma migrate deploy`.
-//     4. If `_prisma_migrations` already has rows, exits immediately in <150ms.
+// Only historical pre-20261117 migrations (at or below LEGACY_BASELINE_CUTOFF)
+// are marked `--applied` during a first-time baseline. Every migration strictly
+// after LEGACY_BASELINE_CUTOFF (`20261117000000_enterprise_schema_sync`,
+// `20261118000000_add_onboarding_persona`, `20261128000000_sprint4_launch_core`,
+// and all future releases) is left pending so `prisma migrate deploy` executes
+// its SQL cleanly.
 
 require('dotenv/config');
 const fs = require('fs');
@@ -21,7 +17,7 @@ const { execSync } = require('child_process');
 const { Pool } = require('pg');
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'prisma', 'migrations');
-const PENDING_IDEMPOTENT_SYNC = '20261117000000_enterprise_schema_sync';
+const LEGACY_BASELINE_CUTOFF = '20260926000000_add_domain_route_id';
 const CONNECTIVITY_ERROR_CODES = ['P1001', 'P1002', 'P1017'];
 
 function resolveDirectUrl() {
@@ -48,15 +44,20 @@ function resolveDirectUrl() {
   return directUrl;
 }
 
-function baselineFolders(skipSet) {
+function baselineLegacyFolders() {
   const folders = fs
     .readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
 
-  const toBaseline = folders.filter((name) => !skipSet.has(name));
-  console.log(`Baselining ${toBaseline.length} historical migration(s)...`);
+  const toBaseline = folders.filter((name) => name <= LEGACY_BASELINE_CUTOFF);
+  const leftForDeploy = folders.filter((name) => name > LEGACY_BASELINE_CUTOFF);
+
+  console.log(
+    `Baselining ${toBaseline.length} legacy migration(s) (<= ${LEGACY_BASELINE_CUTOFF}); ` +
+    `leaving ${leftForDeploy.length} idempotent/release migration(s) for \`prisma migrate deploy\`.`
+  );
 
   for (const name of toBaseline) {
     try {
@@ -81,7 +82,7 @@ async function run() {
   const directUrl = resolveDirectUrl();
 
   if (!isAuto) {
-    baselineFolders(new Set([PENDING_IDEMPOTENT_SYNC]));
+    baselineLegacyFolders();
     console.log('\nDone. Now run: npx prisma migrate deploy');
     return;
   }
@@ -120,7 +121,7 @@ async function run() {
       execSync('npx prisma db push', { stdio: 'inherit' });
     }
 
-    baselineFolders(new Set([PENDING_IDEMPOTENT_SYNC]));
+    baselineLegacyFolders();
   } finally {
     await pool.end().catch(() => {});
   }

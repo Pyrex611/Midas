@@ -5,6 +5,7 @@ import Papa from 'papaparse';
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { isEmailBlocked } from '../../lib/blocklist';
+import { getInfraOrigin, getPublicOrigin } from '../../lib/urls';
 import {
   requireApiKey,
   requirePublishableOrApiKey,
@@ -38,6 +39,15 @@ interface BulkSubscriberRow {
   source: string;
   status: string;
   unsubscribeToken: string;
+}
+
+function escHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 const partialCaptureLimiter = createRateLimiter({
@@ -104,9 +114,10 @@ async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient
     artifactService.resolveMimeAttachmentsForScope(userId, { gongId: gong.id }),
   ]);
 
-  const appBaseUrl = (process.env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
-  const unsubUrl = `${appBaseUrl}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
-  const managePreferencesUrl = `${appBaseUrl}/p/${recipient.unsubscribeToken}`;
+  const infraOrigin = getInfraOrigin();
+  const publicOrigin = getPublicOrigin();
+  const unsubUrl = `${infraOrigin}/api/public/town-crier/recipients/unsubscribe/${recipient.unsubscribeToken}`;
+  const managePreferencesUrl = `${publicOrigin}/p/${recipient.unsubscribeToken}`;
 
   const { subject, body } = personalisationService.personalise(
     recipient,
@@ -172,7 +183,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         return new URL(scripts[scripts.length - 1].src).origin;
       }
     } catch (e) {}
-    return 'https://midas-aem.vercel.app';
+    return 'https://midas.pyrexxai.com';
   })();
 
   var TYPO_DOMAINS = {
@@ -373,6 +384,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
   window.TownCrier.capturePartial = async function(options) {
     if (!options || !options.email || !isValidEmail(options.email)) return;
+    if (!options.apiKey && !options.captureEndpoint) return;
     var endpoint = options.captureEndpoint || (defaultBackend + '/api/public/town-crier/capture-partial');
     var mergedMeta = Object.assign({}, collectUtmAndReferrer(), options.metadata || {});
     try {
@@ -1166,9 +1178,9 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
         <html><body style="font-family:-apple-system,sans-serif;max-width:520px;margin:80px auto;text-align:center;color:#1F1124;background:#F3EBF6;padding:24px;">
           <div style="background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:20px;padding:36px;">
             <div style="width:44px;height:44px;border-radius:12px;background:#4A2559;color:#F3D98B;font-weight:900;font-size:20px;line-height:44px;margin:0 auto 14px;">✓</div>
-            <h2 style="margin:0 0 8px 0;">You&apos;re Subscribed to ${outcome.gong.name}</h2>
-            <p style="font-size:14px;color:#33183E;margin:0 0 18px 0;">${outcome.gong.successMessage || 'Thank you for completing your subscription!'}</p>
-            <p style="font-size:12px;color:#7A4E7A;">Confirmed for <strong>${outcome.session.email}</strong></p>
+            <h2 style="margin:0 0 8px 0;">You&apos;re Subscribed to ${escHtml(outcome.gong.name)}</h2>
+            <p style="font-size:14px;color:#33183E;margin:0 0 18px 0;">${escHtml(outcome.gong.successMessage || 'Thank you for completing your subscription!')}</p>
+            <p style="font-size:12px;color:#7A4E7A;">Confirmed for <strong>${escHtml(outcome.session.email)}</strong></p>
           </div>
         </body></html>
       `);
@@ -1200,7 +1212,7 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
       await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
     }
 
-    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>You Have Been Unsubscribed</h2><p>${recipient.email} will no longer receive broadcast newsletters.</p></body></html>`);
+    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>You Have Been Unsubscribed</h2><p>${escHtml(recipient.email)} will no longer receive broadcast newsletters.</p></body></html>`);
   } catch {
     res.status(500).send('Unsubscribe failed.');
   }

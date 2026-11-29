@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { domainService } from '../services/domain.service';
 import { senderService } from '../services/sender.service';
 import { dnsService } from '../services/dns.service';
@@ -7,6 +8,29 @@ import { idempotencyGuard } from '../middleware/idempotency.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 
 const router = Router();
+
+const ConnectMailgunSchema = z.object({
+  domainName: z.string().trim().min(3).max(255),
+  mailgunApiKey: z.string().trim().min(8),
+  mailgunWebhookKey: z.string().trim().optional().nullable(),
+  region: z.enum(['us', 'eu']).optional().nullable(),
+  testRecipientEmail: z.string().email().optional(),
+});
+
+const ConnectEspSchema = z.object({
+  domainName: z.string().trim().min(3).max(255),
+  espProvider: z.enum(['resend', 'smtp']),
+  apiKey: z.string().optional(),
+  smtpConfig: z
+    .object({
+      host: z.string().trim().min(1),
+      port: z.number().int().min(1).max(65535),
+      secure: z.boolean(),
+      user: z.string().trim().min(1),
+      pass: z.string().min(1),
+    })
+    .optional(),
+});
 
 router.get('/', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
   try {
@@ -19,18 +43,37 @@ router.get('/', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
 
 router.post('/', requireScopeIfApiKey('domains:write'), idempotencyGuard(), async (req: any, res) => {
   try {
-    const { domainName, mailgunApiKey, region, testRecipientEmail } = req.body;
-    if (!domainName) return res.status(400).json({ error: 'domainName is required' });
-    if (!mailgunApiKey) return res.status(400).json({ error: 'mailgunApiKey is required' });
-
+    const parsed = ConnectMailgunSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid domain payload' });
+    }
+    const { domainName, mailgunApiKey, mailgunWebhookKey, region, testRecipientEmail } = parsed.data;
     const domain = await domainService.connectWithKey(
       req.user.id,
       domainName,
       mailgunApiKey,
       region || null,
-      testRecipientEmail || req.user.email
+      testRecipientEmail || req.user.email,
+      mailgunWebhookKey
     );
     res.status(201).json(domain);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'This domain is already registered in MIDAS.' });
+    }
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.patch('/:id/webhook-key', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
+  try {
+    const webhookSigningKey = req.body?.mailgunWebhookKey;
+    const updated = await domainService.updateMailgunWebhookKey(
+      req.user.id,
+      req.params.id,
+      typeof webhookSigningKey === 'string' ? webhookSigningKey : null
+    );
+    res.json(updated);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
   }
@@ -38,19 +81,21 @@ router.post('/', requireScopeIfApiKey('domains:write'), idempotencyGuard(), asyn
 
 router.post('/esp', requireScopeIfApiKey('domains:write'), idempotencyGuard(), async (req: any, res) => {
   try {
-    const { domainName, espProvider, apiKey, smtpConfig } = req.body;
-    if (!domainName) return res.status(400).json({ error: 'domainName is required' });
-    if (!['resend', 'smtp'].includes(espProvider)) {
-      return res.status(400).json({ error: 'espProvider must be "resend" or "smtp"' });
+    const parsed = ConnectEspSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid ESP domain payload' });
     }
     const domain = await domainService.connectEspDomain(req.user.id, {
-      domainName,
-      espProvider,
-      apiKey,
-      smtpConfig,
+      domainName: parsed.data.domainName,
+      espProvider: parsed.data.espProvider,
+      apiKey: parsed.data.apiKey,
+      smtpConfig: parsed.data.smtpConfig as any,
     });
     res.status(201).json(domain);
   } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'This domain is already registered in MIDAS.' });
+    }
     res.status(400).json({ error: error.message });
   }
 });
@@ -99,7 +144,9 @@ router.get('/:id/dns-inspect', requireScopeIfApiKey('domains:read'), async (req:
 router.post('/:id/tracking-domain', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { trackingDomain } = req.body;
-    if (!trackingDomain) return res.status(400).json({ error: 'trackingDomain is required' });
+    if (!trackingDomain || typeof trackingDomain !== 'string') {
+      return res.status(400).json({ error: 'trackingDomain string is required' });
+    }
     const result = await dnsService.configureTrackingDomain(req.user.id, req.params.id, trackingDomain);
     res.json(result);
   } catch (error: any) {
@@ -174,7 +221,7 @@ router.get('/:id/senders', requireScopeIfApiKey('domains:read'), async (req: any
 router.post('/:id/senders', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const { localPart, displayName, dailyLimit } = req.body;
-    if (!localPart) return res.status(400).json({ error: 'localPart is required' });
+    if (!localPart || typeof localPart !== 'string') return res.status(400).json({ error: 'localPart is required' });
     const sender = await senderService.createSender(req.user.id, req.params.id, localPart, displayName, dailyLimit);
     res.status(201).json(sender);
   } catch (error: any) {

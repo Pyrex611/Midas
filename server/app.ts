@@ -2,6 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import {
+  getDashboardBasePath,
+  isVercelOriginHost,
+} from './lib/urls';
 import { requireAuth } from './middleware/auth.middleware';
 import { requireAdmin } from './middleware/requireAdmin.middleware';
 import { requireAuthOrApiKey } from './middleware/dualAuth.middleware';
@@ -51,7 +55,7 @@ const dashboardCors = cors({
 
     const isOwnVercelPreview =
       /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(cleanOrigin) &&
-      cleanOrigin.includes(`${env.CORS_VERCEL_PROJECT_PREFIX}-`);
+      cleanOrigin.startsWith(`https://${env.CORS_VERCEL_PROJECT_PREFIX}-`);
 
     const isAllowed =
       allowedOrigins.includes(cleanOrigin) ||
@@ -63,17 +67,22 @@ const dashboardCors = cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'x-operator-token', 'x-action-passphrase'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'x-operator-token', 'x-action-passphrase', 'Idempotency-Key'],
 });
 
 const publicWildcardCors = cors({
   origin: '*',
   credentials: false,
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
 });
 
 app.use((req, res, next) => {
+  // Prevent duplicate search indexing if hit directly via *.vercel.app instead of PUBLIC_APP_URL
+  if (isVercelOriginHost(req) && !req.path.startsWith('/api/')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+
   if (
     req.path.startsWith('/api/public/town-crier') ||
     req.path.startsWith('/api/track') ||
@@ -105,6 +114,15 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Root origin guard: once cut over, midas-aem.vercel.app/ redirects cleanly to flagship midas.pyrexxai.com
+app.get('/', (req, res) => {
+  if (env.REDIRECT_ROOT_TO_PUBLIC === 'true' && env.PUBLIC_APP_URL && isVercelOriginHost(req)) {
+    return res.redirect(308, env.PUBLIC_APP_URL.replace(/\/+$/, '') + '/');
+  }
+  const dashBase = getDashboardBasePath() || '/dashboard';
+  return res.redirect(302, `${dashBase}/`);
+});
+
 app.use(express.json({
   limit: '10mb',
   verify: (req: any, _res, buf) => {
@@ -128,7 +146,6 @@ const publicTelemetryLimiter = createRateLimiter({
   keyPrefix: 'pub_tel',
 });
 
-// Public Discovery, Hosted Gong Pages (/g/*), Preference Center (/p/*), & SSR SEO/AEO Routes
 app.use('/', seoRoutes);
 
 app.use('/api/auth', authChallengeRoutes);
@@ -139,14 +156,13 @@ app.use('/api/unsubscribe', publicTelemetryLimiter, unsubscribeRoutes);
 app.use('/api/track', publicTelemetryLimiter, trackRoutes);
 
 app.post('/api/public/town-crier/subscribe', publicSubscribeLimiter, limitMetadataSize(16384));
+app.post('/api/public/town-crier/capture-partial', limitMetadataSize(16384));
 app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
 app.use('/api/public/town-crier', townCrierPublicRoutes);
 
-// Remote Stateless MCP Server
 app.use('/api/mcp', requireAuthOrApiKey, mcpRoutes);
 app.use('/mcp', requireAuthOrApiKey, mcpRoutes);
 
-// Dual-Auth APIs (Session JWT OR Scoped midas_live_ API Key)
 app.use('/api/campaigns', requireAuthOrApiKey, campaignRoutes);
 app.use('/api/leads', requireAuthOrApiKey, leadRoutes);
 app.use('/api/sandbox', requireAuthOrApiKey, sandboxRoutes);
@@ -156,7 +172,6 @@ app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
 app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
 app.use('/api/events', requireAuthOrApiKey, eventRoutes);
 
-// Session-Only Workspace & Billing Management
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);

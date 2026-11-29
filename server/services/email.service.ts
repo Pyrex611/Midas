@@ -1,5 +1,6 @@
 import { logger } from '../config/logger';
 import { encodeOpenToken, encodeClickToken } from '../lib/tracking';
+import { getInfraOrigin } from '../lib/urls';
 import { emailTemplateService, BrandEnvelopeOptions } from './emailTemplate.service';
 import { espRouter } from './esp';
 import { EspAttachment } from './esp/types';
@@ -9,9 +10,7 @@ export class EmailService {
     if (domain?.trackingDomain && domain?.trackingHostnameStatus === 'active') {
       return `https://${domain.trackingDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
     }
-    const configured = process.env.APP_URL;
-    if (configured) return configured.replace(/\/$/, '');
-    return 'https://midas-aem.vercel.app';
+    return getInfraOrigin();
   }
 
   private instrumentHtmlTracking(

@@ -1,6 +1,6 @@
 import prisma from '../lib/prisma';
 import { artifactService } from './artifact.service';
-import { assertSafePublicUrl } from '../lib/ssrfGuard';
+import { safePublicFetch } from '../lib/ssrfGuard';
 
 export interface ComplianceGrade {
   score: number;
@@ -105,17 +105,18 @@ export class ComplianceService {
     const results = await Promise.all(
       uniqueUrls.map(async (targetUrl) => {
         try {
-          await assertSafePublicUrl(targetUrl);
-          let res = await fetch(targetUrl, {
+          let res = await safePublicFetch(targetUrl, {
             method: 'HEAD',
-            redirect: 'follow',
-            signal: AbortSignal.timeout(2_500),
+            allowRedirects: true,
+            maxRedirects: 3,
+            timeoutMs: 2_500,
           });
           if (res.status === 405 || res.status === 403) {
-            res = await fetch(targetUrl, {
+            res = await safePublicFetch(targetUrl, {
               method: 'GET',
-              redirect: 'follow',
-              signal: AbortSignal.timeout(2_500),
+              allowRedirects: true,
+              maxRedirects: 3,
+              timeoutMs: 2_500,
             });
           }
           if (res.status >= 400) {

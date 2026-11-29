@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { createRateLimiter } from '../middleware/rateLimit.middleware';
 import { authEmailHookService } from '../services/authEmailHook.service';
+import { redisIncrWithWindow, redisSetNx } from '../lib/redis';
 import { logger } from '../config/logger';
 
 const router = Router();
@@ -12,10 +13,25 @@ const authChallengeIpLimiter = createRateLimiter({
   message: 'Too many authentication attempts from this network. Please wait a few minutes.',
 });
 
-// Per-email soft budget (generous for real users, blocks spam loops)
 const emailWindowCache = new Map<string, { count: number; lastSentAt: number; resetAt: number }>();
 
-function checkEmailBudget(cleanEmail: string): { allowed: boolean; retryAfterSec?: number } {
+async function checkEmailBudget(cleanEmail: string): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  const cooldownKey = `midas:auth_cd:${cleanEmail}`;
+  const cdRes = await redisSetNx(cooldownKey, '1', 10);
+
+  if (cdRes === 'EXISTS') {
+    return { allowed: false, retryAfterSec: 10 };
+  }
+
+  if (cdRes === 'ACQUIRED') {
+    const budgetKey = `midas:auth_bg:${cleanEmail}`;
+    const counter = await redisIncrWithWindow(budgetKey, 600);
+    if (counter && counter.count > 8) {
+      return { allowed: false, retryAfterSec: Math.max(10, counter.ttlSec) };
+    }
+    return { allowed: true };
+  }
+
   const now = Date.now();
   if (emailWindowCache.size > 2000) {
     for (const [k, v] of emailWindowCache.entries()) {
@@ -43,11 +59,6 @@ function checkEmailBudget(cleanEmail: string): { allowed: boolean; retryAfterSec
   return { allowed: true };
 }
 
-/**
- * POST /api/auth/send-challenge
- * Bypasses Supabase's 2/hr built-in email limit by generating tokens via
- * Admin generate_link and dispatching directly through MIDAS's ESP router.
- */
 router.post('/send-challenge', authChallengeIpLimiter, async (req: Request, res: Response) => {
   try {
     const { email, deliveryType = 'both', name, intent = 'signin' } = req.body || {};
@@ -57,7 +68,7 @@ router.post('/send-challenge', authChallengeIpLimiter, async (req: Request, res:
       return res.status(400).json({ error: 'A valid email address is required' });
     }
 
-    const budget = checkEmailBudget(cleanEmail);
+    const budget = await checkEmailBudget(cleanEmail);
     if (!budget.allowed) {
       return res.status(429).json({
         error: `Please wait ${budget.retryAfterSec}s before requesting another authentication email.`,
@@ -93,7 +104,7 @@ router.post('/send-challenge', authChallengeIpLimiter, async (req: Request, res:
           ? `Sign-in link sent to ${cleanEmail}`
           : resolvedDeliveryType === 'code'
           ? `6-digit verification code sent to ${cleanEmail}`
-          : `6-digit code & Magic Sign-In button sent to ${cleanEmail}`,
+          : `Verification code & Magic Sign-In button sent to ${cleanEmail}`,
     });
   } catch (err: any) {
     logger.error({ err: err?.message }, '[AUTH-CHALLENGE] Failed to send challenge');
@@ -101,11 +112,6 @@ router.post('/send-challenge', authChallengeIpLimiter, async (req: Request, res:
   }
 });
 
-/**
- * POST /api/auth/register-password
- * Registers a brand-new password user via Supabase Admin generate_link without hitting
- * Supabase's 2/hr SMTP limit, then sends the Sign-Up Mail (6-digit OTP + Magic Sign-In button).
- */
 router.post('/register-password', authChallengeIpLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password, name } = req.body || {};
@@ -118,7 +124,7 @@ router.post('/register-password', authChallengeIpLimiter, async (req: Request, r
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
-    const budget = checkEmailBudget(cleanEmail);
+    const budget = await checkEmailBudget(cleanEmail);
     if (!budget.allowed) {
       return res.status(429).json({
         error: `Please wait ${budget.retryAfterSec}s before retrying.`,
@@ -141,7 +147,7 @@ router.post('/register-password', authChallengeIpLimiter, async (req: Request, r
     res.status(201).json({
       success: true,
       needsConfirmation: true,
-      message: `Account created. Enter the 6-digit code or click the Magic Sign-In button sent to ${cleanEmail}.`,
+      message: `Account created. Enter the verification code or click the Magic Sign-In button sent to ${cleanEmail}.`,
     });
   } catch (err: any) {
     const status = err?.statusCode === 409 ? 409 : 400;

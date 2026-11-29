@@ -2,6 +2,7 @@ import dns from 'dns';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+import { safePublicFetch } from '../lib/ssrfGuard';
 import { planGuardService } from './billing/planGuard.service';
 
 export interface DnsInspectionReport {
@@ -38,9 +39,24 @@ export class DnsService {
       return env.CLOUDFLARE_SAAS_FALLBACK_ORIGIN.trim().toLowerCase();
     }
     try {
-      return new URL(env.APP_URL || 'https://midas-aem.vercel.app').hostname.toLowerCase();
+      return new URL(env.INFRA_BASE_URL || env.APP_URL || 'https://midas-aem.vercel.app').hostname.toLowerCase();
     } catch {
       return 'midas-aem.vercel.app';
+    }
+  }
+
+  private async verifyTrackingEndpointTls(cleanHost: string): Promise<boolean> {
+    try {
+      const res = await safePublicFetch(`https://${cleanHost}/api/health`, {
+        method: 'GET',
+        allowRedirects: false,
+        timeoutMs: 4_000,
+      });
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => ({}));
+      return body?.status === 'ok';
+    } catch {
+      return false;
     }
   }
 
@@ -50,7 +66,6 @@ export class DnsService {
 
     const cleanDomain = domain.domainName.trim().toLowerCase();
 
-    // 1. SPF TXT Inspection
     let spfRecord: string | null = null;
     try {
       const txts = await dns.promises.resolveTxt(cleanDomain);
@@ -59,14 +74,12 @@ export class DnsService {
     } catch {}
     const spfVerified = Boolean(spfRecord);
 
-    // 2. MX Inspection
     let mxRecords: { exchange: string; priority: number }[] = [];
     try {
       mxRecords = await dns.promises.resolveMx(cleanDomain);
     } catch {}
     const mxVerified = mxRecords.length > 0;
 
-    // 3. DKIM Inspection across common ESP selectors
     const selectorsToProbe = customDkimSelector
       ? [customDkimSelector.trim(), ...COMMON_DKIM_SELECTORS]
       : COMMON_DKIM_SELECTORS;
@@ -100,7 +113,6 @@ export class DnsService {
       }
     }
 
-    // 4. DMARC Inspection (subdomain then root fallback)
     let dmarcRecord: string | null = null;
     let dmarcPolicy: 'none' | 'quarantine' | 'reject' | 'missing' = 'missing';
     const checkDmarcHost = async (host: string) => {
@@ -126,10 +138,10 @@ export class DnsService {
       }
     }
 
-    // 5. Tracking CNAME Inspection
     const configuredHostname = domain.trackingDomain || `track.${cleanDomain}`;
     let cnameTarget: string | null = null;
     let trackingVerified = false;
+    let tlsVerified = false;
     try {
       const cnames = await dns.promises.resolveCname(configuredHostname);
       if (cnames.length > 0) {
@@ -143,6 +155,10 @@ export class DnsService {
       }
     } catch {}
 
+    if (domain.trackingDomain && trackingVerified) {
+      tlsVerified = await this.verifyTrackingEndpointTls(domain.trackingDomain);
+    }
+
     await prisma.domain.update({
       where: { id: domain.id },
       data: {
@@ -151,7 +167,9 @@ export class DnsService {
         mxStatus: mxVerified,
         dmarcPolicy,
         trackingStatus: trackingVerified,
-        ...(domain.trackingDomain && trackingVerified ? { trackingHostnameStatus: 'active' } : {}),
+        ...(domain.trackingDomain && trackingVerified
+          ? { trackingHostnameStatus: tlsVerified ? 'active' : 'pending_ssl' }
+          : {}),
       },
     });
 
@@ -171,7 +189,8 @@ export class DnsService {
 
   /**
    * Configures a custom branded tracking CNAME (e.g. `track.clientdomain.com`),
-   * gated by PlanGuard and optionally registering via Cloudflare for SaaS Custom Hostnames.
+   * gated by PlanGuard and only activating `trackingHostnameStatus = 'active'` once
+   * Cloudflare SaaS or a live HTTPS TLS probe confirms edge routing works.
    */
   async configureTrackingDomain(userId: string, domainId: string, rawHostname: string) {
     await planGuardService.assertFeatureAccess(userId, 'allowCustomTrackingDomain');
@@ -220,11 +239,29 @@ export class DnsService {
     let cnameResolved = false;
     try {
       const cnames = await dns.promises.resolveCname(cleanHost);
-      if (cnames.some((c) => c.toLowerCase().includes(expectedTarget) || c.toLowerCase().includes('vercel'))) {
+      if (
+        cnames.some(
+          (c) =>
+            c.toLowerCase().includes(expectedTarget) ||
+            c.toLowerCase().includes('vercel') ||
+            c.toLowerCase().includes('midas')
+        )
+      ) {
         cnameResolved = true;
-        cfStatus = 'active';
       }
     } catch {}
+
+    if (cnameResolved && cfStatus !== 'active') {
+      const tlsHealthy = await this.verifyTrackingEndpointTls(cleanHost);
+      if (tlsHealthy) {
+        cfStatus = 'active';
+      } else {
+        cfStatus = 'pending_ssl';
+        cfWarning =
+          cfWarning ||
+          `CNAME resolves, but HTTPS routing on https://${cleanHost}/api/health is not yet live (attach this hostname in Vercel Domains or Cloudflare SaaS). Keeping default tracking URL active until TLS is ready.`;
+      }
+    }
 
     await prisma.domain.update({
       where: { id: domain.id },

@@ -13,7 +13,10 @@ export async function reconcileCampaignQueue(
       followUpSteps: { where: { enabled: true }, orderBy: { stepNumber: 'asc' } },
       leads: {
         include: {
-          sentEmails: { orderBy: { sentAt: 'asc' } },
+          sentEmails: {
+            include: { draft: { select: { stepNumber: true } } },
+            orderBy: { sentAt: 'asc' },
+          },
           pendingEmails: { where: { campaignId, status: { in: ['PENDING', 'PROCESSING'] } } },
         },
       },
@@ -39,14 +42,19 @@ export async function reconcileCampaignQueue(
   let newlyQueued = 0;
 
   for (const lead of campaign.leads) {
-    if (lead.status === 'UNSUBSCRIBED' || lead.status === 'BOUNCED') {
+    if (lead.status === 'UNSUBSCRIBED' || lead.status === 'BOUNCED' || lead.outreachStatus === 'PAUSED_NEWSLETTER') {
       await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id, campaignId } });
       continue;
     }
 
-    const hasReplied = lead.sentEmails.some(e => e.isIncoming);
-    if (hasReplied) {
+    // Preserve OOO_FROZEN leads; only stop on real non-OOO replies
+    const hasHumanReply = lead.sentEmails.some(e => e.isIncoming && e.intent !== 'OUT_OF_OFFICE');
+    if (hasHumanReply) {
       await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id, campaignId } });
+      continue;
+    }
+
+    if (lead.outreachStatus === 'OOO_FROZEN') {
       continue;
     }
 
@@ -80,15 +88,19 @@ export async function reconcileCampaignQueue(
       const initialOutbound = lead.sentEmails.find(e => !e.isIncoming);
       if (initialOutbound) {
         const completedSteps = new Set<number>();
-        lead.sentEmails.forEach(e => {
-          if (e.draftId) {
-            const d = campaign.drafts.find(draft => draft.id === e.draftId);
-            if (d?.stepNumber) completedSteps.add(d.stepNumber);
+        for (const e of lead.sentEmails) {
+          if (e.id !== initialOutbound.id && !e.isIncoming && e.status === 'SENT' && e.draft?.stepNumber) {
+            completedSteps.add(e.draft.stepNumber);
           }
-        });
+        }
 
-        for (const step of campaign.followUpSteps) {
+        for (let i = 0; i < campaign.followUpSteps.length; i++) {
+          const step = campaign.followUpSteps[i];
           if (completedSteps.has(step.stepNumber)) continue;
+
+          if (i > 0 && !completedSteps.has(campaign.followUpSteps[i - 1].stepNumber)) {
+            break;
+          }
 
           const targetDate = new Date(initialOutbound.sentAt);
           targetDate.setDate(targetDate.getDate() + step.delayDays);

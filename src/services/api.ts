@@ -6,8 +6,6 @@ const api = axios.create({
   timeout: 60000,
 });
 
-axios.defaults.withCredentials = true;
-
 api.interceptors.request.use((config) => {
   const operatorToken = sessionStorage.getItem('midas_operator_token');
   if (operatorToken) {
@@ -392,8 +390,9 @@ export const adminAPI = {
   toggleUserAdmin: (userId: string, isAdmin: boolean) =>
     api.post(`/admin/users/${userId}/admin`, { isAdmin }),
   listDomains: () => api.get('/admin/domains'),
-  migrateFromNeon: (sourceDatabaseUrl: string) =>
-    api.post('/admin/migration/neon-to-supabase', { sourceDatabaseUrl }),
+  getMigrationTables: () => api.get('/admin/migration/tables'),
+  migrateFromNeon: (sourceDatabaseUrl: string, tables?: string[]) =>
+    api.post('/admin/migration/neon-to-supabase', { sourceDatabaseUrl, tables }),
   pauseDomain: (id: string, actionPassphrase?: string) =>
     api.post(`/admin/domains/${id}/pause`, { actionPassphrase }, {
       headers: actionPassphrase ? { 'x-action-passphrase': actionPassphrase } : undefined,

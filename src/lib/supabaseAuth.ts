@@ -56,6 +56,11 @@ function saveSession(data: any): StoredSession {
   return session;
 }
 
+function getAppBasePath(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
 export const supabaseAuth = {
   getStoredSession(): StoredSession | null {
     try {
@@ -115,11 +120,6 @@ export const supabaseAuth = {
     }
   },
 
-  /**
-   * Dispatches a 6-digit OTP code and/or direct Magic Sign-In Button via MIDAS backend
-   * (bypassing Supabase's 2/hr built-in email cap). Falls back gracefully to /auth/v1/otp
-   * if SUPABASE_SERVICE_ROLE_KEY is unset on the backend.
-   */
   async sendAuthChallenge(
     email: string,
     deliveryType: 'code' | 'link' | 'both' = 'both',
@@ -345,7 +345,8 @@ export const supabaseAuth = {
 
   async signInWithGoogle(): Promise<void> {
     const cfg = await getSupabaseConfig();
-    const redirectTo = encodeURIComponent(window.location.origin + '/login');
+    const loginTarget = window.location.origin + getAppBasePath() + 'login';
+    const redirectTo = encodeURIComponent(loginTarget);
     const scopes = encodeURIComponent('https://www.googleapis.com/auth/userinfo.email');
     window.location.href = `${cfg.url}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}&scopes=${scopes}`;
   },

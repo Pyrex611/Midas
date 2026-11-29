@@ -26,16 +26,17 @@ function safeWaitUntil(promise: Promise<any>): void {
   });
 }
 
-// 1. Mailgun Deliverability Events Webhook
+// 1. Mailgun Deliverability Events Webhook (Platform + Per-Domain BYO Key)
 router.post('/mailgun', async (req: Request, res: Response) => {
   try {
     const { signature } = req.body;
     if (!signature) return res.status(401).send('Missing signature');
 
-    const isValid = webhooksService.verifyMailgunSignature(
+    const isValid = await webhooksService.verifyMailgunSignatureForPayload(
       signature.timestamp,
       signature.token,
-      signature.signature
+      signature.signature,
+      req.body
     );
 
     if (!isValid) return res.status(403).send('Invalid Signature');
@@ -53,13 +54,18 @@ router.post('/mailgun', async (req: Request, res: Response) => {
   }
 });
 
-// 2. Mailgun Inbound Parse Webhook
+// 2. Mailgun Inbound Parse Webhook (Platform + Per-Domain BYO Key)
 router.post('/mailgun/inbound', upload.none(), async (req: Request, res: Response) => {
   try {
     const { timestamp, token, signature } = req.body;
     if (!signature) return res.status(401).send('Missing signature');
 
-    const isValid = webhooksService.verifyMailgunSignature(timestamp, token, signature);
+    const isValid = await webhooksService.verifyMailgunSignatureForPayload(
+      timestamp,
+      token,
+      signature,
+      req.body
+    );
     if (!isValid) return res.status(403).send('Invalid Signature');
 
     safeWaitUntil(

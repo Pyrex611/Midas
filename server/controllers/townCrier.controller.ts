@@ -2,8 +2,10 @@ import { Response, NextFunction } from 'express';
 import multer from 'multer';
 import Papa from 'papaparse';
 import crypto from 'crypto';
+import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { isEmailBlocked } from '../lib/blocklist';
+import { sanitizeCsvCell } from '../lib/csv';
 import { generatePublishableKey } from '../lib/apiKeys';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { newsletterQueueService } from '../services/newsletterQueue.service';
@@ -17,6 +19,48 @@ import { logger } from '../config/logger';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
 const VALID_TEMPLATE_STYLES = ['card', 'editorial', 'minimal', 'plain'] as const;
+
+const GongInputSchema = z.object({
+  name: z.string().trim().min(1, 'Gong channel name is required').max(120),
+  slug: z.string().trim().max(100).optional(),
+  description: z.string().max(1000).optional().nullable(),
+  cadence: z.enum(['daily', 'weekly', 'biweekly', 'monthly']).optional(),
+  templateStyle: z.enum(['card', 'editorial', 'minimal', 'plain']).optional(),
+  dedicatedSenderId: z.string().optional().nullable(),
+  knowledgeBaseId: z.string().optional().nullable(),
+  allowedOrigins: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional(),
+  showMidasBranding: z.boolean().optional(),
+  archiveEnabled: z.boolean().optional(),
+  welcomeEmailEnabled: z.boolean().optional(),
+  welcomeSubject: z.string().max(300).optional().nullable(),
+  welcomeBody: z.string().max(25000).optional().nullable(),
+  cartRecoveryEnabled: z.boolean().optional(),
+  cartRecoveryMode: z.enum(['default', 'custom']).optional(),
+  cartRecoveryDelayMinutes: z.number().int().min(1).max(10080).optional(),
+  cartRecoverySubject: z.string().max(300).optional().nullable(),
+  cartRecoveryBody: z.string().max(25000).optional().nullable(),
+  embedTheme: z.string().max(40).optional(),
+  themeMode: z.enum(['custom', 'match-host']).optional(),
+  accentColor: z.string().max(40).optional(),
+  bgColor: z.string().max(40).optional(),
+  textColor: z.string().max(40).optional(),
+  buttonTextColor: z.string().max(40).optional().nullable(),
+  headline: z.string().max(240).optional(),
+  subheadline: z.string().max(400).optional(),
+  buttonText: z.string().max(80).optional(),
+  successMessage: z.string().max(400).optional(),
+});
+
+const BroadcastInputSchema = z.object({
+  subject: z.string().trim().min(1, 'Subject is required').max(300),
+  body: z.string().trim().min(1, 'Body is required').max(100000),
+  tagFilter: z.string().max(100).optional().nullable(),
+  gongId: z.string().optional().nullable(),
+  templateStyle: z.enum(['card', 'editorial', 'minimal', 'plain']).optional(),
+  knowledgeBaseId: z.string().optional().nullable(),
+  isPublicArchive: z.boolean().optional(),
+});
 
 export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -94,11 +138,19 @@ export const exportRecipients = async (req: AuthRequest, res: Response, next: Ne
 
     if (format === 'csv') {
       const header = 'id,email,name,status,source,tags,created_at\n';
-      const rows = recipients.map(r => {
-        const cleanTags = (r.tags || []).join(';');
-        const safeName = (r.name || '').replace(/"/g, '""');
-        return `"${r.id}","${r.email}","${safeName}","${r.status}","${r.source}","${cleanTags}","${r.createdAt.toISOString()}"`;
-      }).join('\n');
+      const rows = recipients
+        .map((r) =>
+          [
+            sanitizeCsvCell(r.id),
+            sanitizeCsvCell(r.email),
+            sanitizeCsvCell(r.name || ''),
+            sanitizeCsvCell(r.status),
+            sanitizeCsvCell(r.source),
+            sanitizeCsvCell((r.tags || []).join(';')),
+            sanitizeCsvCell(r.createdAt.toISOString()),
+          ].join(',')
+        )
+        .join('\n');
 
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="subscribers-export.csv"');
@@ -112,8 +164,8 @@ export const exportRecipients = async (req: AuthRequest, res: Response, next: Ne
 export const listRecipients = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const page = parseInt(req.query.page as string || '1', 10);
-    const pageSize = parseInt(req.query.pageSize as string || '20', 10);
+    const page = Math.max(1, parseInt(req.query.page as string || '1', 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string || '20', 10) || 20));
     const status = req.query.status as string;
     const tag = req.query.tag as string;
     const gongId = req.query.gongId as string;
@@ -145,8 +197,8 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
     const userId = req.user!.id;
     const { email, name, tags, gongId } = req.body;
 
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
+    const cleanEmail = (typeof email === 'string' ? email : '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'A valid email address is required' });
     }
 
@@ -165,10 +217,7 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
     let resolvedGongId: string | undefined;
     if (gongId && typeof gongId === 'string' && gongId.trim()) {
       const gong = await prisma.gong.findFirst({
-        where: {
-          userId,
-          OR: [{ id: gongId.trim() }, { slug: gongId.trim().toLowerCase() }],
-        },
+        where: { userId, OR: [{ id: gongId.trim() }, { slug: gongId.trim().toLowerCase() }] },
         select: { id: true },
       });
       if (gong) resolvedGongId = gong.id;
@@ -178,9 +227,7 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
     const cleanTags = Array.isArray(tags) ? tags.map(t => String(t).trim()).filter(Boolean) : [];
 
     const recipient = await prisma.newsletterRecipient.upsert({
-      where: {
-        userId_email: { userId, email: cleanEmail },
-      },
+      where: { userId_email: { userId, email: cleanEmail } },
       update: {
         name: name ? String(name).trim() : undefined,
         status: 'SUBSCRIBED',
@@ -203,12 +250,7 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
       await prisma.gongSubscription.upsert({
         where: { gongId_recipientId: { gongId: resolvedGongId, recipientId: recipient.id } },
         update: { status: 'SUBSCRIBED', cadence: recipient.cadence },
-        create: {
-          gongId: resolvedGongId,
-          recipientId: recipient.id,
-          cadence: recipient.cadence,
-          status: 'SUBSCRIBED',
-        },
+        create: { gongId: resolvedGongId, recipientId: recipient.id, cadence: recipient.cadence, status: 'SUBSCRIBED' },
       });
     }
 
@@ -231,13 +273,7 @@ export const importRecipients = [
       const defaultTag = typeof req.body.tag === 'string' && req.body.tag.trim() ? [req.body.tag.trim()] : [];
 
       const validRecipients: Array<{
-        email: string;
-        name: string | null;
-        userId: string;
-        source: string;
-        status: string;
-        tags: string[];
-        unsubscribeToken: string;
+        email: string; name: string | null; userId: string; source: string; status: string; tags: string[]; unsubscribeToken: string;
       }> = [];
 
       for (const row of rows) {
@@ -254,22 +290,14 @@ export const importRecipients = [
         if (isEmailBlocked(email, blocklist)) continue;
 
         validRecipients.push({
-          email,
-          name: name || null,
-          userId,
-          source: 'import',
-          status: 'SUBSCRIBED',
-          tags: rowTags,
-          unsubscribeToken: crypto.randomBytes(16).toString('hex'),
+          email, name: name || null, userId, source: 'import', status: 'SUBSCRIBED',
+          tags: rowTags, unsubscribeToken: crypto.randomBytes(16).toString('hex'),
         });
       }
 
       const uniqueEmails: string[] = Array.from(new Set<string>(validRecipients.map((r) => r.email)));
       const existingRows = uniqueEmails.length > 0
-        ? await prisma.newsletterRecipient.findMany({
-            where: { userId, email: { in: uniqueEmails } },
-            select: { email: true },
-          })
+        ? await prisma.newsletterRecipient.findMany({ where: { userId, email: { in: uniqueEmails } }, select: { email: true } })
         : [];
       const existingSet = new Set<string>(existingRows.map(e => e.email));
       const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
@@ -283,13 +311,8 @@ export const importRecipients = [
       }
 
       let insertedCount = 0;
-      const CHUNK = 500;
-      for (let i = 0; i < validRecipients.length; i += CHUNK) {
-        const batch = validRecipients.slice(i, i + CHUNK);
-        const r = await prisma.newsletterRecipient.createMany({
-          data: batch,
-          skipDuplicates: true,
-        });
+      for (let i = 0; i < validRecipients.length; i += 500) {
+        const r = await prisma.newsletterRecipient.createMany({ data: validRecipients.slice(i, i + 500), skipDuplicates: true });
         insertedCount += r.count;
       }
 
@@ -300,10 +323,7 @@ export const importRecipients = [
 
 export const deleteRecipient = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id;
-    const { id } = req.params;
-
-    await prisma.newsletterRecipient.deleteMany({ where: { id, userId } });
+    await prisma.newsletterRecipient.deleteMany({ where: { id: req.params.id, userId: req.user!.id } });
     res.json({ success: true });
   } catch (error) { next(error); }
 };
@@ -328,10 +348,7 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
           prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: { in: ['PENDING', 'PROCESSING'] } } }),
         ]);
 
-        return {
-          ...b,
-          metrics: { sent, failed, pending, total: b._count.queueItems },
-        };
+        return { ...b, metrics: { sent, failed, pending, total: b._count.queueItems } };
       })
     );
 
@@ -342,21 +359,19 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
 export const createBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const { subject, body, tagFilter, gongId, templateStyle, knowledgeBaseId, isPublicArchive } = req.body;
-
-    if (!subject?.trim() || !body?.trim()) {
-      return res.status(400).json({ error: 'Subject and body are required' });
+    const parsed = BroadcastInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid broadcast payload' });
     }
+
+    const { subject, body, tagFilter, gongId, templateStyle, knowledgeBaseId, isPublicArchive } = parsed.data;
 
     let resolvedGongId: string | null = null;
     let defaultTemplateStyle: string = 'card';
 
-    if (gongId && typeof gongId === 'string' && gongId.trim()) {
+    if (gongId && gongId.trim()) {
       const gong = await prisma.gong.findFirst({
-        where: {
-          userId,
-          OR: [{ id: gongId.trim() }, { slug: gongId.trim().toLowerCase() }],
-        },
+        where: { userId, OR: [{ id: gongId.trim() }, { slug: gongId.trim().toLowerCase() }] },
         select: { id: true, templateStyle: true },
       });
       if (!gong) return res.status(404).json({ error: 'Selected Gong channel not found' });
@@ -365,32 +380,27 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
     }
 
     let validKbId: string | null = null;
-    if (knowledgeBaseId && typeof knowledgeBaseId === 'string' && knowledgeBaseId.trim()) {
-      const kb = await prisma.knowledgeBase.findFirst({
-        where: { id: knowledgeBaseId.trim(), userId },
-        select: { id: true },
-      });
+    if (knowledgeBaseId && knowledgeBaseId.trim()) {
+      const kb = await prisma.knowledgeBase.findFirst({ where: { id: knowledgeBaseId.trim(), userId }, select: { id: true } });
       if (!kb) return res.status(404).json({ error: 'Selected Knowledge Base not found' });
       validKbId = kb.id;
     }
 
-    const chosenStyle = VALID_TEMPLATE_STYLES.includes(templateStyle) ? templateStyle : defaultTemplateStyle;
+    const chosenStyle = templateStyle && VALID_TEMPLATE_STYLES.includes(templateStyle) ? templateStyle : defaultTemplateStyle;
 
     const broadcast = await prisma.newsletterBroadcast.create({
       data: {
         userId,
         gongId: resolvedGongId,
         knowledgeBaseId: validKbId,
-        subject: subject.trim(),
-        body: body.trim(),
+        subject,
+        body,
         status: 'DRAFT',
         templateStyle: chosenStyle,
         isPublicArchive: isPublicArchive === undefined ? true : Boolean(isPublicArchive),
         tagFilter: tagFilter?.trim() || null,
       },
-      include: {
-        gong: { select: { id: true, name: true, slug: true } },
-      },
+      include: { gong: { select: { id: true, name: true, slug: true } } },
     });
 
     res.status(201).json(broadcast);
@@ -399,10 +409,7 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
 
 export const queueBroadcast = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user!.id;
-    const { id } = req.params;
-
-    const result = await newsletterQueueService.queueBroadcast(id, userId);
+    const result = await newsletterQueueService.queueBroadcast(req.params.id, req.user!.id);
     res.json({
       success: true,
       message: `Broadcast queued successfully with ${result.queuedCount} recipient(s). Sends will dispatch via bounded queue sweeps.`,
@@ -416,9 +423,7 @@ export const queueBroadcast = async (req: AuthRequest, res: Response) => {
 
 export const deleteBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    await prisma.newsletterBroadcast.deleteMany({
-      where: { id: req.params.id, userId: req.user!.id },
-    });
+    await prisma.newsletterBroadcast.deleteMany({ where: { id: req.params.id, userId: req.user!.id } });
     res.json({ success: true });
   } catch (error) { next(error); }
 };
@@ -449,23 +454,14 @@ export const sendPreviewToSelf = async (req: AuthRequest, res: Response) => {
       }),
       artifactService.getArtifactMapForUser(userId),
       gongId
-        ? prisma.gong.findFirst({
-            where: { userId, id: String(gongId) },
-            include: { dedicatedSender: { include: { domain: true } } },
-          })
+        ? prisma.gong.findFirst({ where: { userId, id: String(gongId) }, include: { dedicatedSender: { include: { domain: true } } } })
         : Promise.resolve(null),
     ]);
 
     const appBaseUrl = process.env.APP_URL || 'https://midas-aem.vercel.app';
-    const previewLead = {
-      name: userEmail.split('@')[0],
-      email: userEmail,
-      company: userSettings?.companyName || 'Acme Corp',
-      position: 'Founder',
-    };
+    const previewLead = { name: userEmail.split('@')[0], email: userEmail, company: userSettings?.companyName || 'Acme Corp', position: 'Founder' };
 
-    const rawSubj = String(subject)
-      .replace(/\{\{gongName\}\}/gi, gongName || gong?.name || 'Weekly Dispatch');
+    const rawSubj = String(subject).replace(/\{\{gongName\}\}/gi, gongName || gong?.name || 'Weekly Dispatch');
     const rawBody = String(body)
       .replace(/\{\{gongName\}\}/gi, gongName || gong?.name || 'Weekly Dispatch')
       .replace(/\{\{complete_url\}\}/gi, `${appBaseUrl}/g/${gong?.slug || 'preview'}`)
@@ -478,30 +474,17 @@ export const sendPreviewToSelf = async (req: AuthRequest, res: Response) => {
       null,
       gong?.dedicatedSender?.displayName || userSettings?.companyName || 'MIDAS Preview',
       undefined,
-      {
-        companyName: userSettings?.companyName,
-        physicalAddress: userSettings?.physicalAddress,
-        customOptOutText: userSettings?.customOptOutText,
-        artifacts,
-      }
+      { companyName: userSettings?.companyName, physicalAddress: userSettings?.physicalAddress, customOptOutText: userSettings?.customOptOutText, artifacts }
     );
 
     let activeSender: any = null;
     if (gong?.dedicatedSender?.status === 'active' && gong.dedicatedSender.domain?.status === 'active') {
       activeSender = await senderService.ensureSenderDailyReset(gong.dedicatedSender.id);
-    } else if (
-      userSettings?.dedicatedNewsletterSender?.status === 'active' &&
-      userSettings.dedicatedNewsletterSender.domain?.status === 'active'
-    ) {
+    } else if (userSettings?.dedicatedNewsletterSender?.status === 'active' && userSettings.dedicatedNewsletterSender.domain?.status === 'active') {
       activeSender = await senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
     } else {
-      const candidate = await prisma.sender.findFirst({
-        where: { userId, status: 'active', domain: { status: 'active' } },
-        include: { domain: true },
-      });
-      if (candidate) {
-        activeSender = await senderService.ensureSenderDailyReset(candidate.id);
-      }
+      const candidate = await prisma.sender.findFirst({ where: { userId, status: 'active', domain: { status: 'active' } }, include: { domain: true } });
+      if (candidate) activeSender = await senderService.ensureSenderDailyReset(candidate.id);
     }
 
     if (activeSender) {
@@ -526,31 +509,12 @@ export const sendPreviewToSelf = async (req: AuthRequest, res: Response) => {
         }
       );
 
-      if (!sendRes.success) {
-        throw new Error(sendRes.error || 'Preview dispatch rejected by ESP');
-      }
-
-      return res.json({
-        success: true,
-        via: `${activeSender.localPart}@${activeSender.domain.domainName}`,
-        to: userEmail,
-      });
+      if (!sendRes.success) throw new Error(sendRes.error || 'Preview dispatch rejected by ESP');
+      return res.json({ success: true, via: `${activeSender.localPart}@${activeSender.domain.domainName}`, to: userEmail });
     }
 
-    // Fallback to Zero-Setup Sandbox if user has no domain connected yet
-    const sbRes = await sandboxService.sendSandboxTest({
-      userId,
-      userEmail,
-      toEmail: userEmail,
-      subject: `[PREVIEW] ${pSubject}`,
-      body: pBody,
-    });
-
-    res.json({
-      success: true,
-      via: `sandbox@${sbRes.sandboxDomain}`,
-      to: userEmail,
-    });
+    const sbRes = await sandboxService.sendSandboxTest({ userId, userEmail, toEmail: userEmail, subject: `[PREVIEW] ${pSubject}`, body: pBody });
+    res.json({ success: true, via: `sandbox@${sbRes.sandboxDomain}`, to: userEmail });
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Could not send preview email' });
   }
@@ -562,36 +526,20 @@ export const listGongs = async (req: AuthRequest, res: Response, next: NextFunct
     const rawGongs = await prisma.gong.findMany({
       where: { userId },
       include: {
-        dedicatedSender: {
-          select: {
-            id: true,
-            localPart: true,
-            displayName: true,
-            domain: { select: { domainName: true } },
-          },
-        },
+        dedicatedSender: { select: { id: true, localPart: true, displayName: true, domain: { select: { domainName: true } } } },
         _count: { select: { recipients: true, broadcasts: true, captureSessions: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    // Self-heal publishableKey for legacy Gongs created prior to migration
     const gongs = await Promise.all(
       rawGongs.map(async (g) => {
         if (!g.publishableKey) {
-          const pk = generatePublishableKey();
           return prisma.gong.update({
             where: { id: g.id },
-            data: { publishableKey: pk },
+            data: { publishableKey: generatePublishableKey() },
             include: {
-              dedicatedSender: {
-                select: {
-                  id: true,
-                  localPart: true,
-                  displayName: true,
-                  domain: { select: { domainName: true } },
-                },
-              },
+              dedicatedSender: { select: { id: true, localPart: true, displayName: true, domain: { select: { domainName: true } } } },
               _count: { select: { recipients: true, broadcasts: true, captureSessions: true } },
             },
           });
@@ -606,44 +554,23 @@ export const listGongs = async (req: AuthRequest, res: Response, next: NextFunct
 
 export const rotateGongPublishableKey = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id;
-    const { id } = req.params;
-
-    const existing = await prisma.gong.findFirst({ where: { id, userId }, select: { id: true } });
+    const existing = await prisma.gong.findFirst({ where: { id: req.params.id, userId: req.user!.id }, select: { id: true } });
     if (!existing) return res.status(404).json({ error: 'Gong channel not found' });
 
     const updated = await prisma.gong.update({
-      where: { id },
+      where: { id: req.params.id },
       data: { publishableKey: generatePublishableKey() },
     });
-
     res.json({ success: true, publishableKey: updated.publishableKey });
   } catch (error) { next(error); }
 };
 
 const GONG_WRITABLE_FIELDS = [
-  'description',
-  'cadence',
-  'templateStyle',
-  'archiveEnabled',
-  'welcomeEmailEnabled',
-  'welcomeSubject',
-  'welcomeBody',
-  'cartRecoveryEnabled',
-  'cartRecoveryMode',
-  'cartRecoveryDelayMinutes',
-  'cartRecoverySubject',
-  'cartRecoveryBody',
-  'embedTheme',
-  'themeMode',
-  'accentColor',
-  'bgColor',
-  'textColor',
-  'buttonTextColor',
-  'headline',
-  'subheadline',
-  'buttonText',
-  'successMessage',
+  'description', 'cadence', 'templateStyle', 'archiveEnabled',
+  'welcomeEmailEnabled', 'welcomeSubject', 'welcomeBody',
+  'cartRecoveryEnabled', 'cartRecoveryMode', 'cartRecoveryDelayMinutes', 'cartRecoverySubject', 'cartRecoveryBody',
+  'embedTheme', 'themeMode', 'accentColor', 'bgColor', 'textColor', 'buttonTextColor',
+  'headline', 'subheadline', 'buttonText', 'successMessage',
 ] as const;
 
 function cleanSlug(raw: string): string {
@@ -653,8 +580,12 @@ function cleanSlug(raw: string): string {
 export const createGong = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const { name, slug, dedicatedSenderId, knowledgeBaseId, allowedOrigins, tags, showMidasBranding } = req.body;
-    if (!name?.trim()) return res.status(400).json({ error: 'Gong channel name is required' });
+    const parsed = GongInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid Gong channel payload' });
+    }
+
+    const { name, slug, dedicatedSenderId, knowledgeBaseId, allowedOrigins, tags, showMidasBranding } = parsed.data;
 
     let planTier = 'SCOUT';
     try {
@@ -665,56 +596,37 @@ export const createGong = async (req: AuthRequest, res: Response, next: NextFunc
     }
 
     let validSenderId: string | null = null;
-    if (dedicatedSenderId && typeof dedicatedSenderId === 'string' && dedicatedSenderId.trim()) {
-      const sender = await prisma.sender.findFirst({
-        where: { id: dedicatedSenderId.trim(), userId },
-        select: { id: true },
-      });
+    if (dedicatedSenderId && dedicatedSenderId.trim()) {
+      const sender = await prisma.sender.findFirst({ where: { id: dedicatedSenderId.trim(), userId }, select: { id: true } });
       if (!sender) return res.status(404).json({ error: 'Selected dedicated mailbox sender was not found on your account' });
       validSenderId = sender.id;
     }
 
     let validKbId: string | null = null;
-    if (knowledgeBaseId && typeof knowledgeBaseId === 'string' && knowledgeBaseId.trim()) {
-      const kb = await prisma.knowledgeBase.findFirst({
-        where: { id: knowledgeBaseId.trim(), userId },
-        select: { id: true },
-      });
+    if (knowledgeBaseId && knowledgeBaseId.trim()) {
+      const kb = await prisma.knowledgeBase.findFirst({ where: { id: knowledgeBaseId.trim(), userId }, select: { id: true } });
       if (!kb) return res.status(404).json({ error: 'Selected Knowledge Base not found' });
       validKbId = kb.id;
     }
 
     const data: any = {
       userId,
-      name: name.trim(),
+      name,
       slug: cleanSlug(slug || name),
       publishableKey: generatePublishableKey(),
       dedicatedSenderId: validSenderId,
       knowledgeBaseId: validKbId,
-      allowedOrigins: Array.isArray(allowedOrigins)
-        ? allowedOrigins.map((o: any) => String(o).trim()).filter(Boolean)
-        : [],
-      tags: Array.isArray(tags) ? tags.map((t: any) => String(t).trim()).filter(Boolean) : [],
-      // White-label hide toggle only permitted on paid plans or admin
-      showMidasBranding:
-        showMidasBranding === false && (planTier !== 'SCOUT' || req.user?.isAdmin) ? false : true,
+      allowedOrigins: Array.isArray(allowedOrigins) ? allowedOrigins.map((o) => o.trim()).filter(Boolean) : [],
+      tags: Array.isArray(tags) ? tags.map((t) => t.trim()).filter(Boolean) : [],
+      showMidasBranding: showMidasBranding === false && (planTier !== 'SCOUT' || req.user?.isAdmin) ? false : true,
     };
     for (const field of GONG_WRITABLE_FIELDS) {
-      if (req.body[field] !== undefined) data[field] = req.body[field];
+      if ((parsed.data as any)[field] !== undefined) data[field] = (parsed.data as any)[field];
     }
 
     const gong = await prisma.gong.create({
       data,
-      include: {
-        dedicatedSender: {
-          select: {
-            id: true,
-            localPart: true,
-            displayName: true,
-            domain: { select: { domainName: true } },
-          },
-        },
-      },
+      include: { dedicatedSender: { select: { id: true, localPart: true, displayName: true, domain: { select: { domainName: true } } } } },
     });
     res.status(201).json({ success: true, gong });
   } catch (error: any) {
@@ -727,19 +639,22 @@ export const updateGong = async (req: AuthRequest, res: Response, next: NextFunc
   try {
     const userId = req.user!.id;
     const { id } = req.params;
+    const parsed = GongInputSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid Gong update fields' });
+    }
+
     const data: Record<string, any> = {};
-
-    if (req.body.name?.trim()) data.name = req.body.name.trim();
-    if (req.body.slug) data.slug = cleanSlug(req.body.slug);
-
-    if (Array.isArray(req.body.allowedOrigins)) {
-      data.allowedOrigins = req.body.allowedOrigins.map((o: any) => String(o).trim()).filter(Boolean);
+    if (parsed.data.name) data.name = parsed.data.name;
+    if (parsed.data.slug) data.slug = cleanSlug(parsed.data.slug);
+    if (Array.isArray(parsed.data.allowedOrigins)) {
+      data.allowedOrigins = parsed.data.allowedOrigins.map((o) => o.trim()).filter(Boolean);
     }
-    if (Array.isArray(req.body.tags)) {
-      data.tags = req.body.tags.map((t: any) => String(t).trim()).filter(Boolean);
+    if (Array.isArray(parsed.data.tags)) {
+      data.tags = parsed.data.tags.map((t) => t.trim()).filter(Boolean);
     }
-    if (req.body.showMidasBranding !== undefined) {
-      if (req.body.showMidasBranding === false && !req.user?.isAdmin) {
+    if (parsed.data.showMidasBranding !== undefined) {
+      if (parsed.data.showMidasBranding === false && !req.user?.isAdmin) {
         const sub = await planGuardService.getOrInitSubscription(userId);
         if (sub.config.tier === 'SCOUT' && !sub.isAdmin) {
           return res.status(403).json({
@@ -747,37 +662,31 @@ export const updateGong = async (req: AuthRequest, res: Response, next: NextFunc
           });
         }
       }
-      data.showMidasBranding = Boolean(req.body.showMidasBranding);
+      data.showMidasBranding = Boolean(parsed.data.showMidasBranding);
     }
 
-    if (req.body.dedicatedSenderId !== undefined) {
-      if (!req.body.dedicatedSenderId) {
+    if (parsed.data.dedicatedSenderId !== undefined) {
+      if (!parsed.data.dedicatedSenderId) {
         data.dedicatedSenderId = null;
       } else {
-        const sender = await prisma.sender.findFirst({
-          where: { id: String(req.body.dedicatedSenderId).trim(), userId },
-          select: { id: true },
-        });
+        const sender = await prisma.sender.findFirst({ where: { id: parsed.data.dedicatedSenderId.trim(), userId }, select: { id: true } });
         if (!sender) return res.status(404).json({ error: 'Selected dedicated mailbox sender was not found on your account' });
         data.dedicatedSenderId = sender.id;
       }
     }
 
-    if (req.body.knowledgeBaseId !== undefined) {
-      if (!req.body.knowledgeBaseId) {
+    if (parsed.data.knowledgeBaseId !== undefined) {
+      if (!parsed.data.knowledgeBaseId) {
         data.knowledgeBaseId = null;
       } else {
-        const kb = await prisma.knowledgeBase.findFirst({
-          where: { id: String(req.body.knowledgeBaseId).trim(), userId },
-          select: { id: true },
-        });
+        const kb = await prisma.knowledgeBase.findFirst({ where: { id: parsed.data.knowledgeBaseId.trim(), userId }, select: { id: true } });
         if (!kb) return res.status(404).json({ error: 'Selected Knowledge Base not found' });
         data.knowledgeBaseId = kb.id;
       }
     }
 
     for (const field of GONG_WRITABLE_FIELDS) {
-      if (req.body[field] !== undefined) data[field] = req.body[field];
+      if ((parsed.data as any)[field] !== undefined) data[field] = (parsed.data as any)[field];
     }
 
     const result = await prisma.gong.updateMany({ where: { id, userId }, data });
@@ -785,16 +694,7 @@ export const updateGong = async (req: AuthRequest, res: Response, next: NextFunc
 
     const gong = await prisma.gong.findUnique({
       where: { id },
-      include: {
-        dedicatedSender: {
-          select: {
-            id: true,
-            localPart: true,
-            displayName: true,
-            domain: { select: { domainName: true } },
-          },
-        },
-      },
+      include: { dedicatedSender: { select: { id: true, localPart: true, displayName: true, domain: { select: { domainName: true } } } } },
     });
     res.json({ success: true, gong });
   } catch (error: any) {

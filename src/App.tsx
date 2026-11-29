@@ -16,6 +16,8 @@ import { TownCrier } from './pages/TownCrier';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { DeveloperDocs } from './pages/DeveloperDocs';
 
+const routerBasename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
   const { user, loading } = useAuth();
   if (loading) return <div className="text-center py-20 text-thistle-500 font-medium">Authenticating session...</div>;
@@ -28,7 +30,6 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
-      {/* Standalone Enterprise Developer Docs Shell (Vercel / Claude pattern) */}
       <Route path="/docs" element={<DeveloperDocs />} />
       <Route path="/developers" element={<DeveloperDocs />} />
 
@@ -47,7 +48,7 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename}>
       <AuthProvider>
         <ToastProvider>
           <ErrorBoundary>

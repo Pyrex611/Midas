@@ -89,3 +89,81 @@
 - [ ] **TASK 4.4 — 2026 Copy & Timezone Peak Intelligence:** Update `ComplianceService` to warn on first touches `> 85` words (2026 `<50–80` word `1.47%` reply benchmark) and infer recipient timezone for **7am recipient-local send windows** (`1.34%` peak).
 - [ ] **TASK 4.5 — Seed-List Inbox Placement Tester:** Automated Primary vs Promotions vs Spam diagnostic across seeded Gmail/Outlook/Yahoo accounts.
 - [ ] **TASK 4.6 — Apple OAuth Activation:** Provision Apple Developer Services ID + `.p8` 6-month JWT rotation in Supabase and unblur the Apple OAuth button in `AuthExperience.tsx`.
+
+
+
+# PLAN.md — Master Engineering & Product Delivery Roadmap (Full Context Ledger)
+
+**Project:** MIDAS Autonomous Email Management System (`Golden Email Infrastructure`)  
+**Current Version:** `v3.4.0-PROD` (Sprint Phase 1 Shipped)  
+**Hosting & Runtime:** Vercel Serverless (`/api/index.ts`, Node 20, 30s `maxDuration`, 15s Express `requestTimeoutGuard`) + Vite React 18 SPA  
+**Database & Storage:** Supabase PostgreSQL (`prisma/schema.prisma`, `@prisma/adapter-pg` + `pg.Pool` max 2; Neon backward-compatible) + Supabase Storage (`midas-uploads`) / Vercel Blob  
+**Auth & Billing:** Supabase Auth (Google OAuth + MIDAS-delivered 6–8 Digit Email OTP + Password + OTP Password Set/Reset for Clerk-migrated accounts) + Legacy Clerk dual support + Dodo Payments (`SCOUT` / `CHIEF` / `SYNDICATE`)  
+
+---
+
+## 1. COMPLETED DEVELOPMENT ARCHIVE
+
+### Phase 1–3, Phases A–C & Stages 1–3B (Completed)
+- **Foundations & Deliverability Split:** RBAC, `CronLock`, `Domain` vs `Sender` split, RFC-8058 one-click unsubscribe, BYO Mailgun/Resend/SMTP, `EspRouterService`, DNS/DMARC/BIMI inspector, Apple MPP & sub-4s bot open filtering, `DomainHealthSnapshot`, Zero-Setup Sandbox, Knowledge Bases, Tracked Artifacts (`{{artifact:slug}}` + `MIME_ATTACHMENT`), 9-intent AI State-Graph + `OOO_FROZEN`, `ComplianceService`, `EnrichmentService`, Dodo Payments (`SCOUT`/`CHIEF`/`SYNDICATE`), Webhooks HMAC, Priority Notifications, Royal Thistle UI + Lineicons.
+- **Stage 3A (Auth v2 & Onboarding):** Split Auth card with flexible 6–8 digit OTP + Magic Sign-In button, Clerk-migrated account recovery, Supabase Send Email Auth Hook (`disableTracking: true`), `isAdmin` zero-lockout Bootstrap Mode, `PersonaOnboardingModal` -> `PlanSelectorModal`.
+- **Stage 3B (AEO/GEO SSR, Discovery & Remote MCP):** Crawlable SSR (`/overview`, `/pricing`, `/deliverability-benchmarks`, `/vs/*`, bot-UA `/docs`), `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, `/docs.md`, `/openapi.json`, Remote Stateless Streamable HTTP MCP Server (`POST /api/mcp` + `npx @midas-aem/client mcp`).
+
+### Immediate Sprint — Phase 1: Frictionless Capture, Keys, Palette Matching, Cart Recovery & Stage 3C (Completed)
+- [x] **CI/CD Workflow Fix:** Replaced `npm ci` / `cache: 'npm'` (incompatible with gitignored `package-lock.json`) with `npm install --no-audit --no-fund` in `.github/workflows/npm-publish.yml` and `.github/workflows/ci.yml`.
+- [x] **Consolidated Database Migration (`20261128000000_sprint4_launch_core`):** Idempotent DDL + backfills covering both Phase 1 & Phase 2 models (`Gong` publishable keys/origins/palette/branding/cart recovery, `CaptureSession`, `GongSubscription`, `UserSettings.publicHandle`/`digestEnabled`, `NewsletterBroadcast.isPublicArchive`, `Lead.timezone`/`engagedViaNewsletter`, `Campaign.pauseOnNewsletterSignup`/`useRecipientTimezone`, `EventTriggerRule`, `BehavioralEvent`, `PendingEventDispatch`).
+- [x] **Gong Publishable Keys (`midas_pk_...`) + Origin Pinning:** Per-Gong write-only publishable keys (no changes to secret `midas_live_` keys), key rotation, `allowedOrigins` checking, bulk/campaign restrictions enforced on `midas_pk_`, and all browser embed snippets migrated to `midas_pk_`.
+- [x] **Unified Subscription Integrations & Full Color Palette System:** `themeMode` (`custom` | `match-host` host CSS/variable sampling), 4-color palette pickers (`accentColor`, `bgColor`, `textColor`, `buttonTextColor`), fixed `data-layout="horizontal"` flex inputs, `data-tags`, `utm_*` + `referrer` + `x-vercel-ip-country` + `deviceType` enrichment, `redirectUrl`, JS lifecycle callbacks, and **"Powered by MIDAS"** badge (toggleable on paid tiers).
+- [x] **Partial Capture & Cart Recovery Engine (`CaptureSession`):** Email-first anchoring, 2-step & `blur`/`keepalive` partial capture (`POST /capture-partial`), default/custom recovery templates, 1-click completion/resume (`/recover/:token`), anti-abuse 14-day cooldown + suppression checks, bounded `LIMIT 5` processing via `/api/cron/newsletter`, and recovery funnel metrics.
+- [x] **Complete Stage 3C (`@midas-aem/client` v1.3.0):** Fixed `<MidasModal />` double-open bug, full `schema` + palette + callback prop parity, Zero-CLI `@midas-aem/client/next` server proxy export (`POST`), browser-safe lazy `crypto`, and updated `npx @midas-aem/client init` scaffolding.
+- [x] **Launch UX & Deliverability "Little Things" (Phase 1 Batch):**
+  - Inline email typo catcher (`gmial.com` -> `gmail.com`) & disposable domain guard inside `widget.js`.
+  - Embeddable live reader counter (`GET /api/public/town-crier/gongs/:key/count` + `data-town-crier-count`).
+  - Cross-engine collision protection (`Lead.engagedViaNewsletter` + automatic cold-outreach pause when a lead subscribes to a Gong).
+  - 1-Click **"Send Preview to Me"** (`POST /api/town-crier/test-preview`) & inline **`{{` token autocomplete** (`TokenTextarea`) inside Gong Autoresponder, Cart Recovery, and Broadcast editors.
+  - Copy-paste **Stack Recipes** (HTML, Inline Horizontal, React/Next.js Proxy, Astro, SvelteKit, Webflow/Framer, WordPress, Node SDK) in `TownCrierEmbedDrawer.tsx`.
+
+---
+
+## 2. IMMEDIATE SPRINT — PHASE 2 *(NEXT UP)*
+*Goal: Public web publications, RSS, self-serve subscriber retention, full platform API parity, behavioral triggers, and campaign polish.*
+
+- [ ] **TASK 4B.1 — Hosted Public Gong Landing Pages, Broadcast Archives & Auto-Generated RSS 2.0 Feed:**
+  - Zero-JS SSR pages at `/g/:handle/:gongSlug`, `/g/:handle`, `/g/:gongId`, `/g/:slug`, `/g/.../issues/:broadcastId`, and **`/g/.../rss.xml`** (auto-generated RSS 2.0 feed + OpenGraph social link cards + `sitemap.xml` registration).
+- [ ] **TASK 4B.2 — Public Check-Subscriber API & Self-Serve Preference Center:**
+  - `GET /api/public/town-crier/subscribers/status` & `PATCH /api/public/town-crier/subscribers/preferences` (`midas_live_` only).
+  - Tokenized Preference Center (`/p/:token`) leveraging `GongSubscription` for per-Gong cadence & channel toggles, linked alongside Unsubscribe in Town Crier footers.
+- [ ] **TASK 4B.3 — Open `requireAuthOrApiKey` on Domains, Knowledge Base & Inbox:**
+  - Enable `domains:*`, `knowledge:*`, and `inbox:*` API-key scopes in `server/app.ts`, `domain.routes.ts`, `knowledge.routes.ts`, `inbox.routes.ts`, and `ApiKeySettings.tsx`.
+- [ ] **TASK 4B.4 — Event-Driven Transactional & Behavioral API (`POST /api/events/track`):**
+  - `eventTrigger.service.ts` + `event.routes.ts` executing immediate transactional emails (`safeWaitUntil`), delayed queue dispatches (`PendingEventDispatch`), `ENROLL_CAMPAIGN`, and `SUBSCRIBE_GONG` + rules management UI + `trackEvent()` SDK verification.
+- [ ] **TASK 4B.5 — Sprint Phase 2 "Little Things" & Campaign Polish:**
+  - **Recipient Local Timezone Inference** (`Lead.timezone` inferred from domain TLD / enriched HQ + `Campaign.useRecipientTimezone` morning window routing in `emailQueueService` + `CampaignAutomationTab`).
+  - **Link Health Check** inside `ComplianceService::gradeEmail` (verifies `{{artifact:slug}}` / CTA URLs do not return 404).
+  - **Monday Morning Owner Deliverability & Growth Digest** (weekly `card` email dispatched via `/api/cron/snapshots` honoring `UserSettings.digestEnabled` & `lastDigestSentAt`).
+  - Wire `<TokenTextarea />`, 1-Click **"Send Preview to Me"**, and `"Engaged via Newsletter"` collision badge into Campaign Drafts & `LeadDrawer.tsx`.
+  - Final `DeveloperDocs.tsx` & `seoRenderer.service.ts` (`/docs.md`, `/openapi.json`, `/llms*.txt`) sync including Environment Variable Matrix (`MIDAS_API_KEY`, `MIDAS_PUBLISHABLE_KEY`, `MIDAS_BASE_URL`, `MIDAS_WEBHOOK_SECRET`).
+
+---
+
+## 3. UPDATED ONGOING DEVELOPMENT PLAN *(Post-Sprint Roadmap)*
+
+### A. Audience Compliance, CRM & Sequence Intelligence
+1. **Double Opt-In (DOI) Toggle per Gong:** Stage public signups as `PENDING_CONFIRMATION` and dispatch tokenized verification before activating `SUBSCRIBED`.
+2. **Expanded Outbound CRM Webhook Events & Delivery Replay:** Emit `lead.bounced`, `lead.unsubscribed`, `campaign.completed`, `gong.unsubscribed`, and `gong.abandoned`, plus 1-click **"Replay Delivery"** in `WebhookSettings.tsx`.
+3. **Global Cross-Campaign Lead Suppression & CSV DNC Sync:** Auto-suppress leads across *all* workspace campaigns on any unsubscribe, bounce, or complaint, plus bulk DNC CSV imports.
+4. **Campaign A/B Variant Winner Auto-Promotion:** Shift 70%+ of remaining queue volume toward the `Draft` variation achieving the highest human reply/open rate after 50+ sends.
+
+### B. Stage 3D — Smart AI Router, Perplexity Research & Town Crier 3-Draft Studio
+1. **Cost-Optimized Multi-Provider AI Router:** Route `gemini-*` directly via `GeminiProvider`, keep Vercel AI Gateway for fast workhorse models (`gpt-4o-mini`, `deepseek-chat`, `llama-3.3-70b`), and fail over self-critique / `402` / `429` calls to `OpenRouterProvider`.
+2. **Perplexity `perplexity/sonar` Lead Ultra-Personalization:** Grounded company web research writing `{{recent_achievement}}` and `{{company_specialization}}` interpolation variables.
+3. **Town Crier Brand & Goal-Aware 3-Sample Content & Hero Image Studio:** Synthesize 3 tonal variants from Gong context, `KnowledgeBase`, `Artifact`s, and favorited historical broadcasts -> OpenRouter self-critique -> lock/regenerate workflow + AI hero image uploaded to `BlobService` as an `Artifact`.
+4. **Interactive First-3-Minutes Onboarding Checklist Drawer:** Persona-tailored progress tracker inside `AppShell`.
+
+### C. Stage 4 — Scale Infrastructure & Ecosystem Multipliers
+1. **Peer-to-Peer Warmup Exchange Pool (`WarmupPool`):** Opt-in cross-tenant real mailbox reply threads + spam-folder rescue.
+2. **Paid Town Crier Newsletters:** Dodo Payments subscription gating per `Gong` (`paid_only` tiers).
+3. **Signal-Based Outbound Webhook Triggers:** Dynamic Clay/Stripe intent enrollment with `{{signal_context}}`.
+4. **2026 Copy & 7am Recipient-Local Send Optimization:** `<50–80` word first-touch scoring in `ComplianceService` + automated recipient timezone inference.
+5. **Seed-List Inbox Placement Diagnostics:** Automated Primary vs. Promotions vs. Spam reporting across Gmail, Outlook, and Yahoo seeds.
+6. **Apple OAuth Activation, Native Cal.com/Calendly Sync & Audit Logs:** Provision Apple `.p8` OAuth, auto-pause sequences on booked calendar meetings, and add workspace audit logging.

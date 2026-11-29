@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icons } from '../../../lib/icons';
+import { ConfirmDialog } from '../../common/ConfirmDialog';
+import { townCrierAPI } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 
 interface TownCrierGongsTabProps {
   gongs: any[];
@@ -7,6 +10,7 @@ interface TownCrierGongsTabProps {
   onOpenCreateGong: () => void;
   onEditGong: (gong: any) => void;
   onOpenQuickstart: (gong: any) => void;
+  onRefresh?: () => void;
 }
 
 export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
@@ -15,7 +19,27 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
   onOpenCreateGong,
   onEditGong,
   onOpenQuickstart,
+  onRefresh,
 }) => {
+  const { toast } = useToast();
+  const [deleteTargetGong, setDeleteTargetGong] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetGong) return;
+    setDeleting(true);
+    try {
+      await townCrierAPI.deleteGong(deleteTargetGong.id);
+      toast.info(`Gong channel "${deleteTargetGong.name}" deleted`, 'Deleted');
+      setDeleteTargetGong(null);
+      if (onRefresh) onRefresh();
+    } catch {
+      toast.error('Could not delete Gong channel', 'Error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return <div className="py-24 text-center text-xs text-thistle-500">Loading Gong channels...</div>;
   }
@@ -75,13 +99,20 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
                   className="px-2.5 py-1 bg-thistle-100 hover:bg-thistle-200 text-royal-800 border border-gold-500/40 rounded-lg text-[10px] font-bold transition-colors flex items-center gap-1"
                 >
                   <Icons.Bolt className="text-gold-600 text-[11px]" />
-                  <span>Deploy Snippets</span>
+                  <span>Deploy</span>
                 </button>
                 <button
                   onClick={() => onEditGong(gong)}
                   className="text-xs font-bold text-royal-700 hover:text-royal-950"
                 >
                   Edit
+                </button>
+                <button
+                  onClick={() => setDeleteTargetGong({ id: gong.id, name: gong.name })}
+                  className="text-thistle-500 hover:text-rose-600 p-1"
+                  title="Delete Gong channel"
+                >
+                  <Icons.Trash />
                 </button>
               </div>
             </div>
@@ -124,6 +155,16 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetGong)}
+        onClose={() => setDeleteTargetGong(null)}
+        onConfirm={handleConfirmDelete}
+        title={`Delete Gong Channel "${deleteTargetGong?.name}"`}
+        description="All associated subscriber memberships and broadcast links will be unlinked."
+        confirmLabel="Delete Channel"
+        loading={deleting}
+      />
     </div>
   );
 };

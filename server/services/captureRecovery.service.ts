@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Request } from 'express';
 import prisma from '../lib/prisma';
 import { isEmailBlocked } from '../lib/blocklist';
+import { getPublicOrigin } from '../lib/urls';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
 import { senderService } from './sender.service';
@@ -39,10 +40,6 @@ export function extractEnrichedContext(req: Request, rawMetadata: any): Record<s
 }
 
 export class CaptureRecoveryService {
-  private getBaseUrl(): string {
-    return (env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
-  }
-
   public async capturePartial(options: {
     userId: string;
     gongId: string;
@@ -354,6 +351,7 @@ export class CaptureRecoveryService {
       });
 
       const fourteenDaysAgo = new Date(Date.now() - RECOVERY_COOLDOWN_DAYS * 24 * 60 * 60 * 1000);
+      const publicOrigin = getPublicOrigin();
 
       for (const sess of sessions) {
         try {
@@ -461,9 +459,8 @@ export class CaptureRecoveryService {
             artifactService.getArtifactMapForUser(sess.userId),
           ]);
 
-          const baseUrl = this.getBaseUrl();
-          const completeUrl = `${baseUrl}/api/public/town-crier/recover/${sess.resumeToken}?complete=1`;
-          const resumeUrl = `${baseUrl}/api/public/town-crier/recover/${sess.resumeToken}`;
+          const completeUrl = `${publicOrigin}/api/public/town-crier/recover/${sess.resumeToken}?complete=1`;
+          const resumeUrl = `${publicOrigin}/api/public/town-crier/recover/${sess.resumeToken}`;
           const partial = (sess.partialData as Record<string, any>) || {};
           const prospectLead = {
             name: typeof partial.name === 'string' ? partial.name : '',

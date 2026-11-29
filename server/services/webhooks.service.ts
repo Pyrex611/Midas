@@ -7,18 +7,86 @@ import { notificationService } from './notification.service';
 import { webhookDispatchService } from './webhookDispatch.service';
 
 export class WebhooksService {
-  verifyMailgunSignature(timestamp: string, token: string, signature: string): boolean {
-    const webhookKey = process.env.MAILGUN_WEBHOOK_KEY;
-    if (!webhookKey) return false;
+  verifyMailgunSignature(
+    timestamp: string,
+    token: string,
+    signature: string,
+    explicitSigningKey?: string
+  ): boolean {
+    const webhookKey = (explicitSigningKey ?? process.env.MAILGUN_WEBHOOK_KEY ?? '').trim();
+    if (!webhookKey || !timestamp || !token || !signature) return false;
 
     const encodedToken = crypto
       .createHmac('sha256', webhookKey)
-      .update(timestamp.concat(token))
+      .update(String(timestamp).concat(String(token)))
       .digest('hex');
 
     const a = Buffer.from(encodedToken, 'utf8');
-    const b = Buffer.from(signature || '', 'utf8');
+    const b = Buffer.from(String(signature).trim(), 'utf8');
     return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  /**
+   * Multi-tenant Mailgun webhook verifier:
+   * 1. Fast path: checks platform MAILGUN_WEBHOOK_KEY.
+   * 2. BYO-Mailgun path: looks up the domain targeted by the event or inbound message
+   *    and verifies against its encrypted per-domain Mailgun webhook signing key.
+   */
+  async verifyMailgunSignatureForPayload(
+    timestamp: string,
+    token: string,
+    signature: string,
+    payload: any
+  ): Promise<boolean> {
+    if (this.verifyMailgunSignature(timestamp, token, signature)) {
+      return true;
+    }
+
+    const eventData = payload?.['event-data'];
+    const domainIdHint = eventData?.['user-variables']?.domain_id as string | undefined;
+    const outboundIdHint = eventData?.['user-variables']?.outbound_email_id as string | undefined;
+    const rawRecipient = (payload?.recipient || payload?.to || '') as string;
+    const extractedAddr = (rawRecipient.match(/<(.+)>/)?.[1] || rawRecipient).trim().toLowerCase();
+    const recipientDomain = extractedAddr.includes('@') ? extractedAddr.split('@')[1] : undefined;
+    const eventDomain =
+      (eventData?.['recipient-domain'] as string | undefined) ||
+      (eventData?.domain as string | undefined) ||
+      recipientDomain;
+
+    const candidateDomains: Array<{ mailgunWebhookKeyEncrypted: string | null }> = [];
+
+    if (domainIdHint) {
+      const byId = await prisma.domain.findUnique({
+        where: { id: domainIdHint },
+        select: { mailgunWebhookKeyEncrypted: true },
+      });
+      if (byId) candidateDomains.push(byId);
+    }
+
+    if (eventDomain) {
+      const byName = await prisma.domain.findUnique({
+        where: { domainName: eventDomain.toLowerCase().trim() },
+        select: { mailgunWebhookKeyEncrypted: true },
+      });
+      if (byName) candidateDomains.push(byName);
+    }
+
+    if (candidateDomains.length === 0 && outboundIdHint && !outboundIdHint.startsWith('tc_')) {
+      const emailRow = await prisma.outboundEmail.findUnique({
+        where: { id: outboundIdHint },
+        select: { domain: { select: { mailgunWebhookKeyEncrypted: true } } },
+      });
+      if (emailRow?.domain) candidateDomains.push(emailRow.domain);
+    }
+
+    for (const dom of candidateDomains) {
+      const decrypted = tryDecrypt(dom.mailgunWebhookKeyEncrypted);
+      if (decrypted && this.verifyMailgunSignature(timestamp, token, signature, decrypted)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   verifyCustomInboundToken(domainId: string, providedToken?: string): boolean {
@@ -31,11 +99,6 @@ export class WebhooksService {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  /**
-   * Normalizes Resend Svix webhooks:
-   * - `email.received`: fetches full text/html & headers via GET /emails/receiving/:id
-   * - `email.opened` / `email.clicked` / `email.bounced` / `email.complained`: maps into processDeliverabilityEvent
-   */
   async processResendWebhook(payload: any) {
     const eventType: string = payload?.type || '';
     const data = payload?.data || {};
@@ -152,22 +215,12 @@ export class WebhooksService {
             where: { id: queueItemId },
             data: { status: 'FAILED', error: eventData['delivery-status']?.message || 'Bounced' },
           });
-          await prisma.newsletterRecipient.update({
-            where: { id: queueItem.recipientId },
-            data: { status: 'BOUNCED' },
-          });
-          await prisma.newsletterQueueItem.deleteMany({
-            where: { recipientId: queueItem.recipientId, status: 'PENDING' },
-          });
+          await prisma.newsletterRecipient.update({ where: { id: queueItem.recipientId }, data: { status: 'BOUNCED' } });
+          await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: queueItem.recipientId, status: 'PENDING' } });
           if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, 'bounce');
         } else if (eventType === 'complained') {
-          await prisma.newsletterRecipient.update({
-            where: { id: queueItem.recipientId },
-            data: { status: 'UNSUBSCRIBED' },
-          });
-          await prisma.newsletterQueueItem.deleteMany({
-            where: { recipientId: queueItem.recipientId, status: 'PENDING' },
-          });
+          await prisma.newsletterRecipient.update({ where: { id: queueItem.recipientId }, data: { status: 'UNSUBSCRIBED' } });
+          await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: queueItem.recipientId, status: 'PENDING' } });
           if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, 'complaint');
         }
         return;
@@ -186,7 +239,6 @@ export class WebhooksService {
       } else if (eventType === 'bounced' || eventType === 'failed') {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { bouncedAt: now, status: 'BOUNCED' } });
         await prisma.lead.update({ where: { id: email.leadId }, data: { outreachStatus: 'BOUNCED', status: 'BOUNCED' } });
-        // Drop any remaining queued follow-ups so we never dispatch to a known-bounced address
         await prisma.pendingEmail.deleteMany({ where: { leadId: email.leadId } });
         if (email.domainId) await this.updateDomainHealth(email.domainId, 'bounce');
       } else if (eventType === 'complained') {
@@ -200,16 +252,19 @@ export class WebhooksService {
     }
   }
 
-  private async updateDomainHealth(domainId: string, type: 'bounce' | 'complaint') {
+  private async updateDomainHealth(domainId: string, _type: 'bounce' | 'complaint') {
     const domain = await prisma.domain.findUnique({ where: { id: domainId } });
     if (!domain) return;
 
-    const totalSent = await prisma.outboundEmail.count({
-      where: { domainId, status: { in: ['SENT', 'BOUNCED'] } },
-    }) || 1;
+    const [totalSentRaw, bouncedCount, complaintCount] = await Promise.all([
+      prisma.outboundEmail.count({ where: { domainId, isIncoming: false, status: { in: ['SENT', 'BOUNCED'] } } }),
+      prisma.outboundEmail.count({ where: { domainId, isIncoming: false, status: 'BOUNCED' } }),
+      prisma.outboundEmail.count({ where: { domainId, isIncoming: false, spamComplaint: true } }),
+    ]);
 
-    const newBounceRate = type === 'bounce' ? (domain.bounceRate * totalSent + 1) / (totalSent + 1) : domain.bounceRate;
-    const newComplaintRate = type === 'complaint' ? (domain.complaintRate * totalSent + 1) / (totalSent + 1) : domain.complaintRate;
+    const totalSent = Math.max(1, totalSentRaw);
+    const newBounceRate = Number((bouncedCount / totalSent).toFixed(4));
+    const newComplaintRate = Number((complaintCount / totalSent).toFixed(4));
 
     let status = domain.status;
     if (newBounceRate >= 0.05 || newComplaintRate >= 0.003) {
@@ -241,7 +296,12 @@ export class WebhooksService {
 
     await prisma.domain.update({
       where: { id: domainId },
-      data: { bounceRate: newBounceRate, complaintRate: newComplaintRate, status },
+      data: {
+        bounceRate: newBounceRate,
+        complaintRate: newComplaintRate,
+        bounceCount: bouncedCount,
+        status,
+      },
     });
   }
 
@@ -264,10 +324,7 @@ export class WebhooksService {
             where: { domainName: recipientDomainName, receivingTestCode: { not: null } },
           });
           if (domain && domain.receivingTestCode && body.includes(domain.receivingTestCode)) {
-            await prisma.domain.update({
-              where: { id: domain.id },
-              data: { receivingConfirmedAt: new Date() },
-            });
+            await prisma.domain.update({ where: { id: domain.id }, data: { receivingConfirmedAt: new Date() } });
             notificationService.create({
               userId: domain.userId,
               title: `Domain Receiving Confirmed: ${domain.domainName}`,
@@ -283,10 +340,7 @@ export class WebhooksService {
       let originalEmail: any = null;
       if (cleanInReplyTo) {
         originalEmail = await prisma.outboundEmail.findFirst({
-          where: {
-            isIncoming: false,
-            OR: [{ messageId: cleanInReplyTo }, { messageId: `<${cleanInReplyTo}>` }],
-          },
+          where: { isIncoming: false, OR: [{ messageId: cleanInReplyTo }, { messageId: `<${cleanInReplyTo}>` }] },
           select: { id: true, leadId: true, campaignId: true, userId: true, domainId: true, senderId: true, draftId: true },
         });
       }
@@ -297,22 +351,13 @@ export class WebhooksService {
         const recipientDomainName = recipientAddress.split('@')[1];
 
         const owningDomain = recipientDomainName
-          ? await prisma.domain.findFirst({
-              where: { domainName: recipientDomainName },
-              select: { userId: true },
-            })
+          ? await prisma.domain.findFirst({ where: { domainName: recipientDomainName }, select: { userId: true } })
           : null;
 
         if (owningDomain) {
           const matchedLead = await prisma.lead.findFirst({
             where: { email: senderEmailMatch, userId: owningDomain.userId },
-            include: {
-              sentEmails: {
-                where: { isIncoming: false },
-                orderBy: { sentAt: 'desc' },
-                take: 1,
-              },
-            },
+            include: { sentEmails: { where: { isIncoming: false }, orderBy: { sentAt: 'desc' }, take: 1 } },
           });
           if (matchedLead && matchedLead.sentEmails.length > 0) {
             const latestSent = matchedLead.sentEmails[0];
@@ -354,16 +399,10 @@ export class WebhooksService {
         },
       });
 
-      await prisma.outboundEmail.update({
-        where: { id: originalEmail.id },
-        data: { repliedAt: new Date() },
-      });
+      await prisma.outboundEmail.update({ where: { id: originalEmail.id }, data: { repliedAt: new Date() } });
 
       if (originalEmail.draftId) {
-        await prisma.draft.update({
-          where: { id: originalEmail.draftId },
-          data: { replyCount: { increment: 1 } },
-        }).catch(() => {});
+        await prisma.draft.update({ where: { id: originalEmail.draftId }, data: { replyCount: { increment: 1 } } }).catch(() => {});
       }
 
       const lead = await prisma.lead.update({
@@ -376,11 +415,7 @@ export class WebhooksService {
           leadId: lead.id,
           campaignId: originalEmail.campaignId || null,
           eventType: 'EMAIL_REPLIED',
-          metadata: {
-            inboundEmailId: inboundEmail.id,
-            subject,
-            fromAddress: from,
-          },
+          metadata: { inboundEmailId: inboundEmail.id, subject, fromAddress: from },
         },
       }).catch(() => {});
 
@@ -411,12 +446,7 @@ export class WebhooksService {
 
       if (originalEmail.campaignId) {
         await sequenceAgentService
-          .processInboundTransition(
-            originalEmail.leadId,
-            originalEmail.campaignId,
-            inboundEmail.id,
-            body
-          )
+          .processInboundTransition(originalEmail.leadId, originalEmail.campaignId, inboundEmail.id, body)
           .catch((err) => {
             logger.error({ err: err?.message }, '[STATE-GRAPH] Transition execution failure');
           });

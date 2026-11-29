@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
+import { buildDashboardUrl } from '../lib/urls';
 import { logger } from '../config/logger';
 import { emailTemplateService } from './emailTemplate.service';
 import { espRouter } from './esp';
@@ -16,10 +17,6 @@ export class AuthEmailHookService {
     return Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   }
 
-  /**
-   * Verifies Standard Webhooks signature used by Supabase HTTP Auth Hooks.
-   * Supports `v1,whsec_<base64>`, `whsec_<base64>`, and `|`-separated rotated secrets.
-   */
   verifySignature(rawBody: Buffer | string, headers: HookHeaders): boolean {
     const rawSecret = env.SUPABASE_SEND_EMAIL_HOOK_SECRET;
     if (!rawSecret) return false;
@@ -139,12 +136,11 @@ export class AuthEmailHookService {
     type: string = 'email',
     intent?: 'signin' | 'signup' | 'reset'
   ): string {
-    const baseAppUrl = (env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
     const qs = new URLSearchParams({ token_hash: tokenHash, type });
     if (intent === 'reset') {
       qs.set('intent', 'reset');
     }
-    return `${baseAppUrl}/login?${qs.toString()}`;
+    return buildDashboardUrl(`/login?${qs.toString()}`);
   }
 
   private renderOtpEmail(options: {
@@ -229,12 +225,6 @@ export class AuthEmailHookService {
     }
   }
 
-  /**
-   * Calls Supabase Admin `POST /auth/v1/admin/generate_link` (magiclink) to mint
-   * an authentic Supabase OTP + hashed_token without hitting Supabase's 2/hr
-   * email limit (and auto-creating auth.users for Clerk-migrated accounts),
-   * then dispatches the 6-digit OTP and/or direct Magic Sign-In button via MIDAS ESP.
-   */
   async generateAndDispatchChallenge(options: {
     email: string;
     deliveryType?: 'code' | 'link' | 'both';
@@ -317,11 +307,6 @@ export class AuthEmailHookService {
     );
   }
 
-  /**
-   * Registers a brand-new password user via Supabase Admin `generate_link` (type: 'signup')
-   * without hitting Supabase's 2/hr built-in SMTP limit, then sends the Sign-Up Mail
-   * containing BOTH the 6-digit OTP and a direct Magic Sign-In button via MIDAS ESP.
-   */
   async registerPasswordAndSendCode(options: {
     email: string;
     password: string;
@@ -392,7 +377,7 @@ export class AuthEmailHookService {
     const emailData = payload?.email_data || {};
     const actionType: string = emailData.email_action_type || 'magiclink';
     const supabaseUrl = env.SUPABASE_URL || emailData.site_url || '';
-    const redirectTo = emailData.redirect_to || (env.APP_URL ? `${env.APP_URL}/` : undefined);
+    const redirectTo = emailData.redirect_to || buildDashboardUrl('/');
 
     const dispatches: Array<{ to: string; subject: string; html: string; text: string }> = [];
 

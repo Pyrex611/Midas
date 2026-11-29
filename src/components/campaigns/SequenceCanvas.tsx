@@ -28,7 +28,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
   onGenerateDraft,
   generatingDraftFor,
 }) => {
-  const initialDrafts = drafts.filter(d => d.useCase === 'initial' && d.isActive);
+  const initialDrafts = drafts.filter((d) => d.useCase === 'initial' && d.isActive);
 
   return (
     <div className="space-y-6">
@@ -49,7 +49,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
           </div>
           <p className="text-xs text-royal-950/75">
             {initialDrafts[0]?.subject ? (
-              <span>Template: <strong className="text-royal-950 font-semibold font-sans">"{initialDrafts[0].subject}"</strong></span>
+              <span>Template: <strong className="text-royal-950 font-semibold font-sans">&quot;{initialDrafts[0].subject}&quot;</strong></span>
             ) : (
               'Outreach fires automatically based on mailbox warmup quotas and active sending hours.'
             )}
@@ -59,8 +59,9 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
 
       {/* Dynamic Subsequent Steps */}
       {steps.map((step, index) => {
-        const stepDrafts = drafts.filter(d => d.useCase === 'followup' && d.stepNumber === step.stepNumber && d.isActive);
+        const stepDrafts = drafts.filter((d) => d.useCase === 'followup' && d.stepNumber === step.stepNumber && d.isActive);
         const hasDraft = stepDrafts.length > 0;
+        const prevStepDelay = index > 0 ? steps[index - 1].delayDays : 0;
 
         return (
           <div key={index} className="flex items-start gap-4">
@@ -103,22 +104,27 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
               {hasDraft && (
                 <div className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl text-xs space-y-0.5">
                   <p className="text-[10px] font-bold text-thistle-500 uppercase">Attached Copy Subject</p>
-                  <p className="font-semibold text-royal-950 truncate font-sans">"{stepDrafts[0].subject}"</p>
+                  <p className="font-semibold text-royal-950 truncate font-sans">&quot;{stepDrafts[0].subject}&quot;</p>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 text-xs text-royal-950/75">
-                <span>Send after</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={step.delayDays}
-                  disabled={!canEdit}
-                  onChange={(e) => onUpdateDelay(index, Number(e.target.value))}
-                  className="w-16 px-2.5 py-1 bg-thistle-50 border border-gold-500/40 rounded-lg text-center font-bold text-royal-950 focus:outline-none focus:border-gold-500"
-                />
-                <span>days if prospect has not replied.</span>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-royal-950/75">
+                  <span>Send on</span>
+                  <input
+                    type="number"
+                    min={prevStepDelay + 1}
+                    max={365}
+                    value={step.delayDays}
+                    disabled={!canEdit}
+                    onChange={(e) => onUpdateDelay(index, Number(e.target.value))}
+                    className="w-16 px-2.5 py-1 bg-thistle-50 border border-gold-500/40 rounded-lg text-center font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+                  />
+                  <span>days after initial send (Day 0) if prospect has not replied.</span>
+                </div>
+                <p className="text-[10px] text-thistle-500">
+                  Must be greater than previous step ({prevStepDelay}d).
+                </p>
               </div>
 
               {canEdit && (

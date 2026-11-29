@@ -129,7 +129,7 @@ export const CampaignDetail: React.FC = () => {
   useEffect(() => {
     fetchCampaign();
     fetchSenders();
-  }, [id]);
+  }, [fetchCampaign, fetchSenders]);
 
   const handleReconcileQueue = async () => {
     if (!id) return;
@@ -403,8 +403,8 @@ export const CampaignDetail: React.FC = () => {
       );
       toast.success('Follow-up sequence timeline persisted', 'Flow Updated');
       await fetchCampaign();
-    } catch {
-      toast.error('Could not save follow-up sequence', 'Error');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not save follow-up sequence'), 'Flow Error');
     } finally {
       setSavingSteps(false);
     }
@@ -550,7 +550,8 @@ export const CampaignDetail: React.FC = () => {
             canEdit={canEdit}
             onAddStep={() => {
               const nextNum = (followUpSteps[followUpSteps.length - 1]?.stepNumber || 0) + 1;
-              setFollowUpSteps([...followUpSteps, { stepNumber: nextNum, delayDays: 3 }]);
+              const lastDelay = followUpSteps.length > 0 ? (followUpSteps[followUpSteps.length - 1]?.delayDays || 0) : 0;
+              setFollowUpSteps([...followUpSteps, { stepNumber: nextNum, delayDays: lastDelay + 3 }]);
             }}
             onUpdateDelay={(idx, days) => {
               const next = [...followUpSteps];

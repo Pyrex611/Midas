@@ -1,13 +1,13 @@
 import { Pool } from 'pg';
 import { logger } from '../config/logger';
 
-const TABLE_ORDER = [
+export const MIGRATION_TABLE_ORDER = [
   'users',
+  'UserSettings',
   'Subscription',
   'Domain',
   'DomainHealthSnapshot',
   'Sender',
-  'UserSettings',
   'KnowledgeBase',
   'KnowledgeResource',
   'Campaign',
@@ -25,9 +25,14 @@ const TABLE_ORDER = [
   'ApiKey',
   'Gong',
   'NewsletterRecipient',
+  'GongSubscription',
+  'CaptureSession',
   'NewsletterBroadcast',
   'NewsletterQueueItem',
   'Artifact',
+  'EventTriggerRule',
+  'BehavioralEvent',
+  'PendingEventDispatch',
   'Notification',
   'WebhookSubscription',
   'WebhookDelivery',
@@ -56,7 +61,10 @@ export class MigrationService {
     return map;
   }
 
-  async migrateFromNeon(sourceDatabaseUrl: string): Promise<{
+  async migrateFromNeon(
+    sourceDatabaseUrl: string,
+    requestedTables?: string[]
+  ): Promise<{
     success: boolean;
     durationMs: number;
     totalSourceRows: number;
@@ -77,6 +85,11 @@ export class MigrationService {
     if (!targetUrl) {
       throw new Error('Target Supabase DATABASE_URL is not configured on this server.');
     }
+
+    const tablesToRun =
+      Array.isArray(requestedTables) && requestedTables.length > 0
+        ? MIGRATION_TABLE_ORDER.filter((t) => requestedTables.includes(t))
+        : MIGRATION_TABLE_ORDER;
 
     const source = new Pool({
       connectionString: cleanSource,
@@ -101,7 +114,7 @@ export class MigrationService {
       await source.query('SELECT 1');
       await target.query('SELECT 1');
 
-      for (const table of TABLE_ORDER) {
+      for (const table of tablesToRun) {
         const [targetColTypes, sourceColTypes] = await Promise.all([
           this.getColumnTypes(target, table),
           this.getColumnTypes(source, table),
@@ -165,7 +178,7 @@ export class MigrationService {
       }
 
       const durationMs = Date.now() - startedAt;
-      logger.info({ durationMs, totalSourceRows, totalInsertedRows }, '[MIGRATION] On-platform Neon -> Supabase transfer completed');
+      logger.info({ durationMs, totalSourceRows, totalInsertedRows, batch: tablesToRun }, '[MIGRATION] Table batch completed');
 
       return {
         success: true,

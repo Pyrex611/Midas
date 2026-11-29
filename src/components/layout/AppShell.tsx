@@ -44,8 +44,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const aiMenuRef = useRef<HTMLDivElement | null>(null);
 
   const fetchAIState = () => {
-    aiAPI.getIntegrations()
-      .then(res => {
+    aiAPI
+      .getIntegrations()
+      .then((res) => {
         setActiveAiProvider(res.data?.activeProvider || 'aigateway');
         setActiveAiModel(res.data?.activeModel || 'openai/gpt-4o-mini');
         setConfirmedIntegrations(res.data?.integrations || []);
@@ -54,7 +55,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   const fetchShellState = useCallback(() => {
-    adminAPI.getAccessStatus()
+    adminAPI
+      .getAccessStatus()
       .then((res) => {
         const d = res.data || {};
         setCanAccessAdmin(Boolean(d.hasAccess));
@@ -66,15 +68,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         setIsAdminUser(false);
       });
 
-    billingAPI.getStatus()
+    billingAPI
+      .getStatus()
       .then((res) => {
-        setCurrentPlan(res.data?.isAdmin ? 'ADMIN' : (res.data?.plan || 'SCOUT'));
+        setCurrentPlan(res.data?.isAdmin ? 'ADMIN' : res.data?.plan || 'SCOUT');
       })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    userSettingsAPI.get()
+    userSettingsAPI
+      .get()
       .then((res) => {
         if (res.data && !res.data.onboardingCompletedAt) {
           setOnboardingOpen(true);
@@ -92,11 +96,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       setNotifications(items);
       setUnreadNotifCount(unread);
 
-      if (
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
-      ) {
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/vite.svg`;
         items.forEach((notif) => {
           if (!notif.isRead && !seenNotifIdsRef.current.has(notif.id)) {
             seenNotifIdsRef.current.add(notif.id);
@@ -104,7 +105,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             if (isFresh) {
               const desktopAlert = new Notification(notif.title, {
                 body: notif.message,
-                icon: '/vite.svg',
+                icon: iconPath,
               });
               desktopAlert.onclick = () => {
                 window.focus();
@@ -184,7 +185,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     else if (result.persona === 'OUTBOUND') navigate('/campaigns');
     else navigate('/');
 
-    // Automatically chain Plan Selector Modal immediately after onboarding
     setPlanModalOpen(true);
   };
 
@@ -196,10 +196,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     try {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
+        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/vite.svg`;
         toast.success('Desktop alerts enabled for new prospect replies', 'Alerts Enabled');
         new Notification('Midas Desktop Alerts Active', {
           body: 'You will receive immediate popups when leads reply or deliverability alerts trigger.',
-          icon: '/vite.svg',
+          icon: iconPath,
         });
       } else {
         toast.info('Desktop notifications were disabled or dismissed', 'Notifications');

@@ -21,6 +21,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
 
   const [newDomain, setNewDomain] = useState('');
   const [mailgunKey, setMailgunKey] = useState('');
+  const [mailgunWebhookKey, setMailgunWebhookKey] = useState('');
   const [region, setRegion] = useState<'us' | 'eu'>('us');
   const [testRecipientEmail, setTestRecipientEmail] = useState('');
 
@@ -45,7 +46,8 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
           newDomain.trim(),
           mailgunKey.trim(),
           region,
-          testRecipientEmail.trim() || undefined
+          testRecipientEmail.trim() || undefined,
+          mailgunWebhookKey.trim() || undefined
         );
         toast.success(`Mailgun domain ${newDomain} connected & send-test verified!`, 'Verified');
       } else if (espTab === 'resend') {
@@ -72,6 +74,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
 
       setNewDomain('');
       setMailgunKey('');
+      setMailgunWebhookKey('');
       setResendKey('');
       setTestRecipientEmail('');
       onClose();
@@ -167,6 +170,22 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                 required
                 className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-royal-800 uppercase mb-1">
+                Mailgun Webhook Signing Key (Optional for BYO Mailgun)
+              </label>
+              <input
+                type="password"
+                value={mailgunWebhookKey}
+                onChange={(e) => setMailgunWebhookKey(e.target.value)}
+                placeholder="Found under Mailgun Dashboard -> Settings -> API Security -> HTTP webhook signing key"
+                className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
+              />
+              <p className="mt-1 text-[11px] text-thistle-500">
+                Required only if using a custom Mailgun account with its own webhook signing key.
+              </p>
             </div>
           </>
         )}

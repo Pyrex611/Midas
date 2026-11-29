@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { env } from '../../config/env';
+import { buildDashboardUrl } from '../../lib/urls';
 import { logger } from '../../config/logger';
 import { PlanTier } from './plans';
 
@@ -54,7 +55,6 @@ export class DodoService {
     }
 
     const productId = this.resolveProductId(options.plan, options.billingCycle);
-    const appUrl = (env.APP_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
 
     const res = await fetch(`${this.baseUrl()}/checkouts`, {
       method: 'POST',
@@ -73,7 +73,7 @@ export class DodoService {
           plan: options.plan,
           billingCycle: options.billingCycle,
         },
-        return_url: `${appUrl}/profile?tab=billing&checkout=success`,
+        return_url: buildDashboardUrl('/profile?tab=billing&checkout=success'),
       }),
       signal: AbortSignal.timeout(10_000),
     });

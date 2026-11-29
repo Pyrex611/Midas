@@ -3,6 +3,7 @@ import dns from 'dns';
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
 import { encrypt, tryDecrypt } from '../lib/encryption';
+import { getInfraOrigin } from '../lib/urls';
 import { planGuardService } from './billing/planGuard.service';
 
 function generateCode(): string {
@@ -21,13 +22,15 @@ export class DomainService {
 
   private sanitize(domain: any) {
     if (!domain) return domain;
-    const { mailgunApiKeyEncrypted, smtpConfigEncrypted, ...rest } = domain;
+    const { mailgunApiKeyEncrypted, mailgunWebhookKeyEncrypted, smtpConfigEncrypted, ...rest } = domain;
     const keyDecryptionFailed =
       (Boolean(mailgunApiKeyEncrypted) && !tryDecrypt(mailgunApiKeyEncrypted)) ||
+      (Boolean(mailgunWebhookKeyEncrypted) && !tryDecrypt(mailgunWebhookKeyEncrypted)) ||
       (Boolean(smtpConfigEncrypted) && !tryDecrypt(smtpConfigEncrypted));
     return {
       ...rest,
       hasMailgunKey: !!mailgunApiKeyEncrypted,
+      hasMailgunWebhookKey: !!mailgunWebhookKeyEncrypted,
       hasSmtpConfig: !!smtpConfigEncrypted,
       keyDecryptionFailed,
     };
@@ -93,6 +96,20 @@ export class DomainService {
     return this.sanitize(updated);
   }
 
+  async updateMailgunWebhookKey(userId: string, domainId: string, webhookSigningKey?: string | null) {
+    const domain = await prisma.domain.findFirst({ where: { id: domainId, userId } });
+    if (!domain) throw new Error('Domain not found');
+
+    const clean = webhookSigningKey?.trim() || '';
+    const updated = await prisma.domain.update({
+      where: { id: domainId },
+      data: {
+        mailgunWebhookKeyEncrypted: clean ? encrypt(clean) : null,
+      },
+    });
+    return this.sanitize(updated);
+  }
+
   private async sendTestEmail(domainName: string, mailgunApiKey: string, region: string | null, toEmail: string) {
     const cleanTo = (toEmail || '').trim().toLowerCase();
     if (!cleanTo || !cleanTo.includes('@')) {
@@ -139,7 +156,6 @@ export class DomainService {
     if (res.ok) return;
 
     const data: any = await res.json().catch(() => ({}));
-    // Resend send-only restricted keys legitimately return 401 with name === 'restricted_api_key'
     if (data?.name === 'restricted_api_key') return;
 
     throw new Error(`Resend API key rejected (${res.status}): ${data?.message || 'Invalid API key'}`);
@@ -174,12 +190,6 @@ export class DomainService {
     }
   }
 
-  private appUrl(): string {
-    const configured = process.env.APP_URL;
-    if (configured) return configured.replace(/\/$/, '');
-    return 'https://midas-aem.vercel.app';
-  }
-
   private routeExpressionFor(domainName: string): string {
     return `match_recipient('.*@${domainName.replace(/\./g, '\\.')}')`;
   }
@@ -202,7 +212,7 @@ export class DomainService {
     mailgunApiKey: string,
     region: string | null
   ): Promise<string> {
-    const webhookUrl = `${this.appUrl()}/api/webhooks/mailgun/inbound`;
+    const webhookUrl = `${getInfraOrigin()}/api/webhooks/mailgun/inbound`;
     const expression = this.routeExpressionFor(domainName);
 
     const current = await prisma.domain.findUnique({ where: { id: domainId }, select: { routeId: true } });
@@ -247,11 +257,19 @@ export class DomainService {
     return data.route?.id || '';
   }
 
-  async connectWithKey(userId: string, domainName: string, mailgunApiKey: string, region: string | null, testRecipientEmail: string) {
+  async connectWithKey(
+    userId: string,
+    domainName: string,
+    mailgunApiKey: string,
+    region: string | null,
+    testRecipientEmail: string,
+    mailgunWebhookKey?: string | null
+  ) {
     await planGuardService.assertDomainCapacity(userId);
 
     const cleanDomain = domainName.toLowerCase().trim();
     const cleanKey = mailgunApiKey.trim();
+    const cleanWebhookKey = mailgunWebhookKey?.trim() || '';
 
     const existing = await prisma.domain.findFirst({ where: { userId, domainName: cleanDomain } });
     if (existing) throw new Error('This domain is already connected to your account');
@@ -265,6 +283,7 @@ export class DomainService {
         espProvider: 'mailgun',
         status: 'pending_setup',
         mailgunApiKeyEncrypted: encrypt(cleanKey),
+        mailgunWebhookKeyEncrypted: cleanWebhookKey ? encrypt(cleanWebhookKey) : null,
         mailgunRegion: region || null,
         dmarcPolicy: dmarcCheck.policy,
       },
@@ -274,7 +293,6 @@ export class DomainService {
     return this.sanitize(updated);
   }
 
-  /** Connects a Resend (for Town Crier) or Custom SMTP domain with immediate credential verification. */
   async connectEspDomain(
     userId: string,
     input: {
@@ -340,7 +358,7 @@ export class DomainService {
       logger.warn({ err: err.message, domainId: domain.id }, 'Automatic Mailgun inbound route setup failed');
     }
 
-    return prisma.domain.update({
+    const updated = await prisma.domain.update({
       where: { id: domainId },
       data: {
         status: 'active',
@@ -350,6 +368,7 @@ export class DomainService {
         routeId,
       },
     });
+    return this.sanitize(updated);
   }
 
   async resetReceivingTest(userId: string, domainId: string) {

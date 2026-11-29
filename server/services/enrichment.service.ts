@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import { aiService } from './ai.service';
 import { planGuardService } from './billing/planGuard.service';
+import { safePublicFetch } from '../lib/ssrfGuard';
 
 const FREE_EMAIL_DOMAINS = new Set([
   'gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com',
@@ -12,9 +13,11 @@ export class EnrichmentService {
     if (!domain || FREE_EMAIL_DOMAINS.has(domain)) return null;
 
     try {
-      const res = await fetch(`https://${domain}`, {
+      const res = await safePublicFetch(`https://${domain}`, {
         headers: { 'User-Agent': 'MidasEnrichBot/1.0 (+https://midas-aem.vercel.app)' },
-        signal: AbortSignal.timeout(5_000),
+        timeoutMs: 5_000,
+        allowRedirects: true,
+        maxRedirects: 2,
       });
       if (!res.ok) return null;
       const html = await res.text();
@@ -30,15 +33,10 @@ export class EnrichmentService {
     }
   }
 
-  /**
-   * Consumes 2 AI Credits (unless user attached their own BYO AI Key)
-   * and enriches a Lead with grounded corporate context + outreach hooks.
-   */
   async enrichLead(userId: string, leadId: string) {
     const lead = await prisma.lead.findFirst({ where: { id: leadId, userId } });
     if (!lead) throw new Error('Lead not found');
 
-    // Tier gate: deduct 2 AI credits (bypassed if BYO AI Key is saved)
     await planGuardService.consumeAiCredits(userId, 2, true);
 
     const siteSnippet = await this.fetchDomainSnippet(lead.email);
@@ -57,7 +55,7 @@ Return valid JSON only:
   "likelyPainPoints": ["pain point 1", "pain point 2"],
   "recentAchievementOrFocus": "Inferred focus area or positioning angle",
   "personalizationHook": "A natural 1-sentence opening observation for cold outreach",
-	"Insights": "General Overview and understanding, and any relevant points or insights regarding the company"
+  "Insights": "General Overview and understanding, and any relevant points or insights regarding the company"
 }`;
 
     const raw = await aiService.complete(prompt, 'You are an expert B2B sales researcher. Return valid JSON only.', userId);

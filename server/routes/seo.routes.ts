@@ -1,18 +1,11 @@
 import { Router, Request, Response } from 'express';
 import cors from 'cors';
 import prisma from '../lib/prisma';
-import { env } from '../config/env';
+import { getPublicOrigin } from '../lib/urls';
 import { seoRendererService } from '../services/seoRenderer.service';
 
 const router = Router();
 router.use(cors({ origin: '*', credentials: false }));
-
-function resolveBaseUrl(req: Request): string {
-  if (env.APP_URL) return env.APP_URL.replace(/\/$/, '');
-  const host = req.get('x-forwarded-host') || req.get('host');
-  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
-  return host ? `${proto}://${host}` : 'https://midas-aem.vercel.app';
-}
 
 async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
   if (gongSlug) {
@@ -58,7 +51,7 @@ async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
 router.get('/robots.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildRobotsTxt(resolveBaseUrl(req)));
+  res.send(seoRendererService.buildRobotsTxt(getPublicOrigin(req)));
 });
 
 router.get('/sitemap.xml', async (req: Request, res: Response) => {
@@ -91,67 +84,67 @@ router.get('/sitemap.xml', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=1800');
-    res.send(seoRendererService.buildSitemapXml(resolveBaseUrl(req), dynamicPaths));
+    res.send(seoRendererService.buildSitemapXml(getPublicOrigin(req), dynamicPaths));
   } catch {
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.send(seoRendererService.buildSitemapXml(resolveBaseUrl(req), []));
+    res.send(seoRendererService.buildSitemapXml(getPublicOrigin(req), []));
   }
 });
 
 router.get('/llms.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildLlmsTxt(resolveBaseUrl(req)));
+  res.send(seoRendererService.buildLlmsTxt(getPublicOrigin(req)));
 });
 
 router.get('/llms-full.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildLlmsFullTxt(resolveBaseUrl(req)));
+  res.send(seoRendererService.buildLlmsFullTxt(getPublicOrigin(req)));
 });
 
 router.get('/docs.md', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(seoRendererService.buildDocsMarkdown(resolveBaseUrl(req)));
+  res.send(seoRendererService.buildDocsMarkdown(getPublicOrigin(req)));
 });
 
 router.get('/openapi.json', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.json(seoRendererService.buildOpenApiSpec(resolveBaseUrl(req)));
+  res.json(seoRendererService.buildOpenApiSpec(getPublicOrigin(req)));
 });
 
+// Retire duplicate /overview in favor of marketing root /#overview
 router.get('/overview', (req: Request, res: Response) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderOverviewHtml(resolveBaseUrl(req)));
+  res.redirect(301, `${getPublicOrigin(req)}/#overview`);
 });
 
 router.get('/pricing', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderPricingHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderPricingHtml(getPublicOrigin(req)));
 });
 
 router.get('/deliverability-benchmarks', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderBenchmarksHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderBenchmarksHtml(getPublicOrigin(req)));
 });
 
 router.get('/vs/:competitor', (req: Request, res: Response) => {
-  const html = seoRendererService.renderComparisonHtml(resolveBaseUrl(req), req.params.competitor.toLowerCase());
+  const html = seoRendererService.renderComparisonHtml(getPublicOrigin(req), req.params.competitor.toLowerCase());
   if (!html) return res.status(404).send('Comparison page not found');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
   res.send(html);
 });
 
+// Option A: Unified SSR Developer Docs served to BOTH humans & crawlers at /docs & /developers
 router.get(['/docs', '/developers'], (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderDocsHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderDocsHtml(getPublicOrigin(req)));
 });
 
 // Hosted Public Gong Archive RSS 2.0 Feeds
@@ -173,7 +166,7 @@ router.get(['/g/:handleOrId/rss.xml', '/g/:handle/:gongSlug/rss.xml'], async (re
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.send(
     seoRendererService.buildRssXml({
-      baseUrl: resolveBaseUrl(req),
+      baseUrl: getPublicOrigin(req),
       archivePath: resolved.canonicalPath,
       gong: resolved.gong,
       brandName,
@@ -207,7 +200,7 @@ router.get(
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800');
     res.send(
       seoRendererService.renderIssuePermalinkHtml({
-        baseUrl: resolveBaseUrl(req),
+        baseUrl: getPublicOrigin(req),
         archivePath: resolved.canonicalPath,
         issuePath: `${resolved.canonicalPath}/issues/${broadcast.id}`,
         gong: resolved.gong,
@@ -223,7 +216,7 @@ router.get(
 
 // Hosted Public Gong Landing Page & Workspace Directory
 router.get(['/g/:handleOrId', '/g/:handle/:gongSlug'], async (req: Request, res: Response) => {
-  const baseUrl = resolveBaseUrl(req);
+  const baseUrl = getPublicOrigin(req);
 
   if (!req.params.gongSlug) {
     const dirOwner = await prisma.userSettings.findUnique({
@@ -290,7 +283,7 @@ router.get('/p/:token', async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     seoRendererService.renderPreferenceCenterHtml({
-      baseUrl: resolveBaseUrl(req),
+      baseUrl: getPublicOrigin(req),
       token: req.params.token,
       recipient,
       gongs,
@@ -364,7 +357,7 @@ router.post('/p/:token', async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     seoRendererService.renderPreferenceCenterHtml({
-      baseUrl: resolveBaseUrl(req),
+      baseUrl: getPublicOrigin(req),
       token: req.params.token,
       recipient: freshRecipient!,
       gongs,

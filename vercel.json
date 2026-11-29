@@ -14,28 +14,13 @@
     { "source": "/pricing", "destination": "/api/index.ts" },
     { "source": "/deliverability-benchmarks", "destination": "/api/index.ts" },
     { "source": "/vs/(.*)", "destination": "/api/index.ts" },
-    {
-      "source": "/docs",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Google-Extended|Googlebot|bingbot|Applebot|Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|curl|Wget).*"
-        }
-      ],
-      "destination": "/api/index.ts"
-    },
-    {
-      "source": "/developers",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Google-Extended|Googlebot|bingbot|Applebot|Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|curl|Wget).*"
-        }
-      ],
-      "destination": "/api/index.ts"
-    },
+    { "source": "/docs", "destination": "/api/index.ts" },
+    { "source": "/developers", "destination": "/api/index.ts" },
+    { "source": "/dashboard/assets/(.*)", "destination": "/assets/$1" },
+    { "source": "/dashboard/vite.svg", "destination": "/vite.svg" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/dashboard/(.*)", "destination": "/index.html" },
+    { "source": "/", "destination": "/api/index.ts" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "crons": [

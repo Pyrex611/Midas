@@ -35,12 +35,7 @@ export class PlanGuardService {
 
     if (!sub) {
       sub = await prisma.subscription.create({
-        data: {
-          userId,
-          plan: 'SCOUT',
-          status: 'ACTIVE',
-          periodResetAt: new Date(),
-        },
+        data: { userId, plan: 'SCOUT', status: 'ACTIVE', periodResetAt: new Date() },
       });
     }
 
@@ -53,11 +48,7 @@ export class PlanGuardService {
     if (!sameMonth) {
       sub = await prisma.subscription.update({
         where: { userId },
-        data: {
-          aiCreditsUsed: 0,
-          emailsSentThisMonth: 0,
-          periodResetAt: now,
-        },
+        data: { aiCreditsUsed: 0, emailsSentThisMonth: 0, periodResetAt: now },
       });
     }
 
@@ -254,17 +245,29 @@ export class PlanGuardService {
       if (settings?.aiApiKeyEncrypted) return;
     }
 
-    const { subscription, config, isAdmin } = await this.getOrInitSubscription(userId);
-    if (!isAdmin && subscription.aiCreditsUsed + cost > config.monthlyAiCredits) {
+    const { config, isAdmin } = await this.getOrInitSubscription(userId);
+    if (isAdmin) {
+      await prisma.subscription.update({
+        where: { userId },
+        data: { aiCreditsUsed: { increment: cost } },
+      }).catch(() => {});
+      return;
+    }
+
+    // Atomic conditional deduction preventing concurrent credit overdraft
+    const claimed = await prisma.$queryRaw<{ id: string }[]>`
+      UPDATE "Subscription"
+      SET "ai_credits_used" = "ai_credits_used" + ${cost}
+      WHERE "user_id" = ${userId}::uuid
+      AND "ai_credits_used" + ${cost} <= ${config.monthlyAiCredits}
+      RETURNING id
+    `;
+
+    if (claimed.length === 0) {
       throw new Error(
         `Monthly AI credit allowance (${config.monthlyAiCredits}) reached on ${config.displayName}. Upgrade to Chief ($35/mo) for 500 credits/mo or attach your own AI key in Settings.`
       );
     }
-
-    await prisma.subscription.update({
-      where: { userId },
-      data: { aiCreditsUsed: { increment: cost } },
-    });
   }
 
   async recordEmailSent(userId: string, count: number = 1): Promise<void> {

@@ -7,6 +7,33 @@ export interface BrandEnvelopeOptions {
   templateStyle?: 'card' | 'editorial' | 'minimal' | 'plain' | string;
 }
 
+function escHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeColor(raw?: string | null): string {
+  const c = (raw || '').trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(c)) return c;
+  return '#2563EB';
+}
+
+function safeHttpUrl(raw?: string | null): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return escHtml(parsed.toString());
+    }
+  } catch {}
+  return null;
+}
+
 export class EmailTemplateService {
   /**
    * Wraps personalized copy in an email envelope according to the chosen templateStyle:
@@ -18,7 +45,6 @@ export class EmailTemplateService {
   wrapInBrandTemplate(bodyHtml: string, options: BrandEnvelopeOptions): string {
     const style = options.templateStyle || 'card';
 
-    // 1. Plain Conversational Style (Zero card framing)
     if (style === 'plain' || options.brandingEnabled === false) {
       return `<!DOCTYPE html>
 <html lang="en">
@@ -32,12 +58,12 @@ export class EmailTemplateService {
 </html>`;
     }
 
-    const brandName = options.brandName?.trim() || 'Pyrexx AI';
-    const brandColor = options.brandColorHex?.trim() || '#2563EB';
-    const brandInitials = (options.brandInitials?.trim() || brandName.slice(0, 2)).toUpperCase();
-    const logoUrl = options.logoUrl?.trim();
+    const rawBrandName = options.brandName?.trim() || 'Pyrexx AI';
+    const brandName = escHtml(rawBrandName);
+    const brandColor = safeColor(options.brandColorHex);
+    const brandInitials = escHtml((options.brandInitials?.trim() || rawBrandName.slice(0, 2)).toUpperCase());
+    const logoUrl = safeHttpUrl(options.logoUrl);
 
-    // 2. Editorial Publication Style (Beehiiv / Substack aesthetic)
     if (style === 'editorial') {
       return `<!DOCTYPE html>
 <html lang="en">
@@ -74,7 +100,6 @@ export class EmailTemplateService {
 </html>`;
     }
 
-    // 3. Clean Minimal Style (Accent border line header)
     if (style === 'minimal') {
       return `<!DOCTYPE html>
 <html lang="en">
@@ -106,7 +131,6 @@ export class EmailTemplateService {
 </html>`;
     }
 
-    // 4. Standard Card Envelope Style (Default PyrexxAI standard)
     return `<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -14,14 +14,13 @@ export interface ApiKeyRequest extends Request {
   };
 }
 
-function isOriginAllowed(req: Request, allowedOrigins: string[]): boolean {
+export function isOriginAllowed(req: Request, allowedOrigins: string[]): boolean {
   if (!allowedOrigins || allowedOrigins.length === 0) return true;
 
   const rawOrigin = (req.headers.origin as string) || (req.headers.referer as string) || '';
   if (!rawOrigin.trim()) {
-    // Allow direct non-browser testing or server-originating requests lacking Origin/Referer,
-    // or enforce strictly if origin header is present
-    return true;
+    // Reject requests missing Origin/Referer whenever origin pinning is explicitly configured
+    return false;
   }
 
   let requestHost = '';
@@ -71,19 +70,11 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
 
   try {
     const keyRecord = await prisma.apiKey.findFirst({
-      where: {
-        keyPrefix: prefix,
-        revokedAt: null,
-      },
+      where: { keyPrefix: prefix, revokedAt: null },
     });
 
-    if (!keyRecord) {
-      return res.status(401).json({ error: 'Unauthorized: API Key not found or revoked' });
-    }
-
-    const isValid = verifyApiKey(rawKey, keyRecord.keyHash);
-    if (!isValid) {
-      return res.status(401).json({ error: 'Unauthorized: Invalid API Key' });
+    if (!keyRecord || !verifyApiKey(rawKey, keyRecord.keyHash)) {
+      return res.status(401).json({ error: 'Unauthorized: API Key not found or invalid' });
     }
 
     (req as ApiKeyRequest).apiUser = {
@@ -107,11 +98,6 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
   }
 }
 
-/**
- * Accepts EITHER a per-Gong Publishable Key (`Bearer midas_pk_...`, strictly
- * pinned to that single Gong and single-contact ingestion) OR a standard
- * secret API Key (`Bearer midas_live_...` / `tc_live_...`).
- */
 export async function requirePublishableOrApiKey(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer midas_pk_')) {
@@ -119,9 +105,7 @@ export async function requirePublishableOrApiKey(req: Request, res: Response, ne
     try {
       const gong = await prisma.gong.findUnique({
         where: { publishableKey: rawKey },
-        include: {
-          dedicatedSender: { include: { domain: true } },
-        },
+        include: { dedicatedSender: { include: { domain: true } } },
       });
 
       if (!gong) {
@@ -129,7 +113,9 @@ export async function requirePublishableOrApiKey(req: Request, res: Response, ne
       }
 
       if (!isOriginAllowed(req, gong.allowedOrigins || [])) {
-        return res.status(403).json({ error: 'Forbidden: Request origin is not authorized for this publishable key' });
+        return res.status(403).json({
+          error: 'Forbidden: Missing or unauthorized Origin for this pinned publishable key',
+        });
       }
 
       (req as ApiKeyRequest).apiUser = {
@@ -150,10 +136,6 @@ export async function requirePublishableOrApiKey(req: Request, res: Response, ne
   return requireApiKey(req, res, next);
 }
 
-/**
- * Granular scope verification middleware:
- * Supports exact match ('campaigns:write'), domain wildcards ('campaigns:*'), and super-admin ('*').
- */
 export function requireApiKeyScope(requiredScope: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     const apiReq = req as ApiKeyRequest;
@@ -162,7 +144,6 @@ export function requireApiKeyScope(requiredScope: string) {
     }
 
     const scopes = apiReq.apiUser.scopes || [];
-
     if (scopes.includes('*') || scopes.includes(requiredScope)) {
       return next();
     }

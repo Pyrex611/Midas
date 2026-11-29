@@ -1,7 +1,7 @@
 /**
  * Zero-Loss Postgres-to-Postgres Data Migration Script (Neon -> Supabase)
  *
- * Usage (from project root, after running `npx prisma db push` against Supabase port 5432):
+ * Usage (from project root, after running `npx prisma migrate deploy` against Supabase port 5432):
  *   SOURCE_DATABASE_URL="postgresql://...neon..." \
  *   TARGET_DATABASE_URL="postgresql://postgres:...@db.<ref>.supabase.co:5432/postgres" \
  *   npx tsx scripts/migrate-neon-to-supabase.ts
@@ -37,9 +37,14 @@ const TABLE_ORDER = [
   'ApiKey',
   'Gong',
   'NewsletterRecipient',
+  'GongSubscription',
+  'CaptureSession',
   'NewsletterBroadcast',
   'NewsletterQueueItem',
   'Artifact',
+  'EventTriggerRule',
+  'BehavioralEvent',
+  'PendingEventDispatch',
   'Notification',
   'WebhookSubscription',
   'WebhookDelivery',
@@ -87,12 +92,16 @@ async function main() {
         continue;
       }
 
-      // Copy intersection of columns that exist in both source and target
       const sharedColumns = Array.from(colTypes.keys()).filter((c) => sourceColTypes.has(c));
       if (sharedColumns.length === 0) continue;
 
       const selectColsSql = sharedColumns.map((c) => `"${c}"`).join(', ');
-      const { rows } = await source.query(`SELECT ${selectColsSql} FROM "${table}"`);
+      const orderClause =
+        table === 'OutboundEmail' && sourceColTypes.has('reply_to_id')
+          ? ` ORDER BY "reply_to_id" NULLS FIRST, "sent_at" ASC`
+          : '';
+
+      const { rows } = await source.query(`SELECT ${selectColsSql} FROM "${table}"${orderClause}`);
 
       if (rows.length === 0) {
         console.log(`✓ "${table}": 0 rows (empty)`);

@@ -2,6 +2,15 @@ import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
 
+function escHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function doUnsubscribe(token: string) {
   const lead = await prisma.lead.findUnique({ where: { unsubscribeToken: token } });
   if (!lead) return null;
@@ -11,17 +20,12 @@ async function doUnsubscribe(token: string) {
       where: { id: lead.id },
       data: { status: 'UNSUBSCRIBED', outreachStatus: 'UNSUBSCRIBED' },
     });
-    // Also drop any future sends already queued for them (follow-ups, etc.)
     await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id } });
     logger.info({ leadId: lead.id }, 'Lead unsubscribed via one-click link');
   }
   return lead;
 }
 
-// RFC 8058 one-click unsubscribe: mail clients (Gmail, Yahoo, etc.) send a
-// POST here with no user-facing confirmation when the recipient clicks
-// "Unsubscribe" in their own mail UI — required to actually pair with the
-// `List-Unsubscribe-Post: List-Unsubscribe=One-Click` header we send.
 export const unsubscribeOneClick = async (req: Request, res: Response) => {
   try {
     const { token } = req.params;
@@ -34,8 +38,6 @@ export const unsubscribeOneClick = async (req: Request, res: Response) => {
   }
 };
 
-// Human clicking the plain-text link in the email body — shows a simple
-// confirmation page rather than silently no-oping.
 export const unsubscribePage = async (req: Request, res: Response) => {
   try {
     const { token } = req.params;
@@ -54,7 +56,7 @@ export const unsubscribePage = async (req: Request, res: Response) => {
     res.send(`
       <html><body style="font-family: sans-serif; max-width: 480px; margin: 80px auto; text-align: center;">
         <h2>You've been unsubscribed</h2>
-        <p>${lead.email} will not receive any further emails from this sender.</p>
+        <p>${escHtml(lead.email)} will not receive any further emails from this sender.</p>
       </body></html>
     `);
   } catch (error) {

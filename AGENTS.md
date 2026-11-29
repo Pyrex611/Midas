@@ -1,6 +1,6 @@
 # AGENTS.md — Master Architecture Blueprint & Engineering Protocol
 
-This document establishes the non-negotiable operational directives, architectural invariants, past incident postmortems, and module ownership maps for human engineers and AI agents contributing to the **MIDAS Autonomous Email Management System** (`v3.3.1-PROD`).
+This document establishes the non-negotiable operational directives, architectural invariants, past incident postmortems, and module ownership maps for human engineers and AI agents contributing to the **MIDAS Autonomous Email Management System** (`v3.4.0-PROD`).
 
 ---
 
@@ -13,6 +13,7 @@ This document establishes the non-negotiable operational directives, architectur
 - **`server/` (Node.js Runtime):** Compiled under `tsconfig.server.json`. Must never import React, JSX, or DOM packages.
 - **`src/` (Browser Vite SPA):** Compiled under `tsconfig.client.json` (`"types": ["vite/client"]`).
   - **CRITICAL:** Never import `prisma`, `pg`, `fs`, `crypto`, `server/`, and **never reference `NodeJS` types (`NodeJS.Timeout`) or the global `process` identifier** in `src/`. Use `ReturnType<typeof setTimeout>` / `ReturnType<typeof setInterval>` and `import.meta.env` (or `globalThis` safe accessors if isomorphic).
+- **`packages/client` (Published SDK):** Root entry (`src/index.ts`) must remain browser-safe (lazy-load Node `crypto` strictly at runtime when verifying webhooks on Node); Next.js proxy handler lives in dedicated `./next` subpath (`src/next.ts`).
 
 ### Law 3: Non-Destructive Evolutionary Migrations
 - **Zero Feature Drops:** When consolidating UI modals into `Sheet` drawers or splitting controllers, verify every prior editable field remains accessible (e.g., `campaign.context`, `reference`, and `senderName` salvaged from legacy modals into `EditStrategyModal.tsx` & `CampaignSettingsTab.tsx`).
@@ -27,46 +28,42 @@ This document establishes the non-negotiable operational directives, architectur
 
 ## 2. NON-NEGOTIABLE ARCHITECTURAL INVARIANTS
 
-1. **Zero Bulk Loops on Outbound Sends:** Every campaign or newsletter send must insert queue items (`PendingEmail` or `NewsletterQueueItem`) and drain through bounded sweeper ticks (`SEND_SWEEP_BATCH_SIZE = 5`, `SENDER_COOLDOWN_SECONDS = 20`) locked via `CronLock` (`withCronLock`) and interactive `prisma.$transaction` `FOR UPDATE SKIP LOCKED`.
+1. **Zero Bulk Loops on Outbound Sends:** Every campaign, newsletter, or cart recovery send must insert queue/session items (`PendingEmail`, `NewsletterQueueItem`, or `CaptureSession`) and drain through bounded sweeper ticks (`SEND_SWEEP_BATCH_SIZE = 5`, `SENDER_COOLDOWN_SECONDS = 20`) locked via `CronLock` (`withCronLock`) and interactive `prisma.$transaction` `FOR UPDATE SKIP LOCKED`.
 2. **Delimiter Separation & Raw Queue Templates:** Variable interpolation (`{{name}}`, `{{artifact:slug}}`) executes **FIRST**; pipe-delimited Spintax (`{Option A|Option B}`) executes **SECOND** (never stripping braces without `|`). `PendingEmail` rows (`createCampaign`, `queueReconciliationService`, `followUpService`, `repersonalizeCampaignQueue`) MUST store **raw templates** so `emailQueueService` resolves artifacts, dynamic spintax, and unsubscribe links cleanly at dispatch time.
 3. **Public CORS Isolation:** External drop-in widget & tracking routes (`/api/public/town-crier*`, `/api/track*`, `/api/unsubscribe*`) must execute `publicWildcardCors` (`origin: '*'`) in `server/app.ts` **ahead** of rate limiters and restrictive dashboard CORS so third-party `OPTIONS` preflights and `429`/`413` responses never fail CORS.
-4. **Auth/OTP Delivery Guard:** Supabase Send Email Hook dispatches (`authEmailHook.service.ts`) MUST set `disableTracking: true` (disabling Mailgun `o:tracking*` flags) so corporate security scanners cannot pre-consume 6-digit OTPs or confirmation links.
-5. **`isAdmin` Zero-Lockout & PlanGuard Bypass:** `requireAdmin.middleware.ts` checks `User.isAdmin` fresh against PostgreSQL (never trusting stale 3-minute auth caches), unlocks `/admin` in Bootstrap Mode when `adminCount === 0`, blocks revoking the final admin, and `PlanGuardService` bypasses all caps for `isAdmin` accounts.
-6. **OOO Freeze Without Cadence Termination:** `SequenceAgentService` marks `OUT_OF_OFFICE` replies as `status: 'FOLLOW_UP', outreachStatus: 'OOO_FROZEN'` with `LeadActivityEvent` `frozenUntil`. `FollowUpService` treats incoming OOO records (`intent === 'OUT_OF_OFFICE'`) as non-terminal and resumes sequential steps once `now >= frozenUntil`.
-7. **Prisma Migration Safety (`vercel-build`):** Production builds run `prisma generate && node scripts/baseline-migrations.js --auto && prisma migrate deploy && tsc -p tsconfig.server.json && vite build` (never `prisma db push --accept-data-loss`). New schema additions must include idempotent SQL migration folders under `prisma/migrations/`.
+4. **Publishable (`midas_pk_`) vs Secret (`midas_live_`) Key Isolation:** `midas_pk_` keys are strictly write-only, Gong-pinned tokens valid ONLY on single-contact `/api/public/town-crier/subscribe`, `/capture-partial`, and zero-PII `/gongs/:key/count`. `requireApiKey` and `requireAuthOrApiKey` must always reject `midas_pk_` keys, and `midas_pk_` must never allow bulk `subscribers[]` arrays or `campaignId` cold enrollment.
+5. **Auth/OTP Delivery Guard:** Supabase Send Email Hook & `/api/auth/send-challenge` dispatches (`authEmailHook.service.ts`) MUST set `disableTracking: true` so corporate scanners cannot pre-consume 6–8 digit OTPs or confirmation links.
+6. **`isAdmin` Zero-Lockout & PlanGuard Bypass:** `requireAdmin.middleware.ts` checks `User.isAdmin` fresh against PostgreSQL, unlocks `/admin` in Bootstrap Mode when `adminCount === 0`, blocks revoking the final admin, and `PlanGuardService` bypasses all caps for `isAdmin` accounts.
+7. **OOO Freeze Without Cadence Termination:** `SequenceAgentService` marks `OUT_OF_OFFICE` replies as `status: 'FOLLOW_UP', outreachStatus: 'OOO_FROZEN'` with `LeadActivityEvent` `frozenUntil`. `FollowUpService` treats incoming OOO records (`intent === 'OUT_OF_OFFICE'`) as non-terminal and resumes sequential steps once `now >= frozenUntil`.
+8. **Prisma Migration Safety (`vercel-build`):** Production builds run `prisma generate && node scripts/baseline-migrations.js --auto && prisma migrate deploy && tsc -p tsconfig.server.json && vite build` (never `prisma db push --accept-data-loss`). New schema additions must include idempotent SQL migration folders under `prisma/migrations/`.
 
 ---
 
 ## 3. MODULE OWNERSHIP & INTERCONNECTION MAP
 
-| Subsystem | Authoritative Backend Modules | Authoritative Frontend Modules |
+| Subsystem | Authoritative Backend Modules | Authoritative Frontend / SDK Modules |
 | :--- | :--- | :--- |
 | **Auth, OTP Hook & Admin RBAC** | `auth.middleware.ts`, `requireAdmin.middleware.ts`, `dualAuth.middleware.ts`, `authEmailHook.service.ts`, `operatorAuth.ts`, `admin.controller.ts` | `AuthContext.tsx`, `supabaseAuth.ts`, `AuthExperience.tsx`, `Login.tsx`, `SignUp.tsx`, `AdminDashboard.tsx` |
 | **Billing & Quotas (Dodo)** | `services/billing/plans.ts`, `dodo.service.ts`, `planGuard.service.ts`, `routes/billing.routes.ts` | `PlanSelectorModal.tsx`, `PersonaOnboardingModal.tsx`, `BillingSettings.tsx`, `AppShell.tsx` |
 | **Cold Campaigns & Queues** | `controllers/campaign/*`, `emailQueue.service.ts`, `followUp.service.ts`, `queueReconciliation.service.ts`, `sequenceAgent.service.ts` | `Campaigns.tsx`, `CampaignDetail.tsx`, `CampaignHeader.tsx`, `SequenceCanvas.tsx`, `EditStrategyModal.tsx`, `DeliverabilityGrader.tsx`, `SpintaxSimulator.tsx` |
 | **Leads & Ingestion** | `lead.controller.ts`, `leadQueue.service.ts`, `enrichment.service.ts`, `services/verification/*` | `Home.tsx`, `Leads.tsx`, `UploadArea.tsx`, `LeadDrawer.tsx` |
-| **Town Crier & Embeds** | `townCrier.controller.ts`, `routes/public/townCrier.public.routes.ts` (`widget.js`), `newsletterQueue.service.ts` | `TownCrier.tsx`, `TownCrierComposerDrawer.tsx`, `TownCrierGongDrawer.tsx`, `TownCrierEmbedDrawer.tsx`, `GongQuickstartModal.tsx` |
+| **Town Crier, Cart Recovery & Embeds** | `townCrier.controller.ts`, `routes/public/townCrier.public.routes.ts` (`widget.js`), `newsletterQueue.service.ts`, `captureRecovery.service.ts` | `TownCrier.tsx`, `TownCrierComposerDrawer.tsx`, `TownCrierGongDrawer.tsx`, `TownCrierEmbedDrawer.tsx`, `GongQuickstartModal.tsx`, `TokenTextarea.tsx`, `packages/client` |
 | **Domains, Multi-ESP & Telemetry** | `domain.service.ts`, `sender.service.ts`, `dns.service.ts`, `services/esp/*`, `sandbox.service.ts`, `snapshot.service.ts`, `track.controller.ts`, `webhooks.service.ts` | `Domains.tsx`, `DomainCard.tsx`, `ConnectDomainDrawer.tsx`, `BimiAvatarDrawer.tsx`, `SandboxCard.tsx`, `Inbox.tsx` |
 | **AI Studio, KB, Artifacts & Webhooks** | `ai.service.ts`, `promptManager.service.ts`, `knowledgeBase.service.ts`, `artifact.service.ts`, `webhookDispatch.service.ts`, `notification.service.ts` | `UserSettings.tsx`, `KnowledgeBasePanel.tsx`, `ArtifactsPanel.tsx`, `ApiKeySettings.tsx`, `WebhookSettings.tsx`, `DeveloperDocs.tsx` |
+| **Discovery, SEO & Remote MCP** | `seoRenderer.service.ts`, `routes/seo.routes.ts`, `mcp.service.ts`, `routes/mcp.routes.ts` | `index.html`, `vercel.json`, `packages/client/src/cli.ts` |
 
 ---
 
 ## 4. HISTORICAL INCIDENTS, BUGS & TRAPS (DO NOT REINTRODUCE)
 
 1. **Prisma `P3005` on DB-Push Databases:** Historical migrations 1–8 referenced `"User"` instead of `"users"`. Solved via idempotent `20261117000000_enterprise_schema_sync` + `scripts/baseline-migrations.js --auto`.
-2. **Mailgun 401 Plain-Text JSON Crash:** Mailgun returns plain-text `Forbidden` on bad keys. Always read `await res.text()` and parse JSON inside `try/catch`.
-3. **Circular Service Import (`TS2303`/`TS2459`):** Never import `email.service.ts` into itself.
-4. **Vercel AI Gateway 404:** Canonical endpoint is `https://ai-gateway.vercel.sh/v1` (never `api.vercel.ai`).
-5. **Reasoning Model Token Burnout:** Thinking models (`nemotron`, `deepseek-r1`) exhaust tokens before emitting JSON; allocate `3500+` tokens and disable Gemini `thinkingBudget` for structured outputs.
-6. **ToastContext Flicker:** Always wrap context `toast` methods in `useMemo`.
-7. **Spintax Stripping Variables:** Variables interpolate first; Spintax regex strictly requires a pipe `|`.
-8. **Vite/Rollup `react-dropzone` Cache Error:** Without committed `package-lock.json`, Vercel build cache pruning broke `react-dropzone` resolution. Solved permanently by native HTML5 drag-and-drop in `UploadArea.tsx`.
-9. **`Set<unknown>` Inference (`TS2322`/`TS2345`):** `Array.from(new Set(anyArray))` infers `unknown[]` in TS 5.3; always use `new Set<string>(...)`.
-10. **Client TypeScript `NodeJS` / `process` Failure:** `tsconfig.client.json` enforces `"types": ["vite/client"]`; never use `NodeJS.Timeout` or global `process` in `src/` (use `ReturnType<typeof setTimeout>` and `globalThis` safe lookup).
-11. **Clerk-Migrated Password Reset Silent `200 OK`:** Calling Supabase `/auth/v1/recover` for users missing from `auth.users` silently no-ops. Solved via `POST /auth/v1/otp` (`create_user: true`) + `PUT /auth/v1/user`.
-12. **Dodo Monthly/Annual Separate Products:** Dodo requires separate `product_id`s per billing interval; `annualAvailable` gates the UI toggle dynamically.
-13. **Global CORS Blocking Widget Preflights:** Always mount `publicWildcardCors` ahead of rate limiters and dashboard CORS.
-14. **PromptManager Dropping `companyContext` & FollowUp Stripping Artifacts:** `PromptManager.buildPrompt` must explicitly append `params.companyContext`, and `FollowUpService` must enqueue raw templates.
+2. **Stale Neon `DATABASE_URL_POOLED` Hijack:** `server/lib/prisma.ts` prefers Supabase URLs over leftover Neon env vars and strips `supa` query params.
+3. **GitHub Actions `npm ci` Failure (`package-lock.json` gitignored):** Workflows must use `npm install --no-audit --no-fund` without `cache: 'npm'`.
+4. **React `<MidasModal />` Double-Open:** `<MidasModal />` must NOT attach `data-town-crier-modal` when React `onClick` handles `open()`, or `widget.js`'s document listener opens a second modal overlay.
+5. **Top-Level Node `crypto` in `@midas-aem/client`:** Breaks client bundlers if imported in browser code; lazy-load `crypto` dynamically only inside `verifyWebhookSignature`.
+6. **Stale `campaign.lastDomainIndex` in 5-Send Sweep:** Track per-campaign rotation index and sender cooldown timestamps in-memory across the batch in `emailQueue.service.ts`.
+7. **Un-Awaited `sequenceAgentService` on Serverless:** Always `await` `processInboundTransition` inside `processInboundEmail` before `waitUntil` finishes.
+8. **Auth OTP Length & Method Drift:** `AuthExperience.tsx` must use `sendAuthChallenge` and accept `6–10` digit numeric OTPs.
 
 ---
 
@@ -77,5 +74,6 @@ This document establishes the non-negotiable operational directives, architectur
 | 2026-10-29 | Staff Principal | Milestone 1 Hardening | Decoupled AI draft loops, interactive Prisma queue claims. |
 | 2026-11-04 | Staff Principal | Phases A & B | Town Crier, BIMI/DMARC, Lineicons, Knowledge Base, Artifacts, Dodo Billing. |
 | 2026-11-17 | Staff Principal | Stage 1 & 2 | Fixed widget CORS, KB grounding, OOO freeze, salvaged `EditCampaignModal`/`EditSenderModal`, purged 17 dead files, locked down `operatorAuth.ts`, switched `vercel-build` to `prisma migrate deploy`, removed `react-dropzone`. |
-| 2026-11-18 | Staff Principal | Stage 3A | Claude-style Auth UI v2 (Town Crier static default + arrow toggle, Google active, Apple blurred), Supabase Send Email Hook OTPs, `isAdmin` zero-lockout bootstrap & PlanGuard bypass, Persona Onboarding $\rightarrow$ Plan Selector Modal, OTP Set/Reset Password for Clerk migration. |
-| 2026-11-19 | Staff Principal | Stage 3A CI Fix & Docs Sync | Replaced `NodeJS.Timeout` & global `process` in `AdminDashboard.tsx`, `UploadArea.tsx`, and `townCrierClient.ts`; consolidated complete roadmap & handover context into `PLAN.md` and `AGENTS.md`. |
+| 2026-11-18 | Staff Principal | Stage 3A | Auth UI v2, Supabase Send Email Hook OTPs, `isAdmin` bootstrap & PlanGuard bypass, Persona Onboarding -> Plan Selector Modal. |
+| 2026-11-19 | Staff Principal | Auth UX & Supabase Consolidation | Progressive email-first Auth UX, 6–8 digit OTP fix, Supabase DB precedence guard, Mailgun key reuse for `AUTH_EMAIL_DOMAIN`, Stage 3B SSR/AEO/`llms.txt`/`openapi.json`/Remote MCP. |
+| 2026-11-27 | Staff Principal | Sprint Phase 1 & Stage 3C | Fixed GH Actions `npm ci`, added consolidated schema migration, `midas_pk_` Gong Publishable Keys, `CaptureSession` Cart Recovery, `match-host` + 4-color Palette System, Typo Catcher, Geo/Device/UTM, Cross-Engine Collision Guard, Powered-by-MIDAS badge, Embeddable Reader Counter, 1-Click Send Preview, Inline `{{` Autocomplete, Stack Recipes, and `@midas-aem/client` v1.3.0 (`./next` Zero-CLI Proxy). |

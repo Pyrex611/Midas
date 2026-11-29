@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { z } from 'zod';
 import prisma from '../../lib/prisma';
 import { aiService } from '../../services/ai.service';
 import { emailQueueService } from '../../services/emailQueue.service';
@@ -8,9 +9,28 @@ import { logger } from '../../config/logger';
 
 const CAMPAIGN_UPDATABLE_FIELDS = ['name', 'description', 'context', 'reference', 'senderName'] as const;
 
+const CreateCampaignSchema = z.object({
+  name: z.string().trim().min(1, 'Campaign name is required').max(200),
+  description: z.string().max(2000).optional().nullable(),
+  context: z.string().max(10000).optional().nullable(),
+  reference: z.string().max(5000).optional().nullable(),
+  senderName: z.string().max(150).optional().nullable(),
+  leadIds: z.array(z.string()).optional(),
+  autoReplyEnabled: z.boolean().optional(),
+  sendHourUTC: z.number().int().min(0).max(23).optional(),
+  objective: z.string().max(1000).optional().nullable(),
+  targetTool: z.string().max(500).optional().nullable(),
+  extendedObjective: z.string().max(10000).optional().nullable(),
+});
+
 export const createCampaign = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
+    const parsed = CreateCampaignSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid campaign payload' });
+    }
+
     const {
       name,
       description,
@@ -23,38 +43,46 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
       objective,
       targetTool,
       extendedObjective,
-    } = req.body;
+    } = parsed.data;
 
-    if (!name) return res.status(400).json({ error: 'Campaign name is required' });
+    // Strictly verify lead ownership & eligibility before connecting or queueing
+    let ownedEligibleLeadIds: string[] = [];
+    if (leadIds && leadIds.length > 0) {
+      const owned = await prisma.lead.findMany({
+        where: {
+          id: { in: leadIds },
+          userId,
+          status: { notIn: ['UNSUBSCRIBED', 'BOUNCED'] },
+        },
+        select: { id: true },
+      });
+      ownedEligibleLeadIds = owned.map((l) => l.id);
+    }
 
     const campaign = await prisma.$transaction(async (tx) => {
       const camp = await tx.campaign.create({
         data: {
           userId,
           name,
-          description,
-          context,
-          reference,
-          senderName,
-          status: leadIds?.length ? 'ACTIVE' : 'DRAFT',
-          startedAt: leadIds?.length ? new Date() : null,
+          description: description || null,
+          context: context || null,
+          reference: reference || null,
+          senderName: senderName || null,
+          status: ownedEligibleLeadIds.length > 0 ? 'ACTIVE' : 'DRAFT',
+          startedAt: ownedEligibleLeadIds.length > 0 ? new Date() : null,
           autoReplyEnabled: autoReplyEnabled ?? false,
           sendHourUTC: sendHourUTC ?? 9,
-          objective,
-          targetTool,
-          extendedObjective,
-          ...(leadIds?.length && {
-            leads: { connect: leadIds.map((lid: string) => ({ id: lid })) },
+          objective: objective || null,
+          targetTool: targetTool || null,
+          extendedObjective: extendedObjective || null,
+          ...(ownedEligibleLeadIds.length > 0 && {
+            leads: { connect: ownedEligibleLeadIds.map((lid) => ({ id: lid })) },
           }),
         },
       });
 
       await tx.campaignMember.create({
-        data: {
-          campaignId: camp.id,
-          userId,
-          role: 'OWNER',
-        },
+        data: { campaignId: camp.id, userId, role: 'OWNER' },
       });
 
       return camp;
@@ -98,33 +126,27 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     });
 
     await prisma.followUpStep.create({
-      data: {
-        campaignId: campaign.id,
-        stepNumber: 1,
-        delayDays: 3,
-      },
+      data: { campaignId: campaign.id, stepNumber: 1, delayDays: 3 },
     });
 
-    if (leadIds?.length) {
+    if (ownedEligibleLeadIds.length > 0) {
       await prisma.lead.updateMany({
-        where: { id: { in: leadIds }, userId },
+        where: { id: { in: ownedEligibleLeadIds }, userId },
         data: { outreachStatus: 'PENDING', campaignId: campaign.id },
       });
 
-      const pendingRecords = leadIds.map((leadId: string) => ({
-        userId,
-        campaignId: campaign.id,
-        leadId,
-        draftId: savedInitialDraft.id,
-        subject: savedInitialDraft.subject,
-        body: savedInitialDraft.body,
-        status: 'PENDING',
-        priority: 1,
-        scheduledAt: new Date(),
-      }));
-
       await prisma.pendingEmail.createMany({
-        data: pendingRecords,
+        data: ownedEligibleLeadIds.map((leadId) => ({
+          userId,
+          campaignId: campaign.id,
+          leadId,
+          draftId: savedInitialDraft.id,
+          subject: savedInitialDraft.subject,
+          body: savedInitialDraft.body,
+          status: 'PENDING',
+          priority: 1,
+          scheduledAt: new Date(),
+        })),
       });
 
       emailQueueService.processQueue().catch(err => {
@@ -135,7 +157,9 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     res.status(201).json({
       success: true,
       campaignId: campaign.id,
-      message: leadIds?.length ? `Campaign started with ${leadIds.length} leads queued` : 'Campaign created',
+      message: ownedEligibleLeadIds.length > 0
+        ? `Campaign started with ${ownedEligibleLeadIds.length} leads queued`
+        : 'Campaign created',
     });
   } catch (error) {
     next(error);
@@ -146,21 +170,11 @@ export const getCampaigns = async (req: AuthRequest, res: Response, next: NextFu
   try {
     const userId = req.user!.id;
     const campaigns = await prisma.campaign.findMany({
-      where: {
-        OR: [
-          { userId },
-          { members: { some: { userId } } },
-        ],
-      },
+      where: { OR: [{ userId }, { members: { some: { userId } } }] },
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: {
-          select: { leads: true, emails: true, drafts: true },
-        },
-        members: {
-          where: { userId },
-          select: { role: true },
-        },
+        _count: { select: { leads: true, emails: true, drafts: true } },
+        members: { where: { userId }, select: { role: true } },
       },
     });
 
@@ -189,25 +203,17 @@ export const getCampaignDetails = async (req: CampaignRequest, res: Response, ne
             email: true,
             company: true,
             position: true,
+            engagedViaNewsletter: true,
+            timezone: true,
             outreachStatus: true,
             status: true,
             createdAt: true,
           },
         },
-        drafts: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'desc' },
-        },
-        emails: {
-          orderBy: { sentAt: 'desc' },
-          take: 200,
-        },
-        followUpSteps: {
-          orderBy: { stepNumber: 'asc' },
-        },
-        senderLinks: {
-          include: { sender: { include: { domain: true } } },
-        },
+        drafts: { where: { isActive: true }, orderBy: { createdAt: 'desc' } },
+        emails: { orderBy: { sentAt: 'desc' }, take: 200 },
+        followUpSteps: { orderBy: { stepNumber: 'asc' } },
+        senderLinks: { include: { sender: { include: { domain: true } } } },
       },
     });
 
@@ -285,11 +291,7 @@ export const updateCampaignStrategy = async (req: CampaignRequest, res: Response
     if (reference !== undefined) data.reference = reference;
     if (senderName !== undefined) data.senderName = senderName;
 
-    const updated = await prisma.campaign.update({
-      where: { id: campaignId },
-      data,
-    });
-
+    const updated = await prisma.campaign.update({ where: { id: campaignId }, data });
     res.json(updated);
   } catch (error) {
     next(error);
