@@ -279,31 +279,37 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
 
   return (
     <div className="min-h-screen bg-thistle-canvas text-royal-950 flex flex-col">
-      {/* Top Bar */}
+      {/* Top Bar — Unified Speech-Bubble Mark & Root Site Navigation */}
       <header className="max-w-7xl w-full mx-auto px-6 h-20 flex items-center justify-between">
-        <Link to="/login" className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-royal-700 border border-gold-500/60 flex items-center justify-center shadow-sm">
-            <span className="text-gold-300 font-black text-base">M</span>
-          </div>
+        <a href="https://midas.pyrexxai.com/" className="flex items-center gap-2.5">
+          <svg className="w-9 h-9 shrink-0" viewBox="0 0 100 100" aria-hidden="true">
+            <path
+              fill="#F59E0B"
+              d="M28,20 H72 C80.8,20 88,27.2 88,36 V62 C88,70.8 80.8,78 72,78 H38 L22,90 V78 C15.4,78 10,72.6 10,66 V36 C10,27.2 17.2,20 26,20 Z"
+            />
+            <circle cx="36" cy="49" r="6" fill="#EF4444" />
+            <circle cx="50" cy="49" r="6" fill="#10B981" />
+            <circle cx="64" cy="49" r="6" fill="#3B82F6" />
+          </svg>
           <div className="flex items-center gap-2">
             <span className="text-xl font-black bg-gradient-to-r from-royal-700 via-royal-600 to-gold-500 bg-clip-text text-transparent tracking-wider">
               MIDAS
             </span>
             <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white border border-gold-500/40 text-royal-800">
-              v3.3
+              v3.4
             </span>
           </div>
-        </Link>
+        </a>
 
         <nav className="hidden sm:flex items-center gap-6 text-xs font-bold text-royal-800">
-          <a href="#architecture" className="hover:text-royal-600 transition-colors">Architecture</a>
-          <a href="#pricing" className="hover:text-royal-600 transition-colors">Pricing</a>
-          <Link
-            to="/docs"
+          <a href="/deliverability" className="hover:text-royal-600 transition-colors">Deliverability</a>
+          <a href="/pricing" className="hover:text-royal-600 transition-colors">Pricing</a>
+          <a
+            href="/docs"
             className="px-3.5 py-1.5 rounded-xl bg-white border border-gold-500/40 hover:bg-thistle-100 transition-colors glow-gold-hover"
           >
             Developer Docs &rarr;
-          </Link>
+          </a>
         </nav>
       </header>
 
@@ -319,7 +325,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
             <div className="relative z-10 flex items-center justify-between gap-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-royal-800/90 border border-gold-500/40 text-[11px] font-bold text-gold-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>{bannerPage === 0 ? 'Town Crier · Audience & Newsletter Engine' : 'MIDAS Sequences · Deliverability-First Outbound'}</span>
+                <span>{bannerPage === 0 ? 'Town Crier · Newsletters & Lead-Magnet Channels' : 'MIDAS Sequences · Deliverability-First Cold Outbound'}</span>
               </div>
 
               <div className="flex items-center gap-4 text-thistle-300">
@@ -351,7 +357,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
                     <span className="text-gold-300 italic">Capture leads effortlessly.</span>
                   </h1>
                   <p className="text-sm text-thistle-300/90 max-w-xl leading-relaxed">
-                    Launch slug-addressed Gong publication channels with 1-line Shadow-DOM modals, progressive profiling, and sub-60s welcome lead-magnet delivery on isolated brand mailboxes.
+                    Launch dedicated newsletter and lead-magnet channels (Gongs) with 1-line website modals, progressive profiling, Cart Recovery, and instant welcome emails on isolated brand mailboxes.
                   </p>
                 </div>
 
@@ -541,7 +547,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
                     </div>
                   </div>
 
-                  {/* OAuth Row: Google Active, Apple Frosted Inactive ("Soon") */}
+                  {/* OAuth Row */}
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
@@ -885,7 +891,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
       <footer className="max-w-7xl w-full mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-thistle-500">
         <span>&copy; 2026 MIDAS Golden Email Infrastructure, By Pyrexx.</span>
         <div className="flex gap-5 font-bold">
-          <Link to="/docs" className="hover:text-royal-800">API Docs</Link>
+          <a href="/docs" className="hover:text-royal-800">API Docs</a>
         </div>
       </footer>
     </div>
