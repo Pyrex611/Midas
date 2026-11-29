@@ -249,8 +249,7 @@ export const campaignAPI = {
   getDrafts: (campaignId: string) => api.get(`/campaigns/${campaignId}/drafts`),
   updateDraft: (campaignId: string, draftId: string, data: { subject?: string; body?: string; tone?: string }) =>
     api.put(`/campaigns/${campaignId}/drafts/${draftId}`, data),
-  deleteDraft: (campaignId: string, draftId: string) =>
-    api.delete(`/campaigns/${campaignId}/drafts/${draftId}`),
+  deleteDraft: (campaignId: string, draftId: string) => api.delete(`/campaigns/${campaignId}/drafts/${draftId}`),
   createCustomDraft: (campaignId: string, data: { subject: string; body: string }) =>
     api.post(`/campaigns/${campaignId}/drafts/custom`, data),
   generateDraft: (campaignId: string) =>
@@ -301,8 +300,13 @@ export const campaignAPI = {
 
 export const domainAPI = {
   getAll: () => api.get('/domains'),
-  connect: (domainName: string, mailgunApiKey: string, region?: 'us' | 'eu', testRecipientEmail?: string) =>
-    api.post('/domains', { domainName, mailgunApiKey, region, testRecipientEmail }),
+  connect: (
+    domainName: string,
+    mailgunApiKey: string,
+    region?: 'us' | 'eu',
+    testRecipientEmail?: string,
+    mailgunWebhookKey?: string
+  ) => api.post('/domains', { domainName, mailgunApiKey, region, testRecipientEmail, mailgunWebhookKey }),
   connectEsp: (data: {
     domainName: string;
     espProvider: 'resend' | 'smtp';
