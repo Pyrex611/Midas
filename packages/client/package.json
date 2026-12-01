@@ -1,6 +1,6 @@
 {
   "name": "@midas-aem/client",
-  "version": "1.4.0",
+  "version": "1.4.2",
   "mcpName": "io.github.Pyrex611/midas",
   "description": "Autonomous B2B cold email outreach, Shadow DOM newsletter embed components, Next.js proxy, TypeScript SDK, and MCP server bridge for MIDAS.",
   "license": "Apache-2.0",

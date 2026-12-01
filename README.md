@@ -1,66 +1,161 @@
-# MIDAS — Cold Email Outreach & Shadow-DOM Newsletter Infrastructure (v3.4)
+# MCP Registry
 
-> Autonomous B2B cold email outbound platform, **Town Crier** Shadow-DOM newsletter & Cart Recovery engine, **Behavioral Events API**, and **Remote MCP Server**—engineered to keep cold sequences and audience broadcasts in strictly isolated deliverability lanes.
+The MCP registry provides MCP clients with a list of MCP servers, like an app store for MCP servers.
 
-- **Website & Playground:** [https://midas.pyrexxai.com](https://midas.pyrexxai.com)
-- **Developer Docs:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
-- **MCP Server Docs:** [https://midas.pyrexxai.com/docs/mcp-server](https://midas.pyrexxai.com/docs/mcp-server)
-- **TypeScript/React SDK & MCP Bridge (`@midas-aem/client`):** [GitHub (`PyrexxAI/midas-mcp`)](https://github.com/PyrexxAI/midas-mcp) · [npm](https://www.npmjs.com/package/@midas-aem/client)
-- **Python SDK (`midas-aem`):** [GitHub (`PyrexxAI/midas-python`)](https://github.com/PyrexxAI/midas-python) · [PyPI](https://pypi.org/project/midas-aem/)
+[**📤 Publish my MCP server**](docs/modelcontextprotocol-io/quickstart.mdx) | [**⚡️ Live API docs**](https://registry.modelcontextprotocol.io/docs) | [**👀 Ecosystem vision**](docs/design/ecosystem-vision.md) | 📖 **[Full documentation](./docs)**
 
----
+## Development Status
 
-## Core Capabilities
+**2025-10-24 update**: The Registry API has entered an **API freeze (v0.1)** 🎉. For the next month or more, the API will remain stable with no breaking changes, allowing integrators to confidently implement support. This freeze applies to v0.1 while development continues on v0. We'll use this period to validate the API in real-world integrations and gather feedback to shape v1 for general availability. Thank you to everyone for your contributions and patience—your involvement has been key to getting us here!
 
-1. **Cold Email Sequences & Multi-Mailbox Rotation:**
-   - Decouples DNS `Domain` records from individual `Sender` mailboxes with per-mailbox daily warmup curves and atomic SQL quota claims.
-   - Bounded send sweeps (`<= 5` sends per tick, `20s` per-sender cooldown) protected by database `CronLock` + PostgreSQL `FOR UPDATE SKIP LOCKED`.
-   - Automated domain circuit breakers halt sending at `>= 5.0%` bounce rate or `>= 0.3%` complaint rate.
-   - Knowledge Base grounded AI State-Graph reply triage automatically freezes cadences on Out-of-Office responses (`OOO_FROZEN`) and stages contextual objection responses.
+**2025-09-08 update**: The registry has launched in preview 🎉 ([announcement blog post](https://blog.modelcontextprotocol.io/posts/2025-09-08-mcp-registry-preview/)). While the system is now more stable, this is still a preview release and breaking changes or data resets may occur. A general availability (GA) release will follow later. We'd love your feedback in [GitHub discussions](https://github.com/modelcontextprotocol/registry/discussions/new?category=ideas) or in the [#registry-dev Discord](https://discord.com/channels/1358869848138059966/1369487942862504016) ([joining details here](https://modelcontextprotocol.io/community/communication)).
 
-2. **Town Crier — Shadow DOM Newsletter Embeds & Cart Recovery:**
-   - 1-line `<script>` & `<MidasModal />` Web Component embeds mounted inside an isolated Shadow DOM root (`zero host CSS bleed`) with `match-host` palette sampling and write-only `midas_pk_` Gong keys.
-   - Zero-CLI 1-line Next.js App Router proxy: `export { POST } from '@midas-aem/client/next'`.
-   - Step-1 partial progressive capture & Cart Recovery nudges, hosted SEO newsletter archives (`/g/:handle/:slug`), RSS 2.0 feeds, and self-serve preference centers (`/p/:token`).
+Registry Working Group:
+- **Radoslav (Rado) Dimitrov** (Stacklok) [@rdimitrov](https://github.com/rdimitrov) - WG Lead
+- **Tadas Antanavicius** (PulseMCP) [@tadasant](https://github.com/tadasant)
+- **Bob Dickinson** (TeamSpark) [@BobDickinson](https://github.com/BobDickinson)
+- **Preeti (Pree) Dewani** (Ravenmail) [@pree-dew](https://github.com/pree-dew)
 
-3. **Native Remote & Stdio Model Context Protocol (MCP) Server:**
-   - Streamable HTTP endpoint at `POST https://midas.pyrexxai.com/api/mcp` and stdio bridge via `npx -y @midas-aem/client mcp`.
-   - Exposes 7 scoped tools (`midas_create_gong_channel`, `midas_get_embed_snippet`, `midas_subscribe_contact`, `midas_track_event`, `midas_send_sandbox_test`, `midas_get_campaign_health`, `midas_create_artifact`).
+## Contributing
 
-4. **Multi-ESP & AI Engine Flexibility:**
-   - Supports **Mailgun** (with per-domain encrypted webhook signing keys), **Resend** (automatically guarded for opt-in newsletters/events), and **Custom SMTP**, plus Zero-Setup Sandbox test sends.
-   - Supports **Vercel AI Gateway**, **OpenRouter**, **Google Gemini**, **OpenAI**, **DeepSeek**, and **Ollama**.
+We use multiple channels for collaboration - see [modelcontextprotocol.io/community/communication](https://modelcontextprotocol.io/community/communication).
 
----
+Often (but not always) ideas flow through this pipeline:
 
-## Quickstart & Local Development
+- **[Discord](https://modelcontextprotocol.io/community/communication)** - Real-time community discussions
+- **[Discussions](https://github.com/modelcontextprotocol/registry/discussions)** - Propose and discuss product/technical requirements
+- **[Issues](https://github.com/modelcontextprotocol/registry/issues)** - Track well-scoped technical work  
+- **[Pull Requests](https://github.com/modelcontextprotocol/registry/pulls)** - Contribute work towards issues
 
-### Prerequisites
-- Node.js `>= 18`
-- PostgreSQL (Supabase Postgres recommended)
+### Quick start:
 
-### Setup & Verification (Windows CMD)
-```cmd
-npm install
-npx prisma generate
-npx prisma migrate deploy
-npm test
-npm run typecheck
-npm run build
+#### Pre-requisites
+
+- **Docker**
+- **Go** - version per the `go` directive in [go.mod](./go.mod); the Go toolchain fetches it for you
+- **ko** - Container image builder for Go ([installation instructions](https://ko.build/install/))
+- **golangci-lint** - version per the `golangci-lint-action` pin in [ci.yml](./.github/workflows/ci.yml), so local lint matches CI
+
+#### Running the server
+
+```bash
+# Start full development environment
+make dev-compose
 ```
 
----
+This starts the registry at [`localhost:8080`](http://localhost:8080) with PostgreSQL. The database uses ephemeral storage and is reset each time you restart the containers, ensuring a clean state for development and testing.
 
-## Architecture Overview
+**Note:** The registry uses [ko](https://ko.build) to build container images. The `make dev-compose` command automatically builds the registry image with ko and loads it into your local Docker daemon before starting the services.
 
-- `server/`: Express 4 API (`app.ts`), Prisma 7 + `@prisma/adapter-pg` + `pg.Pool`, queue workers, AI State-Graph, SSR/AEO docs (`seoRenderer.service.ts`), and MCP server (`mcp.routes.ts`).
-- `src/`: React 18 + Vite 5 + Tailwind v4 Dashboard SPA mounted at `/dashboard`.
-- `packages/client/`: `@midas-aem/client` universal TypeScript SDK, React components, Next.js proxy handler, interactive CLI scaffolder, and MCP stdio bridge (mirrored to `PyrexxAI/midas-mcp`).
-- `packages/python/`: `midas-aem` synchronous and asynchronous `httpx` Python SDK (mirrored to `PyrexxAI/midas-python`).
-- `prisma/`: 35-model PostgreSQL schema and idempotent migrations.
+By default, the registry seeds from the production API with a filtered subset of servers (to keep startup fast). This ensures your local environment mirrors production behavior and all seed data passes validation. For offline development you can seed from a file without validation with `MCP_REGISTRY_SEED_FROM=data/seed.json MCP_REGISTRY_ENABLE_REGISTRY_VALIDATION=false make dev-compose`.
 
----
+The setup can be configured with environment variables in [docker-compose.yml](./docker-compose.yml) - see [.env.example](./.env.example) for a reference.
 
-## License
+<details>
+<summary>Alternative: Running a pre-built Docker image</summary>
 
-Apache License 2.0 — see [LICENSE](./LICENSE).
+Pre-built Docker images are automatically published to GitHub Container Registry. Note that the image does not bundle PostgreSQL, so you need to run your own and point the registry at it via `MCP_REGISTRY_DATABASE_URL` (see [docker-compose.yml](./docker-compose.yml) for a working example):
+
+```bash
+# Run latest stable release
+docker run -p 8080:8080 ghcr.io/modelcontextprotocol/registry:latest
+
+# Run latest from main branch (continuous deployment)
+docker run -p 8080:8080 ghcr.io/modelcontextprotocol/registry:main
+
+# Run specific release version
+docker run -p 8080:8080 ghcr.io/modelcontextprotocol/registry:v1.0.0
+
+# Run development build from main branch
+docker run -p 8080:8080 ghcr.io/modelcontextprotocol/registry:main-20250906-abc123d
+```
+
+**Available tags:** 
+- **Releases**: `latest`, `v1.0.0`, `v1.1.0`, etc.
+- **Continuous**: `main` (latest main branch build)
+- **Development**: `main-<date>-<sha>` (specific commit builds)
+
+</details>
+
+#### Publishing a server
+
+Publishing an MCP server does **not** happen through a pull request to this repository. Adding a `server.json`, a server directory, or an entry in `data/seed.json` will not publish or list your server, even if the PR is merged. Use the `mcp-publisher` CLI from your server's own project instead.
+
+To publish a server, we've built a simple CLI. You can use it with:
+
+```bash
+# Build the latest CLI
+make publisher
+
+# Use it!
+./bin/mcp-publisher --help
+```
+
+See [the publisher guide](./docs/modelcontextprotocol-io/quickstart.mdx) for more details.
+
+#### Other commands
+
+```bash
+# Run lint, schema validation, and all tests
+# Note: this also runs `make dev-down`, stopping any running dev-compose environment
+make check
+```
+
+There are also a few more helpful commands for development. Run `make help` to learn more, or look in [Makefile](./Makefile).
+
+<!--
+For Claude and other AI tools: Always prefer make targets over custom commands where possible.
+-->
+
+## Architecture
+
+### Project Structure
+
+```
+├── cmd/                     # Application entry points
+│   ├── publisher/           # Server publishing tool
+│   ├── registry/            # Registry API server
+│   └── usage-collector/     # Daily usage collector for the hosted instance
+├── data/                    # Seed data
+├── deploy/                  # Deployment configuration (Pulumi)
+├── docs/                    # Documentation
+├── internal/                # Private application code
+│   ├── api/                 # HTTP handlers and routing
+│   ├── auth/                # Authentication (GitHub OAuth, JWT, namespace blocking)
+│   ├── config/              # Configuration management
+│   ├── database/            # Data persistence (PostgreSQL)
+│   ├── importer/            # Seed data import
+│   ├── malware/             # OSV.dev malware checks (on publish and the daily sweep)
+│   ├── service/             # Business logic
+│   ├── telemetry/           # Metrics and monitoring
+│   ├── usage/               # Usage collection for the hosted instance
+│   └── validators/          # Input validation
+├── pkg/                     # Public packages
+│   ├── api/                 # API types and structures
+│   │   └── v0/              # Version 0 API types
+│   └── model/               # Data models for server.json
+├── scripts/                 # Development and testing scripts
+├── tests/                   # Integration tests
+└── tools/                   # CLI tools and utilities
+    └── validate-*.sh        # Schema validation tools
+```
+
+### Authentication
+
+Publishing supports multiple authentication methods:
+- **GitHub OAuth** - For publishing by logging into GitHub
+- **GitHub OIDC** - For publishing from GitHub Actions
+- **DNS verification** - For proving ownership of a domain and its subdomains
+- **HTTP verification** - For proving ownership of a domain
+
+The registry validates namespace ownership when publishing. E.g. to publish...:
+- `io.github.domdomegg/my-cool-mcp` you must login to GitHub as `domdomegg`, or be in a GitHub Action on domdomegg's repos
+- `me.adamjones/my-cool-mcp` you must prove ownership of `adamjones.me` via DNS or HTTP challenge
+
+## Community Projects
+
+Check out [community projects](docs/community-projects.md) to explore notable registry-related work created by the community.
+
+## More documentation
+
+See the [documentation](./docs) for more details if your question has not been answered here!

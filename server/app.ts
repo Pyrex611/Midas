@@ -78,7 +78,7 @@ const publicWildcardCors = cors({
   origin: '*',
   credentials: false,
   methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With', 'Mcp-Session-Id'],
 });
 
 // Host-aware SEO header guard & bare origin root redirect
@@ -107,12 +107,15 @@ app.use((req, res, next) => {
     req.path.startsWith('/api/track') ||
     req.path.startsWith('/api/unsubscribe') ||
     req.path.startsWith('/api/mcp') ||
-    req.path === '/mcp' ||
+    req.path.startsWith('/mcp') ||
+    req.path.startsWith('/.well-known/') ||
     req.path.startsWith('/g/') ||
     req.path.startsWith('/p/') ||
     req.path.startsWith('/docs') ||
     req.path.startsWith('/developers') ||
-    req.path.startsWith('/.well-known') ||
+    req.path.startsWith('/vs/') ||
+    req.path === '/pricing' ||
+    req.path === '/deliverability-benchmarks' ||
     req.path === '/llms.txt' ||
     req.path === '/llms-full.txt' ||
     req.path === '/docs.md' ||
@@ -177,7 +180,8 @@ app.post('/api/public/town-crier/capture-partial', limitMetadataSize(16384));
 app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
 app.use('/api/public/town-crier', townCrierPublicRoutes);
 
-// MCP handles discovery unauthenticated and guards tools/call internally via mcpAuthGate
+// MCP handles unauthenticated capability discovery (initialize, ping, tools/list)
+// and strictly enforces requireAuthOrApiKey inside mcp.routes.ts on tools/call.
 app.use('/api/mcp', mcpRoutes);
 app.use('/mcp', mcpRoutes);
 

@@ -1,0 +1,38 @@
+name: Split Subtrees on Push
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  split-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Split and push packages/client
+        env:
+          GH_PAT: ${{ secrets.SUBTREE_PUSH_TOKEN }}
+        run: |
+          git subtree split --prefix=packages/client -b split-midas-mcp
+          git push --force "https://x-access-token:${GH_PAT}@github.com/Pyrexx-AI/midas-mcp.git" split-midas-mcp:main
+          git branch -D split-midas-mcp
+
+      - name: Split and push packages/python
+        env:
+          GH_PAT: ${{ secrets.SUBTREE_PUSH_TOKEN }}
+        run: |
+          git subtree split --prefix=packages/python -b split-midas-python
+          git push --force "https://x-access-token:${GH_PAT}@github.com/Pyrexx-AI/midas-python.git" split-midas-python:main
+          git branch -D split-midas-python
