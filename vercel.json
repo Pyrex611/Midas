@@ -18,7 +18,6 @@
     { "source": "/docs", "destination": "/api/index.ts" },
     { "source": "/docs/(.*)", "destination": "/api/index.ts" },
     { "source": "/developers", "destination": "/api/index.ts" },
-    { "source": "/developers/(.*)", "destination": "/api/index.ts" },
     { "source": "/dashboard/assets/(.*)", "destination": "/assets/$1" },
     { "source": "/dashboard/vite.svg", "destination": "/vite.svg" },
     { "source": "/dashboard", "destination": "/index.html" },

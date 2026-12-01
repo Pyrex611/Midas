@@ -24,12 +24,12 @@ const COMPARISONS: Record<ComparisonSpec['slug'], ComparisonSpec> = {
     competitorName: 'Instantly.ai',
     headline: 'MIDAS vs Instantly.ai: Unified Outbound & Newsletter Infrastructure',
     answerBlock:
-      'MIDAS combines multi-mailbox cold outbound rotation with permission-based Town Crier newsletter channels, Shadow DOM embed modals, and a native remote MCP server in one platform. Unlike Instantly.ai, MIDAS supports bring-your-own Mailgun, Resend, and custom SMTP domains with bounded 5-send sweep pacing and Knowledge Base grounded AI State-Graph replies starting free on Scout.',
+      'MIDAS combines multi-mailbox cold outbound rotation with permission-based Town Crier newsletter channels, Shadow-DOM embed modals, and a native MCP server in one codebase. Unlike Instantly.ai, MIDAS supports bring-your-own Mailgun, Resend, and custom SMTP domains with bounded 5-send sweep pacing and Knowledge Base grounded AI State-Graph replies starting free on Scout.',
     rows: [
       { capability: 'Cold Mailbox Rotation & Warmup Quotas', midas: 'Sender-level warmup + atomic daily slot claims', competitor: 'Multi-inbox rotation' },
       { capability: 'Permission-Based Newsletters & Lead Magnets', midas: 'Built-in Town Crier Gongs + Shadow-DOM embeds', competitor: 'Cold outreach only' },
       { capability: 'Bring-Your-Own ESP (Mailgun / Resend / SMTP)', midas: 'Native AES-256-GCM encrypted EspRouter', competitor: 'SMTP / IMAP mailbox connections' },
-      { capability: 'AI Agent Integration (MCP & SDKs)', midas: 'Remote POST /api/mcp + @midas-aem/client + Python SDK', competitor: 'REST API / Webhooks only' },
+      { capability: 'AI Agent Integration (MCP & SDKs)', midas: 'Remote POST /api/mcp + TS/React & Python SDKs', competitor: 'REST API / Webhooks only' },
       { capability: 'Entry Pricing', midas: 'Scout Free Forever (2,000 emails/mo) · Chief $35/mo', competitor: 'Paid plans starting ~$37/mo' },
     ],
   },
@@ -38,21 +38,21 @@ const COMPARISONS: Record<ComparisonSpec['slug'], ComparisonSpec> = {
     competitorName: 'Smartlead.ai',
     headline: 'MIDAS vs Smartlead: Deliverability Guardrails & Developer Ergonomics',
     answerBlock:
-      'MIDAS provides Smartlead-grade multi-sender rotation alongside automated 5%-bounce circuit breakers, Apple Mail Privacy Protection open filtering, and Knowledge Base grounded AI objection handling. Beyond cold sales, MIDAS adds Town Crier Gong channels, Shadow DOM embeds, tracked Artifacts, and a remote MCP server so developers and AI agents can automate outbound and audience workflows programmatically.',
+      'MIDAS provides Smartlead-grade multi-sender rotation alongside automated 5%-bounce circuit breakers, Apple Mail Privacy Protection open filtering, and Knowledge Base grounded AI objection handling. Beyond cold sales, MIDAS adds Town Crier Gong channels, tracked smart Artifacts, and an authenticated MCP server so developers can automate outbound and audience workflows programmatically.',
     rows: [
       { capability: 'Anti-Burst Sweep Pacing', midas: 'Bounded <=5 sends/tick + 20s sender cooldown + CronLock', competitor: 'Queue scheduling' },
       { capability: 'Bot & Apple MPP Open Filtering', midas: 'Automatic AS714 (17.0.0.0/8) + <4s scanner filtering', competitor: 'Open tracking toggles' },
       { capability: 'Out-of-Office Sequence Freezing', midas: 'AI State-Graph extracts return date (OOO_FROZEN)', competitor: 'OOO reply detection' },
-      { capability: 'Embedded Capture Modals & Autoresponders', midas: '1-line Shadow DOM widget.js + Cart Recovery', competitor: 'Not included' },
+      { capability: 'Embedded Capture Modals & Autoresponders', midas: '1-line widget.js + progressive profiling + Cart Recovery', competitor: 'Not included' },
       { capability: 'Developer Ecosystem', midas: '@midas-aem/client, midas-aem (PyPI), OpenAPI 3.1, MCP', competitor: 'REST API + Webhooks' },
     ],
   },
   beehiiv: {
     slug: 'beehiiv',
     competitorName: 'Beehiiv',
-    headline: 'MIDAS vs Beehiiv: Headless Shadow-DOM Newsletters + Hosted Archives',
+    headline: 'MIDAS vs Beehiiv: Headless Newsletter Gongs + Hosted Web Archives',
     answerBlock:
-      'MIDAS Town Crier combines headless, Shadow-DOM embeddable newsletter modals (with match-host color palettes, Next.js App Router proxy, and Cart Recovery) with SEO-indexed hosted Gong web archives and RSS 2.0 feeds. Each Gong isolates sending onto a dedicated brand mailbox, triggers sub-60s welcome autoresponders, and connects natively to B2B outbound sequences.',
+      'MIDAS Town Crier combines headless, Shadow-DOM embeddable newsletter forms (with match-host color palettes and Cart Recovery) with SEO-indexed hosted Gong web archives and RSS 2.0 feeds. Each Gong isolates sending onto a dedicated brand mailbox, triggers sub-60s welcome autoresponders, and connects natively to B2B outbound sequences.',
     rows: [
       { capability: 'Website Integration Model', midas: 'Shadow-DOM modal/inline embed + match-host palette + Next.js proxy', competitor: 'Hosted portal / iframe embeds' },
       { capability: 'Hosted Archives & RSS 2.0', midas: 'Built-in /g/:handle/:slug pages + RSS 2.0 + JSON-LD', competitor: 'Hosted publication site' },
@@ -66,7 +66,7 @@ const COMPARISONS: Record<ComparisonSpec['slug'], ComparisonSpec> = {
     competitorName: 'lemlist',
     headline: 'MIDAS vs lemlist: Developer-Native Outbound & Audience Infrastructure',
     answerBlock:
-      'MIDAS offers lemlist-style personalized outbound sequencing with Spintax and multi-sender rotation while adding developer-first infrastructure: a remote MCP server for Claude Code and Cursor, official TypeScript/React and Python SDKs, Knowledge Base grounded reply handling, and built-in Town Crier newsletter channels starting free on Scout.',
+      'MIDAS offers lemlist-style personalized outbound sequencing with Spintax and multi-sender rotation while adding developer-first infrastructure: a stateless remote MCP server for Claude Code and Cursor, official TypeScript/React and Python SDKs, Knowledge Base grounded reply handling, and built-in Town Crier newsletter channels starting free on Scout.',
     rows: [
       { capability: 'AI Agent Control (MCP & SDKs)', midas: 'Native Streamable HTTP MCP + @midas-aem/client + PyPI SDK', competitor: 'REST API + Webhooks' },
       { capability: 'Newsletter & Waitlist Capture', midas: 'Built-in Town Crier Gongs + Shadow-DOM embeds + Cart Recovery', competitor: 'Cold outreach only' },
@@ -151,14 +151,14 @@ export class SeoRendererService {
   <meta property="og:title" content="${esc(options.title)}" />
   <meta property="og:description" content="${esc(options.description)}" />
   <meta property="og:url" content="${esc(canonical)}" />
-  <meta property="og:image" content="${esc(options.baseUrl)}/og.png" />
+  <meta property="og:image" content="${esc(options.baseUrl)}/og.png?title=${encodeURIComponent(options.title)}" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(options.title)}" />
   <meta name="twitter:description" content="${esc(options.description)}" />
-  <meta name="twitter:image" content="${esc(options.baseUrl)}/og.png" />
+  <meta name="twitter:image" content="${esc(options.baseUrl)}/og.png?title=${encodeURIComponent(options.title)}" />
   ${ldJsonScripts}
   <style>
     :root { --bg: #F3EBF6; --card: #FFFFFF; --royal: #4A2559; --royal-dark: #1F1124; --gold: #D4AF37; --muted: #7A4E7A; }
@@ -169,14 +169,12 @@ export class SeoRendererService {
     .brand { font-weight: 900; font-size: 20px; color: var(--royal); text-decoration: none; letter-spacing: 0.04em; }
     nav a { margin-left: 16px; font-size: 13px; font-weight: 700; color: var(--royal); text-decoration: none; }
     nav a.cta { background: var(--royal); color: #fff; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(212,175,55,0.5); }
-    main { max-width: 1140px; margin: 0 auto; padding: 36px 24px; }
-    .docs-layout { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: start; }
-    @media (max-width: 860px) { .docs-layout { grid-template-columns: 1fr; } }
-    .docs-sidebar { background: #fff; border: 1px solid rgba(212,175,55,0.4); border-radius: 18px; padding: 18px; position: sticky; top: 84px; }
-    .docs-sidebar a { display: block; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--royal-dark); text-decoration: none; }
-    .docs-sidebar a.active, .docs-sidebar a:hover { background: #F7F1F7; color: var(--royal); }
-    .card { background: var(--card); border: 1px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 28px; margin-bottom: 22px; box-shadow: 0 4px 20px -2px rgba(31,17,36,0.05); }
-    h1 { font-size: 30px; line-height: 1.15; margin: 0 0 12px; color: var(--royal-dark); }
+    main { max-width: 1140px; margin: 0 auto; padding: 40px 24px; }
+    .docs-subnav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .docs-subnav a { font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: #fff; color: var(--royal); border: 1px solid rgba(212,175,55,0.45); text-decoration: none; }
+    .docs-subnav a.active { background: var(--royal); color: #fff; }
+    .card { background: var(--card); border: 1px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 28px; margin-bottom: 24px; box-shadow: 0 4px 20px -2px rgba(31,17,36,0.05); }
+    h1 { font-size: 32px; line-height: 1.15; margin: 0 0 12px; color: var(--royal-dark); }
     h2 { font-size: 20px; margin: 0 0 10px; color: var(--royal); }
     h3 { font-size: 16px; margin: 0 0 6px; }
     .answer { background: #FCFAFD; border-left: 4px solid var(--gold); padding: 14px 18px; border-radius: 0 12px 12px 0; font-size: 15px; margin-bottom: 18px; line-height: 1.6; }
@@ -184,8 +182,8 @@ export class SeoRendererService {
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
     th, td { text-align: left; padding: 12px; border-bottom: 1px solid rgba(212,175,55,0.3); }
     th { background: #F7F1F7; color: var(--royal); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-    pre { background: #1F1124; color: #F7F1F7; padding: 16px; border-radius: 12px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+    pre { background: #1F1124; color: #F7F1F7; padding: 16px; border-radius: 12px; overflow-x: auto; font-size: 13px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .btn { display: inline-block; padding: 10px 18px; border-radius: 10px; background: var(--royal); color: #fff; font-weight: 700; font-size: 13px; border: 1px solid rgba(212,175,55,0.5); cursor: pointer; text-decoration: none; }
     .btn-ghost { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #fff; color: var(--royal); font-weight: 700; font-size: 13px; border: 1px solid rgba(212,175,55,0.5); cursor: pointer; text-decoration: none; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #F7F1F7; color: var(--royal); border: 1px solid rgba(212,175,55,0.4); }
@@ -198,9 +196,9 @@ export class SeoRendererService {
       <a class="brand" href="${esc(options.baseUrl)}/">${esc(options.brandTitle || 'MIDAS')}</a>
       <nav>
         <a href="${esc(options.baseUrl)}/">Home</a>
-        <a href="${esc(options.baseUrl)}/playground">Playground</a>
         <a href="${esc(options.baseUrl)}/deliverability">Deliverability</a>
         <a href="${esc(options.baseUrl)}/pricing">Pricing</a>
+        <a href="${esc(options.baseUrl)}/playground">Playground</a>
         <a href="${esc(options.baseUrl)}/docs">Docs</a>
         <a class="cta" href="${esc(options.baseUrl)}/dashboard/signup">Start Free</a>
       </nav>
@@ -210,28 +208,44 @@ export class SeoRendererService {
   <footer>
     <span>&copy; 2026 MIDAS Autonomous Email Infrastructure · Pyrexx</span>
     <span>
-      <a href="${esc(options.baseUrl)}/docs/mcp-server">MCP Server</a> &middot;
-      <a href="${esc(options.baseUrl)}/docs/shadow-dom-embeds">Shadow DOM SDK</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/instantly">vs Instantly</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/smartlead">vs Smartlead</a> &middot;
+      <a href="${esc(options.baseUrl)}/vs/lemlist">vs lemlist</a> &middot;
+      <a href="${esc(options.baseUrl)}/vs/woodpecker">vs Woodpecker</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/beehiiv">vs Beehiiv</a> &middot;
-      <a href="${esc(options.baseUrl)}/llms.txt">llms.txt</a>
+      <a href="${esc(options.baseUrl)}/vs/mailchimp">vs Mailchimp</a> &middot;
+      <a href="${esc(options.baseUrl)}/vs/convertkit">vs Kit</a>
     </span>
   </footer>
 </body>
 </html>`;
   }
 
+  private docsSubnav(baseUrl: string, activePath: string): string {
+    const links: Array<[string, string]> = [
+      ['/docs', 'Overview & Auth'],
+      ['/docs/mcp-server', 'MCP Server'],
+      ['/docs/shadow-dom-embeds', 'Shadow DOM Embeds'],
+      ['/docs/outbound-api', 'Cold Outbound API'],
+      ['/docs/events-and-webhooks', 'Events & Webhooks'],
+    ];
+    return `<div class="docs-subnav">${links
+      .map(
+        ([href, label]) =>
+          `<a href="${esc(baseUrl + href)}" class="${activePath === href ? 'active' : ''}">${esc(label)}</a>`
+      )
+      .join('')}</div>`;
+  }
+
   private organizationSchema(baseUrl: string) {
     return {
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'MIDAS (Pyrexx Technologies Inc.)',
+      name: 'MIDAS (Pyrexx)',
       url: baseUrl,
       sameAs: [
+        'https://github.com/PyrexxAI',
         'https://github.com/Pyrex611/Midas',
-        'https://github.com/PyrexxAI/midas-mcp',
-        'https://github.com/PyrexxAI/midas-python',
         'https://www.npmjs.com/package/@midas-aem/client',
         'https://pypi.org/project/midas-aem/',
       ],
@@ -254,11 +268,12 @@ export class SeoRendererService {
       operatingSystem: 'Web, Node.js, Python',
       url: baseUrl,
       featureList: [
-        'Model Context Protocol (MCP) Remote & Stdio Server',
-        'Shadow DOM Newsletter & Signup Modal Embeds (@midas-aem/client)',
-        'Multi-Mailbox Cold Email Sequence Rotation & Warmup',
-        'AI Reply Triage & Out-of-Office Sequence Freezing',
-        'Behavioral Transactional Email Triggers & Cart Recovery',
+        'Model Context Protocol (MCP) Server',
+        'Shadow DOM Newsletter Embeds',
+        'Automated Multi-Mailbox Warmup & Rotation',
+        'AI State-Graph Reply & OOO Handling',
+        'Behavioral Transactional Events API',
+        'Signup Cart Recovery',
       ],
       offers: Object.values(PLAN_TIERS).map((tier) => ({
         '@type': 'Offer',
@@ -266,6 +281,19 @@ export class SeoRendererService {
         price: String(tier.priceUsdMonthly),
         priceCurrency: 'USD',
       })),
+    };
+  }
+
+  private techArticleSchema(baseUrl: string, path: string, headline: string, description: string) {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline,
+      description,
+      url: `${baseUrl}${path}`,
+      datePublished: '2026-11-28',
+      dateModified: '2026-12-01',
+      author: { '@type': 'Organization', name: 'MIDAS Engineering' },
     };
   }
 
@@ -280,31 +308,6 @@ export class SeoRendererService {
         item: `${baseUrl}${item.path}`,
       })),
     };
-  }
-
-  private docsSidebarHtml(baseUrl: string, activePath: string): string {
-    const links = [
-      { path: '/docs', label: 'Overview & Quickstart' },
-      { path: '/docs/mcp-server', label: 'MCP Server (Remote + CLI)' },
-      { path: '/docs/shadow-dom-embeds', label: 'Shadow DOM Embeds & Proxy' },
-      { path: '/docs/outbound-api', label: 'Cold Outbound Sequences API' },
-      { path: '/docs/events-and-webhooks', label: 'Behavioral Events & Webhooks' },
-    ];
-
-    return `<aside class="docs-sidebar">
-      <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#7A4E7A;margin-bottom:8px;">Developer Docs</div>
-      ${links
-        .map(
-          (l) =>
-            `<a href="${esc(baseUrl + l.path)}" class="${activePath === l.path ? 'active' : ''}">${esc(l.label)}</a>`
-        )
-        .join('')}
-      <div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(212,175,55,0.3);font-size:12px;">
-        <a href="${esc(baseUrl)}/docs.md" target="_blank" rel="noreferrer">docs.md &rarr;</a>
-        <a href="${esc(baseUrl)}/openapi.json" target="_blank" rel="noreferrer">openapi.json &rarr;</a>
-        <a href="${esc(baseUrl)}/llms-full.txt" target="_blank" rel="noreferrer">llms-full.txt &rarr;</a>
-      </div>
-    </aside>`;
   }
 
   public renderWorkspaceDirectoryHtml(options: {
@@ -602,7 +605,7 @@ ${broadcasts
       baseUrl,
       path: '/pricing',
       title: 'MIDAS Pricing — Scout Free Forever, Chief $35/mo, Syndicate $99/mo',
-      description: 'Transparent SaaS infrastructure tiers for cold outbound sequences, Shadow DOM newsletters, and MCP automation.',
+      description: 'Transparent SaaS infrastructure tiers for cold outbound sequences, MCP server automation, and Town Crier Shadow-DOM newsletters.',
       schemas: [
         this.softwareSchema(baseUrl),
         this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Pricing', path: '/pricing' }]),
@@ -611,7 +614,7 @@ ${broadcasts
         <section class="card">
           <h1>MIDAS Infrastructure Pricing</h1>
           <div class="answer">
-            MIDAS offers three infrastructure tiers: Scout ($0 forever for 2,000 emails/month, 1 domain, 2 mailboxes, and 2 Gongs), Chief ($35/month founding rate for 15,000 emails/month, 10 domains, autonomous AI auto-replies, and custom tracking CNAMEs), and Syndicate ($99/month for 100,000 emails/month across 100 domains).
+            MIDAS offers three self-serve infrastructure tiers: Scout ($0 forever for 2,000 emails/month, 1 domain, 2 mailboxes, and 2 Gongs), Chief ($35/month founding rate for 15,000 emails/month, 10 domains, autonomous AI auto-replies, and custom tracking CNAMEs), and Syndicate ($99/month for 100,000 emails/month across 100 domains).
           </div>
           <table>
             <thead><tr><th>Plan Tier</th><th>Monthly Price</th><th>Monthly Emails</th><th>Leads / Subscribers</th><th>Domains / Senders / Gongs</th><th>AI Credits / mo</th></tr></thead>
@@ -711,113 +714,94 @@ ${broadcasts
     return this.wrapPage({
       baseUrl,
       path: '/docs',
-      title: 'MIDAS Developer Documentation — Cold Email API, Shadow DOM SDK & MCP Server',
-      description:
-        'Official documentation for MIDAS (@midas-aem/client, midas-aem Python SDK), remote MCP server, Shadow DOM newsletter embeds, cold outbound sequences, and behavioral events.',
+      title: 'MIDAS Developer Documentation — MCP Server, Shadow DOM Embeds & Cold Email API',
+      description: 'Complete reference for @midas-aem/client, Zero-CLI Next.js proxy, midas_pk_ Shadow DOM embeds, cold email API, Behavioral Events, and Remote MCP.',
       schemas: [
         this.softwareSchema(baseUrl),
-        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Docs', path: '/docs' }]),
+        this.techArticleSchema(baseUrl, '/docs', 'MIDAS Developer Platform Overview', 'Authentication planes, SDKs, MCP server, and API integration overview.'),
+        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Developer Docs', path: '/docs' }]),
       ],
       bodyHtml: `
-        <div class="docs-layout">
-          ${this.docsSidebarHtml(baseUrl, '/docs')}
-          <div>
-            <section class="card">
-              <span class="pill">DEVELOPER PLATFORM (v3.4)</span>
-              <h1 style="margin-top:10px;">MIDAS Developer Documentation</h1>
-              <div class="answer">
-                MIDAS provides autonomous cold email infrastructure and Town Crier Shadow DOM newsletter channels via REST APIs, official TypeScript/React (<code>@midas-aem/client</code>) and Python (<code>midas-aem</code>) SDKs, a Zero-CLI Next.js proxy, and a remote Streamable HTTP MCP server at <code>${esc(baseUrl)}/api/mcp</code>.
-              </div>
-              <div class="grid">
-                <div>
-                  <h3><a href="${esc(baseUrl)}/docs/mcp-server" style="color:inherit;">1. MCP Server &amp; AI Agents &rarr;</a></h3>
-                  <p style="font-size:13px;">Connect Claude Code, Cursor, or Codex over Streamable HTTP or stdio to manage Gongs, campaigns, and sandbox tests.</p>
-                </div>
-                <div>
-                  <h3><a href="${esc(baseUrl)}/docs/shadow-dom-embeds" style="color:inherit;">2. Shadow DOM Embeds &amp; Proxy &rarr;</a></h3>
-                  <p style="font-size:13px;">Drop-in Web Components with <code>midas_pk_</code> keys, <code>match-host</code> theming, Cart Recovery, and 1-line Next.js proxy.</p>
-                </div>
-                <div>
-                  <h3><a href="${esc(baseUrl)}/docs/outbound-api" style="color:inherit;">3. Cold Outbound Sequences &rarr;</a></h3>
-                  <p style="font-size:13px;">Multi-mailbox rotation, BYO Mailgun/SMTP, 5-send sweep pacing, Knowledge Base AI replies, and OOO freeze.</p>
-                </div>
-                <div>
-                  <h3><a href="${esc(baseUrl)}/docs/events-and-webhooks" style="color:inherit;">4. Behavioral Events &amp; Webhooks &rarr;</a></h3>
-                  <p style="font-size:13px;">Real-time transactional triggers (<code>POST /api/events/track</code>) and HMAC-SHA256 webhook verification.</p>
-                </div>
-              </div>
-            </section>
+        ${this.docsSubnav(baseUrl, '/docs')}
+        <section class="card">
+          <span class="pill">DEVELOPER PLATFORM DOCUMENTATION (v3.4)</span>
+          <h1 style="margin-top:10px;">MIDAS Cold Email API, Shadow DOM &amp; MCP Documentation</h1>
+          <div class="answer">
+            MIDAS exposes a complete developer platform across two auth planes: write-only Gong Publishable Keys (<code>midas_pk_...</code>) for client Shadow-DOM embeds, and scoped Secret Keys (<code>midas_live_...</code>) for the TypeScript/React/Next.js SDK, Python SDK, cold outbound sequences, Behavioral Events API, and Remote MCP Server at <code>${esc(baseUrl)}/api/mcp</code>.
+          </div>
+          <div class="grid" style="margin-top:18px;">
+            <div style="padding:16px;background:#FCFAFD;border:1px solid rgba(212,175,55,0.35);border-radius:14px;">
+              <h3><a href="${esc(baseUrl)}/docs/mcp-server" style="color:#4A2559;text-decoration:none;">1. Remote MCP Server &rarr;</a></h3>
+              <p style="font-size:13px;">Connect Claude Code, Cursor, or Windsurf via Streamable HTTP or <code>npx @midas-aem/client mcp</code>.</p>
+            </div>
+            <div style="padding:16px;background:#FCFAFD;border:1px solid rgba(212,175,55,0.35);border-radius:14px;">
+              <h3><a href="${esc(baseUrl)}/docs/shadow-dom-embeds" style="color:#4A2559;text-decoration:none;">2. Shadow DOM Embeds &rarr;</a></h3>
+              <p style="font-size:13px;">1-line newsletter modals with zero CSS conflicts, Cart Recovery, and 1-line Next.js App Router proxy.</p>
+            </div>
+            <div style="padding:16px;background:#FCFAFD;border:1px solid rgba(212,175,55,0.35);border-radius:14px;">
+              <h3><a href="${esc(baseUrl)}/docs/outbound-api" style="color:#4A2559;text-decoration:none;">3. Cold Outbound API &rarr;</a></h3>
+              <p style="font-size:13px;">Bounded 5-send sweeps, multi-sender rotation, Spintax, Artifacts, and pre-flight grading.</p>
+            </div>
+            <div style="padding:16px;background:#FCFAFD;border:1px solid rgba(212,175,55,0.35);border-radius:14px;">
+              <h3><a href="${esc(baseUrl)}/docs/events-and-webhooks" style="color:#4A2559;text-decoration:none;">4. Events &amp; Webhooks &rarr;</a></h3>
+              <p style="font-size:13px;">Trigger transactional emails via <code>POST /api/events/track</code> and verify HMAC-SHA256 webhooks.</p>
+            </div>
+          </div>
+        </section>
 
-            <section class="card">
-              <h2>Quickstart &amp; Environment Matrix</h2>
-              <pre>npm install @midas-aem/client
+        <section class="card">
+          <h2>60-Second SDK &amp; Sandbox Quickstart</h2>
+          <pre>npm install @midas-aem/client
 npx @midas-aem/client init
 
-# Python SDK (sync &amp; async)
+# Or Python:
 pip install midas-aem</pre>
-              <table>
-                <thead><tr><th>Environment Variable</th><th>Scope</th><th>Purpose</th></tr></thead>
-                <tbody>
-                  <tr><td><code>MIDAS_API_KEY</code></td><td>Server Secret</td><td>Bearer <code>midas_live_...</code> key for SDKs, Next.js proxy, Events API, MCP &amp; CLI</td></tr>
-                  <tr><td><code>MIDAS_PUBLISHABLE_KEY</code></td><td>Public Browser</td><td>Write-only <code>midas_pk_...</code> key pinned to 1 Gong channel for HTML/Webflow embeds</td></tr>
-                  <tr><td><code>MIDAS_BASE_URL</code></td><td>Server / Client</td><td>Target MIDAS host (<code>${esc(baseUrl)}</code>)</td></tr>
-                  <tr><td><code>MIDAS_WEBHOOK_SECRET</code></td><td>Server Secret</td><td>HMAC signing secret (<code>whsec_...</code>) for verifying <code>X-Midas-Signature</code></td></tr>
-                </tbody>
-              </table>
-            </section>
+          <table>
+            <thead><tr><th>Variable</th><th>Exposure</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>MIDAS_API_KEY</code></td><td>Server Secret</td><td>Scoped key (<code>midas_live_...</code>) for SDKs, Next.js proxy, Events &amp; MCP</td></tr>
+              <tr><td><code>MIDAS_PUBLISHABLE_KEY</code></td><td>Public Browser</td><td>Write-only Gong key (<code>midas_pk_...</code>) for HTML/Webflow embeds</td></tr>
+              <tr><td><code>MIDAS_BASE_URL</code></td><td>Server / Client</td><td>Target host (<code>${esc(baseUrl)}</code>)</td></tr>
+              <tr><td><code>MIDAS_WEBHOOK_SECRET</code></td><td>Server Secret</td><td>Signing secret (<code>whsec_...</code>) for HMAC webhook verification</td></tr>
+            </tbody>
+          </table>
+        </section>
 
-            <section class="card">
-              <h2>Zero-Setup Sandbox Test (Send Live Without DNS)</h2>
-              <p style="font-size:13px;">Verify your API key and envelope rendering immediately by sending a test email strictly to your own workspace account inbox:</p>
-              <pre>curl -X POST "${esc(baseUrl)}/api/sandbox/test-send" \\
-  -H "Authorization: Bearer midas_live_YOUR_SECRET_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"subject":"Hello from MIDAS Sandbox"}'</pre>
-            </section>
-          </div>
-        </div>
+        <section class="card">
+          <h2>Machine-Readable Specs for AI Agents</h2>
+          <ul style="font-size:13px;line-height:2;">
+            <li><a href="${esc(baseUrl)}/docs.md" target="_blank" rel="noreferrer"><strong>Markdown Twin (/docs.md)</strong></a></li>
+            <li><a href="${esc(baseUrl)}/llms.txt" target="_blank" rel="noreferrer"><strong>llms.txt Index (/llms.txt)</strong></a></li>
+            <li><a href="${esc(baseUrl)}/llms-full.txt" target="_blank" rel="noreferrer"><strong>Bundled LLM Context (/llms-full.txt)</strong></a></li>
+            <li><a href="${esc(baseUrl)}/openapi.json" target="_blank" rel="noreferrer"><strong>OpenAPI 3.1.0 Schema (/openapi.json)</strong></a></li>
+            <li><a href="${esc(baseUrl)}/.well-known/mcp.json" target="_blank" rel="noreferrer"><strong>MCP Server Card (/.well-known/mcp.json)</strong></a></li>
+          </ul>
+        </section>
       `,
     });
   }
 
-  public renderMcpDocsHtml(baseUrl: string): string {
+  public renderDocsMcpHtml(baseUrl: string): string {
     return this.wrapPage({
       baseUrl,
       path: '/docs/mcp-server',
-      title: 'MIDAS MCP Server — Connect Cold Email & Newsletter Tools to Claude & Cursor',
-      description:
-        'Use MIDAS as a remote Streamable HTTP MCP server or local npx @midas-aem/client mcp stdio bridge for Claude Code, Cursor, and Codex.',
+      title: 'MIDAS MCP Server Setup — Cold Email & Newsletter Automation for Claude & Cursor',
+      description: 'Connect Claude Code, Cursor, Codex, and Windsurf to MIDAS via stateless Streamable HTTP (/api/mcp) or npx @midas-aem/client mcp.',
       schemas: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'TechArticle',
-          headline: 'MIDAS Model Context Protocol (MCP) Server Documentation',
-          datePublished: '2026-11-28',
-          dateModified: '2026-11-29',
-          author: { '@type': 'Organization', name: 'MIDAS Engineering' },
-        },
-        this.breadcrumbSchema(baseUrl, [
-          { name: 'Home', path: '/' },
-          { name: 'Docs', path: '/docs' },
-          { name: 'MCP Server', path: '/docs/mcp-server' },
-        ]),
+        this.softwareSchema(baseUrl),
+        this.techArticleSchema(baseUrl, '/docs/mcp-server', 'MIDAS Model Context Protocol (MCP) Server', 'Remote Streamable HTTP and stdio bridge guide exposing 7 outbound and Town Crier tools.'),
+        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Docs', path: '/docs' }, { name: 'MCP Server', path: '/docs/mcp-server' }]),
       ],
       bodyHtml: `
-        <div class="docs-layout">
-          ${this.docsSidebarHtml(baseUrl, '/docs/mcp-server')}
-          <div>
-            <section class="card">
-              <span class="pill">MODEL CONTEXT PROTOCOL (MCP 2025-03-26)</span>
-              <h1 style="margin-top:10px;">MIDAS MCP Server for AI Coding &amp; Growth Agents</h1>
-              <div class="answer">
-                MIDAS exposes a stateless Streamable HTTP MCP server at <code>POST ${esc(baseUrl)}/api/mcp</code> and a zero-config stdio bridge via <code>npx -y @midas-aem/client mcp</code>. AI agents like Claude Code, Cursor, and Windsurf can inspect 7 scope-guarded email tools, create Gong newsletter channels, emit behavioral events, check cold campaign health, and generate Shadow DOM embed snippets.
-              </div>
-              <p style="font-size:13px;">Discovery methods (<code>initialize</code>, <code>ping</code>, <code>tools/list</code>) are publicly readable for MCP inspectors; <code>tools/call</code> enforces scoped <code>Bearer midas_live_...</code> authorization.</p>
-            </section>
-
-            <section class="card">
-              <h2>1. Claude Code &amp; Cursor Configuration (<code>.mcp.json</code>)</h2>
-              <pre>{
+        ${this.docsSubnav(baseUrl, '/docs/mcp-server')}
+        <section class="card">
+          <span class="pill">MODEL CONTEXT PROTOCOL (MCP 2025-03-26)</span>
+          <h1 style="margin-top:10px;">MIDAS Cold Email &amp; Newsletter MCP Server</h1>
+          <div class="answer">
+            MIDAS provides a native, stateless Streamable HTTP MCP server at <code>POST ${esc(baseUrl)}/api/mcp</code> and a zero-config stdio bridge via <code>npx @midas-aem/client mcp</code>. AI agents can discover tools unauthenticated via <code>tools/list</code> and execute 7 scope-guarded outbound, newsletter, event, artifact, and sandbox tools using a <code>midas_live_</code> Bearer key.
+          </div>
+          <h2>1. Claude Code &amp; Cursor Configuration (.mcp.json)</h2>
+          <pre>{
   "mcpServers": {
     "midas": {
       "command": "npx",
@@ -829,73 +813,53 @@ pip install midas-aem</pre>
     }
   }
 }</pre>
-              <h3 style="margin-top:18px;">Remote Streamable HTTP Endpoint</h3>
-              <pre>URL: ${esc(baseUrl)}/api/mcp
-Method: POST (JSON-RPC 2.0)
-Header: Authorization: Bearer midas_live_YOUR_SECRET_KEY
-Manifest: ${esc(baseUrl)}/.well-known/mcp.json</pre>
-            </section>
+          <h2>2. Direct Remote Streamable HTTP Endpoint</h2>
+          <pre>curl -X POST "${esc(baseUrl)}/api/mcp" \\
+  -H "Content-Type: application/json" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre>
+        </section>
 
-            <section class="card">
-              <h2>2. Exposed MCP Tools (7 Scoped Capabilities)</h2>
-              <table>
-                <thead><tr><th>Tool Name</th><th>Required Scope</th><th>Action</th></tr></thead>
-                <tbody>
-                  <tr><td><code>midas_create_gong_channel</code></td><td><code>town_crier:write</code></td><td>Create a Gong newsletter channel with publishable key &amp; welcome autoresponder</td></tr>
-                  <tr><td><code>midas_get_embed_snippet</code></td><td><code>town_crier:read</code></td><td>Generate pre-filled Shadow DOM modal, React, and Next.js proxy snippets</td></tr>
-                  <tr><td><code>midas_subscribe_contact</code></td><td><code>town_crier:write</code></td><td>Subscribe contact onto a Gong &amp; trigger cross-engine cold-outreach shield</td></tr>
-                  <tr><td><code>midas_track_event</code></td><td><code>events:write</code></td><td>Track behavioral SaaS event to trigger transactional or sequence rules</td></tr>
-                  <tr><td><code>midas_send_sandbox_test</code></td><td><code>campaigns:write</code></td><td>Dispatch live Zero-Setup Sandbox test email to workspace owner inbox</td></tr>
-                  <tr><td><code>midas_get_campaign_health</code></td><td><code>campaigns:read</code></td><td>Audit cold campaign queue counts, active senders, and deliverability alerts</td></tr>
-                  <tr><td><code>midas_create_artifact</code></td><td><code>campaigns:write</code></td><td>Register a tracked <code>{{artifact:slug}}</code> smart link resource</td></tr>
-                </tbody>
-              </table>
-            </section>
-          </div>
-        </div>
+        <section class="card">
+          <h2>3. Exposed MCP Tools (7 Scope-Guarded Actions)</h2>
+          <table>
+            <thead><tr><th>Tool Name</th><th>Required Scope</th><th>Action Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>midas_create_gong_channel</code></td><td><code>town_crier:write</code></td><td>Create a newsletter Gong channel with auto-provisioned <code>midas_pk_</code> key &amp; welcome flow</td></tr>
+              <tr><td><code>midas_get_embed_snippet</code></td><td><code>town_crier:read</code></td><td>Generate HTML Shadow-DOM modal and React/Next.js snippets pre-filled with <code>midas_pk_</code></td></tr>
+              <tr><td><code>midas_subscribe_contact</code></td><td><code>town_crier:write</code></td><td>Subscribe or update a contact onto a Gong publication channel</td></tr>
+              <tr><td><code>midas_track_event</code></td><td><code>events:write</code></td><td>Emit a behavioral event to trigger transactional emails, Gongs, or campaigns</td></tr>
+              <tr><td><code>midas_send_sandbox_test</code></td><td><code>campaigns:write</code></td><td>Dispatch a guarded Zero-Setup Sandbox test email to the workspace owner inbox</td></tr>
+              <tr><td><code>midas_get_campaign_health</code></td><td><code>campaigns:read</code></td><td>Inspect cold outbound campaign status, queue depth, active senders, and alerts</td></tr>
+              <tr><td><code>midas_create_artifact</code></td><td><code>campaigns:write</code></td><td>Register a tracked <code>{{artifact:slug}}</code> smart link scoped to campaigns or Gongs</td></tr>
+            </tbody>
+          </table>
+        </section>
       `,
     });
   }
 
-  public renderShadowDomDocsHtml(baseUrl: string): string {
+  public renderDocsShadowDomHtml(baseUrl: string): string {
     return this.wrapPage({
       baseUrl,
       path: '/docs/shadow-dom-embeds',
-      title: 'Shadow DOM Newsletter Embeds & Next.js Proxy — @midas-aem/client',
-      description:
-        'Why MIDAS uses encapsulated Shadow DOM Web Components instead of iframes for newsletter embeds, plus match-host CSS sampling, Cart Recovery, and Next.js App Router proxy.',
+      title: 'MIDAS Shadow DOM Newsletter Embeds — Zero CSS Conflicts & Next.js Proxy',
+      description: 'Embed isolated newsletter signup modals and inline forms using Shadow DOM Web Components, write-only midas_pk_ keys, match-host theming, and @midas-aem/client/next.',
       schemas: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'TechArticle',
-          headline: 'Shadow DOM Newsletter Embeds & Next.js Proxy Architecture',
-          datePublished: '2026-11-28',
-          dateModified: '2026-11-29',
-          author: { '@type': 'Organization', name: 'MIDAS Engineering' },
-        },
-        this.breadcrumbSchema(baseUrl, [
-          { name: 'Home', path: '/' },
-          { name: 'Docs', path: '/docs' },
-          { name: 'Shadow DOM Embeds', path: '/docs/shadow-dom-embeds' },
-        ]),
+        this.softwareSchema(baseUrl),
+        this.techArticleSchema(baseUrl, '/docs/shadow-dom-embeds', 'Shadow DOM Newsletter Embeds vs Iframes', 'Encapsulated Web Component architecture, match-host palette sampling, and Cart Recovery.'),
+        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Docs', path: '/docs' }, { name: 'Shadow DOM Embeds', path: '/docs/shadow-dom-embeds' }]),
       ],
       bodyHtml: `
-        <div class="docs-layout">
-          ${this.docsSidebarHtml(baseUrl, '/docs/shadow-dom-embeds')}
-          <div>
-            <section class="card">
-              <span class="pill">SHADOW DOM WEB COMPONENTS &amp; CART RECOVERY</span>
-              <h1 style="margin-top:10px;">Shadow DOM Newsletter Embeds &amp; Next.js Proxy</h1>
-              <div class="answer">
-                Unlike iframe embeds (Substack, Beehiiv) that clip modals and look foreign on your site, MIDAS mounts forms inside an encapsulated Shadow DOM root via <code>widget.js</code> and <code>@midas-aem/client/react</code>. Forms inherit zero host CSS collisions, auto-sample your site's palette via <code>match-host</code>, validate typos inline, and checkpoint step-1 partial captures for Cart Recovery.
-              </div>
-            </section>
+        ${this.docsSubnav(baseUrl, '/docs/shadow-dom-embeds')}
+        <section class="card">
+          <span class="pill">SHADOW DOM WEB COMPONENTS · ZERO-CSS BLEED</span>
+          <h1 style="margin-top:10px;">Shadow DOM Newsletter Embeds vs. Legacy Iframes</h1>
+          <div class="answer">
+            Unlike Substack or Beehiiv iframes that break responsive layouts and clash with site styling, MIDAS renders modals and inline signup forms inside an encapsulated Shadow DOM root via <code>@midas-aem/client</code> and <code>widget.js</code>. Forms automatically sample your host site colors (<code>match-host</code>), catch email typos inline, capture abandoned signups for Cart Recovery, and protect secret keys with write-only <code>midas_pk_</code> tokens or a 1-line Next.js proxy.
+          </div>
+          <h2>1. Universal 1-Line HTML Drop-In (Static Sites / Webflow / Astro)</h2>
+          <pre>&lt;script src="${esc(baseUrl)}/api/public/town-crier/widget.js" async&gt;&lt;/script&gt;
 
-            <section class="card">
-              <h2>1. 1-Line HTML Modal &amp; Inline Embed (Safe <code>midas_pk_</code> Key)</h2>
-              <pre>&lt;script src="${esc(baseUrl)}/api/public/town-crier/widget.js" async&gt;&lt;/script&gt;
-
-&lt;!-- Shadow-DOM Modal Trigger --&gt;
 &lt;button
   data-town-crier-modal
   data-key="midas_pk_YOUR_GONG_KEY"
@@ -904,145 +868,94 @@ Manifest: ${esc(baseUrl)}/.well-known/mcp.json</pre>
   data-progressive-steps="true"
   data-fields="email,name,cadence"&gt;
   Subscribe
-&lt;/button&gt;
-
-&lt;!-- Inline Horizontal Bar + Live Reader Counter --&gt;
-&lt;div data-town-crier-embed data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-layout="horizontal" data-theme-mode="match-host" data-show-count="true"&gt;&lt;/div&gt;</pre>
-            </section>
-
-            <section class="card">
-              <h2>2. Zero-CLI Next.js App Router Proxy + React Modal</h2>
-              <pre>// app/api/midas/subscribe/route.ts
+&lt;/button&gt;</pre>
+          <h2>2. Zero-CLI Next.js App Router Proxy &amp; React SDK</h2>
+          <pre>// app/api/midas/subscribe/route.ts (reads server-only MIDAS_API_KEY)
 export { POST } from '@midas-aem/client/next';
 
 // components/SubscribeCTA.tsx
 'use client';
-import { MidasModal } from '@midas-aem/client/react';
+import { MidasModal, MidasEmbed } from '@midas-aem/client/react';
 
 export function SubscribeCTA() {
   return (
-    &lt;MidasModal
-      endpoint="/api/midas/subscribe"
-      gongId="weekly-alpha"
-      themeMode="match-host"
-      progressiveSteps
-      developerToggle
-    &gt;
-      Join Newsletter
+    &lt;MidasModal endpoint="/api/midas/subscribe" gongId="weekly-alpha" themeMode="match-host" progressiveSteps&gt;
+      Subscribe to Newsletter
     &lt;/MidasModal&gt;
   );
 }</pre>
-            </section>
-          </div>
-        </div>
+          <p style="margin-top:16px;"><a class="btn" href="${esc(baseUrl)}/playground">Try Interactive Shadow DOM Builder &rarr;</a></p>
+        </section>
       `,
     });
   }
 
-  public renderOutboundDocsHtml(baseUrl: string): string {
+  public renderDocsOutboundHtml(baseUrl: string): string {
     return this.wrapPage({
       baseUrl,
       path: '/docs/outbound-api',
-      title: 'Cold Email Outbound API — Rotation, Warmup & AI Reply Triage | MIDAS',
-      description:
-        'Automate B2B cold outreach sequences via REST API and TypeScript/Python SDKs with multi-sender rotation, bounded 5-send sweeps, Spintax, and OOO sequence freezing.',
+      title: 'MIDAS Cold Email Outbound API — Rotation, Spintax & Pre-Flight Grader',
+      description: 'Automate B2B cold outreach campaigns with atomic sender rotation, bounded 5-send sweeps, recursive Spintax, Knowledge Base grounding, and OOO freezing.',
       schemas: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'TechArticle',
-          headline: 'MIDAS Cold Email Outbound Sequences & Deliverability API',
-          datePublished: '2026-11-28',
-          dateModified: '2026-11-29',
-          author: { '@type': 'Organization', name: 'MIDAS Engineering' },
-        },
-        this.breadcrumbSchema(baseUrl, [
-          { name: 'Home', path: '/' },
-          { name: 'Docs', path: '/docs' },
-          { name: 'Outbound API', path: '/docs/outbound-api' },
-        ]),
+        this.softwareSchema(baseUrl),
+        this.techArticleSchema(baseUrl, '/docs/outbound-api', 'MIDAS Cold Email Outbound API', 'Campaign endpoints, bounded queue sweeps, deliverability grading, and lead enrichment.'),
+        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Docs', path: '/docs' }, { name: 'Outbound API', path: '/docs/outbound-api' }]),
       ],
       bodyHtml: `
-        <div class="docs-layout">
-          ${this.docsSidebarHtml(baseUrl, '/docs/outbound-api')}
-          <div>
-            <section class="card">
-              <span class="pill">COLD SEQUENCE INFRASTRUCTURE</span>
-              <h1 style="margin-top:10px;">Cold Outbound Sequences &amp; Deliverability API</h1>
-              <div class="answer">
-                MIDAS decouples DNS Domain identities from individual Sender mailboxes, rotating outbound campaigns round-robin in bounded 5-send sweeps with 20-second cooldowns and atomic daily quota claims. Incoming replies run through a Knowledge Base grounded AI State-Graph that freezes cadences on Out-of-Office and drafts contextual objection responses.
-              </div>
-            </section>
-
-            <section class="card">
-              <h2>Core Outbound Endpoints (<code>Bearer midas_live_...</code>)</h2>
-              <table>
-                <thead><tr><th>Endpoint</th><th>Scope</th><th>Purpose</th></tr></thead>
-                <tbody>
-                  <tr><td><code>GET / POST /api/campaigns</code></td><td><code>campaigns:read|write</code></td><td>List or create outreach sequence (supports <code>Idempotency-Key</code>)</td></tr>
-                  <tr><td><code>POST /api/campaigns/:id/leads</code></td><td><code>campaigns:write</code></td><td>Enroll verified leads and reconcile sequential queue steps</td></tr>
-                  <tr><td><code>POST /api/campaigns/:id/dispatch-now</code></td><td><code>campaigns:write</code></td><td>Trigger bounded queue sweep (&le; 5 emails per tick)</td></tr>
-                  <tr><td><code>POST /api/campaigns/:id/drafts/grade</code></td><td><code>campaigns:read</code></td><td>Audit spam lexicon, Spintax permutations, postal address &amp; link health</td></tr>
-                  <tr><td><code>POST /api/leads/:id/enrich</code></td><td><code>leads:write</code></td><td>Synthesize corporate snapshot &amp; opener personalization hook</td></tr>
-                  <tr><td><code>GET / POST /api/domains</code></td><td><code>domains:read|write</code></td><td>Connect Mailgun / Resend / SMTP domains, inspect DNS &amp; BIMI</td></tr>
-                </tbody>
-              </table>
-            </section>
+        ${this.docsSubnav(baseUrl, '/docs/outbound-api')}
+        <section class="card">
+          <span class="pill">COLD SEQUENCE ENGINE · DELIVERABILITY-FIRST</span>
+          <h1 style="margin-top:10px;">Programmatic Cold Outbound &amp; Domain Protection API</h1>
+          <div class="answer">
+            The MIDAS Outbound API decouples root DNS identity (<code>Domain</code>) from individual rotating mailboxes (<code>Sender</code>). All outbound campaigns dispatch through bounded 5-send sweeps with 20-second sender cooldowns, recipient local-timezone scheduling, Knowledge Base AI reply triage, and automatic 5%-bounce circuit breakers.
           </div>
-        </div>
+          <table>
+            <thead><tr><th>Endpoint</th><th>Scope</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>POST /api/campaigns</code></td><td><code>campaigns:write</code></td><td>Create sequence (supports <code>Idempotency-Key</code>)</td></tr>
+              <tr><td><code>POST /api/campaigns/:id/leads</code></td><td><code>campaigns:write</code></td><td>Attach owned leads and reconcile queue</td></tr>
+              <tr><td><code>POST /api/campaigns/:id/dispatch-now</code></td><td><code>campaigns:write</code></td><td>Trigger bounded send sweep (&le; 5 emails)</td></tr>
+              <tr><td><code>POST /api/campaigns/:id/drafts/grade</code></td><td><code>campaigns:read</code></td><td>Audit spam lexicon, Spintax entropy, CAN-SPAM &amp; live link health</td></tr>
+              <tr><td><code>POST /api/leads/:id/enrich</code></td><td><code>leads:write</code></td><td>Synthesize B2B company summary &amp; personalization opener</td></tr>
+              <tr><td><code>POST /api/sandbox/test-send</code></td><td><code>campaigns:write</code></td><td>Send Zero-Setup Sandbox test email to workspace owner inbox</td></tr>
+            </tbody>
+          </table>
+        </section>
       `,
     });
   }
 
-  public renderEventsWebhooksDocsHtml(baseUrl: string): string {
+  public renderDocsEventsHtml(baseUrl: string): string {
     return this.wrapPage({
       baseUrl,
       path: '/docs/events-and-webhooks',
-      title: 'Behavioral Events API & HMAC Webhooks — MIDAS',
-      description:
-        'Trigger instant or delayed transactional emails from SaaS product events and verify outbound MIDAS HMAC-SHA256 webhooks.',
+      title: 'MIDAS Behavioral Events API & HMAC-Signed Webhooks',
+      description: 'Emit product events via POST /api/events/track to trigger instant or delayed transactional emails and verify X-Midas-Signature webhooks.',
       schemas: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'TechArticle',
-          headline: 'MIDAS Behavioral Events & HMAC Webhooks Documentation',
-          datePublished: '2026-11-28',
-          dateModified: '2026-11-29',
-          author: { '@type': 'Organization', name: 'MIDAS Engineering' },
-        },
-        this.breadcrumbSchema(baseUrl, [
-          { name: 'Home', path: '/' },
-          { name: 'Docs', path: '/docs' },
-          { name: 'Events & Webhooks', path: '/docs/events-and-webhooks' },
-        ]),
+        this.softwareSchema(baseUrl),
+        this.techArticleSchema(baseUrl, '/docs/events-and-webhooks', 'Behavioral Events & Outbound Webhooks', 'SaaS event-driven email triggers, idempotency keys, and constant-time HMAC signature checks.'),
+        this.breadcrumbSchema(baseUrl, [{ name: 'Home', path: '/' }, { name: 'Docs', path: '/docs' }, { name: 'Events & Webhooks', path: '/docs/events-and-webhooks' }]),
       ],
       bodyHtml: `
-        <div class="docs-layout">
-          ${this.docsSidebarHtml(baseUrl, '/docs/events-and-webhooks')}
-          <div>
-            <section class="card">
-              <span class="pill">BEHAVIORAL TRIGGERS &amp; SIGNED WEBHOOKS</span>
-              <h1 style="margin-top:10px;">Behavioral Events API &amp; CRM Webhooks</h1>
-              <div class="answer">
-                Emit product lifecycle events to <code>POST ${esc(baseUrl)}/api/events/track</code> with optional <code>idempotencyKey</code> to trigger transactional emails, Gong newsletter subscriptions, or cold campaign enrollments. Outbound CRM events sign payloads with <code>X-Midas-Signature</code> (HMAC-SHA256 + 5-minute replay protection).
-              </div>
-            </section>
-
-            <section class="card">
-              <h2>1. Track a Product Event</h2>
-              <pre>curl -X POST "${esc(baseUrl)}/api/events/track" \\
+        ${this.docsSubnav(baseUrl, '/docs/events-and-webhooks')}
+        <section class="card">
+          <span class="pill">SAAS TELEMETRY · TRANSACTIONAL TRIGGERS</span>
+          <h1 style="margin-top:10px;">Behavioral Events API &amp; Signed CRM Webhooks</h1>
+          <div class="answer">
+            Send product lifecycle events (e.g. <code>trial.expiring</code>, <code>onboarding.stalled</code>) to <code>POST ${esc(baseUrl)}/api/events/track</code> with optional <code>idempotencyKey</code> deduplication to trigger instant or delayed transactional emails, Gong subscriptions, or outreach enrollment. All outbound MIDAS webhooks include <code>X-Midas-Signature</code> HMAC-SHA256 headers.
+          </div>
+          <h2>1. Track a Product Event</h2>
+          <pre>curl -X POST "${esc(baseUrl)}/api/events/track" \\
   -H "Authorization: Bearer midas_live_YOUR_SECRET_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "email": "founder@acme.com",
     "eventName": "trial.expiring",
-    "idempotencyKey": "trial_expiring_acme_2026",
-    "properties": { "name": "Alex", "daysLeft": 3, "plan": "Chief" }
+    "idempotencyKey": "trial_expiring_user_889",
+    "properties": { "name": "Alex", "daysLeft": 3 }
   }'</pre>
-            </section>
-
-            <section class="card">
-              <h2>2. Verify Outbound Webhook Signatures</h2>
-              <pre>import { MidasClient } from '@midas-aem/client';
+          <h2>2. Verify Outbound Webhooks (Node.js / Edge)</h2>
+          <pre>import { MidasClient } from '@midas-aem/client';
 
 export async function POST(req: Request) {
   const rawBody = await req.text();
@@ -1050,11 +963,9 @@ export async function POST(req: Request) {
   if (!MidasClient.verifyWebhookSignature(rawBody, sig, process.env.MIDAS_WEBHOOK_SECRET!)) {
     return Response.json({ error: 'Invalid signature' }, { status: 401 });
   }
-  return Response.json({ received: true, event: JSON.parse(rawBody) });
+  return Response.json({ received: true, payload: JSON.parse(rawBody) });
 }</pre>
-            </section>
-          </div>
-        </div>
+        </section>
       `,
     });
   }
@@ -1063,9 +974,14 @@ export async function POST(req: Request) {
     return [
       'User-agent: *',
       'Allow: /',
+      'Allow: /og.png',
+      'Allow: /dashboard-og.png',
+      'Allow: /api/og',
       'Allow: /pricing',
       'Allow: /deliverability-benchmarks',
       'Allow: /docs',
+      'Allow: /docs/',
+      'Allow: /playground',
       'Allow: /g/',
       'Allow: /vs/',
       'Allow: /llms.txt',
@@ -1093,11 +1009,11 @@ export async function POST(req: Request) {
     const today = new Date().toISOString().split('T')[0];
     const staticUrls = [
       { path: '/', priority: '1.0', freq: 'weekly' },
-      { path: '/playground', priority: '0.9', freq: 'weekly' },
       { path: '/deliverability', priority: '0.9', freq: 'monthly' },
       { path: '/deliverability-benchmarks', priority: '0.9', freq: 'monthly' },
       { path: '/pricing', priority: '0.9', freq: 'weekly' },
       { path: '/town-crier', priority: '0.9', freq: 'monthly' },
+      { path: '/playground', priority: '0.9', freq: 'weekly' },
       { path: '/docs', priority: '0.95', freq: 'weekly' },
       { path: '/docs/mcp-server', priority: '0.95', freq: 'weekly' },
       { path: '/docs/shadow-dom-embeds', priority: '0.95', freq: 'weekly' },
@@ -1129,33 +1045,28 @@ ${staticUrls
   }
 
   public buildLlmsTxt(baseUrl: string): string {
-    return `# MIDAS — Cold Email Outreach & Shadow DOM Newsletter Infrastructure with MCP
+    return `# MIDAS — Cold Email Infrastructure, Shadow DOM Newsletters & MCP Server
 
-> Dual-engine email infrastructure combining multi-mailbox cold B2B outbound sequences (automated warmup, Spintax, Knowledge Base AI reply & OOO triage) with Town Crier Shadow-DOM newsletter channels, Cart Recovery, Hosted Web Archives + RSS 2.0, Behavioral Events API, and Remote MCP.
+> Dual-engine email infrastructure combining deliverability-protected cold B2B outreach (multi-mailbox rotation, bounded 5-send sweeps, Knowledge Base AI reply triage) with Town Crier newsletters (Shadow DOM embeds, write-only midas_pk_ keys, Cart Recovery, Hosted Archives) and a native Model Context Protocol (MCP) server.
 
-## Core Developer & Agent Documentation
-- [Documentation Hub](${baseUrl}/docs): Quickstart, environment variables, and Zero-Setup Sandbox guide.
-- [MCP Server Guide](${baseUrl}/docs/mcp-server): Remote Streamable HTTP (POST ${baseUrl}/api/mcp), stdio bridge (npx @midas-aem/client mcp), and all 7 tool schemas.
-- [Shadow DOM Newsletter Embeds & Next.js Proxy](${baseUrl}/docs/shadow-dom-embeds): Encapsulated widget.js, midas_pk_ keys, match-host theming, Cart Recovery, and @midas-aem/client/next.
-- [Cold Outbound API](${baseUrl}/docs/outbound-api): Multi-sender rotation, 5-send sweep pacing, circuit breakers, and AI lead enrichment.
-- [Behavioral Events & Webhooks](${baseUrl}/docs/events-and-webhooks): SaaS triggers (POST /api/events/track) and HMAC-SHA256 webhook verification.
-- [Interactive Zero-Signup Playground](${baseUrl}/playground): Test Shadow DOM embeds and Spintax permutations live.
+## Developer Documentation & Machine Specs
+- [Documentation Hub](${baseUrl}/docs): Quickstart, Auth Planes, and Environment Variables.
+- [MCP Server Guide](${baseUrl}/docs/mcp-server): Remote Streamable HTTP (${baseUrl}/api/mcp), stdio bridge (npx @midas-aem/client mcp), and all 7 tools.
+- [Shadow DOM Embeds Guide](${baseUrl}/docs/shadow-dom-embeds): Encapsulated Web Components, match-host palette, Cart Recovery, and @midas-aem/client/next 1-line proxy.
+- [Cold Outbound API](${baseUrl}/docs/outbound-api): Multi-sender rotation, Spintax, Pre-Flight Grader, Lead Enrichment, and Sandbox.
+- [Events & Webhooks](${baseUrl}/docs/events-and-webhooks): Behavioral triggers (POST /api/events/track) and HMAC-SHA256 verification.
+- [Interactive Playground](${baseUrl}/playground): Zero-signup Shadow DOM builder & Spintax simulator.
+- [Full Markdown Docs](${baseUrl}/docs.md) | [Full LLM Context](${baseUrl}/llms-full.txt) | [OpenAPI 3.1](${baseUrl}/openapi.json) | [MCP Card](${baseUrl}/.well-known/mcp.json)
 
-## Machine-Readable Specifications
-- [Full Markdown Manual](${baseUrl}/docs.md): Token-efficient technical documentation twin.
-- [OpenAPI 3.1 Specification](${baseUrl}/openapi.json): Complete REST API schema with request/response payloads.
-- [Full Combined LLM Context](${baseUrl}/llms-full.txt): Single-file technical reference for coding agents.
-- [MCP Discovery Manifest](${baseUrl}/.well-known/mcp.json): Machine-readable MCP server endpoint metadata.
+## Product, Pricing & Comparisons
+- [Pricing](${baseUrl}/pricing): Scout ($0 Free Forever, 2,000 emails/mo), Chief ($35/mo), Syndicate ($99/mo).
+- [Deliverability Benchmarks](${baseUrl}/deliverability-benchmarks): Bounded 5-send sweeps, 20s cooldowns, Apple MPP filtering, and 5%/0.3% breakers.
+- [Comparisons](${baseUrl}/vs/instantly): Also /vs/smartlead, /vs/lemlist, /vs/woodpecker, /vs/beehiiv, /vs/mailchimp, /vs/convertkit.
 
-## Public Product, Benchmarks & Comparisons
-- [Pricing & Quotas](${baseUrl}/pricing): Scout ($0 Forever), Chief ($35/mo), Syndicate ($99/mo).
-- [Deliverability Architecture](${baseUrl}/deliverability): Multi-mailbox domain protection overview.
-- [Deliverability Benchmarks](${baseUrl}/deliverability-benchmarks): Bounded 5-send sweeps, 20s cooldowns, Apple MPP filtering, and circuit breakers.
-- [Comparisons](${baseUrl}/vs/instantly): Also at /vs/smartlead, /vs/lemlist, /vs/woodpecker, /vs/beehiiv, /vs/mailchimp, /vs/convertkit.
-
-## Official Packages & Repositories
-- TypeScript / React / Next.js SDK + MCP Bridge: \`npm install @midas-aem/client\` (https://github.com/PyrexxAI/midas-mcp)
-- Python SDK (Sync & Async): \`pip install midas-aem\` (https://github.com/PyrexxAI/midas-python)
+## Official Packages & Open Source Mirrors
+- TypeScript / React / Next.js SDK: \`npm install @midas-aem/client\` (https://github.com/PyrexxAI/midas-client)
+- Python SDK: \`pip install midas-aem\` (https://github.com/PyrexxAI/midas-python)
+- MCP Server & Registry Manifest: \`npx @midas-aem/client mcp\` (https://github.com/PyrexxAI/midas-mcp)
 `;
   }
 
@@ -1165,6 +1076,7 @@ ${staticUrls
 Base URL: \`${baseUrl}\`
 - Secret Server Key: \`Authorization: Bearer midas_live_YOUR_SECRET_KEY\`
 - Publishable Browser Key: \`Authorization: Bearer midas_pk_YOUR_GONG_KEY\` (write-only single-contact ingestion pinned to 1 Gong)
+- Remote MCP Endpoint: \`POST ${baseUrl}/api/mcp\` (\`initialize\` & \`tools/list\` unauthenticated; \`tools/call\` requires \`midas_live_\`)
 
 ## Environment Variables
 - \`MIDAS_API_KEY\`: Server-only secret key (\`midas_live_...\`)
@@ -1172,23 +1084,35 @@ Base URL: \`${baseUrl}\`
 - \`MIDAS_BASE_URL\`: Target MIDAS host (\`${baseUrl}\`)
 - \`MIDAS_WEBHOOK_SECRET\`: Webhook signing secret (\`whsec_...\`)
 
-## 1. Remote MCP Server & Stdio Bridge (Claude Code / Cursor / Codex)
-- Remote Streamable HTTP: \`POST ${baseUrl}/api/mcp\` (\`initialize\` and \`tools/list\` are publicly readable; \`tools/call\` requires \`Bearer midas_live_...\`)
-- Stdio Bridge: \`MIDAS_API_KEY=midas_live_... npx -y @midas-aem/client mcp\`
-- Tools: \`midas_create_gong_channel\`, \`midas_get_embed_snippet\`, \`midas_subscribe_contact\`, \`midas_track_event\`, \`midas_send_sandbox_test\`, \`midas_get_campaign_health\`, \`midas_create_artifact\`.
+## 1. Remote MCP & Stdio Bridge (Claude Code / Cursor)
+\`\`\`json
+{
+  "mcpServers": {
+    "midas": {
+      "command": "npx",
+      "args": ["-y", "@midas-aem/client", "mcp"],
+      "env": {
+        "MIDAS_API_KEY": "midas_live_YOUR_SECRET_KEY",
+        "MIDAS_BASE_URL": "${baseUrl}"
+      }
+    }
+  }
+}
+\`\`\`
 
 ## 2. Shadow DOM Newsletter Embeds & Zero-CLI Next.js Proxy
+\`\`\`html
+<script src="${baseUrl}/api/public/town-crier/widget.js" async></script>
+<button data-town-crier-modal data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-theme-mode="match-host">
+  Subscribe
+</button>
+\`\`\`
+
 \`\`\`typescript
 // app/api/midas/subscribe/route.ts
 export { POST } from '@midas-aem/client/next';
 \`\`\`
 
-\`\`\`html
-<script src="${baseUrl}/api/public/town-crier/widget.js" async></script>
-<button data-town-crier-modal data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-theme-mode="match-host">Subscribe</button>
-\`\`\`
-
-## 3. TypeScript & Python SDK Quickstart
 \`\`\`typescript
 import { MidasClient } from '@midas-aem/client';
 const midas = new MidasClient();
@@ -1196,7 +1120,7 @@ await midas.subscribe({ email: 'alex@acme.com', gongId: 'weekly-alpha', cadence:
 await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', properties: { plan: 'chief' } });
 \`\`\`
 
-## 4. Town Crier Public Endpoints & Hosted Pages
+## 3. Town Crier Public Endpoints & Hosted Pages
 - \`GET /api/public/town-crier/gongs/:key/config\` & \`/count\`: Live Gong palette/config & zero-PII subscriber count.
 - \`POST /api/public/town-crier/subscribe\` (\`midas_pk_\` or \`midas_live_\`): Subscribe contact + trigger welcome autoresponder + cross-engine cold pause.
 - \`POST /api/public/town-crier/capture-partial\` (\`midas_pk_\` or \`midas_live_\`): Partial progressive capture for Cart Recovery.
@@ -1204,7 +1128,7 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`GET /api/public/town-crier/subscribers/status\` & \`PATCH /subscribers/preferences\` (\`midas_live_\`).
 - \`GET /g/:handle/:gongSlug\`, \`/issues/:broadcastId\`, \`/rss.xml\`, \`GET|POST /p/:token\`.
 
-## 5. Open Scoped APIs (\`midas_live_\` OR Session JWT)
+## 4. Open Scoped APIs (\`midas_live_\` OR Session JWT)
 - \`/api/campaigns/*\` (\`campaigns:read|write\`)
 - \`/api/leads/*\` (\`leads:read|write\`)
 - \`/api/artifacts/*\` (\`campaigns:read|write\`)
@@ -1213,7 +1137,7 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/knowledge/*\` (\`knowledge:read|write\`)
 - \`/api/inbox/*\` (\`inbox:read|write\`)
 - \`/api/events/track\` & \`/api/events/rules\` (\`events:read|write\`)
-- \`POST /api/mcp\` (Stateless Streamable HTTP JSON-RPC 2.0)
+- \`POST /api/mcp\` (Stateless Streamable HTTP MCP JSON-RPC 2.0)
 `;
   }
 
@@ -1225,23 +1149,23 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
     return {
       openapi: '3.1.0',
       info: {
-        title: 'MIDAS Cold Email Outbound, Shadow-DOM Newsletter & MCP API',
+        title: 'MIDAS Autonomous Email, Shadow-DOM Newsletter & MCP API',
         version: '3.4.0',
         description:
-          'Deliverability-first cold B2B outbound sequences, Town Crier Shadow DOM newsletter channels, Cart Recovery, Behavioral Events API, Hosted Archives, and Remote MCP.',
+          'Deliverability-first cold outbound sequences, Town Crier Gong newsletters, Shadow-DOM embeds, Cart Recovery, Behavioral Events API, Hosted Archives, and Remote MCP.',
       },
-      servers: [{ url: baseUrl }],
+      servers: [{ url: baseUrl, description: 'MIDAS Production API Gateway' }],
       components: {
         securitySchemes: {
           SecretBearerAuth: {
             type: 'http',
             scheme: 'bearer',
-            description: 'Server-side secret API key (midas_live_...)',
+            description: 'Workspace secret API key (midas_live_...) for server, SDK, MCP, and outbound automation.',
           },
           PublishableBearerAuth: {
             type: 'http',
             scheme: 'bearer',
-            description: 'Browser-safe write-only Gong key (midas_pk_...)',
+            description: 'Write-only Gong Publishable Key (midas_pk_...) safe for browser Shadow-DOM embeds.',
           },
         },
         schemas: {
@@ -1249,31 +1173,21 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
             type: 'object',
             required: ['email'],
             properties: {
-              email: { type: 'string', format: 'email' },
-              name: { type: 'string' },
-              gongId: { type: 'string', description: 'Gong slug or CUID (optional when using midas_pk_)' },
-              cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'] },
+              email: { type: 'string', format: 'email', example: 'founder@acme.com' },
+              name: { type: 'string', example: 'Alex Mercer' },
+              gongId: { type: 'string', example: 'weekly-alpha' },
+              cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'], default: 'weekly' },
               tags: { type: 'array', items: { type: 'string' } },
               metadata: { type: 'object', additionalProperties: true },
-            },
-          },
-          CapturePartialRequest: {
-            type: 'object',
-            required: ['email'],
-            properties: {
-              email: { type: 'string', format: 'email' },
-              gongId: { type: 'string' },
-              clientToken: { type: 'string' },
-              partialData: { type: 'object', additionalProperties: true },
             },
           },
           TrackEventRequest: {
             type: 'object',
             required: ['email', 'eventName'],
             properties: {
-              email: { type: 'string', format: 'email' },
-              eventName: { type: 'string' },
-              idempotencyKey: { type: 'string' },
+              email: { type: 'string', format: 'email', example: 'founder@acme.com' },
+              eventName: { type: 'string', example: 'trial.expiring' },
+              idempotencyKey: { type: 'string', example: 'trial_expiring_889' },
               properties: { type: 'object', additionalProperties: true },
             },
           },
@@ -1281,11 +1195,11 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
             type: 'object',
             required: ['name'],
             properties: {
-              name: { type: 'string' },
-              description: { type: 'string' },
-              objective: { type: 'string' },
+              name: { type: 'string', example: 'Q1 DevTools Outbound' },
               context: { type: 'string' },
+              objective: { type: 'string' },
               senderName: { type: 'string' },
+              leadIds: { type: 'array', items: { type: 'string' } },
             },
           },
           McpJsonRpcRequest: {
@@ -1293,7 +1207,7 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
             required: ['jsonrpc', 'method'],
             properties: {
               jsonrpc: { type: 'string', enum: ['2.0'] },
-              id: { type: ['string', 'number', 'null'] },
+              id: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
               method: { type: 'string', enum: ['initialize', 'ping', 'tools/list', 'tools/call'] },
               params: { type: 'object', additionalProperties: true },
             },
@@ -1304,55 +1218,48 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
       paths: {
         '/api/public/town-crier/subscribe': {
           post: {
-            summary: 'Subscribe contact to a Gong channel (midas_pk_ or midas_live_)',
+            summary: 'Subscribe contact to a Town Crier Gong channel',
             security: [{ PublishableBearerAuth: [] }, { SecretBearerAuth: [] }],
             requestBody: {
               required: true,
               content: { 'application/json': { schema: { $ref: '#/components/schemas/SubscribeRequest' } } },
             },
-            responses: { '201': { description: 'Subscriber ingested and welcome autoresponder queued' } },
+            responses: { '201': { description: 'Subscribed and welcome autoresponder queued if enabled' } },
           },
         },
         '/api/public/town-crier/capture-partial': {
           post: {
-            summary: 'Checkpoint step-1 partial progressive capture for Cart Recovery',
+            summary: 'Checkpoint partial progressive capture for Cart Recovery',
             security: [{ PublishableBearerAuth: [] }, { SecretBearerAuth: [] }],
-            requestBody: {
-              required: true,
-              content: { 'application/json': { schema: { $ref: '#/components/schemas/CapturePartialRequest' } } },
-            },
             responses: { '200': { description: 'Partial capture saved' } },
           },
         },
         '/api/public/town-crier/subscribers/status': {
           get: {
-            summary: 'Check subscriber status, cadence & active Gongs',
-            parameters: [
-              { name: 'email', in: 'query', required: true, schema: { type: 'string', format: 'email' } },
-              { name: 'gong', in: 'query', required: false, schema: { type: 'string' } },
-            ],
+            summary: 'Check subscriber status & active Gong channels',
+            parameters: [{ name: 'email', in: 'query', required: true, schema: { type: 'string', format: 'email' } }],
             responses: { '200': { description: 'Subscriber status payload' } },
           },
         },
         '/api/public/town-crier/subscribers/preferences': {
           patch: {
-            summary: 'Update subscriber cadence, tags & Gong subscriptions',
-            responses: { '200': { description: 'Updated preferences' } },
+            summary: 'Update subscriber cadence & Gong memberships',
+            responses: { '200': { description: 'Preferences updated' } },
           },
         },
         '/api/events/track': {
           post: {
-            summary: 'Track behavioral event and trigger transactional or sequence rules',
+            summary: 'Track behavioral product event and evaluate trigger rules',
             requestBody: {
               required: true,
               content: { 'application/json': { schema: { $ref: '#/components/schemas/TrackEventRequest' } } },
             },
-            responses: { '201': { description: 'Event processed' } },
+            responses: { '201': { description: 'Event processed' }, '200': { description: 'Duplicate idempotencyKey skipped' } },
           },
         },
         '/api/events/rules': {
-          get: { summary: 'List behavioral trigger rules', responses: { '200': { description: 'Trigger rules' } } },
-          post: { summary: 'Create behavioral trigger rule', responses: { '201': { description: 'Created' } } },
+          get: { summary: 'List behavioral event trigger rules', responses: { '200': { description: 'Rules list' } } },
+          post: { summary: 'Create behavioral event trigger rule', responses: { '201': { description: 'Rule created' } } },
         },
         '/api/campaigns': {
           get: { summary: 'List cold outbound campaigns', responses: { '200': { description: 'Campaign list' } } },
@@ -1367,23 +1274,24 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
         },
         '/api/campaigns/{id}/dispatch-now': {
           post: {
-            summary: 'Trigger a bounded sweep (max 5 sends) for a campaign',
+            summary: 'Execute a bounded send sweep (<= 5 emails)',
             parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
             responses: { '200': { description: 'Sweep summary' } },
           },
         },
-        '/api/sandbox/test-send': {
-          post: {
-            summary: 'Send Zero-Setup Sandbox test email to authenticated workspace owner',
-            responses: { '200': { description: 'Sandbox test dispatched' } },
-          },
+        '/api/domains': {
+          get: { summary: 'List authenticated sending domains and senders', responses: { '200': { description: 'Domain list' } } },
         },
-        '/api/domains': { get: { summary: 'List domains (domains:read)', responses: { '200': { description: 'Domains' } } } },
-        '/api/knowledge': { get: { summary: 'List Knowledge Bases (knowledge:read)', responses: { '200': { description: 'Knowledge Bases' } } } },
-        '/api/inbox': { get: { summary: 'List inbox threads (inbox:read)', responses: { '200': { description: 'Threads' } } } },
+        '/api/knowledge': {
+          get: { summary: 'List Knowledge Bases', responses: { '200': { description: 'Knowledge Base list' } } },
+        },
+        '/api/inbox': {
+          get: { summary: 'List unified inbox threads', responses: { '200': { description: 'Inbox threads' } } },
+        },
         '/api/mcp': {
           post: {
-            summary: 'Stateless Streamable HTTP MCP JSON-RPC 2.0 (discovery open; tools/call authenticated)',
+            summary: 'Stateless Streamable HTTP MCP JSON-RPC 2.0 endpoint',
+            security: [{}, { SecretBearerAuth: [] }],
             requestBody: {
               required: true,
               content: { 'application/json': { schema: { $ref: '#/components/schemas/McpJsonRpcRequest' } } },

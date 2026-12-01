@@ -1,21 +1,22 @@
 import { MidasClient, MidasAPIError } from './index';
 
 export interface MidasNextHandlerOptions {
-  /** Override secret `midas_live_...` API key (defaults to `process.env.MIDAS_API_KEY`). */
+  /** Override `process.env.MIDAS_API_KEY`. */
   apiKey?: string;
-  /** Override target MIDAS origin (defaults to `process.env.MIDAS_BASE_URL`). */
+  /** Override `process.env.MIDAS_BASE_URL`. */
   baseUrl?: string;
-  /** Fallback Gong slug or ID when omitted in incoming client requests. */
+  /** Default Gong channel slug or ID if omitted from incoming client POST body. */
   defaultGongId?: string;
 }
 
 /**
- * Creates a zero-boilerplate Next.js App Router POST route handler that keeps
- * `MIDAS_API_KEY` strictly on the server.
+ * Zero-boilerplate Next.js App Router `POST` route handler that keeps `MIDAS_API_KEY` strictly on your server.
  *
  * @example
+ * ```ts
  * // app/api/midas/subscribe/route.ts
  * export { POST } from '@midas-aem/client/next';
+ * ```
  */
 export function createMidasSubscribeHandler(options?: MidasNextHandlerOptions) {
   return async function POST(req: Request): Promise<Response> {
@@ -47,5 +48,5 @@ export function createMidasSubscribeHandler(options?: MidasNextHandlerOptions) {
   };
 }
 
-/** Pre-configured Next.js App Router POST handler reading `process.env.MIDAS_API_KEY`. */
+/** Default Next.js App Router POST handler reading `MIDAS_API_KEY` from environment. */
 export const POST = createMidasSubscribeHandler();

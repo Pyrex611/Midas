@@ -1,39 +1,38 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.Pyrex611/midas",
-  "title": "MIDAS Email & Newsletter MCP",
-  "description": "Cold email outreach & Shadow-DOM newsletter engine with paced delivery, AI replies & webhooks.",
-  "websiteUrl": "https://midas.pyrexxai.com/docs/mcp-server",
+  "name": "io.github.PyrexxAI/midas",
+  "description": "Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.",
   "repository": {
-    "url": "https://github.com/PyrexxAI/midas-mcp",
+    "url": "https://github.com/PyrexxAI/midas-client",
     "source": "github"
   },
-  "version": "1.4.2",
+  "version": "1.4.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@midas-aem/client",
-      "version": "1.4.2",
-      "runtimeHint": "npx",
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "mcp"
-        }
-      ],
+      "version": "1.4.5",
       "transport": {
         "type": "stdio"
       },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "isRequired": true,
+          "description": "Start the MIDAS stdio-to-HTTP MCP bridge"
+        }
+      ],
       "environmentVariables": [
         {
           "name": "MIDAS_API_KEY",
-          "description": "MIDAS secret API key (midas_live_...) generated under Account -> Developer API Keys.",
+          "description": "Secret workspace API key (midas_live_...) from Account -> Developer API Keys",
           "isRequired": true,
           "isSecret": true
         },
         {
           "name": "MIDAS_BASE_URL",
-          "description": "MIDAS API host URL (defaults to https://midas.pyrexxai.com).",
+          "description": "Target MIDAS host URL (defaults to https://midas.pyrexxai.com)",
           "isRequired": false,
           "isSecret": false
         }
@@ -47,16 +46,10 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer midas_live_YOUR_SECRET_KEY",
-          "isRequired": true,
+          "description": "Bearer midas_live_YOUR_SECRET_KEY (required for tools/call)",
+          "isRequired": false,
           "isSecret": true,
-          "variables": {
-            "apiKey": {
-              "description": "MIDAS secret API key (midas_live_...) generated under Account -> Developer API Keys.",
-              "isSecret": true,
-              "placeholder": "midas_live_..."
-            }
-          }
+          "placeholder": "midas_live_..."
         }
       ]
     }

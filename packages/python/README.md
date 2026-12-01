@@ -1,10 +1,10 @@
-# midas-aem — Official Python SDK for MIDAS Cold Email & Newsletter Infrastructure
+# midas-aem (Official Python SDK)
 
-Synchronous and asynchronous (`asyncio`) Python client built on `httpx` for **MIDAS** (`https://midas.pyrexxai.com`) — unifying **multi-mailbox cold B2B outreach sequences**, **Town Crier newsletter channels**, **Zero-Setup Sandbox testing**, **smart Artifacts**, and **HMAC webhook verification**.
+Synchronous and asynchronous (`httpx`) Python client for **MIDAS** — deliverability-first **B2B cold email outreach**, **Town Crier newsletters**, **tracked Artifacts**, **Sandbox testing**, and **HMAC webhook verification**.
 
-- **Docs:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
-- **Outbound API Reference:** [https://midas.pyrexxai.com/docs/outbound-api](https://midas.pyrexxai.com/docs/outbound-api)
-- **OpenAPI 3.1 Spec:** [https://midas.pyrexxai.com/openapi.json](https://midas.pyrexxai.com/openapi.json)
+- **Developer Portal:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
+- **MCP Server Docs:** [https://midas.pyrexxai.com/docs/mcp-server](https://midas.pyrexxai.com/docs/mcp-server)
+- **Source Mirror:** [https://github.com/PyrexxAI/midas-python](https://github.com/PyrexxAI/midas-python)
 
 ## Install
 
@@ -12,17 +12,17 @@ Synchronous and asynchronous (`asyncio`) Python client built on `httpx` for **MI
 pip install midas-aem
 ```
 
-## Sync Quickstart
+## Sync Usage (Scripts & Backend Services)
 
 ```python
 from midas_aem import MidasClient, verify_webhook_signature
 
 client = MidasClient(
-    api_key="midas_live_...",
+    api_key="midas_live_YOUR_SECRET_KEY",
     base_url="https://midas.pyrexxai.com",
 )
 
-# 1. Subscribe a lead to a Town Crier Gong newsletter channel
+# 1. Subscribe a lead to a Town Crier Gong channel (auto-triggers welcome lead magnet)
 client.subscribe(
     email="founder@acme.com",
     name="Alex Mercer",
@@ -31,10 +31,10 @@ client.subscribe(
     metadata={"is_developer": True},
 )
 
-# 2. Send a guarded zero-setup sandbox test email to your own inbox
-client.send_sandbox_test(subject="Hello from Python SDK")
+# 2. Send a guarded Zero-Setup Sandbox test email to your account inbox
+client.send_sandbox_test(subject="Hello from MIDAS Python SDK")
 
-# 3. Verify incoming MIDAS webhooks (HMAC-SHA256)
+# 3. Verify inbound MIDAS CRM webhook HMAC-SHA256 signature
 is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)
 ```
 
@@ -44,10 +44,14 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)
 from midas_aem import AsyncMidasClient
 
 async with AsyncMidasClient(
-    api_key="midas_live_...",
+    api_key="midas_live_YOUR_SECRET_KEY",
     base_url="https://midas.pyrexxai.com",
 ) as client:
     stats = await client.get_stats()
     await client.dispatch_campaign("campaign_cuid_123")
     await client.enrich_lead("lead_cuid_456")
 ```
+
+## License
+
+Apache-2.0 — Pyrexx Technologies Inc.

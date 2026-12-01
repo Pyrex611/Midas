@@ -1,33 +1,29 @@
-# @midas-aem/client — Cold Email API, Shadow DOM Newsletter SDK & MCP Server
+# @midas-aem/client
 
-Official zero-dependency TypeScript/React/Next.js SDK, **Shadow DOM Web Component** newsletter modal (`match-host` theming + Cart Recovery), **1-line Next.js App Router proxy**, and **Model Context Protocol (MCP) server bridge** for **MIDAS** (`https://midas.pyrexxai.com`).
+Autonomous **B2B cold email outreach & newsletter infrastructure SDK** with a **native Model Context Protocol (MCP) server**, **zero-conflict Shadow DOM newsletter embeds**, a **1-line Next.js App Router proxy**, behavioral SaaS event triggers, and CLI scaffolder for **MIDAS**.
 
-> Unlike iframe newsletter embeds (Substack, Beehiiv) or blast-only outreach tools, MIDAS unifies **multi-mailbox cold B2B email outreach** (with automated warmup, Spintax, and AI reply triage) and **encapsulated Shadow DOM newsletter channels** (`Town Crier Gongs`) under one deliverability-protected API and MCP server.
-
----
-
-## Quick Links
-- **Live Zero-Signup Playground:** [https://midas.pyrexxai.com/playground](https://midas.pyrexxai.com/playground)
-- **Developer Docs:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
-- **MCP Server Spec:** [https://midas.pyrexxai.com/docs/mcp-server](https://midas.pyrexxai.com/docs/mcp-server)
-- **Shadow DOM Embed Guide:** [https://midas.pyrexxai.com/docs/shadow-dom-embeds](https://midas.pyrexxai.com/docs/shadow-dom-embeds)
-- **OpenAPI 3.1 Spec:** [https://midas.pyrexxai.com/openapi.json](https://midas.pyrexxai.com/openapi.json)
+- **Official Docs:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
+- **MCP Server Guide:** [https://midas.pyrexxai.com/docs/mcp-server](https://midas.pyrexxai.com/docs/mcp-server)
+- **Shadow DOM Guide:** [https://midas.pyrexxai.com/docs/shadow-dom-embeds](https://midas.pyrexxai.com/docs/shadow-dom-embeds)
+- **Interactive Playground (No Signup):** [https://midas.pyrexxai.com/playground](https://midas.pyrexxai.com/playground)
 
 ---
 
-## Install & 60-Second CLI Setup
+## Install & 60-Second CLI Scaffolder
 
 ```bash
 npm install @midas-aem/client
 npx @midas-aem/client init
 ```
 
+`init` auto-detects Next.js App Router, Vite React, or Node.js, provisions `.env.local` placeholders, generates your zero-secret `/api/midas/subscribe/route.ts` proxy, and scaffolds `<MidasModal />`.
+
 ---
 
-## 1. Connect MIDAS MCP Server to Claude Code, Cursor & Codex
+## 1. Native MCP Server (Claude Code, Cursor & Windsurf)
 
-### Option A: Stdio Bridge (`npx`)
-Add to `.mcp.json` (Claude Code / Cursor / Windsurf):
+Connect AI agents to MIDAS using the built-in stdio bridge (`npx @midas-aem/client mcp`) or our remote Streamable HTTP server (`POST https://midas.pyrexxai.com/api/mcp`):
+
 ```json
 {
   "mcpServers": {
@@ -43,26 +39,20 @@ Add to `.mcp.json` (Claude Code / Cursor / Windsurf):
 }
 ```
 
-### Option B: Remote Streamable HTTP MCP
-- Endpoint: `POST https://midas.pyrexxai.com/api/mcp`
-- Header: `Authorization: Bearer midas_live_YOUR_SECRET_KEY`
-- Manifest: `https://midas.pyrexxai.com/.well-known/mcp.json`
-
 **Exposed MCP Tools (7):** `midas_create_gong_channel`, `midas_get_embed_snippet`, `midas_subscribe_contact`, `midas_track_event`, `midas_send_sandbox_test`, `midas_get_campaign_health`, `midas_create_artifact`.
 
 ---
 
-## 2. Zero-CLI Next.js App Router Proxy + Shadow DOM React Modal
+## 2. Shadow DOM Newsletter Modals & Zero-CLI Next.js Proxy
 
-Keep `MIDAS_API_KEY` strictly on your server while rendering zero-CSS-conflict Shadow DOM modals in the browser:
+Unlike iframe-based newsletter forms, MIDAS renders inside an encapsulated **Shadow DOM** root—eliminating CSS leaks while supporting automatic `match-host` color matching, typo protection, progressive profiling, and **Signup Cart Recovery**.
 
-```ts
-// app/api/midas/subscribe/route.ts
+```typescript
+// app/api/midas/subscribe/route.ts (1-line server proxy; keeps MIDAS_API_KEY off the browser)
 export { POST } from '@midas-aem/client/next';
 ```
 
 ```tsx
-// components/NewsletterCTA.tsx
 'use client';
 import { MidasModal, MidasEmbed } from '@midas-aem/client/react';
 
@@ -75,37 +65,37 @@ export function NewsletterCTA() {
         themeMode="match-host"
         progressiveSteps
         developerToggle
-        className="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold"
+        className="px-4 py-2 rounded-xl bg-[#4A2559] text-white font-bold"
       >
         Subscribe
       </MidasModal>
 
-      <MidasEmbed
-        endpoint="/api/midas/subscribe"
-        gongId="weekly-alpha"
-        layout="horizontal"
-        themeMode="match-host"
-        showCount
-      />
+      <MidasEmbed endpoint="/api/midas/subscribe" gongId="weekly-alpha" layout="horizontal" themeMode="match-host" />
     </>
   );
 }
 ```
 
+Or drop directly into static HTML / Webflow / Framer using a write-only **Publishable Key (`midas_pk_...`)**:
+
+```html
+<script src="https://midas.pyrexxai.com/api/public/town-crier/widget.js" async></script>
+<button data-town-crier-modal data-key="midas_pk_YOUR_GONG_KEY" data-gong="weekly-alpha" data-theme-mode="match-host">
+  Subscribe
+</button>
+```
+
 ---
 
-## 3. Server / Node.js Cold Email, Events & Newsletter SDK
+## 3. Cold Outbound Sequences, Behavioral Events & Webhooks
 
-```ts
+```typescript
 import { MidasClient } from '@midas-aem/client';
 
-// Automatically resolves process.env.MIDAS_API_KEY & process.env.MIDAS_BASE_URL
-const midas = new MidasClient();
+// Automatically resolves process.env.MIDAS_API_KEY and MIDAS_BASE_URL
+const midas = new MidasClient({ baseUrl: 'https://midas.pyrexxai.com' });
 
-// 1. Zero-Setup Sandbox test email to your own inbox (no DNS needed)
-await midas.sendSandboxTest({ subject: 'Hello from MIDAS' });
-
-// 2. Subscribe a lead to a Town Crier Gong channel
+// Subscribe contact to a Gong channel
 await midas.subscribe({
   email: 'founder@acme.com',
   name: 'Alex Mercer',
@@ -114,33 +104,23 @@ await midas.subscribe({
   metadata: { isDeveloper: true },
 });
 
-// 3. Emit SaaS behavioral events to trigger transactional emails or sequences
+// Track a behavioral SaaS product event
 await midas.trackEvent({
   email: 'founder@acme.com',
   eventName: 'trial.expiring',
-  idempotencyKey: 'evt_trial_expiring_acme',
+  idempotencyKey: 'trial_expiring_889',
   properties: { daysLeft: 3 },
 });
 
-// 4. Trigger bounded cold-outreach sweep (<= 5 emails/tick)
+// Trigger a bounded cold-outreach sweep (<= 5 emails/tick)
 await midas.dispatchCampaign('campaign_cuid_123');
-```
 
----
-
-## 4. Verify Outbound Webhooks (HMAC-SHA256)
-
-```ts
-import { MidasClient } from '@midas-aem/client';
-
-const isValid = MidasClient.verifyWebhookSignature(
-  rawBody,
-  req.headers.get('x-midas-signature') || '',
-  process.env.MIDAS_WEBHOOK_SECRET!
-);
+// Verify inbound MIDAS webhooks (Node ESM/CJS/Edge safe)
+const isValid = MidasClient.verifyWebhookSignature(rawBody, signatureHeader, process.env.MIDAS_WEBHOOK_SECRET!);
 ```
 
 ---
 
 ## License
+
 Apache-2.0 — Pyrexx Technologies Inc.

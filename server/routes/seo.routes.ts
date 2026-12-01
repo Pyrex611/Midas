@@ -57,6 +57,65 @@ async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
   return null;
 }
 
+// Machine-Readable MCP Card & Auth Metadata (RFC 9728 / MCP Registry)
+router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
+  const baseUrl = resolveBaseUrl(req);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({
+    $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+    name: 'io.github.PyrexxAI/midas',
+    description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
+    version: '1.3.2',
+    homepage: `${baseUrl}/docs/mcp-server`,
+    packages: [
+      {
+        registryType: 'npm',
+        identifier: '@midas-aem/client',
+        version: '1.3.2',
+        transport: { type: 'stdio' },
+      },
+    ],
+    remotes: [
+      {
+        type: 'streamable-http',
+        url: `${baseUrl}/api/mcp`,
+      },
+    ],
+    tools: mcpService.listTools(),
+  });
+});
+
+router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (req: Request, res: Response) => {
+  const baseUrl = resolveBaseUrl(req);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({
+    resource: `${baseUrl}/api/mcp`,
+    bearer_methods_supported: ['header'],
+    resource_documentation: `${baseUrl}/docs/mcp-server`,
+    scopes_supported: [
+      '*',
+      'campaigns:read',
+      'campaigns:write',
+      'leads:read',
+      'leads:write',
+      'town_crier:read',
+      'town_crier:write',
+      'events:write',
+    ],
+  });
+});
+
+router.get('/.well-known/mcp-registry-auth', (_req: Request, res: Response) => {
+  const token = process.env.MCP_REGISTRY_AUTH_TXT;
+  if (!token || !token.trim()) {
+    return res.status(404).send('Not configured');
+  }
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(token.trim());
+});
+
 router.get('/robots.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -124,60 +183,6 @@ router.get('/openapi.json', (req: Request, res: Response) => {
   res.json(seoRendererService.buildOpenApiSpec(resolveBaseUrl(req)));
 });
 
-// Machine-Readable MCP Server Discovery & Registry Auth Surfaces
-router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
-  const baseUrl = resolveBaseUrl(req);
-  res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.json({
-    name: 'midas-mcp',
-    displayName: 'MIDAS — Cold Email & Shadow-DOM Newsletter MCP Server',
-    version: '1.3.2',
-    description:
-      'Autonomous B2B cold email outbound sequences, Town Crier Shadow-DOM newsletter channels, Cart Recovery, and behavioral triggers.',
-    transport: {
-      type: 'streamable-http',
-      url: `${baseUrl}/api/mcp`,
-    },
-    stdio: {
-      command: 'npx',
-      args: ['-y', '@midas-aem/client', 'mcp'],
-      env: ['MIDAS_API_KEY', 'MIDAS_BASE_URL'],
-    },
-    documentation: `${baseUrl}/docs/mcp-server`,
-    openapi: `${baseUrl}/openapi.json`,
-    tools: mcpService.listTools(),
-  });
-});
-
-router.get(
-  ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/api/mcp'],
-  (req: Request, res: Response) => {
-    const baseUrl = resolveBaseUrl(req);
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.json({
-      resource: `${baseUrl}/api/mcp`,
-      bearer_methods_supported: ['header'],
-      resource_documentation: `${baseUrl}/docs/mcp-server`,
-      scopes_supported: [
-        'campaigns:read',
-        'campaigns:write',
-        'town_crier:read',
-        'town_crier:write',
-        'events:write',
-      ],
-    });
-  }
-);
-
-router.get('/.well-known/mcp-registry-auth', (_req: Request, res: Response) => {
-  const signature = process.env.MCP_REGISTRY_AUTH_PUBLIC_KEY?.trim();
-  if (!signature) {
-    return res.status(404).type('text/plain').send('MCP registry HTTP auth key not configured');
-  }
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.send(signature);
-});
-
 router.get('/overview', (req: Request, res: Response) => {
   const targetBase = resolveBaseUrl(req);
   res.redirect(301, `${targetBase}/#overview`);
@@ -203,35 +208,35 @@ router.get('/vs/:competitor', (req: Request, res: Response) => {
   res.send(html);
 });
 
-// Dedicated Topical SSR Documentation Routes
+// Dedicated Topical SSR Documentation Hub + Sub-Routes
 router.get(['/docs', '/developers'], (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
   res.send(seoRendererService.renderDocsHtml(resolveBaseUrl(req)));
 });
 
-router.get(['/docs/mcp-server', '/developers/mcp-server'], (req: Request, res: Response) => {
+router.get('/docs/mcp-server', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderMcpDocsHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderDocsMcpHtml(resolveBaseUrl(req)));
 });
 
-router.get(['/docs/shadow-dom-embeds', '/developers/shadow-dom-embeds'], (req: Request, res: Response) => {
+router.get('/docs/shadow-dom-embeds', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderShadowDomDocsHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderDocsShadowDomHtml(resolveBaseUrl(req)));
 });
 
-router.get(['/docs/outbound-api', '/developers/outbound-api'], (req: Request, res: Response) => {
+router.get('/docs/outbound-api', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderOutboundDocsHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderDocsOutboundHtml(resolveBaseUrl(req)));
 });
 
-router.get(['/docs/events-and-webhooks', '/developers/events-and-webhooks'], (req: Request, res: Response) => {
+router.get('/docs/events-and-webhooks', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(seoRendererService.renderEventsWebhooksDocsHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderDocsEventsHtml(resolveBaseUrl(req)));
 });
 
 // Hosted Public Gong Archive RSS 2.0 Feeds

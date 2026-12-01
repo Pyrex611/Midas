@@ -1,22 +1,20 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import type { TownCrierFieldSchema } from './index';
 
+/**
+ * Shared embed configuration props for {@link MidasModal}, {@link MidasEmbed}, and {@link useMidasModal}.
+ */
 export interface MidasCommonEmbedProps {
   /** Gong Publishable Key (`midas_pk_...`) or omit when using a Next.js same-origin proxy `endpoint`. */
   apiKey?: string;
-  /** MIDAS origin URL (defaults to `https://midas-aem.vercel.app`). */
   baseUrl?: string;
   /** Override subscription endpoint (defaults to `/api/midas/subscribe` if no `apiKey`, else MIDAS public API). */
   endpoint?: string;
-  /** Target Town Crier Gong slug or CUID. */
   gongId?: string;
-  /** Preset fields (`email`, `name`, `company`, `cadence`, `developer`). */
   fields?: Array<'email' | 'name' | 'company' | 'cadence' | 'developer' | string>;
-  /** Declarative JSON schema supporting conditional boolean follow-ups and dropdowns. */
   schema?: TownCrierFieldSchema[];
   tags?: string[];
   redirectUrl?: string;
-  /** `'match-host'` auto-samples host page fonts, background, text, and accent CSS variables. */
   themeMode?: 'custom' | 'match-host';
   accent?: string;
   bg?: string;
@@ -26,7 +24,6 @@ export interface MidasCommonEmbedProps {
   headline?: string;
   subheadline?: string;
   buttonText?: string;
-  /** Splits email (step 1) from profiling fields (step 2) and activates partial capture recovery. */
   progressiveSteps?: boolean;
   showBranding?: boolean;
   showCount?: boolean;
@@ -58,7 +55,9 @@ function resolveEndpoint(baseUrl?: string, endpoint?: string, apiKey?: string): 
   return `${(baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '')}/api/public/town-crier/subscribe`;
 }
 
-/** React hook to open the encapsulated Shadow DOM Town Crier modal imperatively. */
+/**
+ * Imperative React hook to trigger an encapsulated Shadow-DOM MIDAS signup modal.
+ */
 export function useMidasModal(defaultConfig?: MidasModalProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -144,7 +143,7 @@ export function useMidasModal(defaultConfig?: MidasModalProps) {
 export const useTownCrierModal = useMidasModal;
 
 /**
- * Drop-in Shadow DOM newsletter modal trigger button.
+ * Declarative React button that opens a Shadow-DOM isolated MIDAS newsletter signup modal.
  */
 export const MidasModal: React.FC<MidasModalProps> = ({
   apiKey,
@@ -225,7 +224,7 @@ export const MidasModal: React.FC<MidasModalProps> = ({
 export const TownCrierModal = MidasModal;
 
 /**
- * In-page responsive Shadow DOM inline signup form (`card` or `horizontal` layout).
+ * In-page responsive Shadow-DOM inline embed component (`card` or `horizontal` layout).
  */
 export const MidasEmbed: React.FC<MidasEmbedProps> = ({
   apiKey,

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.PyrexxAI/midas",
+  "description": "Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.",
+  "repository": {
+    "url": "https://github.com/PyrexxAI/midas-mcp",
+    "source": "github"
+  },
+  "version": "1.4.5",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@midas-aem/client",
+      "version": "1.4.5",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "isRequired": true,
+          "description": "Start the MIDAS stdio-to-HTTP MCP bridge"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "MIDAS_API_KEY",
+          "description": "Secret workspace API key (midas_live_...) from Account -> Developer API Keys",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "MIDAS_BASE_URL",
+          "description": "Target MIDAS host URL (defaults to https://midas.pyrexxai.com)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://midas.pyrexxai.com/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer midas_live_YOUR_SECRET_KEY (required for tools/call)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

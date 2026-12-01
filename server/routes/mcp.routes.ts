@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
 import { requireAuthOrApiKey } from '../middleware/dualAuth.middleware';
@@ -15,36 +15,14 @@ function resolveBaseUrl(req: Request): string {
   return host ? `${proto}://${host}` : 'https://midas.pyrexxai.com';
 }
 
-/**
- * Allows public unauthenticated MCP capability discovery (initialize, ping,
- * notifications/*, tools/list) so MCP registries, Glama, Smithery, and IDE
- * inspectors can enumerate tools while enforcing Bearer authentication on tools/call.
- */
-function mcpAuthGate(req: Request, res: Response, next: NextFunction) {
-  const payload = req.body;
-  const method = payload && typeof payload === 'object' ? payload.method : undefined;
-
-  if (
-    method === 'initialize' ||
-    method === 'ping' ||
-    method === 'tools/list' ||
-    (typeof method === 'string' && method.startsWith('notifications/'))
-  ) {
-    return next();
-  }
-
-  return requireAuthOrApiKey(req, res, next);
-}
-
 router.get('/', (_req: Request, res: Response) => {
   res.setHeader('Allow', 'POST');
   res.status(405).json({
     error: 'Method Not Allowed: Send MCP Streamable HTTP JSON-RPC 2.0 requests via POST.',
-    discoveryUrl: '/.well-known/mcp.json',
   });
 });
 
-router.post('/', mcpAuthGate, async (req: Request, res: Response) => {
+router.post('/', async (req: Request, res: Response) => {
   const payload = req.body;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return res.status(400).json({
@@ -56,6 +34,7 @@ router.post('/', mcpAuthGate, async (req: Request, res: Response) => {
 
   const { id, method, params } = payload;
 
+  // Notifications have no `id` and expect 202 Accepted with no body
   if (id === undefined && typeof method === 'string' && method.startsWith('notifications/')) {
     return res.status(202).send();
   }
@@ -91,36 +70,48 @@ router.post('/', mcpAuthGate, async (req: Request, res: Response) => {
     }
 
     case 'tools/call': {
-      const authReq = req as AuthRequest & ApiKeyRequest;
-      if (!authReq.user) {
-        return res.status(401).json({
-          jsonrpc: '2.0',
-          id: id ?? null,
-          error: { code: -32001, message: 'Unauthorized: Bearer midas_live_ API Key required' },
-        });
+      const baseUrl = resolveBaseUrl(req);
+      if (!req.headers.authorization) {
+        res.setHeader(
+          'WWW-Authenticate',
+          `Bearer realm="midas-mcp", resource_metadata="${baseUrl}/.well-known/oauth-protected-resource/mcp"`
+        );
       }
 
-      const toolName = params?.name;
-      const toolArgs = params?.arguments || {};
-      if (!toolName || typeof toolName !== 'string') {
+      return requireAuthOrApiKey(req, res, async () => {
+        if (res.headersSent) return;
+
+        const authReq = req as AuthRequest & ApiKeyRequest;
+        if (!authReq.user) {
+          return res.status(401).json({
+            jsonrpc: '2.0',
+            id: id ?? null,
+            error: { code: -32001, message: 'Unauthorized' },
+          });
+        }
+
+        const toolName = params?.name;
+        const toolArgs = params?.arguments || {};
+        if (!toolName || typeof toolName !== 'string') {
+          return res.json({
+            jsonrpc: '2.0',
+            id: id ?? null,
+            error: { code: -32602, message: 'Missing params.name for tools/call' },
+          });
+        }
+
+        const toolResult = await mcpService.callTool(toolName, toolArgs, {
+          userId: authReq.user.id,
+          userEmail: authReq.user.email,
+          scopes: authReq.apiUser?.scopes,
+          baseUrl,
+        });
+
         return res.json({
           jsonrpc: '2.0',
           id: id ?? null,
-          error: { code: -32602, message: 'Missing params.name for tools/call' },
+          result: toolResult,
         });
-      }
-
-      const toolResult = await mcpService.callTool(toolName, toolArgs, {
-        userId: authReq.user.id,
-        userEmail: authReq.user.email,
-        scopes: authReq.apiUser?.scopes,
-        baseUrl: resolveBaseUrl(req),
-      });
-
-      return res.json({
-        jsonrpc: '2.0',
-        id: id ?? null,
-        result: toolResult,
       });
     }
 
