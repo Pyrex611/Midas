@@ -96,7 +96,7 @@ async function runMcpStdioBridge() {
   }
 
   const apiKey = (flagKey || process.env.MIDAS_API_KEY || process.env.TOWN_CRIER_API_KEY || '').trim();
-  const baseUrl = (flagUrl || process.env.MIDAS_BASE_URL || 'https://midas-aem.vercel.app').replace(/\/$/, '');
+  const baseUrl = (flagUrl || process.env.MIDAS_BASE_URL || 'https://midas.pyrexxai.com').replace(/\/$/, '');
 
   if (!apiKey) {
     process.stderr.write('MIDAS MCP bridge error: Set MIDAS_API_KEY or pass --key midas_live_...\n');
@@ -168,12 +168,12 @@ async function scaffoldInit() {
     const apiKeyInput = await ask(rl, `${BOLD}1. Server Secret Key (midas_live_...)${RESET} ${DIM}(leave blank for placeholder)${RESET}: `);
     const pubKeyInput = await ask(rl, `${BOLD}2. Gong Publishable Key (midas_pk_...)${RESET} ${DIM}(optional for direct browser embeds)${RESET}: `);
     const gongSlugInput = await ask(rl, `${BOLD}3. Target Gong Slug${RESET} ${DIM}(default: weekly-alpha)${RESET}: `);
-    const baseUrlInput = await ask(rl, `${BOLD}4. Midas Host URL${RESET} ${DIM}(default: https://midas-aem.vercel.app)${RESET}: `);
+    const baseUrlInput = await ask(rl, `${BOLD}4. Midas Host URL${RESET} ${DIM}(default: https://midas.pyrexxai.com)${RESET}: `);
 
     const apiKey = apiKeyInput.trim() || 'midas_live_replace_me';
     const pubKey = pubKeyInput.trim() || 'midas_pk_replace_me';
     const gongSlug = gongSlugInput.trim() || 'weekly-alpha';
-    const baseUrl = (baseUrlInput.trim() || 'https://midas-aem.vercel.app').replace(/\/$/, '');
+    const baseUrl = (baseUrlInput.trim() || 'https://midas.pyrexxai.com').replace(/\/$/, '');
 
     await appendEnvKeys(cwd, apiKey, pubKey, baseUrl);
 

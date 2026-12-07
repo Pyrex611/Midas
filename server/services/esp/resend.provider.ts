@@ -1,5 +1,6 @@
 import { ESPProvider, EspSendPayload, EspSendResult } from './types';
 import { tryDecrypt } from '../../lib/encryption';
+import { safePublicFetch } from '../../lib/ssrfGuard';
 
 export class ResendProvider implements ESPProvider {
   readonly name = 'resend';
@@ -32,9 +33,9 @@ export class ResendProvider implements ESPProvider {
     const resendAttachments: Array<{ filename: string; content: string }> = [];
     if (attachments && attachments.length > 0) {
       for (const att of attachments) {
-        const fileRes = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
+        const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000 });
         if (fileRes.ok) {
-          const buf = Buffer.from(await fileRes.arrayBuffer());
+          const buf = await fileRes.buffer();
           resendAttachments.push({ filename: att.filename, content: buf.toString('base64') });
         }
       }
@@ -55,7 +56,10 @@ export class ResendProvider implements ESPProvider {
         text,
         headers: Object.keys(headers).length ? headers : undefined,
         attachments: resendAttachments.length ? resendAttachments : undefined,
-        tags: [{ name: 'outbound_email_id', value: outboundEmailId }],
+        tags: [
+          { name: 'outbound_email_id', value: outboundEmailId },
+          ...(domain.id ? [{ name: 'domain_id', value: domain.id }] : []),
+        ],
       }),
       signal: AbortSignal.timeout(12_000),
     });

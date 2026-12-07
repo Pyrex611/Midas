@@ -31,13 +31,11 @@ export class PlanGuardService {
 
   async getOrInitSubscription(userId: string) {
     const isAdmin = await this.isSuperAdmin(userId);
-    let sub = await prisma.subscription.findUnique({ where: { userId } });
-
-    if (!sub) {
-      sub = await prisma.subscription.create({
-        data: { userId, plan: 'SCOUT', status: 'ACTIVE', periodResetAt: new Date() },
-      });
-    }
+    let sub = await prisma.subscription.upsert({
+      where: { userId },
+      update: {},
+      create: { userId, plan: 'SCOUT', status: 'ACTIVE', periodResetAt: new Date() },
+    });
 
     const now = new Date();
     const lastReset = new Date(sub.periodResetAt);

@@ -38,7 +38,10 @@ export const optimizeContext = async (req: AuthRequest, res: Response, next: Nex
 
 export const getAIDiagnostics = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const diagnosticResult = await aiService.testActiveProvider(req.user?.id);
+    const isPassive = req.query.passive === 'true' || req.query.passive === '1';
+    const diagnosticResult = isPassive
+      ? await aiService.getPassiveDiagnostics(req.user?.id)
+      : await aiService.testActiveProvider(req.user?.id);
     res.json(diagnosticResult);
   } catch (error) {
     next(error);

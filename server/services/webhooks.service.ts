@@ -175,6 +175,10 @@ export class WebhooksService {
       outboundEmailId = tags.find((t: any) => t.name === 'outbound_email_id')?.value;
     }
 
+    const domainId: string | undefined = Array.isArray(tags)
+      ? tags.find((t: any) => t.name === 'domain_id')?.value
+      : tags?.domain_id;
+
     if (!outboundEmailId) return;
 
     const eventMap: Record<string, string> = {
@@ -199,7 +203,7 @@ export class WebhooksService {
         recipient: recipientEmail,
         domain: senderDomain,
         timestamp: Math.floor(new Date(payload.created_at || Date.now()).getTime() / 1000),
-        'user-variables': { outbound_email_id: outboundEmailId },
+        'user-variables': { outbound_email_id: outboundEmailId, ...(domainId ? { domain_id: domainId } : {}) },
         'delivery-status': { message: data.bounce?.message || data.reason || eventType },
       },
     });

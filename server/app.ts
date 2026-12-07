@@ -114,6 +114,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/docs') ||
     req.path.startsWith('/developers') ||
     req.path.startsWith('/vs/') ||
+    req.path === '/architecture' ||
+    req.path === '/overview' ||
     req.path === '/pricing' ||
     req.path === '/deliverability-benchmarks' ||
     req.path === '/llms.txt' ||

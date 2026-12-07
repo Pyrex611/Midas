@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
     sender: { update: vi.fn().mockResolvedValue({}) },
     user: { findUnique: vi.fn() },
     subscription: {
-      findUnique: vi.fn(),
+      upsert: vi.fn(),
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
     },
@@ -180,7 +180,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
 
     mocks.ensureResetMock.mockImplementation(async (id: string) => (id === 'sender_1' ? { ...s1 } : { ...s2 }));
     mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
-    mocks.prismaMock.subscription.findUnique.mockResolvedValue({
+    mocks.prismaMock.subscription.upsert.mockResolvedValue({
       plan: 'SCOUT',
       status: 'ACTIVE',
       emailsSentThisMonth: 0,
@@ -234,7 +234,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
   it('rejects AI credit exhaustion atomically for non-admins while bypassing for isAdmin', async () => {
     const guard = new PlanGuardService();
     mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: false });
-    mocks.prismaMock.subscription.findUnique.mockResolvedValueOnce({
+    mocks.prismaMock.subscription.upsert.mockResolvedValueOnce({
       plan: 'SCOUT',
       status: 'ACTIVE',
       aiCreditsUsed: 25,
@@ -248,7 +248,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
     );
 
     mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: true });
-    mocks.prismaMock.subscription.findUnique.mockResolvedValueOnce({
+    mocks.prismaMock.subscription.upsert.mockResolvedValueOnce({
       plan: 'SCOUT',
       status: 'ACTIVE',
       aiCreditsUsed: 999,

@@ -8,6 +8,7 @@ import { emailService } from '../../services/email.service';
 import { senderService } from '../../services/sender.service';
 import { sandboxService } from '../../services/sandbox.service';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
 
 const DRAFT_UPDATABLE_FIELDS = ['subject', 'body', 'isActive'] as const;
@@ -47,13 +48,14 @@ export const deleteDraft = async (req: AuthRequest, res: Response, next: NextFun
   } catch (error) { next(error); }
 };
 
-export const createCustomDraft = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const createCustomDraft = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const campaignId = req.params.campaignId as string;
+    const ownerId = req.campaign?.userId || req.user!.id;
     const { subject, body } = req.body;
     const draft = await prisma.draft.create({
       data: {
-        userId: req.user!.id,
+        userId: ownerId,
         campaignId,
         subject,
         body,
@@ -82,7 +84,7 @@ export const generateCampaignDraft = async (req: AuthRequest, res: Response, nex
 
     const draft = await prisma.draft.create({
       data: {
-        userId: req.user!.id,
+        userId: campaign.userId || req.user!.id,
         campaignId,
         subject: draftData.subject,
         body: draftData.body,
@@ -119,7 +121,7 @@ export const generateStepDraft = async (req: AuthRequest, res: Response, next: N
 
     const draft = await prisma.draft.create({
       data: {
-        userId: req.user!.id,
+        userId: campaign.userId || req.user!.id,
         campaignId,
         subject: draftData.subject,
         body: draftData.body,
@@ -135,9 +137,9 @@ export const generateStepDraft = async (req: AuthRequest, res: Response, next: N
   }
 };
 
-export const gradeCampaignDraft = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const gradeCampaignDraft = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id;
+    const userId = req.campaign?.userId || req.user!.id;
     const { subject, body } = req.body;
 
     if (!subject || !body || typeof subject !== 'string' || typeof body !== 'string') {
@@ -151,9 +153,9 @@ export const gradeCampaignDraft = async (req: AuthRequest, res: Response, next: 
   }
 };
 
-export const sendCampaignDraftPreviewToSelf = async (req: AuthRequest, res: Response) => {
+export const sendCampaignDraftPreviewToSelf = async (req: CampaignRequest, res: Response) => {
   try {
-    const userId = req.user!.id;
+    const userId = req.campaign?.userId || req.user!.id;
     const userEmail = req.user!.email;
     const campaignId = req.params.campaignId as string;
     const { subject, body } = req.body || {};
@@ -288,7 +290,7 @@ export const generateReplyDraft = async (req: AuthRequest, res: Response, next: 
 
     const savedDraft = await prisma.draft.create({
       data: {
-        userId,
+        userId: campaign?.userId || userId,
         leadId,
         campaignId,
         subject: draftData.subject,

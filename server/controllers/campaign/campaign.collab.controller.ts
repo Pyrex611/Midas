@@ -17,10 +17,12 @@ export const addLeadsToCampaign = async (req: CampaignRequest, res: Response, ne
 
     const campaign = await prisma.campaign.findUnique({ where: { id } });
     if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    const ownerId = campaign.userId;
+    const allowedLeadOwners = Array.from(new Set([ownerId, userId]));
 
-    // SECURITY: Leads a user adds must belong to that user (prevents cross-tenant IDOR).
+    // SECURITY: Only leads belonging to the campaign owner or acting collaborator may be attached.
     const claimResult = await prisma.lead.updateMany({
-      where: { id: { in: leadIds }, userId },
+      where: { id: { in: leadIds }, userId: { in: allowedLeadOwners } },
       data: { campaignId: id, outreachStatus: 'PENDING' },
     });
 
@@ -31,7 +33,7 @@ export const addLeadsToCampaign = async (req: CampaignRequest, res: Response, ne
       });
     }
 
-    const reconciliation = await reconcileCampaignQueue(id, userId);
+    const reconciliation = await reconcileCampaignQueue(id, ownerId);
 
     res.json({
       added: claimResult.count,
@@ -158,14 +160,14 @@ export const getCampaignSenders = async (req: AuthRequest, res: Response, next: 
   } catch (error) { next(error); }
 };
 
-export const addSenderToCampaign = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const addSenderToCampaign = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const userId = req.user!.id;
+    const ownerId = req.campaign?.userId || req.user!.id;
     const { senderId } = req.body;
 
-    const sender = await prisma.sender.findFirst({ where: { id: senderId, userId } });
-    if (!sender) return res.status(404).json({ error: 'Sender not found on your account' });
+    const sender = await prisma.sender.findFirst({ where: { id: senderId, userId: ownerId } });
+    if (!sender) return res.status(404).json({ error: 'Sender not found on the campaign owner workspace' });
 
     const link = await prisma.campaignSender.upsert({
       where: {

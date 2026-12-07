@@ -1,5 +1,6 @@
 import { ESPProvider, EspSendPayload, EspSendResult } from './types';
 import { domainService } from '../domain.service';
+import { safePublicFetch } from '../../lib/ssrfGuard';
 
 export class MailgunProvider implements ESPProvider {
   readonly name = 'mailgun';
@@ -63,14 +64,12 @@ export class MailgunProvider implements ESPProvider {
       }
 
       for (const att of attachments!) {
-        const fileRes = await fetch(att.url, { signal: AbortSignal.timeout(8_000) });
+        const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000 });
         if (fileRes.ok) {
           const buf = await fileRes.arrayBuffer();
-          form.append(
-            'attachment',
-            new Blob([buf], { type: att.contentType || fileRes.headers.get('content-type') || 'application/octet-stream' }),
-            att.filename
-          );
+          const ctHeader = fileRes.headers['content-type'];
+          const resolvedType = att.contentType || (Array.isArray(ctHeader) ? ctHeader[0] : ctHeader) || 'application/octet-stream';
+          form.append('attachment', new Blob([buf], { type: resolvedType }), att.filename);
         }
       }
 

@@ -38,7 +38,7 @@ export function getPublicOrigin(req?: Request): string {
     if (host) return `${proto}://${host}`;
   }
   if (env.APP_URL) return env.APP_URL.replace(/\/+$/, '');
-  return 'https://midas-aem.vercel.app';
+  return 'https://midas.pyrexxai.com';
 }
 
 export function buildDashboardUrl(subPath: string, req?: Request): string {

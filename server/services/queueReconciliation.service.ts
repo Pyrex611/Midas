@@ -24,12 +24,13 @@ export async function reconcileCampaignQueue(
   });
 
   if (!campaign) throw new Error('Campaign not found');
+  const ownerId = campaign.userId || userId;
 
   let initialDraft = campaign.drafts.find(d => d.useCase === 'initial') || campaign.drafts[0];
   if (!initialDraft) {
     initialDraft = await prisma.draft.create({
       data: {
-        userId,
+        userId: ownerId,
         campaignId,
         subject: `Quick question regarding {{company}}`,
         body: `Hi {{name}},\n\nI noticed your work at {{company}}. We help teams automate pipeline conversion without adding overhead.\n\nWorth exploring?\n\nBest,\n{{senderName}}`,
@@ -64,7 +65,7 @@ export async function reconcileCampaignQueue(
     if (!hasSentInitial && !hasActiveQueueItem) {
       await prisma.pendingEmail.create({
         data: {
-          userId,
+          userId: ownerId,
           campaignId,
           leadId: lead.id,
           draftId: initialDraft.id,
@@ -112,7 +113,7 @@ export async function reconcileCampaignQueue(
 
             await prisma.pendingEmail.create({
               data: {
-                userId,
+                userId: ownerId,
                 campaignId,
                 leadId: lead.id,
                 draftId: followUpDraft.id,

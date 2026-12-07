@@ -27,22 +27,22 @@ export class EmailQueueService {
     }
   }
 
-  private async isOverUserSendLimit(userId: string): Promise<boolean> {
+  private async getRemainingUserSendQuota(userId: string): Promise<number> {
     const settings = await prisma.userSettings.findUnique({ where: { userId } });
-    if (!settings?.sendLimit || !settings?.sendPeriod) return false;
+    if (!settings?.sendLimit || !settings?.sendPeriod) return Number.MAX_SAFE_INTEGER;
 
     const periodStart = new Date();
     if (settings.sendPeriod === 'hour') {
-      periodStart.setMinutes(0, 0, 0);
+      periodStart.setUTCMinutes(0, 0, 0);
     } else {
-      periodStart.setHours(0, 0, 0, 0);
+      periodStart.setUTCHours(0, 0, 0, 0);
     }
 
     const sentInPeriod = await prisma.outboundEmail.count({
       where: { userId, isIncoming: false, sentAt: { gte: periodStart } },
     });
 
-    return sentInPeriod >= settings.sendLimit;
+    return Math.max(0, settings.sendLimit - sentInPeriod);
   }
 
   async processQueue(): Promise<{
@@ -62,7 +62,7 @@ export class EmailQueueService {
       eventsDispatched?: { claimed: number; sent: number; failed: number };
     } = { claimed: 0, sent: 0, deferred: 0, failed: 0, skippedUnsubscribed: 0 };
 
-    const userLimitCache = new Map<string, boolean>();
+    const userRemainingLimitCache = new Map<string, number>();
     const planLimitCache = new Map<string, boolean>();
     const userSettingsCache = new Map<string, any>();
     const artifactMapCache = new Map<string, Record<string, { url: string; type: string; title: string }>>();
@@ -190,10 +190,10 @@ export class EmailQueueService {
               continue;
             }
 
-            if (!userLimitCache.has(pending.userId)) {
-              userLimitCache.set(pending.userId, await this.isOverUserSendLimit(pending.userId));
+            if (!userRemainingLimitCache.has(pending.userId)) {
+              userRemainingLimitCache.set(pending.userId, await this.getRemainingUserSendQuota(pending.userId));
             }
-            if (userLimitCache.get(pending.userId)) {
+            if ((userRemainingLimitCache.get(pending.userId) ?? 0) <= 0) {
               await prisma.pendingEmail.update({
                 where: { id: pending.id },
                 data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) },
@@ -408,6 +408,10 @@ export class EmailQueueService {
                 await prisma.draft.update({ where: { id: pending.draftId }, data: { sentCount: { increment: 1 } } });
               }
 
+              userRemainingLimitCache.set(
+                pending.userId,
+                Math.max(0, (userRemainingLimitCache.get(pending.userId) ?? 1) - 1)
+              );
               await prisma.pendingEmail.delete({ where: { id: pending.id } });
               summary.sent++;
               logger.info({ leadId: pending.leadId, sender: fromEmail }, 'Email Sent Successfully');
@@ -424,12 +428,31 @@ export class EmailQueueService {
               throw new Error(result.error);
             }
           } catch (error: any) {
-            summary.failed++;
-            logger.error({ error: error.message, pendingId: pending.id }, 'Queue processing failed for email');
-            await prisma.pendingEmail.update({
-              where: { id: pending.id },
-              data: { status: 'FAILED', error: error.message },
-            });
+            const errMsg = error?.message || 'Unknown send failure';
+            const isTransient = /\b429\b|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(errMsg);
+            const match = String(pending.error || '').match(/^\[retry:(\d+)\]/);
+            const prevRetries = match ? parseInt(match[1], 10) : 0;
+
+            if (isTransient && prevRetries < 2) {
+              const nextRetry = prevRetries + 1;
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: {
+                  status: 'PENDING',
+                  scheduledAt: new Date(Date.now() + nextRetry * 5 * 60 * 1000),
+                  error: `[retry:${nextRetry}] ${errMsg}`,
+                },
+              });
+              summary.deferred++;
+              logger.warn({ error: errMsg, pendingId: pending.id, nextRetry }, 'Transient send error — scheduled retry');
+            } else {
+              summary.failed++;
+              logger.error({ error: errMsg, pendingId: pending.id }, 'Queue processing failed for email');
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'FAILED', error: errMsg },
+              });
+            }
           }
         }
       }

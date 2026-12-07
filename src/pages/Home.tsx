@@ -55,7 +55,7 @@ export const Home: React.FC = () => {
           alerts.push({
             component: 'AI',
             severity: 'warning',
-            title: `AI Provider (${aiRes.data?.configuredProvider}) Rejected Test Call`,
+            title: `AI Provider (${aiRes.data?.configuredProvider}) Is Not Configured`,
             message: aiRes.data?.errorDetail || 'Check AI API keys and model configuration in settings.',
             actionLabel: 'AI Provider Settings',
             actionPath: '/profile?tab=settings',

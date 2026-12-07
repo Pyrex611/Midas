@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { isEmailBlocked } from '../../lib/blocklist';
 import { getInfraOrigin, getPublicOrigin } from '../../lib/urls';
+import { verifyApiKey } from '../../lib/apiKeys';
 import {
   requireApiKey,
   requirePublishableOrApiKey,
@@ -218,11 +219,19 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     return null;
   }
 
-  async function fetchRemoteGongConfig(key, gongId) {
-    if (!key && !gongId) return null;
-    var cacheKey = String(key || gongId);
+  async function fetchRemoteGongConfig(key, gongId, endpoint) {
+    if (!key && !gongId && !endpoint) return null;
+    var cacheKey = String(key || gongId || endpoint);
     if (configCache[cacheKey]) return configCache[cacheKey];
     try {
+      if (!key && endpoint && endpoint.indexOf('/') === 0) {
+        var proxyUrl = endpoint + (endpoint.indexOf('?') === -1 ? '?' : '&') + 'action=config' + (gongId ? '&gong=' + encodeURIComponent(gongId) : '');
+        var pRes = await fetch(proxyUrl);
+        if (!pRes.ok) return null;
+        var pData = await pRes.json();
+        configCache[cacheKey] = pData;
+        return pData;
+      }
       var target = encodeURIComponent((key && key.indexOf('midas_pk_') === 0) ? key : (gongId || 'default'));
       var res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/config', {
         headers: key ? { 'Authorization': 'Bearer ' + key } : {}
@@ -563,13 +572,19 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     return { clientToken: clientToken, sendPartialNow: sendPartialNow };
   }
 
-  async function hydrateReaderCount(apiKey, gongId, targetEl, prefixText) {
-    if (!apiKey && !gongId) return;
+  async function hydrateReaderCount(apiKey, gongId, targetEl, prefixText, endpoint) {
+    if (!apiKey && !gongId && !endpoint) return;
     try {
-      var target = encodeURIComponent((apiKey && apiKey.indexOf('midas_pk_') === 0) ? apiKey : (gongId || 'default'));
-      var res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/count', {
-        headers: apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}
-      });
+      var res;
+      if (!apiKey && endpoint && endpoint.indexOf('/') === 0) {
+        var proxyCountUrl = endpoint + (endpoint.indexOf('?') === -1 ? '?' : '&') + 'action=count' + (gongId ? '&gong=' + encodeURIComponent(gongId) : '');
+        res = await fetch(proxyCountUrl);
+      } else {
+        var target = encodeURIComponent((apiKey && apiKey.indexOf('midas_pk_') === 0) ? apiKey : (gongId || 'default'));
+        res = await fetch(defaultBackend + '/api/public/town-crier/gongs/' + target + '/count', {
+          headers: apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}
+        });
+      }
       if (!res.ok) return;
       var data = await res.json();
       if (data && data.roundedLabel && targetEl) {
@@ -588,7 +603,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     var key = options.apiKey || options.key || '';
     var gongId = options.gongId || options.gong || '';
-    var remoteCfg = await fetchRemoteGongConfig(key, gongId);
+    var remoteCfg = await fetchRemoteGongConfig(key, gongId, options.endpoint);
 
     var endpoint = options.endpoint || (defaultBackend + '/api/public/town-crier/subscribe');
     var headline = escapeHtml(options.headline || (remoteCfg && remoteCfg.headline) || 'Join Our Newsletter');
@@ -682,7 +697,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     document.body.appendChild(backdrop);
     document.body.style.overflow = 'hidden';
 
-    if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
+    if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '', endpoint);
 
     var chosenCadence = (remoteCfg && remoteCfg.cadence) || 'weekly';
     shadow.querySelectorAll('.tc-pill').forEach(function(p) {
@@ -706,6 +721,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     var helper = wireEmailHelperAndCapture(shadow, {
       apiKey: key,
+      endpoint: options.endpoint,
       gongId: gongId,
       getCadence: function() { return chosenCadence; }
     });
@@ -864,7 +880,8 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
       var key = el.getAttribute('data-key') || '';
       var gongId = el.getAttribute('data-gong') || el.getAttribute('data-gong-id') || '';
-      var remoteCfg = await fetchRemoteGongConfig(key, gongId);
+      var inlineEndpoint = el.getAttribute('data-endpoint') || undefined;
+      var remoteCfg = await fetchRemoteGongConfig(key, gongId, inlineEndpoint);
 
       var endpoint = el.getAttribute('data-endpoint') || (defaultBackend + '/api/public/town-crier/subscribe');
       var radius = el.getAttribute('data-radius') || '14px';
@@ -933,7 +950,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         </div>
       \`;
 
-      if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '');
+      if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '', inlineEndpoint);
 
       var chosenCadence = (remoteCfg && remoteCfg.cadence) || 'weekly';
       shadow.querySelectorAll('.tc-pill').forEach(function(p) {
@@ -957,6 +974,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
       var helper = wireEmailHelperAndCapture(shadow, {
         apiKey: key,
+        endpoint: inlineEndpoint,
         gongId: gongId,
         getCadence: function() { return chosenCadence; }
       });
@@ -986,7 +1004,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         var hpEl = shadow.querySelector('#tc-hp-trap');
 
         try {
-          await window.TownCrier.subscribe({
+          var subRes = await window.TownCrier.subscribe({
             endpoint: endpoint,
             apiKey: key,
             email: emailVal,
@@ -1000,10 +1018,12 @@ router.get('/widget.js', (_req: Request, res: Response) => {
           });
           form.style.display = 'none';
           shadow.querySelector('#tc-ok').style.display = 'block';
+          el.dispatchEvent(new CustomEvent('midas:success', { detail: subRes }));
           if (redirectUrl) setTimeout(function() { window.location.href = redirectUrl; }, 650);
         } catch (err) {
           errEl.innerText = err.message || 'Subscription failed';
           errEl.style.display = 'block';
+          el.dispatchEvent(new CustomEvent('midas:error', { detail: err }));
         }
       };
     });
@@ -1037,6 +1057,15 @@ router.get('/widget.js', (_req: Request, res: Response) => {
   res.send(script);
 });
 
+async function resolveSecretKeyUserId(authHeader: string): Promise<string | null> {
+  if (!authHeader.startsWith('Bearer midas_live_') && !authHeader.startsWith('Bearer tc_live_')) return null;
+  const rawKey = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const prefix = rawKey.startsWith('midas_live_') ? rawKey.slice(0, 19) : rawKey.slice(0, 16);
+  const keyRecord = await prisma.apiKey.findFirst({ where: { keyPrefix: prefix, revokedAt: null } });
+  if (!keyRecord || !verifyApiKey(rawKey, keyRecord.keyHash)) return null;
+  return keyRecord.userId;
+}
+
 router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
   try {
     const authHeader = req.headers.authorization || '';
@@ -1047,12 +1076,10 @@ router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
       ? identifier
       : null;
 
-    if (!pk) {
-      return res.status(401).json({ error: 'Publishable key (midas_pk_) required' });
-    }
-
-    const gong = await prisma.gong.findUnique({
-      where: { publishableKey: pk },
+    let gong: any = null;
+    if (pk) {
+      gong = await prisma.gong.findUnique({
+        where: { publishableKey: pk },
       select: {
         slug: true,
         name: true,
@@ -1068,7 +1095,31 @@ router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
         showMidasBranding: true,
         cartRecoveryEnabled: true,
       },
-    });
+      });
+    } else {
+      const secretUserId = await resolveSecretKeyUserId(authHeader);
+      if (!secretUserId) {
+        return res.status(401).json({ error: 'Publishable key (midas_pk_) or secret key required' });
+      }
+      gong = await prisma.gong.findFirst({
+        where: { userId: secretUserId, OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] },
+        select: {
+          slug: true,
+          name: true,
+          cadence: true,
+          themeMode: true,
+          accentColor: true,
+          bgColor: true,
+          textColor: true,
+          buttonTextColor: true,
+          headline: true,
+          subheadline: true,
+          buttonText: true,
+          showMidasBranding: true,
+          cartRecoveryEnabled: true,
+        },
+      });
+    }
 
     if (!gong) return res.status(404).json({ error: 'Gong configuration not found' });
 
@@ -1090,6 +1141,14 @@ router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
       gong = await prisma.gong.findUnique({ where: { publishableKey: pk }, select: { id: true, slug: true, name: true } });
     } else if (identifier.startsWith('midas_pk_')) {
       gong = await prisma.gong.findUnique({ where: { publishableKey: identifier }, select: { id: true, slug: true, name: true } });
+    } else {
+      const secretUserId = await resolveSecretKeyUserId(authHeader);
+      if (secretUserId) {
+        gong = await prisma.gong.findFirst({
+          where: { userId: secretUserId, OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] },
+          select: { id: true, slug: true, name: true },
+        });
+      }
     }
 
     if (!gong) return res.status(404).json({ error: 'Gong publishable key not found' });
@@ -1184,6 +1243,52 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
           </div>
         </body></html>
       `);
+    }
+
+    const wantsHtml = (req.headers.accept || '').includes('text/html') && req.query.format !== 'json';
+    if (wantsHtml) {
+      const partial = (outcome.session.partialData as Record<string, any>) || {};
+      const accent = escHtml(outcome.gong.accentColor || '#4A2559');
+      const bg = escHtml(outcome.gong.bgColor || '#FFFFFF');
+      const text = escHtml(outcome.gong.textColor || '#1F1124');
+      const prefillName = escHtml(typeof partial.name === 'string' ? partial.name : '');
+      const originUrl = getPublicOrigin(req);
+
+      return res.send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Finish Subscribing — ${escHtml(outcome.gong.name)}</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#F3EBF6;font-family:-apple-system,sans-serif;color:${text};">
+  <div style="max-width:440px;width:100%;background:${bg};border:1px solid rgba(212,175,55,0.45);border-radius:20px;padding:32px;box-shadow:0 20px 45px rgba(31,17,36,0.12);">
+    <h2 style="margin:0 0 6px 0;font-size:20px;">Finish joining ${escHtml(outcome.gong.name)}</h2>
+    <p style="margin:0 0 18px 0;font-size:13px;opacity:0.8;">Confirm your details below or complete signup in one click.</p>
+    <script src="${escHtml(originUrl)}/api/public/town-crier/widget.js" async></script>
+    <form id="tc-recover-form" style="display:flex;flex-direction:column;gap:10px;">
+      <input type="email" id="rec-email" value="${escHtml(outcome.session.email)}" readonly style="padding:10px 14px;border-radius:10px;border:1px solid rgba(128,128,140,0.35);background:#f9f5fa;font-size:13px;" />
+      <input type="text" id="rec-name" value="${prefillName}" placeholder="Full Name" style="padding:10px 14px;border-radius:10px;border:1px solid rgba(128,128,140,0.35);font-size:13px;" />
+      <button type="submit" style="padding:11px;border-radius:10px;border:none;background:${accent};color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Complete Subscription</button>
+    </form>
+    <p id="rec-ok" style="display:none;color:#059669;font-size:13px;font-weight:700;margin-top:12px;">✓ Subscription confirmed!</p>
+    <p style="margin-top:14px;font-size:12px;text-align:center;"><a href="/api/public/town-crier/recover/${escHtml(resumeToken)}?complete=1" style="color:${accent};font-weight:700;">Or finish in 1 click without editing &rarr;</a></p>
+    <script>
+      document.getElementById('tc-recover-form').onsubmit = async function(e) {
+        e.preventDefault();
+        var res = await fetch('/api/public/town-crier/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ${escHtml(outcome.gong.publishableKey || '')}' },
+          body: JSON.stringify({
+            email: document.getElementById('rec-email').value,
+            name: document.getElementById('rec-name').value || undefined,
+            captureSessionToken: ${JSON.stringify(String(outcome.session.clientToken || '')).replace(/</g, '\\u003c')}
+          })
+        });
+        if (res.ok) {
+          document.getElementById('tc-recover-form').style.display = 'none';
+          document.getElementById('rec-ok').style.display = 'block';
+        }
+      };
+    </script>
+  </div>
+</body></html>`);
     }
 
     res.json({

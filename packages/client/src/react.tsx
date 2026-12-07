@@ -47,7 +47,7 @@ export interface MidasEmbedProps extends MidasCommonEmbedProps {
   className?: string;
 }
 
-const DEFAULT_BASE_URL = 'https://midas-aem.vercel.app';
+const DEFAULT_BASE_URL = 'https://midas.pyrexxai.com';
 
 function resolveEndpoint(baseUrl?: string, endpoint?: string, apiKey?: string): string {
   if (endpoint) return endpoint;
@@ -245,10 +245,27 @@ export const MidasEmbed: React.FC<MidasEmbedProps> = ({
   headline = 'Join our newsletter',
   subheadline = 'Get updates in your inbox.',
   buttonText = 'Subscribe',
+  progressiveSteps,
   showBranding,
   showCount,
+  onSuccess,
+  onError,
   className = '',
 }) => {
+  const hostRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const onOk = (ev: any) => onSuccess?.(ev?.detail);
+    const onErr = (ev: any) => onError?.(ev?.detail);
+    el.addEventListener('midas:success', onOk);
+    el.addEventListener('midas:error', onErr);
+    return () => {
+      el.removeEventListener('midas:success', onOk);
+      el.removeEventListener('midas:error', onErr);
+    };
+  }, [onSuccess, onError]);
   const resolvedBaseUrl = (baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '');
 
   useEffect(() => {
@@ -267,6 +284,7 @@ export const MidasEmbed: React.FC<MidasEmbedProps> = ({
 
   return (
     <div
+      ref={hostRef}
       data-town-crier-embed
       data-key={apiKey || ''}
       data-endpoint={targetEndpoint}
@@ -285,6 +303,7 @@ export const MidasEmbed: React.FC<MidasEmbedProps> = ({
       data-headline={headline}
       data-subheadline={subheadline}
       data-button={buttonText}
+      data-progressive-steps={progressiveSteps !== undefined ? String(progressiveSteps) : undefined}
       data-branding={showBranding === false ? 'false' : undefined}
       data-show-count={showCount ? 'true' : undefined}
       className={className}

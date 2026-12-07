@@ -293,7 +293,7 @@ export class MidasClient {
     const rawUrl =
       config?.baseUrl ||
       (typeof process !== 'undefined' ? process.env?.MIDAS_BASE_URL : undefined) ||
-      'https://midas-aem.vercel.app';
+      'https://midas.pyrexxai.com';
 
     this.baseUrl = rawUrl.replace(/\/$/, '');
   }

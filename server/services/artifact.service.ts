@@ -58,7 +58,8 @@ export class ArtifactService {
     });
 
     const slug = this.cleanSlug(input.slug || input.title);
-    const attachmentMode = input.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME_ATTACHMENT' : 'LINK';
+    // Restrict MIME_ATTACHMENT to trusted file uploads; external links always resolve as tracked links.
+    const attachmentMode = 'LINK';
 
     return prisma.artifact.create({
       data: {

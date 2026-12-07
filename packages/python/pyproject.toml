@@ -29,4 +29,4 @@ dependencies = [
 [project.urls]
 Homepage = "https://midas.pyrexxai.com/docs"
 Documentation = "https://midas.pyrexxai.com/docs"
-Repository = "https://github.com/PyrexxAI/midas-python"
+Repository = "https://github.com/Pyrexx-AI/midas-python"

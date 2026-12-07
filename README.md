@@ -67,9 +67,9 @@ pip install midas-aem
 ## Standalone Ecosystem Mirrors (`PyrexxAI` Org)
 
 To make SDKs and MCP integrations lightweight and easy to inspect independently:
-- **MCP Server & Registry Manifest:** [`github.com/PyrexxAI/midas-mcp`](https://github.com/PyrexxAI/midas-mcp)
-- **TypeScript / React / Next.js SDK:** [`github.com/PyrexxAI/midas-client`](https://github.com/PyrexxAI/midas-client)
-- **Python SDK (`httpx` Sync/Async):** [`github.com/PyrexxAI/midas-python`](https://github.com/PyrexxAI/midas-python)
+- **MCP Server & Registry Manifest:** [`github.com/Pyrexx-AI/midas-mcp`](https://github.com/Pyrexx-AI/midas-mcp)
+- **TypeScript / React / Next.js SDK:** [`github.com/Pyrexx-AI/midas-client`](https://github.com/Pyrexx-AI/midas-client)
+- **Python SDK (`httpx` Sync/Async):** [`github.com/Pyrexx-AI/midas-python`](https://github.com/Pyrexx-AI/midas-python)
 
 ---
 

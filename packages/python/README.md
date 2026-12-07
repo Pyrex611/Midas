@@ -4,7 +4,9 @@ Synchronous and asynchronous (`httpx`) Python client for **MIDAS** — deliverab
 
 - **Developer Portal:** [https://midas.pyrexxai.com/docs](https://midas.pyrexxai.com/docs)
 - **MCP Server Docs:** [https://midas.pyrexxai.com/docs/mcp-server](https://midas.pyrexxai.com/docs/mcp-server)
-- **Source Mirror:** [https://github.com/PyrexxAI/midas-python](https://github.com/PyrexxAI/midas-python)
+- **Source Mirror:** [https://github.com/Pyrexx-AI/midas-python](https://github.com/Pyrexx-AI/midas-python)
+
+<!-- mcp-name: io.github.Pyrexx-AI/midas -->
 
 ## Install
 

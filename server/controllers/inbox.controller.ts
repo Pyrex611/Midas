@@ -43,7 +43,11 @@ export const getUnifiedInbox = async (req: AuthRequest, res: Response, next: Nex
     const activeThreads = await prisma.lead.findMany({
       where: {
         userId,
-        OR: [{ status: 'REPLIED' }, { status: 'CONTACTED' }],
+        OR: [
+          { status: 'REPLIED' },
+          { status: 'CONTACTED' },
+          { status: 'FOLLOW_UP', outreachStatus: 'OOO_FROZEN' },
+        ],
         sentEmails: emailFilter || { some: {} },
       },
       include: {

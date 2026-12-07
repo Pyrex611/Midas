@@ -415,6 +415,28 @@ ${this.wrapUntrustedReply(replyText)}`;
     return this.extractJSON(raw) as ReplyAnalysis;
   }
 
+  async getPassiveDiagnostics(userId?: string): Promise<{
+    configuredProvider: string;
+    status: 'HEALTHY' | 'ERROR';
+    errorDetail?: string;
+  }> {
+    const provider = await this.resolveUserProvider(userId);
+    try {
+      const ok = await provider.isAvailable();
+      return {
+        configuredProvider: provider.name,
+        status: ok ? 'HEALTHY' : 'ERROR',
+        ...(ok ? {} : { errorDetail: `Provider "${provider.name}" is missing credentials or unreachable.` }),
+      };
+    } catch (err: any) {
+      return {
+        configuredProvider: provider.name,
+        status: 'ERROR',
+        errorDetail: err?.message || String(err),
+      };
+    }
+  }
+
   async testActiveProvider(userId?: string): Promise<{
     configuredProvider: string;
     status: 'HEALTHY' | 'ERROR';

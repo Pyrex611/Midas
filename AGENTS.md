@@ -6,8 +6,9 @@ This document establishes the non-negotiable operational directives, architectur
 
 ## 1. MANDATORY CODE GENERATION & WORKFLOW LAWS
 
-### Law 1: Full, Unabridged Code Delivery (Zero Truncation)
-- **No Partial Snippets:** Never output partial diffs, `// ... rest unchanged`, or omitted sections. Every modified or newly created file must be delivered **in full from line 1 to EOF**.
+### Law 1: Deterministic Delivery Format (Full Files + Transactional Node Patcher)
+- **New / Heavily Rewritten Files:** Delivered **in full from line 1 to EOF** with zero `// ... rest unchanged` placeholders.
+- **Surgical Edits on Existing Large Files:** May be delivered via a transactional Node.js `apply-*.mjs` exact-match script alongside full files (never fragile raw `.patch` unified diffs).
 
 ### Law 2: Strict Client (`src/`) vs. Server (`server/`) Boundary Isolation
 - **`server/` (Node.js Runtime):** Compiled under `tsconfig.server.json`. Must never import React, JSX, or DOM packages.

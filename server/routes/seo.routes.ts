@@ -65,16 +65,16 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.json({
     $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
-    name: 'io.github.PyrexxAI/midas',
+    name: 'io.github.Pyrexx-AI/midas',
     description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
-    version: '1.3.2',
+    version: '1.5.0',
     protocolVersion: '2025-06-18',
     homepage: `${baseUrl}/docs/mcp-server`,
     packages: [
       {
         registryType: 'npm',
         identifier: '@midas-aem/client',
-        version: '1.3.2',
+        version: '1.5.0',
         transport: { type: 'stdio' },
       },
     ],
@@ -88,7 +88,7 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
   });
 });
 
-router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (req: Request, res: Response) => {
+router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/api/mcp'], (req: Request, res: Response) => {
   const baseUrl = resolveBaseUrl(req);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');

@@ -8,6 +8,15 @@ export function requestTimeoutGuard(timeoutMs: number = 15000) {
       return next();
     }
 
+    const effectiveTimeoutMs =
+      req.originalUrl.startsWith('/api/ai') ||
+      req.originalUrl.includes('/drafts/generate') ||
+      req.originalUrl.includes('/generate-draft') ||
+      req.originalUrl.includes('/generate-reply-draft') ||
+      req.originalUrl.includes('/enrich')
+        ? 28000
+        : timeoutMs;
+
     const timer = setTimeout(() => {
       if (res.headersSent) return;
       logger.error(
@@ -17,7 +26,7 @@ export function requestTimeoutGuard(timeoutMs: number = 15000) {
       res.status(503).json({
         error: 'This request is taking much longer than expected and has been stopped. Please try again shortly.',
       });
-    }, timeoutMs);
+    }, effectiveTimeoutMs);
 
     res.on('finish', () => clearTimeout(timer));
     res.on('close', () => clearTimeout(timer));

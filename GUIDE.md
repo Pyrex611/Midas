@@ -50,7 +50,7 @@ Add data-town-crier-modal to any button or link:
 Html
 <button 
   data-town-crier-modal 
-  data-key="midas_live_YOUR_KEY"
+  data-key="midas_pk_YOUR_GONG_KEY"
   data-gong="weekly-alpha"
   data-fields="name,email,cadence"
   data-headline="Join 15,000+ Founders"
@@ -63,7 +63,7 @@ Pass a declarative JSON schema via data-schema supporting typed inputs, dropdown
 Html
 <button 
   data-town-crier-modal 
-  data-key="midas_live_YOUR_KEY"
+  data-key="midas_pk_YOUR_GONG_KEY"
   data-headline="Join Developer Preview"
   data-accent="#2563EB"
   data-schema='[

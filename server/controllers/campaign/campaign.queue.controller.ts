@@ -22,14 +22,14 @@ export const pauseCampaign = async (req: CampaignRequest, res: Response, next: N
 export const resumeCampaign = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const userId = req.user!.id;
+    const ownerId = req.campaign?.userId || req.user!.id;
 
     const updated = await prisma.campaign.update({
       where: { id },
       data: { status: 'ACTIVE' },
     });
 
-    const reconciliation = await reconcileCampaignQueue(id, userId);
+    const reconciliation = await reconcileCampaignQueue(id, ownerId);
     logger.info({ campaignId: id, reconciliation }, 'Campaign resumed and reconciled');
 
     res.json({ ...updated, reconciliation });
@@ -39,8 +39,8 @@ export const resumeCampaign = async (req: CampaignRequest, res: Response, next: 
 export const reconcileQueueEndpoint = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const userId = req.user!.id;
-    const result = await reconcileCampaignQueue(id, userId);
+    const ownerId = req.campaign?.userId || req.user!.id;
+    const result = await reconcileCampaignQueue(id, ownerId);
     res.json(result);
   } catch (error) { next(error); }
 };
@@ -250,8 +250,8 @@ export const getCampaignHealth = async (req: CampaignRequest, res: Response, nex
 export const dispatchCampaignNow = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const userId = req.user!.id;
-    await reconcileCampaignQueue(id, userId);
+    const ownerId = req.campaign?.userId || req.user!.id;
+    await reconcileCampaignQueue(id, ownerId);
     const summary = await emailQueueService.processQueue();
     res.json({ success: true, summary });
   } catch (error: any) {

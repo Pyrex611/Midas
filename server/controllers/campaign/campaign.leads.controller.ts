@@ -109,7 +109,7 @@ export const sendScheduledEmailNow = async (req: CampaignRequest, res: Response)
   try {
     const campaignId = req.params.campaignId as string;
     const pendingId = req.params.pendingId as string;
-    const userId = req.user!.id;
+    const userId = req.campaign?.userId || req.user!.id;
 
     const pending = await prisma.pendingEmail.findFirst({
       where: { id: pendingId, campaignId },
@@ -304,11 +304,11 @@ export const previewLeadWithDraft = async (req: AuthRequest, res: Response, next
   }
 };
 
-export const sendLeadEmail = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const campaignId = req.params.campaignId as string;
     const leadId = req.params.leadId as string;
-    const userId = req.user!.id;
+    const userId = req.campaign?.userId || req.user!.id;
 
     const [lead, campaign] = await Promise.all([
       prisma.lead.findFirst({ where: { id: leadId, campaignId } }),
@@ -451,12 +451,12 @@ export const sendLeadEmail = async (req: AuthRequest, res: Response, next: NextF
   }
 };
 
-export const sendReplyDraft = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const sendReplyDraft = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
     const campaignId = req.params.campaignId as string;
     const leadId = req.params.leadId as string;
     const { subject, body } = req.body;
-    const userId = req.user!.id;
+    const userId = req.campaign?.userId || req.user!.id;
 
     const [lead, campaign] = await Promise.all([
       prisma.lead.findFirst({ where: { id: leadId, campaignId } }),

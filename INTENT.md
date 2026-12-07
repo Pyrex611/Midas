@@ -52,4 +52,4 @@ Code
 To eliminate custom modal boilerplate:
 1. **Universal Drop-In Script (`/widget.js`):** Derives backend origin dynamically, binds click events globally via document-level delegation, and isolates styling inside native Shadow DOM.
 2. **Progressive Profiling & Dynamic Schemas:** Modals dynamically render input fields (`name`, `email`, `company`, `cadence`) and boolean toggle switches with conditional follow-up expansions based on declarative attributes (`data-fields`, `data-schema`).
-3. **Isomorphic NPM Package (`@midas/client`):** Subpath exports for pure Node.js environments (`.`) and first-party React components (`./react`) with automatic `MIDAS_API_KEY` environment variable resolution.
+3. **Isomorphic NPM Package (`@midas-aem/client`):** Subpath exports for pure Node.js environments (`.`) and first-party React components (`./react`) with automatic `MIDAS_API_KEY` environment variable resolution.

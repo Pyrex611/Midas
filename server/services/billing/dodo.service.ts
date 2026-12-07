@@ -95,7 +95,7 @@ export class DodoService {
       env.PUBLIC_APP_URL ||
       process.env.APP_URL ||
       env.APP_URL ||
-      'https://midas-aem.vercel.app'
+      'https://midas.pyrexxai.com'
     ).replace(/\/$/, '');
     const dashPrefix = (process.env.DASHBOARD_BASE_PATH ?? env.DASHBOARD_BASE_PATH ?? '/dashboard').replace(/\/$/, '');
     const returnUrl = `${publicOrigin}${dashPrefix}/profile?tab=billing&checkout=success`;

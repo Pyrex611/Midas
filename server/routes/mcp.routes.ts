@@ -58,7 +58,7 @@ router.post('/', async (req: Request, res: Response) => {
           serverInfo: {
             name: 'midas-mcp',
             title: 'MIDAS Autonomous Email & Newsletter MCP Server',
-            version: '1.3.2',
+            version: '1.5.0',
           },
           instructions:
             'MIDAS exposes 7 tools for cold email outreach, Town Crier Shadow-DOM newsletters, behavioral event triggers, and sandbox verification. Authenticate tools/call with Authorization: Bearer midas_live_...',

@@ -18,6 +18,8 @@ export interface SafeFetchResponse {
   headers: Record<string, string | string[] | undefined>;
   text: () => Promise<string>;
   json: <T = any>() => Promise<T>;
+  arrayBuffer: () => Promise<ArrayBuffer>;
+  buffer: () => Promise<Buffer>;
 }
 
 export function isPrivateIpAddress(ip: string): boolean {
@@ -202,6 +204,8 @@ export async function safePublicFetch(
           headers: res.headers,
           text: async () => res.bodyBuffer.toString('utf8'),
           json: async () => JSON.parse(res.bodyBuffer.toString('utf8')),
+          arrayBuffer: async () => Uint8Array.from(res.bodyBuffer).buffer as ArrayBuffer,
+          buffer: async () => res.bodyBuffer,
         };
       }
 
@@ -219,6 +223,9 @@ export async function safePublicFetch(
       headers: res.headers,
       text: async () => textStr,
       json: async () => JSON.parse(textStr),
+      arrayBuffer: async () =>
+        res.bodyBuffer.buffer.slice(res.bodyBuffer.byteOffset, res.bodyBuffer.byteOffset + res.bodyBuffer.byteLength) as ArrayBuffer,
+      buffer: async () => res.bodyBuffer,
     };
   }
 

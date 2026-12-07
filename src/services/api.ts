@@ -409,7 +409,7 @@ export const adminAPI = {
 
 export const aiAPI = {
   optimizeContext: (context: string) => api.post('/ai/optimize-context', { context }),
-  diagnostics: () => api.get('/ai/diagnostics'),
+  diagnostics: () => api.get('/ai/diagnostics', { params: { passive: true } }),
   testConfig: (data: { provider: string; model?: string; apiKey?: string; gatewayUrl?: string }) =>
     api.post('/ai/test', data),
   getIntegrations: () => api.get('/ai/integrations'),

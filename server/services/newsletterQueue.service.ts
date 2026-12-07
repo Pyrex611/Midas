@@ -297,16 +297,25 @@ export class NewsletterQueueService {
               where: { broadcastId: item.broadcastId, status: { in: ['PENDING', 'PROCESSING'] } },
             });
             if (remaining === 0) {
+              const [sentCount, failedCount] = await Promise.all([
+                prisma.newsletterQueueItem.count({ where: { broadcastId: item.broadcastId, status: 'SENT' } }),
+                prisma.newsletterQueueItem.count({ where: { broadcastId: item.broadcastId, status: 'FAILED' } }),
+              ]);
+              const finalStatus = sentCount === 0 && failedCount > 0 ? 'FAILED' : 'COMPLETED';
+
               await prisma.newsletterBroadcast.update({
                 where: { id: item.broadcastId },
-                data: { status: 'COMPLETED' },
+                data: { status: finalStatus },
               });
 
               notificationService.create({
                 userId: item.userId,
-                title: 'Newsletter Broadcast Completed',
-                message: `"${item.broadcast.subject}" has finished sending to all queued subscribers.`,
-                type: 'SUCCESS',
+                title: finalStatus === 'FAILED' ? 'Newsletter Broadcast Failed' : 'Newsletter Broadcast Completed',
+                message:
+                  failedCount > 0
+                    ? `"${item.broadcast.subject}" finished: ${sentCount} sent, ${failedCount} failed.`
+                    : `"${item.broadcast.subject}" has finished sending to all ${sentCount} subscriber(s).`,
+                type: finalStatus === 'FAILED' ? 'URGENT' : failedCount > 0 ? 'WARNING' : 'SUCCESS',
                 link: '/town-crier',
               }).catch(() => {});
             } else {

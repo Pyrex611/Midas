@@ -112,7 +112,26 @@ export async function requirePublishableOrApiKey(req: Request, res: Response, ne
         return res.status(401).json({ error: 'Unauthorized: Invalid or rotated Gong publishable key' });
       }
 
-      if (!isOriginAllowed(req, gong.allowedOrigins || [])) {
+      const referer = String(req.headers.referer || '');
+      let isHostedMidasPage = false;
+      try {
+        if (referer) {
+          const refUrl = new URL(referer);
+          const allowedMidasHosts = new Set<string>(['midas.pyrexxai.com', 'midas-aem.vercel.app']);
+          const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').split(':')[0].toLowerCase();
+          if (reqHost) allowedMidasHosts.add(reqHost);
+          if (process.env.PUBLIC_APP_URL) allowedMidasHosts.add(new URL(process.env.PUBLIC_APP_URL).hostname.toLowerCase());
+          if (process.env.APP_URL) allowedMidasHosts.add(new URL(process.env.APP_URL).hostname.toLowerCase());
+          if (
+            allowedMidasHosts.has(refUrl.hostname.toLowerCase()) &&
+            (refUrl.pathname.startsWith('/g/') || refUrl.pathname.startsWith('/p/') || refUrl.pathname.startsWith('/api/public/town-crier/recover/'))
+          ) {
+            isHostedMidasPage = true;
+          }
+        }
+      } catch {}
+
+      if (!isHostedMidasPage && !isOriginAllowed(req, gong.allowedOrigins || [])) {
         return res.status(403).json({
           error: 'Forbidden: Missing or unauthorized Origin for this pinned publishable key',
         });

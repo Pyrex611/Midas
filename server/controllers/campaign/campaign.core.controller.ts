@@ -237,14 +237,42 @@ export const getCampaignDetails = async (req: CampaignRequest, res: Response, ne
       })
     );
 
-    const [queuedCount, sentCount, openedCount, clickedCount, replyCount, bounceCount, unsubscribedCount] = await Promise.all([
+    const [
+      queuedCount,
+      sentCount,
+      openedCount,
+      clickedCount,
+      replyCount,
+      bounceCount,
+      unsubscribedCount,
+      openedLeads,
+      clickedLeads,
+      repliedLeads,
+    ] = await Promise.all([
       prisma.pendingEmail.count({ where: { campaignId: id, status: 'PENDING' } }),
       prisma.outboundEmail.count({ where: { campaignId: id, isIncoming: false } }),
       prisma.outboundEmail.count({ where: { campaignId: id, isIncoming: false, openedAt: { not: null } } }),
       prisma.outboundEmail.count({ where: { campaignId: id, isIncoming: false, clickedAt: { not: null } } }),
-      prisma.outboundEmail.count({ where: { campaignId: id, isIncoming: true } }),
+      prisma.outboundEmail.count({
+        where: { campaignId: id, isIncoming: true, OR: [{ intent: null }, { intent: { not: 'OUT_OF_OFFICE' } }] },
+      }),
       prisma.outboundEmail.count({ where: { campaignId: id, status: 'BOUNCED' } }),
       prisma.lead.count({ where: { campaignId: id, status: 'UNSUBSCRIBED' } }),
+      prisma.outboundEmail.findMany({
+        where: { campaignId: id, isIncoming: false, openedAt: { not: null } },
+        distinct: ['leadId'],
+        select: { leadId: true },
+      }),
+      prisma.outboundEmail.findMany({
+        where: { campaignId: id, isIncoming: false, clickedAt: { not: null } },
+        distinct: ['leadId'],
+        select: { leadId: true },
+      }),
+      prisma.outboundEmail.findMany({
+        where: { campaignId: id, isIncoming: true, OR: [{ intent: null }, { intent: { not: 'OUT_OF_OFFICE' } }] },
+        distinct: ['leadId'],
+        select: { leadId: true },
+      }),
     ]);
 
     const totalLeads = campaign.leads.length;
@@ -260,6 +288,9 @@ export const getCampaignDetails = async (req: CampaignRequest, res: Response, ne
       replyCount,
       bounceCount,
       unsubscribedCount,
+      openedLeadIds: openedLeads.map((r) => r.leadId),
+      clickedLeadIds: clickedLeads.map((r) => r.leadId),
+      repliedLeadIds: repliedLeads.map((r) => r.leadId),
       openRate: sentCount > 0 ? Math.round((openedCount / sentCount) * 100) : 0,
       clickRate: sentCount > 0 ? Math.round((clickedCount / sentCount) * 100) : 0,
       replyRate: sentCount > 0 ? Math.round((replyCount / sentCount) * 100) : 0,
