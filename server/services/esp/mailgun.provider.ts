@@ -64,7 +64,7 @@ export class MailgunProvider implements ESPProvider {
       }
 
       for (const att of attachments!) {
-        const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000 });
+        const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000, maxBytes: 10 * 1024 * 1024 });
         if (fileRes.ok) {
           const buf = await fileRes.arrayBuffer();
           const ctHeader = fileRes.headers['content-type'];

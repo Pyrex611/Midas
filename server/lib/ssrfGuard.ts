@@ -8,6 +8,7 @@ export interface SafeFetchOptions {
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
+  maxBytes?: number;
   allowRedirects?: boolean;
   maxRedirects?: number;
 }
@@ -159,14 +160,14 @@ export async function safePublicFetch(
       const req = mod.request(reqOpts, (incoming) => {
         const chunks: Buffer[] = [];
         let totalBytes = 0;
-        const maxBytes = 5 * 1024 * 1024;
+        const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
 
         incoming.on('data', (chunk: Buffer) => {
           totalBytes += chunk.length;
           if (totalBytes <= maxBytes) {
             chunks.push(chunk);
           } else {
-            req.destroy(new Error('Response body exceeds 5MB limit'));
+            req.destroy(new Error(`Response body exceeds ${maxBytes} byte limit`));
           }
         });
 
