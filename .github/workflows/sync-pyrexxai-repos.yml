@@ -1,8 +1,8 @@
 name: sync-pyrexxai-standalone-repos
 
-# Mirrors packages/client and packages/python cleanly into standalone repositories
-# under github.com/PyrexxAI using non-destructive `git subtree split`, keeping
-# midas-unified as the single source of truth so root tests never regress.
+# Mirrors packages/client, packages/python, and root MCP server manifest into
+# standalone repositories under github.com/Pyrexx-AI using non-destructive
+# `git subtree split`, keeping Pyrex611/Midas as the single source of truth.
 on:
   push:
     branches:
@@ -12,6 +12,7 @@ on:
       - 'packages/client/**'
       - 'packages/python/**'
       - 'server.json'
+      - 'LICENSE'
   workflow_dispatch: {}
 
 jobs:
@@ -19,19 +20,26 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ secrets.PYREXXAI_SYNC_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "Pyrexx Automation"
+          git config user.email "hello@pyrexxai.com"
 
       - name: Mirror packages/client to Pyrexx-AI/midas-client
         run: |
           git subtree split --prefix=packages/client -b sync-midas-client
           git push "https://x-access-token:${{ secrets.PYREXXAI_SYNC_TOKEN }}@github.com/Pyrexx-AI/midas-client.git" sync-midas-client:main --force
+          git branch -D sync-midas-client
 
       - name: Mirror packages/python to Pyrexx-AI/midas-python
         run: |
           git subtree split --prefix=packages/python -b sync-midas-python
           git push "https://x-access-token:${{ secrets.PYREXXAI_SYNC_TOKEN }}@github.com/Pyrexx-AI/midas-python.git" sync-midas-python:main --force
+          git branch -D sync-midas-python
 
       - name: Sync server.json and MCP package docs to Pyrexx-AI/midas-mcp
         run: |
@@ -40,11 +48,12 @@ jobs:
           cp server.json /tmp/midas-mcp-sync/server.json
           cp LICENSE /tmp/midas-mcp-sync/LICENSE
           cp packages/client/README.md /tmp/midas-mcp-sync/README.md
+          cp packages/client/glama.json /tmp/midas-mcp-sync/glama.json
           cd /tmp/midas-mcp-sync
           git config user.name "Pyrexx Automation"
           git config user.email "hello@pyrexxai.com"
           git add .
           if ! git diff --cached --quiet; then
-            git commit -m "chore(sync): mirror MCP server.json and docs from midas-unified"
+            git commit -m "chore(sync): mirror MCP server.json, glama.json and docs from Pyrex611/Midas"
             git push origin HEAD:main
           fi

@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.PyrexxAI/midas",
+  "name": "io.github.Pyrexx-AI/midas",
   "description": "Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.",
   "repository": {
-    "url": "https://github.com/PyrexxAI/midas-client",
+    "url": "https://github.com/Pyrexx-AI/midas-client",
     "source": "github"
   },
-  "version": "1.4.5",
+  "version": "1.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@midas-aem/client",
-      "version": "1.4.5",
+      "version": "1.5.0",
       "transport": {
         "type": "stdio"
       },

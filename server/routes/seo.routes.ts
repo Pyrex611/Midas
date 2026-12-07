@@ -3,6 +3,7 @@ import cors from 'cors';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { seoRendererService } from '../services/seoRenderer.service';
+import { renderArchitectureHtml, renderOzigiComparisonHtml } from '../services/seoExtensions.service';
 import { mcpService } from '../services/mcp.service';
 
 const router = Router();
@@ -67,6 +68,7 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
     name: 'io.github.PyrexxAI/midas',
     description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
     version: '1.3.2',
+    protocolVersion: '2025-06-18',
     homepage: `${baseUrl}/docs/mcp-server`,
     packages: [
       {
@@ -188,6 +190,12 @@ router.get('/overview', (req: Request, res: Response) => {
   res.redirect(301, `${targetBase}/#overview`);
 });
 
+router.get('/architecture', (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.send(renderArchitectureHtml(resolveBaseUrl(req)));
+});
+
 router.get('/pricing', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
@@ -201,14 +209,18 @@ router.get('/deliverability-benchmarks', (req: Request, res: Response) => {
 });
 
 router.get('/vs/:competitor', (req: Request, res: Response) => {
-  const html = seoRendererService.renderComparisonHtml(resolveBaseUrl(req), req.params.competitor.toLowerCase());
+  const slug = req.params.competitor.toLowerCase();
+  const baseUrl = resolveBaseUrl(req);
+  const html =
+    slug === 'ozigi'
+      ? renderOzigiComparisonHtml(baseUrl)
+      : seoRendererService.renderComparisonHtml(baseUrl, slug);
   if (!html) return res.status(404).send('Comparison page not found');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
   res.send(html);
 });
 
-// Dedicated Topical SSR Documentation Hub + Sub-Routes
 router.get(['/docs', '/developers'], (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
@@ -239,7 +251,6 @@ router.get('/docs/events-and-webhooks', (req: Request, res: Response) => {
   res.send(seoRendererService.renderDocsEventsHtml(resolveBaseUrl(req)));
 });
 
-// Hosted Public Gong Archive RSS 2.0 Feeds
 router.get(['/g/:handleOrId/rss.xml', '/g/:handle/:gongSlug/rss.xml'], async (req: Request, res: Response) => {
   const resolved = await resolveHostedGong(
     req.params.handleOrId || req.params.handle,
@@ -267,7 +278,6 @@ router.get(['/g/:handleOrId/rss.xml', '/g/:handle/:gongSlug/rss.xml'], async (re
   );
 });
 
-// Hosted Broadcast Issue Permalinks
 router.get(
   ['/g/:handleOrId/issues/:broadcastId', '/g/:handle/:gongSlug/issues/:broadcastId'],
   async (req: Request, res: Response) => {
@@ -306,7 +316,6 @@ router.get(
   }
 );
 
-// Hosted Public Gong Landing Page & Workspace Directory
 router.get(['/g/:handleOrId', '/g/:handle/:gongSlug'], async (req: Request, res: Response) => {
   const baseUrl = resolveBaseUrl(req);
 
@@ -359,7 +368,6 @@ router.get(['/g/:handleOrId', '/g/:handle/:gongSlug'], async (req: Request, res:
   );
 });
 
-// Self-Serve Subscriber Preference Center
 router.get('/p/:token', async (req: Request, res: Response) => {
   const recipient = await prisma.newsletterRecipient.findUnique({
     where: { unsubscribeToken: req.params.token },

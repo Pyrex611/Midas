@@ -12,6 +12,7 @@
     { "source": "/docs.md", "destination": "/api/index.ts" },
     { "source": "/openapi.json", "destination": "/api/index.ts" },
     { "source": "/overview", "destination": "/api/index.ts" },
+    { "source": "/architecture", "destination": "/api/index.ts" },
     { "source": "/pricing", "destination": "/api/index.ts" },
     { "source": "/deliverability-benchmarks", "destination": "/api/index.ts" },
     { "source": "/vs/(.*)", "destination": "/api/index.ts" },

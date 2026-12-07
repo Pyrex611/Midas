@@ -15,121 +15,209 @@ export interface McpActor {
   baseUrl: string;
 }
 
+interface McpToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
 interface McpToolDef {
   name: string;
+  title: string;
   description: string;
   requiredScope: string;
+  annotations: McpToolAnnotations;
   inputSchema: object;
+  outputSchema: object;
 }
 
 const MCP_TOOLS: McpToolDef[] = [
   {
     name: 'midas_create_gong_channel',
+    title: 'Create Town Crier Gong Newsletter Channel',
     description:
-      'Create a Town Crier Gong newsletter or lead-magnet channel with an auto-provisioned write-only midas_pk_ publishable key, isolated mailbox option, and sub-60s welcome autoresponder.',
+      'Create a dedicated Town Crier Gong newsletter or lead-magnet channel with an auto-provisioned write-only publishable key (midas_pk_) and optional sub-60s welcome autoresponder.',
     requiredScope: 'town_crier:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Human-readable channel title' },
-        slug: { type: 'string', description: 'URL-safe slug (e.g. weekly-alpha)' },
-        cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'] },
-        welcomeEmailEnabled: { type: 'boolean' },
-        welcomeSubject: { type: 'string' },
-        welcomeBody: { type: 'string' },
+        name: { type: 'string', description: "Human-readable channel title (e.g. 'Weekly Alpha Dispatch')" },
+        slug: { type: 'string', description: "URL-safe lowercase slug (e.g. 'weekly-alpha'). Auto-derived from name if omitted." },
+        cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'], description: "Default delivery frequency ('daily', 'weekly', 'biweekly', or 'monthly')." },
+        welcomeEmailEnabled: { type: 'boolean', description: 'Set true to auto-send a welcome email immediately when a user subscribes (e.g. true).' },
+        welcomeSubject: { type: 'string', description: "Subject line for welcome autoresponder (e.g. 'Welcome! Here is your starter guide')." },
+        welcomeBody: { type: 'string', description: "Plaintext/template welcome email body supporting {{firstName|there}} and {{artifact:slug}} (e.g. 'Hi {{firstName|there}}, ...')." },
       },
       required: ['name'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        gong: { type: 'object', additionalProperties: true },
+      },
+      required: ['success', 'gong'],
     },
   },
   {
     name: 'midas_get_embed_snippet',
+    title: 'Generate Shadow-DOM & React Embed Snippets',
     description:
-      'Generate ready-to-paste zero-CSS-conflict Shadow DOM Web Component HTML modal, Next.js 1-line proxy (@midas-aem/client/next), and React <MidasModal /> snippets pre-filled with the Gong midas_pk_ key.',
+      'Generate copy-paste HTML Shadow-DOM modal, Next.js App Router proxy, and React component snippets pre-filled with the Gong write-only publishable key (midas_pk_).',
     requiredScope: 'town_crier:read',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: 'object',
       properties: {
-        gongSlug: { type: 'string', description: 'Slug or ID of the target Gong channel' },
-        headline: { type: 'string' },
-        themeMode: { type: 'string', enum: ['custom', 'match-host'] },
+        gongSlug: { type: 'string', description: "Target Gong channel slug or CUID (e.g. 'weekly-alpha')." },
+        headline: { type: 'string', description: "Modal headline override (e.g. 'Join 15,000+ Technical Founders')." },
+        themeMode: { type: 'string', enum: ['custom', 'match-host'], description: "Color strategy: 'match-host' samples host site CSS, 'custom' uses Gong hex palette." },
       },
       required: ['gongSlug'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        gongSlug: { type: 'string' },
+        publishableKey: { type: 'string' },
+        htmlModalSnippet: { type: 'string' },
+        nextjsProxyHandler: { type: 'string' },
+        reactSnippet: { type: 'string' },
+      },
+      required: ['gongSlug', 'publishableKey', 'htmlModalSnippet'],
     },
   },
   {
     name: 'midas_subscribe_contact',
+    title: 'Subscribe Contact to Gong Channel',
     description:
-      'Subscribe or update a contact on a Town Crier Gong newsletter channel, triggering any preset welcome lead-magnet email and cross-engine cold-outreach pause protection.',
+      'Subscribe or update a contact onto a Town Crier newsletter channel, triggering any enabled welcome email and automatically pausing overlapping cold outreach.',
     requiredScope: 'town_crier:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        email: { type: 'string' },
-        name: { type: 'string' },
-        gongSlug: { type: 'string' },
-        cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'] },
-        tags: { type: 'array', items: { type: 'string' } },
+        email: { type: 'string', format: 'email', description: "Subscriber RFC 5322 email address (e.g. 'sarah@acme.com')." },
+        name: { type: 'string', description: "Subscriber full name (e.g. 'Sarah Chen')." },
+        gongSlug: { type: 'string', description: "Target Gong channel slug or ID (e.g. 'weekly-alpha')." },
+        cadence: { type: 'string', enum: ['daily', 'weekly', 'biweekly', 'monthly'], description: "Preferred digest frequency ('weekly' default)." },
+        tags: { type: 'array', items: { type: 'string' }, description: "Audience segmentation tags (e.g. ['mcp', 'founder'])." },
       },
       required: ['email'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        subscriber: { type: 'object', additionalProperties: true },
+      },
+      required: ['success', 'subscriber'],
     },
   },
   {
     name: 'midas_track_event',
+    title: 'Track Behavioral Product Event',
     description:
-      'Emit a SaaS behavioral product event (with idempotencyKey) to trigger matching transactional emails, Gong newsletter subscriptions, or cold outbound sequence enrollments.',
+      'Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or outbound campaign enrollment.',
     requiredScope: 'events:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        email: { type: 'string' },
-        eventName: { type: 'string', description: 'Event name such as trial.expiring or user.upgraded' },
-        properties: { type: 'object' },
+        email: { type: 'string', format: 'email', description: "User email associated with the event (e.g. 'alex@acme.com')." },
+        eventName: { type: 'string', description: "Machine event identifier matching an EventTriggerRule (e.g. 'trial.expiring')." },
+        properties: { type: 'object', additionalProperties: true, description: "Arbitrary key-value context interpolated via {{event.prop}} (e.g. {\"daysLeft\": 3})." },
+        idempotencyKey: { type: 'string', description: "Unique deduplication key preventing double-triggers on retries (e.g. 'trial_expiring_u88')." },
       },
       required: ['email', 'eventName'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        duplicate: { type: 'boolean' },
+        actionsTriggered: { type: 'integer' },
+        event: { type: 'object', additionalProperties: true },
+      },
+      required: ['actionsTriggered'],
     },
   },
   {
     name: 'midas_send_sandbox_test',
+    title: 'Send Guarded Sandbox Test Email',
     description:
-      'Send a guarded Zero-Setup Sandbox test email strictly to the authenticated workspace owner inbox—no custom DNS configuration required.',
+      'Send a live test email using MIDAS Zero-Setup Sandbox strictly to the authenticated workspace owner email without configuring DNS.',
     requiredScope: 'campaigns:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        subject: { type: 'string' },
-        body: { type: 'string' },
+        subject: { type: 'string', description: "Optional email subject line (e.g. 'Live Sandbox Check')." },
+        body: { type: 'string', description: "Optional plaintext email body (e.g. 'Testing MIDAS outbound pipeline from Claude.')." },
       },
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        sandboxDomain: { type: 'string' },
+        remainingToday: { type: 'integer' },
+      },
+      required: ['success', 'sandboxDomain'],
     },
   },
   {
     name: 'midas_get_campaign_health',
+    title: 'Inspect Cold Campaign Queue & Sender Health',
     description:
-      'Inspect cold B2B email outreach campaigns, bounded queue depth, multi-sender rotation assignments, and deliverability health diagnostics.',
+      'Read active cold outreach campaigns, pending queue depth, sent email totals, and verified active sender mailbox counts.',
     requiredScope: 'campaigns:read',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: 'object',
       properties: {
-        campaignId: { type: 'string', description: 'Optional campaign CUID; omit to list recent campaigns' },
+        campaignId: { type: 'string', description: "Optional Campaign CUID (e.g. 'cm2abc123...'). Omit to list latest 25 campaigns." },
+      },
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        status: { type: 'string' },
+        campaigns: { type: 'array', items: { type: 'object', additionalProperties: true } },
       },
     },
   },
   {
     name: 'midas_create_artifact',
+    title: 'Create Tracked Smart Artifact Link',
     description:
-      'Register a tracked {{artifact:slug}} smart link resource scoped to a campaign or Gong channel for automatic AI insertion and click telemetry.',
+      'Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions scoped to a campaign or Gong.',
     requiredScope: 'campaigns:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string' },
-        url: { type: 'string' },
-        slug: { type: 'string' },
-        description: { type: 'string' },
-        usagePrompt: { type: 'string' },
-        campaignId: { type: 'string' },
-        gongId: { type: 'string' },
+        title: { type: 'string', description: "Resource title (e.g. '2026 Deliverability Benchmark PDF')." },
+        url: { type: 'string', format: 'uri', description: "Public HTTPS destination URL (e.g. 'https://midas.pyrexxai.com/deliverability-benchmarks')." },
+        slug: { type: 'string', description: "Short token slug used inside {{artifact:slug}} (e.g. 'benchmarks-pdf')." },
+        description: { type: 'string', description: "Brief summary of the resource for team visibility (e.g. '12-page outbound pacing study')." },
+        usagePrompt: { type: 'string', description: "AI guideline specifying when to insert this link (e.g. 'Include when prospect asks for proof of inbox placement')." },
+        campaignId: { type: 'string', description: "Optional Campaign CUID to scope this artifact (e.g. 'cm2abc123...')." },
+        gongId: { type: 'string', description: "Optional Gong CUID to scope this artifact (e.g. 'cm2gong99...')." },
       },
       required: ['title', 'url'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        token: { type: 'string' },
+        artifact: { type: 'object', additionalProperties: true },
+      },
+      required: ['success', 'token', 'artifact'],
     },
   },
 ];
@@ -144,7 +232,14 @@ export class McpService {
   }
 
   public listTools() {
-    return MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+    return MCP_TOOLS.map(({ name, title, description, annotations, inputSchema, outputSchema }) => ({
+      name,
+      title,
+      description,
+      annotations,
+      inputSchema,
+      outputSchema,
+    }));
   }
 
   public async callTool(name: string, args: Record<string, any> = {}, actor: McpActor) {
@@ -204,7 +299,6 @@ export class McpService {
         case 'midas_subscribe_contact': {
           const email = String(args.email || '').trim().toLowerCase();
           if (!email || !email.includes('@')) throw new Error('Valid email is required');
-
           const blocklist = await prisma.blocklist.findMany({ where: { userId: actor.userId } });
           if (isEmailBlocked(email, blocklist)) throw new Error('Recipient email matches workspace blocklist');
 
@@ -241,7 +335,6 @@ export class McpService {
               create: { gongId, recipientId: subscriber.id, status: 'SUBSCRIBED', cadence: subscriber.cadence },
             });
           }
-
           result = { success: true, subscriber };
           break;
         }
@@ -251,6 +344,7 @@ export class McpService {
             email: String(args.email || ''),
             eventName: String(args.eventName || ''),
             properties: args.properties || {},
+            idempotencyKey: args.idempotencyKey ? String(args.idempotencyKey) : undefined,
           });
           break;
         }
@@ -298,7 +392,10 @@ export class McpService {
           throw new Error(`Unsupported tool "${name}"`);
       }
 
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+      };
     } catch (err: any) {
       return { isError: true, content: [{ type: 'text', text: err?.message || 'Tool execution failed' }] };
     }

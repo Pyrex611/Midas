@@ -7,6 +7,8 @@ import { env } from '../config/env';
 
 const router = Router();
 
+const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26'];
+
 function resolveBaseUrl(req: Request): string {
   if (env.PUBLIC_APP_URL) return env.PUBLIC_APP_URL.replace(/\/$/, '');
   if (env.APP_URL) return env.APP_URL.replace(/\/$/, '');
@@ -34,25 +36,32 @@ router.post('/', async (req: Request, res: Response) => {
 
   const { id, method, params } = payload;
 
-  // Notifications have no `id` and expect 202 Accepted with no body
   if (id === undefined && typeof method === 'string' && method.startsWith('notifications/')) {
     return res.status(202).send();
   }
 
   switch (method) {
     case 'initialize': {
+      const requested = typeof params?.protocolVersion === 'string' ? params.protocolVersion : '';
+      const negotiatedVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
+        ? requested
+        : '2025-06-18';
+
       return res.json({
         jsonrpc: '2.0',
         id: id ?? null,
         result: {
-          protocolVersion: '2025-03-26',
+          protocolVersion: negotiatedVersion,
           capabilities: {
             tools: { listChanged: false },
           },
           serverInfo: {
             name: 'midas-mcp',
+            title: 'MIDAS Autonomous Email & Newsletter MCP Server',
             version: '1.3.2',
           },
+          instructions:
+            'MIDAS exposes 7 tools for cold email outreach, Town Crier Shadow-DOM newsletters, behavioral event triggers, and sandbox verification. Authenticate tools/call with Authorization: Bearer midas_live_...',
         },
       });
     }
