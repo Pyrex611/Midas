@@ -343,6 +343,14 @@ export const supabaseAuth = {
     return { user: data.user ? mapUser(data.user) : null, needsConfirmation: true };
   },
 
+  async signInWithGitHub(): Promise<void> {
+    const cfg = await getSupabaseConfig();
+    const loginTarget = window.location.origin + getAppBasePath() + 'login';
+    const redirectTo = encodeURIComponent(loginTarget);
+    const scopes = encodeURIComponent('read:user user:email');
+    window.location.href = `${cfg.url}/auth/v1/authorize?provider=github&redirect_to=${redirectTo}&scopes=${scopes}`;
+  },
+
   async signInWithGoogle(): Promise<void> {
     const cfg = await getSupabaseConfig();
     const loginTarget = window.location.origin + getAppBasePath() + 'login';

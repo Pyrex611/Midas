@@ -94,7 +94,10 @@ export const DeveloperDocs: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [previewEnvelope, setPreviewEnvelope] = useState<EnvelopeStyle>('card');
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://midas-aem.vercel.app';
+  const origin =
+    typeof window !== 'undefined' && !window.location.hostname.endsWith('.vercel.app')
+      ? window.location.origin
+      : 'https://midas.pyrexxai.com';
 
   const copyCode = async (code: string, id: string) => {
     try {
@@ -260,7 +263,7 @@ export const DeveloperDocs: React.FC = () => {
                 <tbody className="divide-y divide-gold-500/20">
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_API_KEY</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Scoped secret key (<code className="font-mono">midas_live_...</code>) used by <code className="font-mono">@midas-aem/client/next</code>, Node/Python SDKs, Events API, MCP, and CLI.</td></tr>
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_PUBLISHABLE_KEY</td><td className="py-2.5 px-4 font-bold text-emerald-700">Public Browser Safe</td><td className="py-2.5 px-4">Per-Gong write-only key (<code className="font-mono">midas_pk_...</code>) for static HTML, Webflow, or Vite (<code className="font-mono">VITE_MIDAS_PUBLISHABLE_KEY</code>).</td></tr>
-                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_BASE_URL</td><td className="py-2.5 px-4">Server / Client</td><td className="py-2.5 px-4">Target MIDAS host URL (defaults to <code className="font-mono">https://midas-aem.vercel.app</code>).</td></tr>
+                  <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_BASE_URL</td><td className="py-2.5 px-4">Server / Client</td><td className="py-2.5 px-4">Target MIDAS host URL (defaults to <code className="font-mono">https://midas.pyrexxai.com</code>).</td></tr>
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_WEBHOOK_SECRET</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Signing secret (<code className="font-mono">whsec_...</code>) from your webhook subscription used to verify <code className="font-mono">X-Midas-Signature</code>.</td></tr>
                 </tbody>
               </table>
@@ -528,7 +531,7 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`
               id="nextjs-zero"
               filename="app/api/midas/subscribe/route.ts + SubscribeCTA.tsx"
               code={`// 1. app/api/midas/subscribe/route.ts (reads server-only process.env.MIDAS_API_KEY)
-export { POST } from '@midas-aem/client/next';
+export { GET, POST } from '@midas-aem/client/next';
 
 // 2. components/SubscribeCTA.tsx
 'use client';
@@ -857,11 +860,9 @@ npx @midas-aem/client init
 # 2. Stdio MCP bridge for Claude Code / Cursor / Codex
 MIDAS_API_KEY=midas_live_YOUR_KEY npx @midas-aem/client mcp
 
-# 3. Direct operational CLI (repository root)
-node cli/midas.js login --key midas_live_YOUR_KEY --url ${origin}
-node cli/midas.js stats
-node cli/midas.js gongs list
-node cli/midas.js subscribers add --email "lead@acme.com" --name "Alex" --gong weekly-alpha`}
+# 3. Programmatic TypeScript / Python Quick One-Liners
+npx tsx -e "import { MidasClient } from '@midas-aem/client'; const m = new MidasClient(); console.log(await m.getStats());"
+python -c "from midas_aem import MidasClient; print(MidasClient().get_stats())"`}
             />
           </section>
 

@@ -440,15 +440,22 @@ export const CampaignDetail: React.FC = () => {
       case 'CONTACTED':
         return list.filter((l: any) => l.outreachStatus === 'SENT' || l.status === 'CONTACTED' || l.status === 'REPLIED');
       case 'OPENED': {
-        const openedLeadIds = new Set(emails.filter((e: any) => e.openedAt && !e.isIncoming).map((e: any) => e.leadId));
+        const openedLeadIds = new Set(
+          analytics.openedLeadIds || emails.filter((e: any) => e.openedAt && !e.isIncoming).map((e: any) => e.leadId)
+        );
         return list.filter((l: any) => openedLeadIds.has(l.id));
       }
       case 'CLICKED': {
-        const clickedLeadIds = new Set(emails.filter((e: any) => e.clickedAt && !e.isIncoming).map((e: any) => e.leadId));
+        const clickedLeadIds = new Set(
+          analytics.clickedLeadIds || emails.filter((e: any) => e.clickedAt && !e.isIncoming).map((e: any) => e.leadId)
+        );
         return list.filter((l: any) => clickedLeadIds.has(l.id));
       }
       case 'REPLIED': {
-        const repliedLeadIds = new Set(emails.filter((e: any) => e.isIncoming).map((e: any) => e.leadId));
+        const repliedLeadIds = new Set(
+          analytics.repliedLeadIds ||
+            emails.filter((e: any) => e.isIncoming && e.intent !== 'OUT_OF_OFFICE').map((e: any) => e.leadId)
+        );
         return list.filter((l: any) => l.status === 'REPLIED' || repliedLeadIds.has(l.id));
       }
       case 'BOUNCED':

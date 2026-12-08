@@ -44,6 +44,8 @@ model User {
   knowledgeBases       KnowledgeBase[]
   knowledgeResources   KnowledgeResource[]
   artifacts            Artifact[]
+  mcpOAuthCodes        McpOAuthAuthorizationCode[]
+  mcpOAuthGrants       McpOAuthGrant[]
 
   @@map("users")
 }
@@ -841,6 +843,57 @@ model WebhookDelivery {
   createdAt      DateTime            @default(now()) @map("created_at")
 
   @@index([subscriptionId, createdAt])
+}
+
+model McpOAuthClient {
+  id                      String   @id @default(cuid())
+  clientId                String   @unique @map("client_id")
+  clientName              String   @map("client_name")
+  redirectUris            String[] @default([]) @map("redirect_uris")
+  tokenEndpointAuthMethod String   @default("none") @map("token_endpoint_auth_method")
+  cimdUrl                 String?  @map("cimd_url")
+  isDynamic               Boolean  @default(false) @map("is_dynamic")
+  createdAt               DateTime @default(now()) @map("created_at")
+}
+
+model McpOAuthAuthorizationCode {
+  id                  String    @id @default(cuid())
+  codeHash            String    @unique @map("code_hash")
+  clientId            String    @map("client_id")
+  userId              String    @map("user_id") @db.Uuid
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redirectUri         String    @map("redirect_uri")
+  codeChallenge       String    @map("code_challenge")
+  codeChallengeMethod String    @default("S256") @map("code_challenge_method")
+  resource            String?
+  scopes              String[]  @default(["*"])
+  expiresAt           DateTime  @map("expires_at")
+  consumedAt          DateTime? @map("consumed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model McpOAuthGrant {
+  id                 String    @id @default(cuid())
+  userId             String    @map("user_id") @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId           String    @map("client_id")
+  clientName         String    @map("client_name")
+  scopes             String[]  @default(["*"])
+  resource           String?
+  accessTokenPrefix  String    @map("access_token_prefix")
+  accessTokenHash    String    @unique @map("access_token_hash")
+  refreshTokenPrefix String    @map("refresh_token_prefix")
+  refreshTokenHash   String    @unique @map("refresh_token_hash")
+  expiresAt          DateTime  @map("expires_at")
+  revokedAt          DateTime? @map("revoked_at")
+  lastUsedAt         DateTime? @map("last_used_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([accessTokenPrefix])
 }
 
 model CronLock {

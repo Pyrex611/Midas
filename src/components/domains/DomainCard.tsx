@@ -25,6 +25,7 @@ export interface DomainCardData {
   bimiSvgUrl: string | null;
   bimiVmcUrl: string | null;
   dmarcPolicy: string | null;
+  hasMailgunWebhookKey?: boolean;
   keyDecryptionFailed?: boolean;
   senders: any[];
 }
@@ -53,6 +54,10 @@ export const DomainCard: React.FC<DomainCardProps> = ({
   const [trackingFormOpen, setTrackingFormOpen] = useState(false);
   const [trackingInput, setTrackingInput] = useState(domain.trackingDomain || `track.${domain.domainName}`);
   const [savingTracking, setSavingTracking] = useState(false);
+
+  const [webhookFormOpen, setWebhookFormOpen] = useState(false);
+  const [webhookKeyInput, setWebhookKeyInput] = useState('');
+  const [savingWebhookKey, setSavingWebhookKey] = useState(false);
 
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<any[]>([]);
@@ -96,16 +101,43 @@ export const DomainCard: React.FC<DomainCardProps> = ({
     setSavingTracking(true);
     try {
       const res = await domainAPI.setTrackingDomain(domain.id, trackingInput.trim());
-      toast.success(
-        `Tracking domain ${res.data.trackingDomain} saved. Point CNAME to ${res.data.expectedCnameTarget}`,
-        'Tracking CNAME'
-      );
+      if (res.data.warning || res.data.status !== 'active') {
+        toast.info(
+          res.data.warning ||
+            `Saved ${res.data.trackingDomain} (status: ${res.data.status}). Point CNAME to ${res.data.expectedCnameTarget}.`,
+          'Tracking CNAME Pending TLS'
+        );
+      } else {
+        toast.success(
+          `Custom tracking domain ${res.data.trackingDomain} verified and active!`,
+          'Tracking CNAME Active'
+        );
+      }
       setTrackingFormOpen(false);
       onRefresh();
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not configure tracking hostname'), 'Error');
     } finally {
       setSavingTracking(false);
+    }
+  };
+
+  const handleSaveWebhookKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingWebhookKey(true);
+    try {
+      await domainAPI.updateWebhookKey(domain.id, webhookKeyInput.trim() || null);
+      toast.success(
+        webhookKeyInput.trim() ? 'Mailgun webhook signing key saved' : 'Reverted to platform Mailgun webhook key',
+        'Webhook Security'
+      );
+      setWebhookKeyInput('');
+      setWebhookFormOpen(false);
+      onRefresh();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to update webhook signing key'), 'Error');
+    } finally {
+      setSavingWebhookKey(false);
     }
   };
 
@@ -270,13 +302,26 @@ export const DomainCard: React.FC<DomainCardProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setTrackingFormOpen((prev) => !prev)}
-          className="text-xs font-bold text-royal-700 hover:underline whitespace-nowrap"
-        >
-          {domain.trackingDomain ? `Tracking: ${domain.trackingDomain}` : '+ Custom Tracking CNAME'}
-        </button>
+        <div className="flex items-center gap-3 flex-wrap">
+          {(domain.espProvider || 'mailgun') === 'mailgun' && (
+            <button
+              type="button"
+              onClick={() => setWebhookFormOpen((prev) => !prev)}
+              className="text-xs font-bold text-royal-800 hover:underline whitespace-nowrap"
+            >
+              {domain.hasMailgunWebhookKey ? 'Webhook Key: Custom' : '+ Mailgun Webhook Key'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setTrackingFormOpen((prev) => !prev)}
+            className="text-xs font-bold text-royal-700 hover:underline whitespace-nowrap"
+          >
+            {domain.trackingDomain
+              ? `Tracking: ${domain.trackingDomain}${domain.trackingHostnameStatus === 'pending_ssl' ? ' (Pending SSL)' : ''}`
+              : '+ Custom Tracking CNAME'}
+          </button>
+        </div>
       </div>
 
       {snapshotsOpen && (
@@ -328,6 +373,26 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             DMARC: {dnsReport.dmarc.record || 'Missing _dmarc TXT record'}
           </p>
         </div>
+      )}
+
+      {webhookFormOpen && (
+        <form onSubmit={handleSaveWebhookKey} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl flex flex-wrap items-end gap-3 text-xs">
+          <div className="flex-1 min-w-[220px]">
+            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">
+              BYO Mailgun HTTP Webhook Signing Key (Leave blank to clear)
+            </label>
+            <input
+              type="password"
+              value={webhookKeyInput}
+              onChange={(e) => setWebhookKeyInput(e.target.value)}
+              placeholder="Paste HTTP webhook signing key from Mailgun API Security"
+              className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
+            />
+          </div>
+          <button type="submit" disabled={savingWebhookKey} className="px-4 py-1.5 btn-royal rounded-lg text-xs font-bold">
+            {savingWebhookKey ? 'Saving...' : 'Save Webhook Key'}
+          </button>
+        </form>
       )}
 
       {trackingFormOpen && (

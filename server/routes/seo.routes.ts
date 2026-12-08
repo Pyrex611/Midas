@@ -3,8 +3,8 @@ import cors from 'cors';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { seoRendererService } from '../services/seoRenderer.service';
-import { renderArchitectureHtml, renderOzigiComparisonHtml } from '../services/seoExtensions.service';
 import { mcpService } from '../services/mcp.service';
+import { SUPPORTED_MCP_SCOPES } from '../services/oauth.service';
 
 const router = Router();
 router.use(cors({ origin: '*', credentials: false }));
@@ -58,7 +58,7 @@ async function resolveHostedGong(handleOrId: string, gongSlug?: string) {
   return null;
 }
 
-// Machine-Readable MCP Card & Auth Metadata (RFC 9728 / MCP Registry)
+// Machine-Readable MCP Card & Auth Metadata (RFC 9728 / RFC 8414 / MCP Registry)
 router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
   const baseUrl = resolveBaseUrl(req);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -67,18 +67,22 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
     $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
     name: 'io.github.Pyrexx-AI/midas',
     description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
-    version: '1.5.0',
-    protocolVersion: '2025-06-18',
+    version: '2.9.0',
+    protocolVersion: '2026-07-28',
     homepage: `${baseUrl}/docs/mcp-server`,
     packages: [
       {
         registryType: 'npm',
         identifier: '@midas-aem/client',
-        version: '1.5.0',
+        version: '2.9.0',
         transport: { type: 'stdio' },
       },
     ],
     remotes: [
+      {
+        type: 'streamable-http',
+        url: `${baseUrl}/mcp`,
+      },
       {
         type: 'streamable-http',
         url: `${baseUrl}/api/mcp`,
@@ -88,24 +92,46 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
   });
 });
 
-router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/api/mcp'], (req: Request, res: Response) => {
+router.get(
+  [
+    '/.well-known/oauth-protected-resource',
+    '/.well-known/oauth-protected-resource/mcp',
+    '/.well-known/oauth-protected-resource/api/mcp',
+  ],
+  (req: Request, res: Response) => {
+    const baseUrl = resolveBaseUrl(req);
+    const isApiMcp = req.path.endsWith('/api/mcp');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({
+      resource: isApiMcp ? `${baseUrl}/api/mcp` : `${baseUrl}/mcp`,
+      authorization_servers: [baseUrl],
+      bearer_methods_supported: ['header'],
+      resource_documentation: `${baseUrl}/docs/mcp-server`,
+      scopes_supported: [...SUPPORTED_MCP_SCOPES],
+    });
+  }
+);
+
+router.get(['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration'], (req: Request, res: Response) => {
   const baseUrl = resolveBaseUrl(req);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('Cache-Control', 'public, max-age=300');
   res.json({
-    resource: `${baseUrl}/api/mcp`,
-    bearer_methods_supported: ['header'],
-    resource_documentation: `${baseUrl}/docs/mcp-server`,
-    scopes_supported: [
-      '*',
-      'campaigns:read',
-      'campaigns:write',
-      'leads:read',
-      'leads:write',
-      'town_crier:read',
-      'town_crier:write',
-      'events:write',
-    ],
+    issuer: baseUrl,
+    authorization_endpoint: `${baseUrl}/api/oauth/authorize`,
+    token_endpoint: `${baseUrl}/api/oauth/token`,
+    registration_endpoint: `${baseUrl}/api/oauth/register`,
+    revocation_endpoint: `${baseUrl}/api/oauth/revoke`,
+    scopes_supported: [...SUPPORTED_MCP_SCOPES],
+    response_types_supported: ['code'],
+    response_modes_supported: ['query'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+    code_challenge_methods_supported: ['S256'],
+    client_id_metadata_document_supported: true,
+    authorization_response_iss_parameter_supported: true,
+    service_documentation: `${baseUrl}/docs/mcp-server`,
   });
 });
 
@@ -193,7 +219,7 @@ router.get('/overview', (req: Request, res: Response) => {
 router.get('/architecture', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
-  res.send(renderArchitectureHtml(resolveBaseUrl(req)));
+  res.send(seoRendererService.renderArchitectureHtml(resolveBaseUrl(req)));
 });
 
 router.get('/pricing', (req: Request, res: Response) => {
@@ -211,10 +237,7 @@ router.get('/deliverability-benchmarks', (req: Request, res: Response) => {
 router.get('/vs/:competitor', (req: Request, res: Response) => {
   const slug = req.params.competitor.toLowerCase();
   const baseUrl = resolveBaseUrl(req);
-  const html =
-    slug === 'ozigi'
-      ? renderOzigiComparisonHtml(baseUrl)
-      : seoRendererService.renderComparisonHtml(baseUrl, slug);
+  const html = seoRendererService.renderComparisonHtml(baseUrl, slug);
   if (!html) return res.status(404).send('Comparison page not found');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');

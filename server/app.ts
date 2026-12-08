@@ -35,6 +35,7 @@ import authChallengeRoutes from './routes/authChallenge.routes';
 import seoRoutes from './routes/seo.routes';
 import mcpRoutes from './routes/mcp.routes';
 import eventRoutes from './routes/event.routes';
+import oauthRoutes from './routes/oauth.routes';
 
 const app = express();
 
@@ -77,8 +78,16 @@ const dashboardCors = cors({
 const publicWildcardCors = cors({
   origin: '*',
   credentials: false,
-  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With', 'Mcp-Session-Id'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'X-Requested-With',
+    'Mcp-Session-Id',
+    'MCP-Protocol-Version',
+  ],
+  exposedHeaders: ['WWW-Authenticate'],
 });
 
 // Host-aware SEO header guard & bare origin root redirect
@@ -106,6 +115,7 @@ app.use((req, res, next) => {
     req.path.startsWith('/api/public/town-crier') ||
     req.path.startsWith('/api/track') ||
     req.path.startsWith('/api/unsubscribe') ||
+    req.path.startsWith('/api/oauth') ||
     req.path.startsWith('/api/mcp') ||
     req.path.startsWith('/mcp') ||
     req.path.startsWith('/.well-known/') ||
@@ -184,6 +194,7 @@ app.use('/api/public/town-crier', townCrierPublicRoutes);
 
 // MCP handles unauthenticated capability discovery (initialize, ping, tools/list)
 // and strictly enforces requireAuthOrApiKey inside mcp.routes.ts on tools/call.
+app.use('/api/oauth', oauthRoutes);
 app.use('/api/mcp', mcpRoutes);
 app.use('/mcp', mcpRoutes);
 

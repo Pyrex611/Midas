@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { leadAPI, campaignAPI } from '../services/api';
 import { Lead } from '../types/lead';
 import { LeadDrawer } from '../components/leads/LeadDrawer';
+import { UploadArea } from '../components/UploadArea';
 import { Pagination } from '../components/Pagination';
 import { AddToCampaignModal } from '../components/AddToCampaignModal';
 import { useToast } from '../context/ToastContext';
@@ -22,6 +23,7 @@ export const Leads: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showUploadStudio, setShowUploadStudio] = useState(true);
   const [showAddToCampaignModal, setShowAddToCampaignModal] = useState(false);
 
   const fetchCampaigns = async () => {
@@ -129,11 +131,30 @@ export const Leads: React.FC = () => {
             ))}
           </select>
 
+          <button
+            type="button"
+            onClick={() => setShowUploadStudio((prev) => !prev)}
+            className="px-3.5 py-1.5 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
+          >
+            <Icons.Upload className="text-gold-300" />
+            <span>{showUploadStudio ? 'Hide CSV Importer' : 'Import CSV / XLSX'}</span>
+          </button>
+
           <span className="text-xs font-bold text-royal-800 bg-white px-3 py-1.5 rounded-xl border border-gold-500/40">
             {pagination.total} Total
           </span>
         </div>
       </div>
+
+      {showUploadStudio && (
+        <UploadArea
+          onJobComplete={() => {
+            fetchLeads(1, pagination.pageSize);
+            fetchCampaigns();
+          }}
+          allowCampaignSelection={true}
+        />
+      )}
 
       {selectedIds.size > 0 && (
         <div className="p-3 bg-royal-950 text-white rounded-2xl border border-gold-500/45 shadow-xl flex items-center justify-between animate-in fade-in duration-150">

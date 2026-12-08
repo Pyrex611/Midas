@@ -58,7 +58,10 @@ export const TownCrierEmbedDrawer: React.FC<TownCrierEmbedDrawerProps> = ({
     }
   };
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://midas-aem.vercel.app';
+  const origin =
+    typeof window !== 'undefined' && !window.location.hostname.endsWith('.vercel.app')
+      ? window.location.origin
+      : 'https://midas.pyrexxai.com';
   const gongSlug = activeGong?.slug || 'weekly-alpha';
   const pubKey = activeGong?.publishableKey || 'midas_pk_YOUR_GONG_KEY';
 

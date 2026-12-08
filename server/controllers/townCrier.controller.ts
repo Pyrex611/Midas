@@ -161,6 +161,18 @@ export const exportRecipients = async (req: AuthRequest, res: Response, next: Ne
   } catch (error) { next(error); }
 };
 
+export const listCaptureSessions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const sessions = await prisma.captureSession.findMany({
+      where: { userId: req.user!.id },
+      include: { gong: { select: { id: true, name: true, slug: true } } },
+      orderBy: { lastTouchedAt: 'desc' },
+      take: 50,
+    });
+    res.json(sessions);
+  } catch (error) { next(error); }
+};
+
 export const listRecipients = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;

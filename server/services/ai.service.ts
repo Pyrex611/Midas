@@ -415,6 +415,37 @@ ${this.wrapUntrustedReply(replyText)}`;
     return this.extractJSON(raw) as ReplyAnalysis;
   }
 
+  async resolveGeminiKey(userId?: string): Promise<string | null> {
+    if (userId) {
+      try {
+        const settings = await prisma.userSettings.findUnique({ where: { userId } });
+        const integrations =
+          settings?.aiIntegrations && Array.isArray(settings.aiIntegrations)
+            ? (settings.aiIntegrations as unknown as ConfirmedProviderIntegration[])
+            : [];
+        const gem = integrations.find((i) => i.provider === 'gemini' || i.id === 'gemini');
+        if (gem?.apiKeyEncrypted) {
+          const dec = tryDecrypt(gem.apiKeyEncrypted);
+          if (dec) return dec;
+        }
+        if (settings?.aiProvider === 'gemini' && settings.aiApiKeyEncrypted) {
+          const dec = tryDecrypt(settings.aiApiKeyEncrypted);
+          if (dec) return dec;
+        }
+      } catch {}
+    }
+    return process.env.GEMINI_API_KEY?.trim() || null;
+  }
+
+  async transcribeAudio(userId: string, audioBase64: string, mimeType: string = 'audio/webm'): Promise<string> {
+    const gemKey = await this.resolveGeminiKey(userId);
+    if (!gemKey) {
+      throw new Error('Voice transcription requires Gemini AI Studio (set GEMINI_API_KEY or connect Google Gemini in Account -> Settings).');
+    }
+    const gemini = new GeminiProvider(gemKey, 'gemini-2.5-flash');
+    return gemini.transcribeAudio(audioBase64, mimeType);
+  }
+
   async getPassiveDiagnostics(userId?: string): Promise<{
     configuredProvider: string;
     status: 'HEALTHY' | 'ERROR';

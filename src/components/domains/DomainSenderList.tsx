@@ -34,6 +34,11 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
   const [localPart, setLocalPart] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [addingSender, setAddingSender] = useState(false);
+  const [editingSenderId, setEditingSenderId] = useState<string | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editDailyLimit, setEditDailyLimit] = useState<number>(20);
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [deletingSenderId, setDeletingSenderId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -53,6 +58,29 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
       toast.error(getErrorMessage(err, 'Could not create sender mailbox'), 'Sender Limit / Error');
     } finally {
       setAddingSender(false);
+    }
+  };
+
+  const handleStartEdit = (sender: Sender) => {
+    setEditingSenderId(sender.id);
+    setEditDisplayName(sender.displayName || '');
+    setEditDailyLimit(sender.dailyLimit || 20);
+  };
+
+  const handleSaveEdit = async (senderId: string) => {
+    setSavingEdit(true);
+    try {
+      await senderAPI.update(senderId, {
+        displayName: editDisplayName.trim(),
+        dailyLimit: Math.max(1, Number(editDailyLimit) || 20),
+      });
+      toast.success('Mailbox sender settings updated', 'Saved');
+      setEditingSenderId(null);
+      onRefresh();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not update sender'), 'Error');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -132,24 +160,73 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
         </p>
       ) : (
         <div className="space-y-2">
-          {senders.map((sender) => (
-            <div key={sender.id} className="flex items-center justify-between p-3 bg-thistle-50/70 border border-gold-500/35 rounded-xl text-xs">
-              <div>
-                <span className="font-mono font-bold text-royal-950">{sender.localPart}@{domainName}</span>
-                {sender.displayName && <span className="text-royal-800/75 ml-2 font-medium">"{sender.displayName}"</span>}
-                <span className="text-thistle-500 ml-3 text-[11px]">
-                  {sender.sentCountToday}/{sender.dailyLimit} sent today · warmup day {sender.warmupDay}
-                </span>
+          {senders.map((sender) => {
+            const isEditing = editingSenderId === sender.id;
+            return (
+              <div key={sender.id} className="p-3 bg-thistle-50/70 border border-gold-500/35 rounded-xl text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <span className="font-mono font-bold text-royal-950">{sender.localPart}@{domainName}</span>
+                    {sender.displayName && <span className="text-royal-800/75 ml-2 font-medium">"{sender.displayName}"</span>}
+                    <span className="text-thistle-500 ml-3 text-[11px]">
+                      {sender.sentCountToday}/{sender.dailyLimit} sent today · warmup day {sender.warmupDay}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => (isEditing ? setEditingSenderId(null) : handleStartEdit(sender))}
+                      className="text-royal-700 hover:text-royal-950 font-bold text-xs"
+                    >
+                      {isEditing ? 'Cancel' : 'Edit'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingSenderId(sender.id)}
+                      className="text-thistle-500 hover:text-rose-600 text-xs font-medium transition-colors flex items-center gap-1"
+                    >
+                      <Icons.Trash />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+
+                {isEditing && (
+                  <div className="pt-2 border-t border-gold-500/30 flex flex-wrap items-end gap-2">
+                    <div>
+                      <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-0.5">Display Name</label>
+                      <input
+                        type="text"
+                        value={editDisplayName}
+                        onChange={(e) => setEditDisplayName(e.target.value)}
+                        placeholder="Alex Mercer"
+                        className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-0.5">Daily Limit</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        value={editDailyLimit}
+                        onChange={(e) => setEditDailyLimit(Number(e.target.value))}
+                        className="w-20 px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg text-xs font-mono font-bold"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEdit(sender.id)}
+                      disabled={savingEdit}
+                      className="px-3.5 py-1 btn-royal rounded-lg text-xs font-bold"
+                    >
+                      {savingEdit ? 'Saving...' : 'Save'}
+                    </button>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={() => setDeletingSenderId(sender.id)}
-                className="text-thistle-500 hover:text-rose-600 text-xs font-medium transition-colors flex items-center gap-1"
-              >
-                <Icons.Trash />
-                <span>Remove</span>
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

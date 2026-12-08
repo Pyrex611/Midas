@@ -1,4 +1,4 @@
-// apply-sprint1b.mjs — Transactional Sprint 1B Patcher
+// apply-sprint1b.mjs — Transactional Sprint 1B Patcher (with resilient regex & idempotency support)
 import fs from 'fs';
 import path from 'path';
 
@@ -8,6 +8,9 @@ const fileBuffers = new Map();
 function readNormalized(relPath) {
   const full = path.join(root, relPath);
   if (!fileBuffers.has(relPath)) {
+    if (!fs.existsSync(full)) {
+      throw new Error(`[FILE NOT FOUND] Target file does not exist: ${relPath}`);
+    }
     const raw = fs.readFileSync(full, 'utf8');
     fileBuffers.set(relPath, {
       hadCrlf: raw.includes('\r\n'),
@@ -22,6 +25,12 @@ function assertReplace(relPath, oldSnippet, newSnippet, label) {
   const rec = readNormalized(relPath);
   const oldNorm = oldSnippet.replace(/\r\n/g, '\n');
   const newNorm = newSnippet.replace(/\r\n/g, '\n');
+
+  if (rec.content.includes(newNorm)) {
+    console.log(`• [ALREADY APPLIED] "${label}" in ${relPath}`);
+    return;
+  }
+
   const idx = rec.content.indexOf(oldNorm);
   if (idx === -1) {
     throw new Error(`[PATCH FAILED] Could not find target snippet "${label}" in ${relPath}`);
@@ -33,6 +42,46 @@ function assertReplace(relPath, oldSnippet, newSnippet, label) {
   rec.content = rec.content.slice(0, idx) + newNorm + rec.content.slice(idx + oldNorm.length);
   rec.dirty = true;
 }
+
+function assertRegexReplace(relPath, regex, replacement, label, alreadyAppliedCheck) {
+  const rec = readNormalized(relPath);
+
+  if (alreadyAppliedCheck) {
+    const isApplied =
+      typeof alreadyAppliedCheck === 'function'
+        ? alreadyAppliedCheck(rec.content)
+        : rec.content.includes(alreadyAppliedCheck);
+    if (isApplied) {
+      console.log(`• [ALREADY APPLIED] "${label}" in ${relPath}`);
+      return;
+    }
+  }
+
+  const flags = regex.flags.includes('g') ? regex.flags : `${regex.flags}g`;
+  const globalRx = new RegExp(regex.source, flags);
+  const matches = rec.content.match(globalRx);
+
+  if (!matches || matches.length === 0) {
+    throw new Error(`[PATCH FAILED] Regex "${label}" matched 0 times in ${relPath}`);
+  }
+  if (matches.length > 1) {
+    throw new Error(`[PATCH FAILED] Regex "${label}" matched ${matches.length} times in ${relPath}`);
+  }
+  rec.content = rec.content.replace(regex, replacement);
+  rec.dirty = true;
+}
+
+console.log('=== Executing MIDAS Sprint 1B Transactional Patcher ===\n');
+
+// 0. Bump Python SDK version cleanly for PyPI publish
+assertReplace(
+  'packages/python/pyproject.toml',
+  `name = "midas-aem"
+version = "0.1.1"`,
+  `name = "midas-aem"
+version = "0.1.2"`,
+  'python pyproject bump to 0.1.2'
+);
 
 // 1. Backend capture-sessions endpoint
 assertReplace(
@@ -96,12 +145,12 @@ assertReplace(
   'api.ts townCrierAPI.getCaptureSessions'
 );
 
-assertReplace(
+assertRegexReplace(
   'src/services/api.ts',
-  `  diagnostics: () => api.get('/ai/diagnostics'),`,
-  `  diagnostics: (passive = false) =>
-    api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),`,
-  'api.ts aiAPI.diagnostics passive'
+  /(export const aiAPI\s*=\s*\{[\s\S]*?\n)([ \t]*diagnostics:\s*\([^)]*\)\s*=>\s*api\.get\(['"]\/ai\/diagnostics['"][^)]*\),?)/,
+  `$1  diagnostics: (passive = false) =>\n    api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),`,
+  'api.ts aiAPI.diagnostics passive',
+  'diagnostics: (passive = false)'
 );
 
 // 3. src/pages/Home.tsx (passive AI health check + PostgreSQL alert label)
@@ -126,35 +175,12 @@ assertReplace(
   'Home.tsx PostgreSQL label'
 );
 
-assertReplace(
+assertRegexReplace(
   'src/pages/Home.tsx',
-  `      try {
-        const aiRes = await aiAPI.diagnostics();
-        if (aiRes.data?.status === 'ERROR') {
-          alerts.push({
-            component: 'AI',
-            severity: 'warning',
-            title: \`AI Provider (\${aiRes.data?.configuredProvider}) Rejected Test Call\`,
-            message: aiRes.data?.errorDetail || 'Check AI API keys and model configuration in settings.',
-            actionLabel: 'AI Provider Settings',
-            actionPath: '/profile?tab=settings',
-          });
-        }
-      } catch {}`,
-  `      try {
-        const aiRes = await aiAPI.diagnostics(true);
-        if (aiRes.data?.status === 'ERROR') {
-          alerts.push({
-            component: 'AI',
-            severity: 'warning',
-            title: \`AI Provider (\${aiRes.data?.configuredProvider}) Needs Configuration\`,
-            message: aiRes.data?.errorDetail || 'Check AI API keys and model configuration in settings.',
-            actionLabel: 'AI Provider Settings',
-            actionPath: '/profile?tab=settings',
-          });
-        }
-      } catch {}`,
-  'Home.tsx passive AI diagnostics'
+  /const aiRes = await aiAPI\.diagnostics\(\);\s*\n\s*if \(aiRes\.data\?\.status === 'ERROR'\) \{\s*\n\s*alerts\.push\(\{\s*\n\s*component: 'AI',\s*\n\s*severity: 'warning',\s*\n\s*title: `AI Provider \(\$\{aiRes\.data\?\.configuredProvider\}\) (?:Rejected Test Call|Is Not Configured)`,/,
+  `const aiRes = await aiAPI.diagnostics(true);\n        if (aiRes.data?.status === 'ERROR') {\n          alerts.push({\n            component: 'AI',\n            severity: 'warning',\n            title: \`AI Provider (\${aiRes.data?.configuredProvider}) Needs Configuration\`,`,
+  'Home.tsx passive AI diagnostics',
+  'aiAPI.diagnostics(true)'
 );
 
 // 4. src/components/UploadArea.tsx (render job.error on FAILED)
@@ -762,26 +788,32 @@ python -c "from midas_aem import MidasClient; print(MidasClient().get_stats())"\
   'DeveloperDocs replace retired cli/midas.js reference'
 );
 
-// 11. Update Vitest PlanGuard mock for atomic upsert
-assertReplace(
-  'tests/queuesAndPersonalisation.test.ts',
-  `    subscription: {
+// 11. Update Vitest PlanGuard mock for atomic upsert (Resilient check: skip if already applied)
+const testBuffer = readNormalized('tests/queuesAndPersonalisation.test.ts');
+if (!testBuffer.content.includes('upsert: vi.fn()')) {
+  assertReplace(
+    'tests/queuesAndPersonalisation.test.ts',
+    `    subscription: {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
     },`,
-  `    subscription: {
+    `    subscription: {
       findUnique: vi.fn(),
       upsert: vi.fn(),
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
     },`,
-  'queuesAndPersonalisation test subscription upsert mock'
-);
+    'queuesAndPersonalisation test subscription upsert mock'
+  );
+} else {
+  console.log('• [ALREADY APPLIED] "queuesAndPersonalisation test subscription upsert mock" in tests/queuesAndPersonalisation.test.ts');
+}
 
-assertReplace(
-  'tests/queuesAndPersonalisation.test.ts',
-  `    mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
+if (!testBuffer.content.includes('mocks.prismaMock.subscription.upsert.mockResolvedValue({')) {
+  assertReplace(
+    'tests/queuesAndPersonalisation.test.ts',
+    `    mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
     mocks.prismaMock.subscription.findUnique.mockResolvedValue({
       plan: 'SCOUT',
       status: 'ACTIVE',
@@ -789,7 +821,7 @@ assertReplace(
       aiCreditsUsed: 0,
       periodResetAt: new Date(),
     });`,
-  `    mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
+    `    mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
     mocks.prismaMock.subscription.upsert.mockResolvedValue({
       plan: 'SCOUT',
       status: 'ACTIVE',
@@ -797,12 +829,16 @@ assertReplace(
       aiCreditsUsed: 0,
       periodResetAt: new Date(),
     });`,
-  'queuesAndPersonalisation test emailQueue subscription upsert stub'
-);
+    'queuesAndPersonalisation test emailQueue subscription upsert stub'
+  );
+} else {
+  console.log('• [ALREADY APPLIED] "queuesAndPersonalisation test emailQueue subscription upsert stub" in tests/queuesAndPersonalisation.test.ts');
+}
 
-assertReplace(
-  'tests/queuesAndPersonalisation.test.ts',
-  `    mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: false });
+if (!testBuffer.content.includes('mocks.prismaMock.subscription.upsert.mockResolvedValueOnce({')) {
+  assertReplace(
+    'tests/queuesAndPersonalisation.test.ts',
+    `    mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: false });
     mocks.prismaMock.subscription.findUnique.mockResolvedValueOnce({
       plan: 'SCOUT',
       status: 'ACTIVE',
@@ -824,7 +860,7 @@ assertReplace(
       emailsSentThisMonth: 0,
       periodResetAt: new Date(),
     });`,
-  `    mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: false });
+    `    mocks.prismaMock.user.findUnique.mockResolvedValueOnce({ isAdmin: false });
     mocks.prismaMock.subscription.upsert.mockResolvedValueOnce({
       plan: 'SCOUT',
       status: 'ACTIVE',
@@ -846,8 +882,11 @@ assertReplace(
       emailsSentThisMonth: 0,
       periodResetAt: new Date(),
     });`,
-  'queuesAndPersonalisation test PlanGuard subscription upsert stubs'
-);
+    'queuesAndPersonalisation test PlanGuard subscription upsert stubs'
+  );
+} else {
+  console.log('• [ALREADY APPLIED] "queuesAndPersonalisation test PlanGuard subscription upsert stubs" in tests/queuesAndPersonalisation.test.ts');
+}
 
 // 12. AGENTS.md Sprint 1 Contribution Log
 assertReplace(
@@ -858,6 +897,7 @@ assertReplace(
   'AGENTS contribution log Sprint 1'
 );
 
+// Commit phase: write only after ALL replacements matched or are satisfied cleanly!
 let changedCount = 0;
 for (const [relPath, rec] of fileBuffers.entries()) {
   if (!rec.dirty) continue;
@@ -866,4 +906,5 @@ for (const [relPath, rec] of fileBuffers.entries()) {
   console.log(`✓ Patched ${relPath}`);
   changedCount++;
 }
+
 console.log(`\nSprint 1B patcher completed cleanly (${changedCount} file(s) updated).`);

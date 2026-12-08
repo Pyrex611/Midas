@@ -27,6 +27,7 @@ interface AuthContextType {
   resetPasswordWithOtp: (email: string, otpToken: string, newPassword: string) => Promise<void>;
   completePasswordSetup: (newPassword: string) => Promise<void>;
   dismissPasswordSetup: () => void;
+  signInWithGitHub: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -90,6 +91,7 @@ const ClerkAuthProviderInner: React.FC<{ children: React.ReactNode }> = ({ child
         resetPasswordWithOtp: async () => { throw new Error('Use Clerk UI component'); },
         completePasswordSetup: async () => { throw new Error('Use Clerk UI component'); },
         dismissPasswordSetup: () => {},
+        signInWithGitHub: async () => { throw new Error('Use Clerk UI component'); },
         signInWithGoogle: async () => { throw new Error('Use Clerk UI component'); },
         signOut: async () => { await clerkSignOut(); },
       }}
@@ -203,6 +205,10 @@ const SupabaseAuthProviderInner: React.FC<{ children: React.ReactNode }> = ({ ch
     setNeedsPasswordSetup(false);
   };
 
+  const signInWithGitHub = async () => {
+    await supabaseAuth.signInWithGitHub();
+  };
+
   const signInWithGoogle = async () => {
     await supabaseAuth.signInWithGoogle();
   };
@@ -228,6 +234,7 @@ const SupabaseAuthProviderInner: React.FC<{ children: React.ReactNode }> = ({ ch
         resetPasswordWithOtp,
         completePasswordSetup,
         dismissPasswordSetup,
+        signInWithGitHub,
         signInWithGoogle,
         signOut,
       }}

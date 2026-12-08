@@ -65,4 +65,36 @@ export class GeminiProvider implements AIProvider {
     }
     return text;
   }
+
+  async transcribeAudio(audioBase64: string, mimeType: string = 'audio/webm'): Promise<string> {
+    const key = this.apiKey || process.env.GEMINI_API_KEY;
+    if (!key) throw new Error('GEMINI_API_KEY is not configured');
+
+    const audioModel = this.model && this.model.includes('2.') ? this.model.replace(/^google\//, '') : 'gemini-2.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${audioModel}:generateContent?key=${key.trim()}`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: 'Transcribe this spoken user command verbatim into clean English text. Return ONLY the plain transcript with no quotes or extra commentary.' },
+              { inline_data: { mime_type: mimeType, data: audioBase64 } },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 500 },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    const rawText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Gemini audio transcription failed (${response.status}): ${rawText}`);
+    }
+    const data = JSON.parse(rawText);
+    return (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+  }
 }

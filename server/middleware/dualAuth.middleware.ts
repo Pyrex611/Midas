@@ -2,23 +2,45 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../lib/prisma';
 import { requireAuth, AuthRequest } from './auth.middleware';
 import { requireApiKey, requireApiKeyScope, ApiKeyRequest } from './apiKeyAuth.middleware';
+import { oauthService } from '../services/oauth.service';
 import { logger } from '../config/logger';
 
 /**
- * Unified Dual-Authentication Middleware:
- * Accepts EITHER:
- *  1. Secret Programmatic API Key (`Bearer midas_live_...` or `Bearer tc_live_...`), hydrating
- *     both `req.apiUser` and `req.user` so standard controllers & campaign RBAC work seamlessly.
- *  2. Dashboard Session JWT (delegating to `requireAuth`).
- * Rejects `midas_pk_` publishable keys so browser tokens can never access private APIs.
+ * Unified Multi-Plane Authentication Middleware:
+ * Accepts:
+ *  1. Secret Programmatic API Key (`Bearer midas_live_...` / `Bearer tc_live_...`)
+ *  2. OAuth 2.1 AI Agent Access Token (`Bearer midas_oat_...`)
+ *  3. Dashboard Session JWT (Supabase or Clerk)
+ * Explicitly rejects `midas_pk_` browser keys so client tokens never access private routes.
  */
-export const requireAuthOrApiKey = (req: Request, res: Response, next: NextFunction) => {
+export const requireAuthOrApiKey = async (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization || '';
 
   if (authHeader.startsWith('Bearer midas_pk_')) {
     return res.status(403).json({
       error: 'Forbidden: Publishable keys (midas_pk_) are strictly restricted to public Town Crier subscription embeds.',
     });
+  }
+
+  if (authHeader.startsWith('Bearer midas_oat_')) {
+    const rawToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+    try {
+      const verified = await oauthService.verifyAccessToken(rawToken);
+      if (!verified) {
+        return res.status(401).json({ error: 'Unauthorized: OAuth token is invalid, expired, or revoked' });
+      }
+      (req as AuthRequest).user = verified.user;
+      (req as ApiKeyRequest).apiUser = {
+        id: verified.user.id,
+        scopes: verified.scopes,
+        keyId: verified.grantId,
+        isPublishableKey: false,
+      };
+      return next();
+    } catch (err: any) {
+      logger.error({ err: err?.message }, '[DUAL-AUTH] OAuth access token verification failed');
+      return res.status(500).json({ error: 'Authentication failure' });
+    }
   }
 
   const isApiKey =
@@ -60,10 +82,6 @@ export const requireAuthOrApiKey = (req: Request, res: Response, next: NextFunct
   return requireAuth(req, res, next);
 };
 
-/**
- * Enforces an API key scope ONLY when the request authenticated via API key.
- * Browser sessions pass straight through to `requireCampaignRole` / controllers.
- */
 export const requireScopeIfApiKey = (requiredScope: string) => {
   const scopeGuard = requireApiKeyScope(requiredScope);
   return (req: Request, res: Response, next: NextFunction) => {

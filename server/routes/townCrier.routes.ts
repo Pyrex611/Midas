@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getTownCrierAnalytics,
   exportRecipients,
+  listCaptureSessions,
   listRecipients,
   addRecipient,
   importRecipients,
@@ -32,7 +33,8 @@ router.put('/gongs/:id', updateGong);
 router.delete('/gongs/:id', deleteGong);
 router.post('/gongs/:id/rotate-key', rotateGongPublishableKey);
 
-// Recipients (Subscribers)
+// Recipients (Subscribers) & Cart Recovery Sessions
+router.get('/capture-sessions', listCaptureSessions);
 router.get('/recipients', listRecipients);
 router.post('/recipients', addRecipient);
 router.post('/recipients/import', ...importRecipients);

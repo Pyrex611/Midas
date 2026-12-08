@@ -7,11 +7,15 @@ import { Icons } from '../../lib/icons';
 
 interface AuthExperienceProps {
   initialMode?: 'signin' | 'signup';
+  redirectOnAuth?: boolean;
 }
 
 type AuthStage = 'email' | 'credentials' | 'verify' | 'reset_verify';
 
-export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 'signin' }) => {
+export const AuthExperience: React.FC<AuthExperienceProps> = ({
+  initialMode = 'signin',
+  redirectOnAuth = true,
+}) => {
   const {
     user,
     loading,
@@ -24,7 +28,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
     resetPasswordWithOtp,
     completePasswordSetup,
     dismissPasswordSetup,
-    signInWithGoogle,
+    signInWithGitHub,
   } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -47,7 +51,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
 
   const [submitting, setSubmitting] = useState(false);
   const [sendingAction, setSendingAction] = useState<'signin_mail' | 'reset' | 'password' | 'signup' | null>(null);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(false);
 
   const otpInputRef = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -66,18 +70,31 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
   }, [magicLinkError, toast]);
 
   useEffect(() => {
-    if (!loading && user && !needsPasswordSetup) {
+    if (!loading && user && !needsPasswordSetup && redirectOnAuth) {
+      const pendingRedirect = sessionStorage.getItem('midas_post_login_redirect');
+      if (pendingRedirect) {
+        sessionStorage.removeItem('midas_post_login_redirect');
+        navigate(pendingRedirect, { replace: true });
+        return;
+      }
       navigate('/', { replace: true });
     }
-  }, [user, loading, needsPasswordSetup, navigate]);
+  }, [user, loading, needsPasswordSetup, redirectOnAuth, navigate]);
 
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
+  const handleGitHubSignIn = async () => {
+    setGithubLoading(true);
     try {
-      await signInWithGoogle();
+      if (typeof window !== 'undefined' && window.location.pathname.includes('/oauth/consent')) {
+        const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+        const relPath = basePrefix && window.location.pathname.startsWith(basePrefix)
+          ? window.location.pathname.slice(basePrefix.length) || '/'
+          : window.location.pathname;
+        sessionStorage.setItem('midas_post_login_redirect', `${relPath}${window.location.search}`);
+      }
+      await signInWithGitHub();
     } catch (err: any) {
-      toast.error(err?.message || 'Google Sign-In failed to start', 'Google OAuth Error');
-      setGoogleLoading(false);
+      toast.error(err?.message || 'GitHub Sign-In failed to start', 'GitHub OAuth Error');
+      setGithubLoading(false);
     }
   };
 
@@ -123,7 +140,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
       if (authMode === 'signin') {
         await signIn(cleanEmail, password);
         toast.success('Welcome back to MIDAS', 'Signed In');
-        navigate('/', { replace: true });
+        if (redirectOnAuth) navigate('/', { replace: true });
       } else {
         const res = await signUp(cleanEmail, password, name);
         if (res.needsConfirmation) {
@@ -136,7 +153,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
           setTimeout(() => otpInputRef.current?.focus(), 80);
         } else {
           toast.success('Account provisioned on Scout Free Tier', 'Welcome to MIDAS');
-          navigate('/', { replace: true });
+          if (redirectOnAuth) navigate('/', { replace: true });
         }
       }
     } catch (err: any) {
@@ -232,7 +249,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
         await verifyEmailOtp(email, code);
         toast.success('Workspace verified and unlocked', 'Welcome to MIDAS');
       }
-      navigate('/', { replace: true });
+      if (redirectOnAuth) navigate('/', { replace: true });
     } catch (err: any) {
       toast.error(err?.message || 'Invalid or expired verification code', 'Verification Failed');
     } finally {
@@ -302,10 +319,10 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
         </a>
 
         <nav className="hidden sm:flex items-center gap-6 text-xs font-bold text-royal-800">
-          <a href="/deliverability" className="hover:text-royal-600 transition-colors">Deliverability</a>
-          <a href="/pricing" className="hover:text-royal-600 transition-colors">Pricing</a>
+          <a href="https://midas.pyrexxai.com/deliverability" className="hover:text-royal-600 transition-colors">Deliverability</a>
+          <a href="https://midas.pyrexxai.com/pricing" className="hover:text-royal-600 transition-colors">Pricing</a>
           <a
-            href="/docs"
+            href="https://midas.pyrexxai.com/docs"
             className="px-3.5 py-1.5 rounded-xl bg-white border border-gold-500/40 hover:bg-thistle-100 transition-colors glow-gold-hover"
           >
             Developer Docs &rarr;
@@ -547,35 +564,48 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
                     </div>
                   </div>
 
-                  {/* OAuth Row */}
-                  <div className="grid grid-cols-2 gap-3">
+                  {/* OAuth Row: GitHub Active; Google & Apple Blurred Without Tags */}
+                  <div className="space-y-2.5">
                     <button
                       type="button"
-                      disabled={googleLoading}
-                      onClick={handleGoogleSignIn}
-                      className="flex items-center justify-center gap-2 py-2.5 px-3 bg-white hover:bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 transition-all shadow-2xs glow-gold-hover disabled:opacity-60"
-                    >
-                      <svg className="w-4 h-4" viewBox="0 0 24 24">
-                        <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z" />
-                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
-                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
-                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
-                      </svg>
-                      <span>{googleLoading ? 'Connecting...' : 'Google'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled
-                      title="Apple Sign-In coming soon"
-                      className="relative flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950/60 border border-gold-500/25 rounded-xl text-xs font-bold text-white/70 opacity-55 blur-[0.4px] cursor-not-allowed select-none"
+                      disabled={githubLoading}
+                      onClick={handleGitHubSignIn}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950 hover:bg-royal-800 border border-gold-500/45 rounded-xl text-xs font-bold text-white transition-all shadow-sm glow-gold-hover disabled:opacity-60"
                     >
                       <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                        <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                        <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
                       </svg>
-                      <span>Apple</span>
-                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.2 rounded bg-white/15 text-gold-300">Soon</span>
+                      <span>{githubLoading ? 'Connecting to GitHub...' : 'Continue with GitHub'}</span>
                     </button>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-white border border-gold-500/30 rounded-xl text-xs font-bold text-royal-950/60 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
+                      >
+                        <svg className="w-4 h-4" viewBox="0 0 24 24">
+                          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z" />
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+                          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+                          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+                        </svg>
+                        <span>Google</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950/60 border border-gold-500/25 rounded-xl text-xs font-bold text-white/70 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
+                      >
+                        <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                          <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                        </svg>
+                        <span>Apple</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -891,7 +921,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({ initialMode = 's
       <footer className="max-w-7xl w-full mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-thistle-500">
         <span>&copy; 2026 MIDAS Golden Email Infrastructure, By Pyrexx.</span>
         <div className="flex gap-5 font-bold">
-          <a href="/docs" className="hover:text-royal-800">API Docs</a>
+          <a href="https://midas.pyrexxai.com/docs" className="hover:text-royal-800">API Docs</a>
         </div>
       </footer>
     </div>

@@ -1,5 +1,6 @@
 import { Response, NextFunction } from 'express';
 import { aiService } from '../services/ai.service';
+import { agentChatService } from '../services/agentChat.service';
 import { logger } from '../config/logger';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../lib/prisma';
@@ -45,6 +46,42 @@ export const getAIDiagnostics = async (req: AuthRequest, res: Response, next: Ne
     res.json(diagnosticResult);
   } catch (error) {
     next(error);
+  }
+};
+
+export const transcribeVoiceCommand = async (req: AuthRequest, res: Response) => {
+  try {
+    const { audioBase64, mimeType } = req.body || {};
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      return res.status(400).json({ error: 'audioBase64 is required' });
+    }
+    if (audioBase64.length > 10 * 1024 * 1024) {
+      return res.status(413).json({ error: 'Audio recording exceeds maximum size' });
+    }
+    const transcript = await aiService.transcribeAudio(
+      req.user!.id,
+      audioBase64,
+      typeof mimeType === 'string' && mimeType.trim() ? mimeType.trim() : 'audio/webm'
+    );
+    res.json({ transcript });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Voice transcription failed' });
+  }
+};
+
+export const runHomepageAgentCommand = async (req: AuthRequest, res: Response) => {
+  try {
+    const { message, confirmToolCall, frameworkHint } = req.body || {};
+    const result = await agentChatService.executeCommand({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      message,
+      confirmToolCall,
+      frameworkHint,
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Agent command execution failed' });
   }
 };
 

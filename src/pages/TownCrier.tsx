@@ -36,6 +36,10 @@ export const TownCrier: React.FC = () => {
   const [quickstartGong, setQuickstartGong] = useState<any | null>(null);
 
   const [recipients, setRecipients] = useState<any[]>([]);
+  const [captureSessions, setCaptureSessions] = useState<any[]>([]);
+  const [audienceStatusFilter, setAudienceStatusFilter] = useState('all');
+  const [audienceGongFilter, setAudienceGongFilter] = useState('all');
+  const [audienceTagFilter, setAudienceTagFilter] = useState('');
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
   const [loadingAudience, setLoadingAudience] = useState(false);
 
@@ -74,12 +78,29 @@ export const TownCrier: React.FC = () => {
     }
   };
 
-  const fetchRecipients = async (page = pagination.page) => {
+  const fetchRecipients = async (
+    page = pagination.page,
+    overrides?: { status?: string; gongId?: string; tag?: string }
+  ) => {
+    const statusVal = overrides?.status ?? audienceStatusFilter;
+    const gongVal = overrides?.gongId ?? audienceGongFilter;
+    const tagVal = overrides?.tag ?? audienceTagFilter;
+
     setLoadingAudience(true);
     try {
-      const res = await townCrierAPI.getRecipients(page, pagination.pageSize);
-      setRecipients(res.data.data || []);
-      setPagination(res.data.pagination);
+      const [recRes, sessRes] = await Promise.all([
+        townCrierAPI.getRecipients(
+          page,
+          pagination.pageSize,
+          statusVal !== 'all' ? statusVal : undefined,
+          tagVal || undefined,
+          gongVal !== 'all' ? gongVal : undefined
+        ),
+        townCrierAPI.getCaptureSessions().catch(() => ({ data: [] })),
+      ]);
+      setRecipients(recRes.data.data || []);
+      setPagination(recRes.data.pagination);
+      setCaptureSessions(sessRes.data || []);
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Failed to load audience'), 'Network Error');
     } finally {
@@ -164,14 +185,29 @@ export const TownCrier: React.FC = () => {
             setIsGongDrawerOpen(true);
           }}
           onOpenQuickstart={(gong) => setQuickstartGong(gong)}
+          onRefresh={() => {
+            fetchGongs();
+            fetchAnalytics();
+          }}
         />
       )}
 
       {activeTab === 'audience' && (
         <TownCrierAudienceTab
           recipients={recipients}
+          gongs={gongs}
+          captureSessions={captureSessions}
           pagination={pagination}
           loading={loadingAudience}
+          statusFilter={audienceStatusFilter}
+          gongFilter={audienceGongFilter}
+          tagFilter={audienceTagFilter}
+          onFilterChange={(next) => {
+            if (next.status !== undefined) setAudienceStatusFilter(next.status);
+            if (next.gongId !== undefined) setAudienceGongFilter(next.gongId);
+            if (next.tag !== undefined) setAudienceTagFilter(next.tag);
+            fetchRecipients(1, next);
+          }}
           onPageChange={(p) => fetchRecipients(p)}
           onOpenAddRecipient={() => setIsAddRecipientOpen(true)}
           onRefresh={() => {

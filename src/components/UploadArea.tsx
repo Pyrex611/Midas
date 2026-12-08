@@ -9,6 +9,7 @@ interface Job {
   id: string;
   filename: string;
   status: string;
+  error?: string | null;
   totalRows: number;
   validLeads: number;
   catchAllLeads: number;
@@ -553,6 +554,9 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
                     Suppressed: <span className="font-bold text-royal-950">{job.blockedLeads}</span> ·
                     Duplicates: <span className="font-bold text-royal-950">{job.duplicates}</span>
                   </p>
+                  {job.status === 'FAILED' && job.error && (
+                    <p className="text-[11px] text-rose-700 font-semibold mt-1">{job.error}</p>
+                  )}
                 </div>
                 <div>{getStatusBadge(job.status)}</div>
               </div>

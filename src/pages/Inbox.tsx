@@ -342,7 +342,14 @@ export const Inbox: React.FC = () => {
                         via {mailboxLabel}
                       </span>
                     )}
-                    {latest?.isIncoming && getSentimentPill(latest.analysis)}
+                    <div className="flex items-center gap-1.5">
+                      {thread.outreachStatus === 'OOO_FROZEN' && (
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-800 border border-gold-400/50">
+                          OOO FROZEN
+                        </span>
+                      )}
+                      {latest?.isIncoming && getSentimentPill(latest.analysis)}
+                    </div>
                   </div>
                 </div>
               );

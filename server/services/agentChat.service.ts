@@ -1,0 +1,188 @@
+import { aiService } from './ai.service';
+import { mcpService } from './mcp.service';
+import { getPublicOrigin } from '../lib/urls';
+
+export interface AgentCommandResult {
+  reply: string;
+  executedTool?: string;
+  toolOutput?: any;
+  requiresConfirmation?: {
+    toolName: string;
+    arguments: Record<string, any>;
+    summary: string;
+  };
+  githubAutoIntegrationPreview?: {
+    framework: string;
+    files: Array<{ path: string; description: string; code: string }>;
+    upgradeNote: string;
+  };
+}
+
+const CONFIRMATION_REQUIRED_TOOLS = new Set([
+  'midas_send_sandbox_test',
+  'midas_create_gong_channel',
+  'midas_subscribe_contact',
+  'midas_track_event',
+]);
+
+export class AgentChatService {
+  private extractJson(raw: string): any {
+    const cleaned = raw
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (!match) return { action: 'reply', reply: cleaned };
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      return { action: 'reply', reply: cleaned };
+    }
+  }
+
+  public async executeCommand(options: {
+    userId: string;
+    userEmail: string;
+    message?: string;
+    confirmToolCall?: { name: string; arguments: Record<string, any> };
+    frameworkHint?: string;
+  }): Promise<AgentCommandResult> {
+    const baseUrl = getPublicOrigin();
+
+    // 1. Direct confirmed execution path
+    if (options.confirmToolCall?.name) {
+      const outcome = await mcpService.callTool(options.confirmToolCall.name, options.confirmToolCall.arguments || {}, {
+        userId: options.userId,
+        userEmail: options.userEmail,
+        scopes: ['*'],
+        baseUrl,
+      });
+
+      if (outcome.isError) {
+        return {
+          reply: outcome.content?.[0]?.text || 'Action failed',
+          executedTool: options.confirmToolCall.name,
+        };
+      }
+
+      return {
+        reply: `Executed **${options.confirmToolCall.name}** successfully.`,
+        executedTool: options.confirmToolCall.name,
+        toolOutput: (outcome as any).structuredContent || outcome.content,
+      };
+    }
+
+    const promptText = (options.message || '').trim();
+    if (!promptText) {
+      throw new Error('Command message is required');
+    }
+
+    // 2. GitHub Auto-Integration request detection (uses Gemini AI Studio when available + maps cleanly to Sprint 4 PR contract)
+    const lower = promptText.toLowerCase();
+    if (
+      (lower.includes('github') || lower.includes('repo') || lower.includes('auto-integrate') || lower.includes('blog')) &&
+      (lower.includes('integrat') || lower.includes('install') || lower.includes('pr') || lower.includes('next') || lower.includes('blog'))
+    ) {
+      const framework = options.frameworkHint || (lower.includes('astro') ? 'astro' : lower.includes('vite') ? 'vite-react' : 'nextjs-app');
+      const codePrompt = `The user wants to integrate MIDAS into their "${framework}" repository based on this request:
+"${promptText}"
+
+Generate a clean, production-ready integration preview JSON with:
+{
+  "reply": "1-2 sentence explanation of what files will be added/updated",
+  "files": [
+    {
+      "path": "exact file path (e.g. app/api/midas/subscribe/route.ts)",
+      "description": "short summary",
+      "code": "exact TypeScript/React/HTML code using @midas-aem/client/next and @midas-aem/client/react or widget.js"
+    }
+  ]
+}`;
+
+      const preferredGeminiKey = await aiService.resolveGeminiKey(options.userId);
+      let raw: string;
+      if (preferredGeminiKey) {
+        const gemini = aiService.createProviderInstance('gemini', {
+          apiKey: preferredGeminiKey,
+          model: 'gemini-2.5-flash',
+        });
+        raw = await gemini.complete(codePrompt, 'Output strict valid JSON only.');
+      } else {
+        raw = await aiService.complete(codePrompt, 'Output strict valid JSON only.', options.userId);
+      }
+
+      const parsed = this.extractJson(raw);
+      return {
+        reply: parsed.reply || 'Generated your repository integration blueprint via Gemini.',
+        githubAutoIntegrationPreview: {
+          framework,
+          files: Array.isArray(parsed.files) ? parsed.files : [],
+          upgradeNote: 'Chief ($35/mo) and Syndicate ($99/mo) unlock 1-click automated GitHub Pull Requests directly from this panel.',
+        },
+      };
+    }
+
+    // 3. Tool-Planning & Safe Execution against MCP Service
+    const tools = mcpService.listTools().map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    }));
+
+    const plannerPrompt = `You are MIDAS Agent, an autonomous email infrastructure operator inside the user's dashboard.
+Available tools:
+${JSON.stringify(tools, null, 2)}
+
+User command:
+"${promptText}"
+
+Decide the best response and output STRICT JSON only:
+- If a tool should be called:
+  {"action": "call_tool", "toolName": "...", "arguments": {...}, "summary": "Plain-English summary of what this will do", "reply": "Short response to user"}
+- If no tool matches or you are answering directly:
+  {"action": "reply", "reply": "Helpful, concise answer referencing MIDAS features (Campaigns, Town Crier, Domains, Events, MCP)."}`;
+
+    const rawPlan = await aiService.complete(
+      plannerPrompt,
+      'You are MIDAS Agent. Return strict valid JSON only.',
+      options.userId
+    );
+    const plan = this.extractJson(rawPlan);
+
+    if (plan.action === 'call_tool' && plan.toolName) {
+      const toolName = String(plan.toolName);
+      const toolArgs = plan.arguments && typeof plan.arguments === 'object' ? plan.arguments : {};
+
+      if (CONFIRMATION_REQUIRED_TOOLS.has(toolName)) {
+        return {
+          reply: plan.reply || `Ready to run ${toolName}. Please confirm below.`,
+          requiresConfirmation: {
+            toolName,
+            arguments: toolArgs,
+            summary: plan.summary || `Execute ${toolName} with provided arguments`,
+          },
+        };
+      }
+
+      const outcome = await mcpService.callTool(toolName, toolArgs, {
+        userId: options.userId,
+        userEmail: options.userEmail,
+        scopes: ['*'],
+        baseUrl,
+      });
+
+      return {
+        reply: plan.reply || (outcome.isError ? 'Tool call failed.' : `Ran ${toolName}.`),
+        executedTool: toolName,
+        toolOutput: (outcome as any).structuredContent || outcome.content,
+      };
+    }
+
+    return {
+      reply: plan.reply || 'How can I help manage your campaigns, Town Crier newsletters, or domains?',
+    };
+  }
+}
+
+export const agentChatService = new AgentChatService();

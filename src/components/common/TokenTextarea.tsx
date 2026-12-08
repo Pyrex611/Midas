@@ -131,9 +131,9 @@ export const TokenTextarea: React.FC<TokenTextareaProps> = ({
       .replace(/\{\{company\}\}/gi, 'Acme Robotics')
       .replace(/\{\{senderName\}\}/gi, 'Alex Mercer')
       .replace(/\{\{gongName\}\}/gi, gongName)
-      .replace(/\{\{complete_url\}\}/gi, 'https://midas-aem.vercel.app/api/public/town-crier/recover/demo?complete=1')
-      .replace(/\{\{resume_url\}\}/gi, 'https://midas-aem.vercel.app/api/public/town-crier/recover/demo')
-      .replace(/\{\{artifact:([a-z0-9_-]+)\}\}/gi, 'https://midas-aem.vercel.app/assets/$1')
+      .replace(/\{\{complete_url\}\}/gi, 'https://midas.pyrexxai.com/api/public/town-crier/recover/demo?complete=1')
+      .replace(/\{\{resume_url\}\}/gi, 'https://midas.pyrexxai.com/api/public/town-crier/recover/demo')
+      .replace(/\{\{artifact:([a-z0-9_-]+)\}\}/gi, 'https://midas.pyrexxai.com/assets/$1')
       .replace(/\{([^{}]+?\|[^{}]+?)\}/g, (_, choices) => choices.split('|')[0] || '');
   };
 

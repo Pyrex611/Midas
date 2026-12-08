@@ -15,6 +15,7 @@ import { Inbox } from './pages/Inbox';
 import { TownCrier } from './pages/TownCrier';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { DeveloperDocs } from './pages/DeveloperDocs';
+import { OAuthConsent } from './pages/OAuthConsent';
 
 const routerBasename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 
@@ -30,6 +31,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/oauth/consent" element={<OAuthConsent />} />
       <Route path="/docs" element={<DeveloperDocs />} />
       <Route path="/developers" element={<DeveloperDocs />} />
 

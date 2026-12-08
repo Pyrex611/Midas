@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "midas-aem"
-version = "0.1.1"
+version = "0.1.2"
 description = "Official Python SDK (sync & async) for MIDAS cold email outreach, Town Crier Shadow-DOM newsletters, behavioral events & MCP automation."
 readme = "README.md"
 requires-python = ">=3.9"

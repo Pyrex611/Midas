@@ -35,8 +35,24 @@ export const getErrorMessage = (err: any, fallback: string = 'An unexpected erro
 };
 
 export const userAPI = {
+  getDashboardSummary: () => api.get('/user/dashboard-summary'),
   getProfile: () => api.get('/user/profile'),
   updateProfile: (data: { name: string }) => api.put('/user/profile', data),
+};
+
+export const oauthAPI = {
+  getClientInfo: (params: Record<string, string>) => api.get('/oauth/client-info', { params }),
+  approve: (data: {
+    decision: 'allow' | 'deny';
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    scopes: string[];
+    resource?: string;
+    state?: string;
+  }) => api.post('/oauth/approve', data),
+  listGrants: () => api.get('/oauth/grants'),
+  revokeGrant: (id: string) => api.delete(`/oauth/grants/${id}`),
 };
 
 export const userSettingsAPI = {
@@ -322,6 +338,8 @@ export const domainAPI = {
     api.post(`/domains/${id}/tracking-domain`, { trackingDomain }),
   getSnapshots: (id: string, days = 14) =>
     api.get(`/domains/${id}/snapshots`, { params: { days } }),
+  updateWebhookKey: (id: string, mailgunWebhookKey?: string | null) =>
+    api.patch(`/domains/${id}/webhook-key`, { mailgunWebhookKey }),
   delete: (id: string) => api.delete(`/domains/${id}`),
   checkDmarcBimi: (id: string) => api.get(`/domains/${id}/dmarc-bimi`),
   updateBimi: (id: string, data: { bimiEnabled: boolean; bimiSvgUrl?: string; bimiVmcUrl?: string }) =>
@@ -367,6 +385,7 @@ export const townCrierAPI = {
     gongName?: string;
   }) => api.post('/town-crier/test-preview', data),
 
+  getCaptureSessions: () => api.get('/town-crier/capture-sessions'),
   getRecipients: (page = 1, pageSize = 20, status?: string, tag?: string, gongId?: string) =>
     api.get('/town-crier/recipients', { params: { page, pageSize, status, tag, gongId } }),
   addRecipient: (email: string, name?: string, tags?: string[], gongId?: string) =>
@@ -409,7 +428,15 @@ export const adminAPI = {
 
 export const aiAPI = {
   optimizeContext: (context: string) => api.post('/ai/optimize-context', { context }),
-  diagnostics: () => api.get('/ai/diagnostics', { params: { passive: true } }),
+  transcribeAudio: (audioBase64: string, mimeType: string) =>
+    api.post('/ai/transcribe', { audioBase64, mimeType }),
+  runAgentCommand: (data: {
+    message?: string;
+    confirmToolCall?: { name: string; arguments: Record<string, any> };
+    frameworkHint?: string;
+  }) => api.post('/ai/agent-command', data),
+  diagnostics: (passive = false) =>
+    api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),
   testConfig: (data: { provider: string; model?: string; apiKey?: string; gatewayUrl?: string }) =>
     api.post('/ai/test', data),
   getIntegrations: () => api.get('/ai/integrations'),

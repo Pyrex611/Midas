@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { userAPI, domainAPI, senderAPI, userSettingsAPI } from '../services/api';
+import { userAPI, domainAPI, senderAPI, userSettingsAPI, oauthAPI } from '../services/api';
 import { UserSettings } from '../components/UserSettings';
 import { WebhookSettings } from '../components/settings/WebhookSettings';
 import { ApiKeySettings } from '../components/settings/ApiKeySettings';
@@ -41,6 +41,7 @@ export const Profile: React.FC = () => {
   const [dedicatedSenderId, setDedicatedSenderId] = useState<string>('');
   const [savingSender, setSavingSender] = useState(false);
   const [aiKeyDecryptionFailed, setAiKeyDecryptionFailed] = useState(false);
+  const [connectedAgents, setConnectedAgents] = useState<any[]>([]);
 
   useEffect(() => {
     if (searchParams.get('checkout') === 'success') {
@@ -49,15 +50,17 @@ export const Profile: React.FC = () => {
 
     const fetchProfile = async () => {
       try {
-        const [profileRes, domainsRes, sendersRes, settingsRes] = await Promise.all([
+        const [profileRes, domainsRes, sendersRes, settingsRes, grantsRes] = await Promise.all([
           userAPI.getProfile(),
           domainAPI.getAll().catch(() => ({ data: [] })),
           senderAPI.listAll().catch(() => ({ data: [] })),
           userSettingsAPI.get().catch(() => ({ data: {} })),
+          oauthAPI.listGrants().catch(() => ({ data: [] })),
         ]);
         setCampaigns(profileRes.data?.campaigns || []);
         setDomains(domainsRes.data || []);
         setAllSenders(sendersRes.data || []);
+        setConnectedAgents(grantsRes.data || []);
         setDedicatedSenderId(settingsRes.data?.dedicatedNewsletterSenderId || '');
         setAiKeyDecryptionFailed(Boolean(settingsRes.data?.aiKeyDecryptionFailed));
         if (profileRes.data?.user?.name) {
@@ -288,7 +291,48 @@ export const Profile: React.FC = () => {
       {activeTab === 'billing' && <BillingSettings />}
       {activeTab === 'knowledge' && <KnowledgeBasePanel />}
       {activeTab === 'settings' && <UserSettings />}
-      {activeTab === 'apiKeys' && <ApiKeySettings />}
+      {activeTab === 'apiKeys' && (
+        <div className="space-y-6">
+          <ApiKeySettings />
+          <div className="p-6 card-midas rounded-2xl space-y-4">
+            <div className="pb-3 border-b border-gold-500/35">
+              <h3 className="text-base font-black text-royal-950 tracking-tight">Connected AI Agents (OAuth 2.1 MCP)</h3>
+              <p className="text-xs text-thistle-500 mt-0.5">
+                AI assistants authorized via OAuth 2.1 (<code className="font-mono">https://midas.pyrexxai.com/mcp</code>). Revoke access anytime.
+              </p>
+            </div>
+            {connectedAgents.length === 0 ? (
+              <p className="py-6 text-center text-xs text-thistle-500">
+                No AI agents connected via OAuth yet. Connect Claude, ChatGPT, Gemini, or Cursor from the Homepage.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {connectedAgents.map((g) => (
+                  <div key={g.id} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex items-center justify-between text-xs gap-3">
+                    <div>
+                      <p className="font-bold text-royal-950">{g.clientName}</p>
+                      <p className="text-[11px] font-mono text-thistle-500">
+                        Scopes: {(g.scopes || []).join(', ')} · Last active: {g.lastUsedAt ? new Date(g.lastUsedAt).toLocaleString() : 'Never'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await oauthAPI.revokeGrant(g.id);
+                        setConnectedAgents((prev) => prev.filter((x) => x.id !== g.id));
+                        toast.info(`Disconnected ${g.clientName}`, 'Agent Revoked');
+                      }}
+                      className="px-3 py-1.5 border border-rose-300 text-rose-600 hover:bg-rose-50 rounded-lg font-bold"
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {activeTab === 'webhooks' && <WebhookSettings />}
 
       {activeTab === 'domains' && (

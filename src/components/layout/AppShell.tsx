@@ -25,6 +25,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const [recommendedPlan, setRecommendedPlan] = useState<'SCOUT' | 'CHIEF' | 'SYNDICATE'>('CHIEF');
   const [personaLabel, setPersonaLabel] = useState<string | undefined>(undefined);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [firstWinOpen, setFirstWinOpen] = useState(false);
+  const [activePersona, setActivePersona] = useState<OnboardingPersona>('TOWN_CRIER');
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('midas_sidebar_collapsed') === 'true');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -178,14 +180,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     personaLabel: string;
   }) => {
     setOnboardingOpen(false);
+    setActivePersona(result.persona);
     setRecommendedPlan(result.recommendedPlan);
     setPersonaLabel(result.personaLabel);
-
-    if (result.persona === 'TOWN_CRIER') navigate('/town-crier');
-    else if (result.persona === 'OUTBOUND') navigate('/campaigns');
-    else navigate('/');
-
-    setPlanModalOpen(true);
+    navigate('/');
+    setFirstWinOpen(true);
   };
 
   const requestDesktopNotificationPermission = async () => {
@@ -692,6 +691,59 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         isOpen={onboardingOpen}
         onComplete={handleOnboardingComplete}
       />
+
+      {firstWinOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm" onClick={() => setFirstWinOpen(false)} />
+          <div className="relative w-full max-w-lg bg-white rounded-[28px] border border-gold-500/45 shadow-2xl p-7 z-10 space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between border-b border-gold-500/35 pb-4">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Scout Free Plan Active · 2,000 Emails/Mo
+                </span>
+                <h3 className="text-lg font-black text-royal-950 mt-2">
+                  90-Second First Win ({personaLabel || activePersona})
+                </h3>
+                <p className="text-xs text-thistle-500 mt-0.5">
+                  Start immediately using the Homepage AI Command Bar or pick your first launch step below:
+                </p>
+              </div>
+              <button type="button" onClick={() => setFirstWinOpen(false)} className="text-thistle-500 hover:text-royal-950 p-1">
+                <Icons.Close />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              {[
+                { title: '1. Speak or Run a Command on Homepage', desc: 'Use the centered AI workspace to create channels or inspect health.', path: '/' },
+                { title: '2. Send a Zero-Setup Sandbox Email to Yourself', desc: 'Verify live delivery to your inbox before configuring custom DNS.', path: '/domains' },
+                activePersona === 'OUTBOUND'
+                  ? { title: '3. Import Leads & Launch Sequence', desc: 'Upload CSV/XLSX in Leads and configure a 3-step sequence.', path: '/leads' }
+                  : { title: '3. Create a Town Crier Newsletter Channel', desc: 'Generate a Shadow-DOM signup modal with Cart Recovery.', path: '/town-crier' },
+              ].map((step) => (
+                <button
+                  key={step.title}
+                  type="button"
+                  onClick={() => {
+                    setFirstWinOpen(false);
+                    navigate(step.path);
+                  }}
+                  className="w-full p-3.5 rounded-2xl bg-thistle-50/80 hover:bg-thistle-100 border border-gold-500/35 text-left transition-colors"
+                >
+                  <p className="font-bold text-royal-950">{step.title}</p>
+                  <p className="text-[11px] text-thistle-500 mt-0.5">{step.desc}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-gold-500/30">
+              <button type="button" onClick={() => setFirstWinOpen(false)} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold">
+                Start Exploring MIDAS &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <PlanSelectorModal
         isOpen={planModalOpen}

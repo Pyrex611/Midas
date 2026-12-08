@@ -9,12 +9,16 @@ import {
   switchActiveProviderAndModel,
   deleteIntegration,
   deleteModel,
+  transcribeVoiceCommand,
+  runHomepageAgentCommand,
 } from '../controllers/ai.controller';
 import { requireAuth } from '../middleware/auth.middleware';
 
 const router = Router();
 
 router.post('/optimize-context', requireAuth, optimizeContext);
+router.post('/transcribe', requireAuth, transcribeVoiceCommand);
+router.post('/agent-command', requireAuth, runHomepageAgentCommand);
 router.get('/diagnostics', requireAuth, getAIDiagnostics);
 router.post('/test', requireAuth, testAIConfiguration);
 
