@@ -67,14 +67,14 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
     $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
     name: 'io.github.Pyrexx-AI/midas',
     description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
-    version: '2.9.0',
+    version: '3.0.0',
     protocolVersion: '2026-07-28',
     homepage: `${baseUrl}/docs/mcp-server`,
     packages: [
       {
         registryType: 'npm',
         identifier: '@midas-aem/client',
-        version: '2.9.0',
+        version: '3.0.0',
         transport: { type: 'stdio' },
       },
     ],

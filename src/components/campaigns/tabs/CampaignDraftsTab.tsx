@@ -11,6 +11,8 @@ interface CampaignDraftsTabProps {
   drafts: any[];
   canEdit: boolean;
   onGenerateAiDraft: () => void;
+  onGeneratePortfolio?: () => void;
+  generatingPortfolio?: boolean;
   onOpenCustomDraftModal: () => void;
   onEditDraft: (draft: any) => void;
   onDeleteDraft: (draftId: string) => void;
@@ -26,6 +28,8 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
   onEditDraft,
   onDeleteDraft,
   generatingDraft,
+  onGeneratePortfolio,
+  generatingPortfolio,
 }) => {
   const { toast } = useToast();
   const [previewingDraftId, setPreviewingDraftId] = useState<string | null>(null);
@@ -53,13 +57,23 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
         <h3 className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Copywriting Variations ({drafts.length})</h3>
         {canEdit && (
           <div className="flex gap-2">
+            {onGeneratePortfolio && (
+              <button
+                type="button"
+                onClick={onGeneratePortfolio}
+                disabled={generatingPortfolio}
+                className="px-3.5 py-1.5 btn-royal text-xs font-bold rounded-xl flex items-center gap-1.5"
+              >
+                <Icons.Sparkles className="text-gold-300" />
+                <span>{generatingPortfolio ? 'Building Portfolio...' : 'Generate Adaptive Portfolio'}</span>
+              </button>
+            )}
             <button
               onClick={onGenerateAiDraft}
               disabled={generatingDraft}
-              className="px-3.5 py-1.5 btn-royal text-xs font-bold rounded-xl flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 text-xs font-bold rounded-xl flex items-center gap-1.5"
             >
-              <Icons.Sparkles className="text-gold-300" />
-              <span>{generatingDraft ? 'Synthesizing...' : 'Generate AI Variation'}</span>
+              <span>{generatingDraft ? 'Synthesizing...' : 'Single AI Draft'}</span>
             </button>
             <button
               onClick={onOpenCustomDraftModal}
@@ -76,9 +90,16 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
         {drafts.map((draft: any) => (
           <div key={draft.id} className="p-5 card-midas rounded-2xl space-y-4">
             <div className="flex justify-between items-start gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/35">
-                {draft.tone} ({draft.useCase}{draft.stepNumber ? ` #${draft.stepNumber}` : ''})
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/35">
+                  {draft.tone} ({draft.useCase}{draft.stepNumber ? ` #${draft.stepNumber}` : ''})
+                </span>
+                {draft.personalizationTier && (
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-royal-700 text-gold-300">
+                    {draft.personalizationTier} TIER
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-3 text-xs font-bold">
                 <button
                   type="button"

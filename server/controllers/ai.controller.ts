@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { aiService } from '../services/ai.service';
 import { agentChatService } from '../services/agentChat.service';
+import { skillsService } from '../services/skills.service';
 import { logger } from '../config/logger';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../lib/prisma';
@@ -66,6 +67,21 @@ export const transcribeVoiceCommand = async (req: AuthRequest, res: Response) =>
     res.json({ transcript });
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Voice transcription failed' });
+  }
+};
+
+export const extractVoicePersonaEndpoint = async (req: AuthRequest, res: Response) => {
+  try {
+    const samples = Array.isArray(req.body?.samples) ? req.body.samples.map(String).filter(Boolean) : [];
+    const persona = await skillsService.extractVoicePersona(samples, req.user!.id);
+    await prisma.userSettings.upsert({
+      where: { userId: req.user!.id },
+      update: { voicePersona: persona as any },
+      create: { userId: req.user!.id, voicePersona: persona as any },
+    });
+    res.json({ success: true, voicePersona: persona });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Failed to extract voice persona' });
   }
 };
 

@@ -26,6 +26,11 @@ export const UserSettings: React.FC = () => {
   const [customOptOutText, setCustomOptOutText] = useState('');
   const [publicHandle, setPublicHandle] = useState('');
   const [digestEnabled, setDigestEnabled] = useState(true);
+  const [antiSlopEnabled, setAntiSlopEnabled] = useState(true);
+  const [bannedLexiconText, setBannedLexiconText] = useState('');
+  const [voiceSampleInput, setVoiceSampleInput] = useState('');
+  const [voicePersona, setVoicePersona] = useState<any>(null);
+  const [extractingVoice, setExtractingVoice] = useState(false);
 
   const [brandingEnabled, setBrandingEnabled] = useState(false);
   const [brandColorHex, setBrandColorHex] = useState('#4A2559');
@@ -73,6 +78,9 @@ export const UserSettings: React.FC = () => {
           setCustomOptOutText(res.data.customOptOutText ?? '');
           setPublicHandle(res.data.publicHandle ?? '');
           setDigestEnabled(res.data.digestEnabled !== false);
+          setAntiSlopEnabled(res.data.antiSlopEnabled !== false);
+          setBannedLexiconText((res.data.bannedLexicon || []).join(', '));
+          setVoicePersona(res.data.voicePersona || null);
           setBrandingEnabled(Boolean(res.data.brandingEnabled));
           setBrandColorHex(res.data.brandColorHex || '#4A2559');
           setBrandInitials(res.data.brandInitials || 'PX');
@@ -176,6 +184,21 @@ export const UserSettings: React.FC = () => {
     }
   };
 
+  const handleExtractVoice = async () => {
+    if (!voiceSampleInput.trim()) return toast.warning('Paste 1-3 sample emails or articles first', 'Sample Required');
+    setExtractingVoice(true);
+    try {
+      const samples = voiceSampleInput.split(/\n---\n|\n\n(?=Subject:)/).map((s) => s.trim()).filter(Boolean);
+      const res = await aiAPI.extractVoicePersona(samples.length > 0 ? samples : [voiceSampleInput.trim()]);
+      setVoicePersona(res.data.voicePersona);
+      toast.success('Voice Persona extracted & saved for your internal ops skills', 'Voice Cloned');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not extract voice persona'), 'Error');
+    } finally {
+      setExtractingVoice(false);
+    }
+  };
+
   const handleSubmitSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -188,6 +211,8 @@ export const UserSettings: React.FC = () => {
         customOptOutText: customOptOutText.trim() || null,
         publicHandle: publicHandle.trim() || null,
         digestEnabled,
+        antiSlopEnabled,
+        bannedLexicon: bannedLexiconText.split(',').map((w) => w.trim()).filter(Boolean),
         brandColorHex: brandColorHex.trim() || '#4A2559',
         brandInitials: brandInitials.trim() || 'PX',
         logoUrl: logoUrl.trim() || null,
@@ -429,6 +454,70 @@ export const UserSettings: React.FC = () => {
               className="h-4 w-4 rounded border-thistle-400 text-royal-700"
             />
           </label>
+        </div>
+      </div>
+
+      {/* 2B. ANTI-SLOP BANNED LEXICON & CREATOR VOICE PERSONA */}
+      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 className="text-base font-black text-royal-950 tracking-tight">Anti-Slop Filter &amp; Voice Persona</h3>
+            <p className="text-xs text-thistle-500 mt-0.5">
+              Uses the exact same internal Anti-Slop skills MIDAS runs in production so outreach and newsletters never read like a bot.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-royal-950 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={antiSlopEnabled}
+              onChange={(e) => setAntiSlopEnabled(e.target.checked)}
+              className="rounded border-thistle-400 text-royal-700"
+            />
+            <span>Anti-Slop Guard Enabled (Default ON)</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">
+              Extra Custom Banned Phrases (Comma-Separated)
+            </label>
+            <input
+              type="text"
+              value={bannedLexiconText}
+              onChange={(e) => setBannedLexiconText(e.target.value)}
+              placeholder="e.g. best-in-class, hyper-personalized, synergy"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono"
+            />
+            {voicePersona && (
+              <div className="mt-3 p-3 bg-thistle-50 border border-gold-500/35 rounded-xl space-y-1">
+                <span className="text-[10px] font-black uppercase text-royal-700">Active Extracted Voice Persona</span>
+                <p className="font-bold text-royal-950">{voicePersona.tone || 'Custom Voice'}</p>
+                <p className="text-[11px] text-thistle-500">{voicePersona.sentenceStyle}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-[10px] font-bold uppercase text-thistle-500">
+              Clone Your Writing Voice (Paste 1–3 Sample Emails or Issues)
+            </label>
+            <textarea
+              rows={3}
+              value={voiceSampleInput}
+              onChange={(e) => setVoiceSampleInput(e.target.value)}
+              placeholder="Paste examples of emails or newsletter posts you actually wrote..."
+              className="w-full p-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl"
+            />
+            <button
+              type="button"
+              onClick={handleExtractVoice}
+              disabled={extractingVoice}
+              className="px-4 py-1.5 btn-royal rounded-xl font-bold"
+            >
+              {extractingVoice ? 'Extracting Voice...' : 'Extract & Save Voice Persona'}
+            </button>
+          </div>
         </div>
       </div>
 

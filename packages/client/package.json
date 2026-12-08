@@ -1,7 +1,7 @@
 {
   "name": "@midas-aem/client",
   "mcpName": "io.github.Pyrexx-AI/midas",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "description": "Zero-dependency browser-safe TypeScript SDK, Shadow DOM newsletter embedder, React/Next.js proxy, CLI scaffolder, and MCP stdio bridge for MIDAS cold email & newsletter infrastructure.",
   "license": "Apache-2.0",
   "author": "Pyrexx Technologies Inc. <hello@pyrexxai.com>",

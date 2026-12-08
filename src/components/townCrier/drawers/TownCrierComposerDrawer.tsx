@@ -21,13 +21,28 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
 }) => {
   const { toast } = useToast();
   const [broadcastSubject, setBroadcastSubject] = useState('');
+  const [broadcastSlug, setBroadcastSlug] = useState('');
+  const [broadcastExcerpt, setBroadcastExcerpt] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
+  const [coverImageUrl, setCoverImageUrl] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
+  const [deliveryMode, setDeliveryMode] = useState<'EMAIL_AND_WEB' | 'WEB_ONLY'>('EMAIL_AND_WEB');
+  const [scheduledFor, setScheduledFor] = useState('');
+
   const [selectedGongId, setSelectedGongId] = useState('');
   const [selectedKbId, setSelectedKbId] = useState('');
   const [knowledgeBases, setKnowledgeBases] = useState<any[]>([]);
   const [templateStyle, setTemplateStyle] = useState<'card' | 'editorial' | 'minimal' | 'plain'>('card');
   const [broadcastTagFilter, setBroadcastTagFilter] = useState('');
   const [isPublicArchive, setIsPublicArchive] = useState(true);
+
+  // AI Personal Newsletter Writer (3 Variants + Anti-Slop)
+  const [aiWriterOpen, setAiWriterOpen] = useState(false);
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiGoal, setAiGoal] = useState('');
+  const [aiVariants, setAiVariants] = useState<any[]>([]);
+  const [generatingVariants, setGeneratingVariants] = useState(false);
+
   const [sendingPreview, setSendingPreview] = useState(false);
   const [savingBroadcast, setSavingBroadcast] = useState(false);
 
@@ -41,6 +56,36 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
   }, [isOpen]);
 
   const activeGong = gongs.find((g) => g.id === selectedGongId);
+
+  const handleGenerateAiVariants = async () => {
+    if (!aiTopic.trim()) return toast.warning('Enter a topic or idea first', 'Topic Required');
+    setGeneratingVariants(true);
+    try {
+      const res = await townCrierAPI.generateBroadcastVariants({
+        gongId: selectedGongId || undefined,
+        topic: aiTopic.trim(),
+        goal: aiGoal.trim() || undefined,
+        contentType: deliveryMode === 'WEB_ONLY' ? 'editorial_essay' : 'personal_newsletter',
+        count: 3,
+      });
+      setAiVariants(res.data?.variants || []);
+      toast.success('Generated 3 Anti-Slop variants grounded in your Voice & KB', '3 Drafts Ready');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not synthesize newsletter variants'), 'AI Studio Error');
+    } finally {
+      setGeneratingVariants(false);
+    }
+  };
+
+  const applyVariant = (v: any) => {
+    setBroadcastSubject(v.subject || '');
+    setBroadcastSlug(v.slug || '');
+    setBroadcastExcerpt(v.excerpt || '');
+    setSeoDescription(v.seoDescription || '');
+    setBroadcastBody(v.body || '');
+    setAiWriterOpen(false);
+    toast.info(`Loaded "${v.angle}" draft into editor`, 'Draft Loaded');
+  };
 
   const handleSendTestPreview = async () => {
     if (!broadcastSubject.trim() || !broadcastBody.trim()) {
@@ -71,16 +116,35 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
     try {
       await townCrierAPI.createBroadcast({
         subject: broadcastSubject.trim(),
+        slug: broadcastSlug.trim() || undefined,
+        excerpt: broadcastExcerpt.trim() || undefined,
+        seoDescription: seoDescription.trim() || undefined,
+        coverImageUrl: coverImageUrl.trim() || undefined,
         body: broadcastBody.trim(),
         gongId: selectedGongId || undefined,
         knowledgeBaseId: selectedKbId || undefined,
         tagFilter: broadcastTagFilter.trim() || undefined,
         templateStyle,
-        isPublicArchive,
+        deliveryMode,
+        scheduledFor: deliveryMode === 'EMAIL_AND_WEB' && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
+        isPublicArchive: deliveryMode === 'WEB_ONLY' ? true : isPublicArchive,
       });
-      toast.success('Broadcast created as Draft', 'Saved');
+      toast.success(
+        deliveryMode === 'WEB_ONLY'
+          ? 'Web essay published live to Gong archive & RSS!'
+          : scheduledFor
+          ? 'Broadcast scheduled!'
+          : 'Broadcast created as Draft',
+        'Saved'
+      );
       setBroadcastSubject('');
+      setBroadcastSlug('');
+      setBroadcastExcerpt('');
+      setSeoDescription('');
+      setCoverImageUrl('');
       setBroadcastBody('');
+      setScheduledFor('');
+      setDeliveryMode('EMAIL_AND_WEB');
       setSelectedGongId('');
       setSelectedKbId('');
       setBroadcastTagFilter('');
@@ -99,11 +163,99 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Compose Newsletter Broadcast"
-      description="Stage a newsletter edition. Dispatched via paced 5-send batches to protect domain reputation."
+      title="Personal Newsletter & Editorial Issue Studio"
+      description="Write, synthesize 3 Anti-Slop AI variants, publish web-only essays, or schedule subscriber email blasts."
       width="xl"
     >
       <form onSubmit={handleCreateBroadcast} className="space-y-4 text-xs">
+        {/* Delivery Mode Switcher: Email+Web vs Web-Only Essay */}
+        <div className="flex p-1 bg-thistle-100 border border-gold-500/35 rounded-xl gap-1">
+          <button
+            type="button"
+            onClick={() => setDeliveryMode('EMAIL_AND_WEB')}
+            className={`flex-1 py-2 font-bold rounded-lg transition-colors ${
+              deliveryMode === 'EMAIL_AND_WEB' ? 'bg-royal-700 text-white shadow-xs' : 'text-royal-800 hover:bg-white/60'
+            }`}
+          >
+            Send Email + Publish Web Archive
+          </button>
+          <button
+            type="button"
+            onClick={() => { setDeliveryMode('WEB_ONLY'); setTemplateStyle('editorial'); setIsPublicArchive(true); }}
+            className={`flex-1 py-2 font-bold rounded-lg transition-colors ${
+              deliveryMode === 'WEB_ONLY' ? 'bg-royal-700 text-white shadow-xs' : 'text-royal-800 hover:bg-white/60'
+            }`}
+          >
+            Web-Only Personal Essay / Blog
+          </button>
+        </div>
+
+        {/* AI 3-Variant Editorial Writer */}
+        <div className="p-3.5 bg-thistle-50/80 border border-gold-500/40 rounded-2xl space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-black text-royal-950 flex items-center gap-1.5">
+                <Icons.Sparkles className="text-gold-600" />
+                <span>AI Issue Writer (Internal Anti-Slop Ops Skill)</span>
+              </span>
+              <p className="text-[11px] text-thistle-500">Generates 3 tonal angles grounded in your Knowledge Base &amp; Voice Persona.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAiWriterOpen((p) => !p)}
+              className="px-3 py-1 bg-white border border-gold-500/40 rounded-lg font-bold text-royal-800"
+            >
+              {aiWriterOpen ? 'Hide Writer' : 'Draft with AI'}
+            </button>
+          </div>
+
+          {aiWriterOpen && (
+            <div className="space-y-2.5 pt-2 border-t border-gold-500/30">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  placeholder="Topic * (e.g. Why we replaced legacy forms with Shadow DOM)"
+                  className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={aiGoal}
+                  onChange={(e) => setAiGoal(e.target.value)}
+                  placeholder="Goal (optional, e.g. invite replies or demo)"
+                  className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={generatingVariants}
+                onClick={handleGenerateAiVariants}
+                className="px-4 py-1.5 btn-royal rounded-lg font-bold"
+              >
+                {generatingVariants ? 'Synthesizing 3 Anti-Slop Variants...' : 'Generate 3 Variants'}
+              </button>
+
+              {aiVariants.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 pt-2">
+                  {aiVariants.map((v, i) => (
+                    <div key={i} className="p-3 bg-white border border-gold-500/35 rounded-xl space-y-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-black uppercase text-royal-700">{v.angle}</span>
+                        <button type="button" onClick={() => applyVariant(v)} className="px-2.5 py-0.5 btn-royal rounded-md text-[10px] font-bold">
+                          Load Into Editor
+                        </button>
+                      </div>
+                      <p className="font-bold text-royal-950">{v.subject}</p>
+                      <p className="text-[11px] text-thistle-500 line-clamp-2">{v.body}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Target Newsletter Channel</label>
@@ -142,7 +294,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">
-            Email Layout Design (Card Enabled by Default)
+            Email Layout Design
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
@@ -169,13 +321,13 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
         </div>
 
         <div>
-          <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Broadcast Subject Line *</label>
+          <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Issue Title / Subject Line *</label>
           <div className="flex gap-2">
             <input
               type="text"
               value={broadcastSubject}
               onChange={(e) => setBroadcastSubject(e.target.value)}
-              placeholder="e.g. Issue #42: Scaling Outbound Infrastructure"
+              placeholder="e.g. Issue #42: Why We Built Shadow-DOM Newsletter Modals"
               required
               className="flex-1 px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
             />
@@ -191,39 +343,87 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Subscriber Tag Filter (Optional)</label>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Friendly URL Slug (Optional)</label>
             <input
               type="text"
-              value={broadcastTagFilter}
-              onChange={(e) => setBroadcastTagFilter(e.target.value)}
-              placeholder="e.g. vip, webflow (blank for all subscribers)"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px] focus:outline-none focus:border-gold-500"
+              value={broadcastSlug}
+              onChange={(e) => setBroadcastSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+              placeholder="why-we-built-shadow-dom"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
             />
           </div>
-          <label className="flex items-center gap-2 pt-4 cursor-pointer font-semibold text-royal-950">
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Cover Image URL (Optional)</label>
             <input
-              type="checkbox"
-              checked={isPublicArchive}
-              onChange={(e) => setIsPublicArchive(e.target.checked)}
-              className="rounded border-thistle-400 text-royal-700"
+              type="url"
+              value={coverImageUrl}
+              onChange={(e) => setCoverImageUrl(e.target.value)}
+              placeholder="https://cdn.example.com/issue-cover.png"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
             />
-            <span>Include in Public Newsletter Web Archive</span>
-          </label>
+          </div>
+          <input
+            type="text"
+            value={broadcastExcerpt}
+            onChange={(e) => setBroadcastExcerpt(e.target.value)}
+            placeholder="Short Archive Excerpt (Optional)"
+            className="px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+          />
+          <input
+            type="text"
+            value={seoDescription}
+            onChange={(e) => setSeoDescription(e.target.value)}
+            placeholder="SEO Meta Description (<155 chars, Optional)"
+            className="px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+          />
         </div>
+
+        {deliveryMode === 'EMAIL_AND_WEB' && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+            <div>
+              <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Tag Filter (Optional)</label>
+              <input
+                type="text"
+                value={broadcastTagFilter}
+                onChange={(e) => setBroadcastTagFilter(e.target.value)}
+                placeholder="vip, founders"
+                className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Schedule Send (Optional)</label>
+              <input
+                type="datetime-local"
+                value={scheduledFor}
+                onChange={(e) => setScheduledFor(e.target.value)}
+                className="w-full px-3 py-1.5 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+              />
+            </div>
+            <label className="flex items-center gap-2 pt-4 cursor-pointer font-semibold text-royal-950">
+              <input
+                type="checkbox"
+                checked={isPublicArchive}
+                onChange={(e) => setIsPublicArchive(e.target.checked)}
+                className="rounded border-thistle-400 text-royal-700"
+              />
+              <span>Publish to Web Archive</span>
+            </label>
+          </div>
+        )}
 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">
-            Newsletter Body (Mustache, Spintax &amp; {'{{artifact:slug}}'} Enabled)
+            Issue Body (Variables, Conditional {'{{#if}}'}, Spintax &amp; {'{{artifact:slug}}'} Enabled)
           </label>
           <TokenTextarea
-            rows={10}
+            rows={9}
             value={broadcastBody}
             onChange={setBroadcastBody}
             gongId={selectedGongId || undefined}
             gongName={activeGong?.name || 'Newsletter'}
-            placeholder="Write your newsletter edition here... Type {{ to autocomplete tokens or artifacts."
+            placeholder="Write your newsletter or essay here... Type {{ to autocomplete tokens or artifacts."
             required
           />
         </div>
@@ -233,7 +433,13 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             Cancel
           </button>
           <button type="submit" disabled={savingBroadcast} className="px-5 py-2 btn-royal font-bold rounded-xl">
-            {savingBroadcast ? 'Saving Draft...' : 'Save Broadcast Draft'}
+            {savingBroadcast
+              ? 'Saving...'
+              : deliveryMode === 'WEB_ONLY'
+              ? 'Publish Web Essay Live'
+              : scheduledFor
+              ? 'Schedule Broadcast'
+              : 'Save Broadcast Draft'}
           </button>
         </div>
       </form>

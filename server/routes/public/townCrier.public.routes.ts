@@ -629,9 +629,10 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
     var emailField = schema[0];
     var step2Fields = schema.slice(1);
-    var effectiveProgressive = options.progressiveSteps !== undefined ? Boolean(options.progressiveSteps) : Boolean(remoteCfg && remoteCfg.cartRecoveryEnabled);
+    var effectiveProgressive = options.progressiveSteps !== undefined ? Boolean(options.progressiveSteps) : true;
     var useProgressiveSteps = effectiveProgressive && step2Fields.length > 0;
 
+    sendBeaconMetric(key, gongId, endpoint, 'modal_open');
     if (typeof options.onOpen === 'function') options.onOpen();
 
     var backdrop = document.createElement('div');
@@ -952,6 +953,20 @@ router.get('/widget.js', (_req: Request, res: Response) => {
 
       if (showCount) hydrateReaderCount(key, gongId, shadow.querySelector('#tc-count-pill'), '', inlineEndpoint);
 
+      try {
+        var impKey = 'midas_imp_' + (gongId || key || 'default');
+        if (!sessionStorage.getItem(impKey) && window.IntersectionObserver) {
+          var obs = new IntersectionObserver(function(entries) {
+            if (entries[0] && entries[0].isIntersecting) {
+              sessionStorage.setItem(impKey, '1');
+              sendBeaconMetric(key, gongId, inlineEndpoint, 'impression');
+              obs.disconnect();
+            }
+          }, { threshold: 0.25 });
+          obs.observe(el);
+        }
+      } catch (e) {}
+
       var chosenCadence = (remoteCfg && remoteCfg.cadence) || 'weekly';
       shadow.querySelectorAll('.tc-pill').forEach(function(p) {
         p.onclick = function() {
@@ -1027,6 +1042,27 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         }
       };
     });
+  }
+
+  function sendBeaconMetric(apiKey, gongId, endpoint, type) {
+    if (!apiKey && !gongId && !endpoint) return;
+    try {
+      var url = (!apiKey && endpoint && endpoint.indexOf('/') === 0)
+        ? endpoint + (endpoint.indexOf('?') === -1 ? '?' : '&') + 'action=beacon'
+        : defaultBackend + '/api/public/town-crier/gongs/' + encodeURIComponent((apiKey && apiKey.indexOf('midas_pk_') === 0) ? apiKey : (gongId || 'default')) + '/beacon';
+      var body = JSON.stringify({ type: type, gongId: gongId || undefined });
+      if (navigator.sendBeacon) {
+        var blob = new Blob([body], { type: 'application/json' });
+        navigator.sendBeacon(url, blob);
+      } else {
+        fetch(url, {
+          method: 'POST',
+          keepalive: true,
+          headers: Object.assign({ 'Content-Type': 'application/json' }, apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}),
+          body: body
+        }).catch(function() {});
+      }
+    } catch (e) {}
   }
 
   function setupSpaObserver() {
@@ -1174,6 +1210,63 @@ router.get('/gongs/:identifier/count', async (req: Request, res: Response) => {
   }
 });
 
+async function incrementGongDailyMetric(gongId: string, field: 'impressions' | 'modal_opens' | 'step1_starts' | 'completions') {
+  const metricDate = new Date().toISOString().split('T')[0];
+  const rowId = `gmd_${gongId}_${metricDate}`;
+  try {
+    if (field === 'impressions') {
+      await prisma.$executeRaw`
+        INSERT INTO "GongMetricDaily" (id, gong_id, metric_date, impressions, updated_at)
+        VALUES (${rowId}, ${gongId}, ${metricDate}, 1, NOW())
+        ON CONFLICT (gong_id, metric_date) DO UPDATE SET impressions = "GongMetricDaily".impressions + 1, updated_at = NOW()
+      `;
+    } else if (field === 'modal_opens') {
+      await prisma.$executeRaw`
+        INSERT INTO "GongMetricDaily" (id, gong_id, metric_date, modal_opens, updated_at)
+        VALUES (${rowId}, ${gongId}, ${metricDate}, 1, NOW())
+        ON CONFLICT (gong_id, metric_date) DO UPDATE SET modal_opens = "GongMetricDaily".modal_opens + 1, updated_at = NOW()
+      `;
+    } else if (field === 'step1_starts') {
+      await prisma.$executeRaw`
+        INSERT INTO "GongMetricDaily" (id, gong_id, metric_date, step1_starts, updated_at)
+        VALUES (${rowId}, ${gongId}, ${metricDate}, 1, NOW())
+        ON CONFLICT (gong_id, metric_date) DO UPDATE SET step1_starts = "GongMetricDaily".step1_starts + 1, updated_at = NOW()
+      `;
+    } else if (field === 'completions') {
+      await prisma.$executeRaw`
+        INSERT INTO "GongMetricDaily" (id, gong_id, metric_date, completions, updated_at)
+        VALUES (${rowId}, ${gongId}, ${metricDate}, 1, NOW())
+        ON CONFLICT (gong_id, metric_date) DO UPDATE SET completions = "GongMetricDaily".completions + 1, updated_at = NOW()
+      `;
+    }
+  } catch {}
+}
+
+router.post('/gongs/:identifier/beacon', partialCaptureLimiter, async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const identifier = decodeURIComponent(req.params.identifier || '').trim();
+    const metricType = String(req.body?.type || 'impression');
+    let gong: { id: string } | null = null;
+
+    if (authHeader.startsWith('Bearer midas_pk_')) {
+      const pk = authHeader.replace(/^Bearer\s+/i, '').trim();
+      gong = await prisma.gong.findUnique({ where: { publishableKey: pk }, select: { id: true } });
+    } else if (identifier.startsWith('midas_pk_')) {
+      gong = await prisma.gong.findUnique({ where: { publishableKey: identifier }, select: { id: true } });
+    } else if (identifier && identifier !== 'default') {
+      gong = await prisma.gong.findFirst({ where: { OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] }, select: { id: true } });
+    }
+
+    if (!gong) return res.status(204).send();
+    const field = metricType === 'modal_open' ? 'modal_opens' : 'impressions';
+    safeWaitUntil(incrementGongDailyMetric(gong.id, field));
+    res.status(204).send();
+  } catch {
+    res.status(204).send();
+  }
+});
+
 router.post(
   '/capture-partial',
   partialCaptureLimiter,
@@ -1211,6 +1304,7 @@ router.post(
         email: String(payload.email || ''),
         partialData: enrichedPartial,
       });
+      safeWaitUntil(incrementGongDailyMetric(targetGongId, 'step1_starts'));
 
       res.status(200).json({ success: true, ...result });
     } catch (err: any) {
@@ -1528,6 +1622,7 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
         cleanEmail,
         typeof payload.captureSessionToken === 'string' ? payload.captureSessionToken : undefined
       );
+      safeWaitUntil(incrementGongDailyMetric(targetGong.id, 'completions'));
     }
 
     if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {

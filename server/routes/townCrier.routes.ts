@@ -9,6 +9,8 @@ import {
   deleteRecipient,
   listBroadcasts,
   createBroadcast,
+  generateBroadcastVariants,
+  toggleFavoriteBroadcast,
   queueBroadcast,
   deleteBroadcast,
   triggerNewsletterSweep,
@@ -43,6 +45,8 @@ router.delete('/recipients/:id', deleteRecipient);
 // Broadcasts & Test Preview
 router.get('/broadcasts', listBroadcasts);
 router.post('/broadcasts', createBroadcast);
+router.post('/broadcasts/generate-variants', generateBroadcastVariants);
+router.patch('/broadcasts/:id/favorite', toggleFavoriteBroadcast);
 router.post('/broadcasts/:id/queue', queueBroadcast);
 router.delete('/broadcasts/:id', deleteBroadcast);
 router.post('/test-preview', sendPreviewToSelf);

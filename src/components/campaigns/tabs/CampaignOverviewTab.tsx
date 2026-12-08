@@ -15,9 +15,18 @@ interface CampaignOverviewTabProps {
     clickedCount: number;
     replyRate: number;
     replyCount: number;
+    positiveReplyCount?: number;
+    positiveReplyRate?: number;
+    oooCount?: number;
     bounceRate: number;
     bounceCount: number;
     unsubscribedCount: number;
+    stepBreakdown?: Array<{ stepLabel: string; sentCount: number; replyCount: number }>;
+    ispBreakdown?: {
+      google: { sent: number; bounced: number; replied: number };
+      microsoft: { sent: number; bounced: number; replied: number };
+      other: { sent: number; bounced: number; replied: number };
+    };
   };
   unsubscribeRate: number;
   campaign: any;
@@ -47,9 +56,15 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
   }> = [
     { cat: 'ALL', label: 'Total Leads', value: analytics.totalLeads, sub: 'In sequence', valueColor: 'text-royal-950' },
     { cat: 'CONTACTED', label: 'Contacted', value: analytics.contactedCount, sub: 'Sent outreach', valueColor: 'text-royal-800' },
-    { cat: 'OPENED', label: 'Human Opens', value: `${analytics.openRate}%`, sub: `${analytics.openedCount} unique`, valueColor: 'text-royal-700' },
+    { cat: 'OPENED', label: 'Human Opens', value: `${analytics.openRate}%`, sub: `${analytics.openedCount} bot-filtered`, valueColor: 'text-royal-700' },
     { cat: 'CLICKED', label: 'Clicked', value: `${analytics.clickRate}%`, sub: `${analytics.clickedCount} clicks`, valueColor: 'text-royal-600' },
-    { cat: 'REPLIED', label: 'Replied', value: `${analytics.replyRate}%`, sub: `${analytics.replyCount} replies`, valueColor: 'text-emerald-700' },
+    {
+      cat: 'REPLIED',
+      label: 'Replies (Positive)',
+      value: `${analytics.replyRate}%`,
+      sub: `${analytics.positiveReplyCount ?? 0} positive (${analytics.positiveReplyRate ?? 0}%) · ${analytics.oooCount ?? 0} OOO`,
+      valueColor: 'text-emerald-700',
+    },
     {
       cat: 'BOUNCED',
       label: 'Bounce Rate',
@@ -59,6 +74,9 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
     },
     { cat: 'UNSUBSCRIBED', label: 'Opt-Outs', value: `${unsubscribeRate}%`, sub: `${analytics.unsubscribedCount} unsubs`, valueColor: 'text-amber-700' },
   ];
+
+  const steps = analytics.stepBreakdown || [];
+  const isp = analytics.ispBreakdown;
 
   return (
     <div className="space-y-6">
@@ -82,6 +100,57 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
           </button>
         ))}
       </div>
+
+      {/* Step-by-Step Attribution & Target ISP Health Split */}
+      {(steps.length > 0 || isp) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {steps.length > 0 && (
+            <div className="p-5 card-midas rounded-2xl space-y-3 text-xs">
+              <h4 className="font-black text-royal-950 uppercase tracking-wider text-[11px]">
+                Step-by-Step Funnel Attribution
+              </h4>
+              <div className="space-y-2">
+                {steps.map((st) => {
+                  const rate = st.sentCount > 0 ? Math.round((st.replyCount / st.sentCount) * 100) : 0;
+                  return (
+                    <div key={st.stepLabel} className="p-2.5 bg-thistle-50/70 border border-gold-500/30 rounded-xl flex items-center justify-between">
+                      <span className="font-bold text-royal-950">{st.stepLabel}</span>
+                      <span className="font-mono text-royal-800">
+                        {st.sentCount} sent · <strong className="text-emerald-700">{st.replyCount} replies ({rate}%)</strong>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {isp && (
+            <div className="p-5 card-midas rounded-2xl space-y-3 text-xs">
+              <h4 className="font-black text-royal-950 uppercase tracking-wider text-[11px]">
+                Target Recipient ISP Health Matrix
+              </h4>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  ['Google / Gmail', isp.google],
+                  ['Microsoft 365', isp.microsoft],
+                  ['Other Domains', isp.other],
+                ].map(([label, stats]: any) => {
+                  const bouncePct = stats.sent > 0 ? ((stats.bounced / stats.sent) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={label} className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-thistle-500 block">{label}</span>
+                      <p className="font-black text-royal-950 text-sm">{stats.sent} sent</p>
+                      <p className="text-[10px] font-mono text-emerald-700">{stats.replied} replies</p>
+                      <p className="text-[10px] font-mono text-rose-600">{bouncePct}% bounce</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="p-6 card-midas rounded-2xl space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-gold-500/35">

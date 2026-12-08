@@ -391,6 +391,22 @@ export class MidasClient {
     });
   }
 
+  /** Pushes a 3rd-party buying signal (Clay, Stripe, GitHub, n8n) onto a Lead + evaluates triggers. */
+  async ingestSignal(payload: {
+    email: string;
+    eventName: string;
+    source?: string;
+    summary?: string;
+    properties?: Record<string, any>;
+    campaignId?: string;
+    idempotencyKey?: string;
+  }) {
+    return this.request('/api/signals/ingest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   /** Lists cold outbound sequences (`campaigns:read`). */
   async getCampaigns() {
     return this.request('/api/campaigns', { method: 'GET' });

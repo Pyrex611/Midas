@@ -60,6 +60,7 @@ export const CampaignDetail: React.FC = () => {
   const [savingDraft, setSavingDraft] = useState(false);
   const [sendingPreview, setSendingPreview] = useState(false);
   const [generatingDraft, setGeneratingDraft] = useState(false);
+  const [generatingPortfolio, setGeneratingPortfolio] = useState(false);
 
   const [pendingDeleteDraftId, setPendingDeleteDraftId] = useState<string | null>(null);
   const [deletingDraft, setDeletingDraft] = useState(false);
@@ -315,6 +316,20 @@ export const CampaignDetail: React.FC = () => {
       toast.error('Could not delete draft', 'Error');
     } finally {
       setDeletingDraft(false);
+    }
+  };
+
+  const handleGeneratePortfolio = async () => {
+    if (!id) return;
+    setGeneratingPortfolio(true);
+    try {
+      const res = await campaignAPI.generateAdaptivePortfolio(id);
+      toast.success(`Created ${res.data?.drafts?.length || 0} adaptive multi-tier draft(s)`, 'Adaptive Portfolio Ready');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not generate adaptive draft portfolio'), 'AI Error');
+    } finally {
+      setGeneratingPortfolio(false);
     }
   };
 
@@ -660,6 +675,8 @@ export const CampaignDetail: React.FC = () => {
           drafts={campaign.drafts || []}
           canEdit={canEdit}
           onGenerateAiDraft={handleGenerateAiDraft}
+          onGeneratePortfolio={handleGeneratePortfolio}
+          generatingPortfolio={generatingPortfolio}
           onOpenCustomDraftModal={() => handleOpenDraftDrawer()}
           onEditDraft={handleOpenDraftDrawer}
           onDeleteDraft={(draftId) => setPendingDeleteDraftId(draftId)}

@@ -22,6 +22,16 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const handleToggleFavorite = async (id: string) => {
+    try {
+      await townCrierAPI.toggleFavoriteBroadcast(id);
+      toast.success('Updated favorite writing sample for AI Voice', 'Saved');
+      onRefresh();
+    } catch {
+      toast.error('Could not update favorite status', 'Error');
+    }
+  };
+
   const handleQueueBroadcast = async (id: string) => {
     setQueueingId(id);
     try {
@@ -107,6 +117,11 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
                       Tag: {b.tagFilter}
                     </span>
                   )}
+                  {b.deliveryMode === 'WEB_ONLY' && (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-800 border border-gold-500/40">
+                      WEB ESSAY
+                    </span>
+                  )}
                   {b.templateStyle && (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase bg-white text-thistle-500 border border-gold-500/25">
                       {b.templateStyle}
@@ -117,7 +132,17 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                {b.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  onClick={() => handleToggleFavorite(b.id)}
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
+                    b.isFavorite ? 'bg-gold-200 border-gold-500 text-royal-950' : 'bg-white border-gold-500/35 text-thistle-500'
+                  }`}
+                  title="Favorite this issue so AI drafts learn your voice"
+                >
+                  {b.isFavorite ? '★ Favorited' : '☆ Favorite'}
+                </button>
+                {b.status === 'DRAFT' && b.deliveryMode !== 'WEB_ONLY' && (
                   <button
                     onClick={() => handleQueueBroadcast(b.id)}
                     disabled={queueingId === b.id}

@@ -17,6 +17,7 @@ import {
   deleteDraft,
   createCustomDraft,
   generateCampaignDraft,
+  generateAdaptiveDraftPortfolio,
   updateAutoReply,
   getFollowUpSteps,
   setFollowUpSteps,
@@ -100,6 +101,7 @@ router.put('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write
 router.delete('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), deleteDraft);
 router.post('/:campaignId/drafts/custom', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), createCustomDraft);
 router.post('/:campaignId/drafts/generate', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateCampaignDraft);
+router.post('/:campaignId/drafts/adaptive-portfolio', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateAdaptiveDraftPortfolio);
 router.post('/:campaignId/steps/:stepNumber/generate-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateStepDraft);
 
 export default router;

@@ -15,6 +15,7 @@ import { personalisationService } from '../services/personalisation.service';
 import { senderService } from '../services/sender.service';
 import { artifactService } from '../services/artifact.service';
 import { sandboxService } from '../services/sandbox.service';
+import { skillsService } from '../services/skills.service';
 import { logger } from '../config/logger';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
@@ -54,10 +55,16 @@ const GongInputSchema = z.object({
 
 const BroadcastInputSchema = z.object({
   subject: z.string().trim().min(1, 'Subject is required').max(300),
+  slug: z.string().max(100).optional().nullable(),
+  excerpt: z.string().max(600).optional().nullable(),
+  seoDescription: z.string().max(240).optional().nullable(),
+  coverImageUrl: z.string().max(1000).optional().nullable(),
   body: z.string().trim().min(1, 'Body is required').max(100000),
   tagFilter: z.string().max(100).optional().nullable(),
   gongId: z.string().optional().nullable(),
   templateStyle: z.enum(['card', 'editorial', 'minimal', 'plain']).optional(),
+  deliveryMode: z.enum(['EMAIL_AND_WEB', 'WEB_ONLY']).optional(),
+  scheduledFor: z.string().optional().nullable(),
   knowledgeBaseId: z.string().optional().nullable(),
   isPublicArchive: z.boolean().optional(),
 });
@@ -77,6 +84,8 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
       partialCaptures,
       recoveriesSent,
       recoveredSubscribers,
+      dailyMetrics,
+      recentSubscribersMeta,
     ] = await Promise.all([
       prisma.newsletterRecipient.count({ where: { userId, status: 'SUBSCRIBED' } }),
       prisma.newsletterRecipient.count({ where: { userId, status: 'UNSUBSCRIBED' } }),
@@ -86,6 +95,8 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
       prisma.captureSession.count({ where: { userId } }),
       prisma.captureSession.count({ where: { userId, recoverySentAt: { not: null } } }),
       prisma.captureSession.count({ where: { userId, status: 'RECOVERED' } }),
+      prisma.gongMetricDaily.findMany({ where: { gong: { userId } }, orderBy: { metricDate: 'desc' }, take: 90 }),
+      prisma.newsletterRecipient.findMany({ where: { userId }, select: { source: true, metadata: true }, take: 500 }),
     ]);
 
     const churnRate = totalSubscribers > 0
@@ -95,6 +106,24 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
     const recoveryRate = recoveriesSent > 0
       ? Number(((recoveredSubscribers / recoveriesSent) * 100).toFixed(1))
       : 0;
+
+    const impressions = dailyMetrics.reduce((a, m) => a + m.impressions, 0);
+    const modalOpens = dailyMetrics.reduce((a, m) => a + m.modalOpens, 0);
+    const step1Starts = dailyMetrics.reduce((a, m) => a + m.step1Starts, 0);
+    const completions = dailyMetrics.reduce((a, m) => a + m.completions, 0);
+    const viewsDenominator = Math.max(impressions + modalOpens, completions);
+    const ecrPct = viewsDenominator > 0 ? Number(((completions / viewsDenominator) * 100).toFixed(1)) : 0;
+
+    const sourceCounts = new Map<string, number>();
+    for (const r of recentSubscribersMeta) {
+      const m = r.metadata && typeof r.metadata === 'object' ? (r.metadata as Record<string, any>) : {};
+      const key = String(m.utm_source || m.referrer || r.source || 'direct').slice(0, 60);
+      sourceCounts.set(key, (sourceCounts.get(key) || 0) + 1);
+    }
+    const topSources = Array.from(sourceCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([source, count]) => ({ source, count }));
 
     res.json({
       totalSubscribers,
@@ -109,6 +138,8 @@ export const getTownCrierAnalytics = async (req: AuthRequest, res: Response, nex
         recoveredSubscribers,
         recoveryRate,
       },
+      embedFunnel: { impressions, modalOpens, step1Starts, completions, ecrPct },
+      topSources,
     });
   } catch (error) { next(error); }
 };
@@ -376,7 +407,10 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
       return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid broadcast payload' });
     }
 
-    const { subject, body, tagFilter, gongId, templateStyle, knowledgeBaseId, isPublicArchive } = parsed.data;
+    const {
+      subject, slug, excerpt, seoDescription, coverImageUrl, body, tagFilter,
+      gongId, templateStyle, deliveryMode, scheduledFor, knowledgeBaseId, isPublicArchive,
+    } = parsed.data;
 
     let resolvedGongId: string | null = null;
     let defaultTemplateStyle: string = 'card';
@@ -400,16 +434,31 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
 
     const chosenStyle = templateStyle && VALID_TEMPLATE_STYLES.includes(templateStyle) ? templateStyle : defaultTemplateStyle;
 
+    const effectiveDeliveryMode = deliveryMode === 'WEB_ONLY' ? 'WEB_ONLY' : 'EMAIL_AND_WEB';
+    const parsedSchedule = scheduledFor ? new Date(scheduledFor) : null;
+    const isValidSchedule = Boolean(parsedSchedule && !isNaN(parsedSchedule.getTime()) && parsedSchedule > new Date());
+    const initialStatus =
+      effectiveDeliveryMode === 'WEB_ONLY' ? 'COMPLETED' : isValidSchedule ? 'SCHEDULED' : 'DRAFT';
+    const cleanIssueSlug = slug?.trim()
+      ? slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-')
+      : subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72) || `issue-${Date.now()}`;
+
     const broadcast = await prisma.newsletterBroadcast.create({
       data: {
         userId,
         gongId: resolvedGongId,
         knowledgeBaseId: validKbId,
         subject,
+        slug: cleanIssueSlug,
+        excerpt: excerpt?.trim() || null,
+        seoDescription: seoDescription?.trim() || null,
+        coverImageUrl: coverImageUrl?.trim() || null,
         body,
-        status: 'DRAFT',
+        status: initialStatus,
+        deliveryMode: effectiveDeliveryMode,
+        scheduledFor: isValidSchedule ? parsedSchedule : null,
         templateStyle: chosenStyle,
-        isPublicArchive: isPublicArchive === undefined ? true : Boolean(isPublicArchive),
+        isPublicArchive: effectiveDeliveryMode === 'WEB_ONLY' ? true : (isPublicArchive === undefined ? true : Boolean(isPublicArchive)),
         tagFilter: tagFilter?.trim() || null,
       },
       include: { gong: { select: { id: true, name: true, slug: true } } },
@@ -438,6 +487,42 @@ export const deleteBroadcast = async (req: AuthRequest, res: Response, next: Nex
     await prisma.newsletterBroadcast.deleteMany({ where: { id: req.params.id, userId: req.user!.id } });
     res.json({ success: true });
   } catch (error) { next(error); }
+};
+
+export const generateBroadcastVariants = async (req: AuthRequest, res: Response) => {
+  try {
+    const { gongId, topic, goal, contentType, sampleDraft, count } = req.body || {};
+    if (!topic || typeof topic !== 'string' || !topic.trim()) {
+      return res.status(400).json({ error: 'topic is required' });
+    }
+    const result = await skillsService.generatePersonalNewsletterVariants({
+      userId: req.user!.id,
+      gongId: gongId || null,
+      topic: topic.trim(),
+      goal: typeof goal === 'string' ? goal : undefined,
+      contentType,
+      sampleDraft: typeof sampleDraft === 'string' ? sampleDraft : undefined,
+      count: Number(count) || 3,
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Could not generate broadcast variants' });
+  }
+};
+
+export const toggleFavoriteBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const existing = await prisma.newsletterBroadcast.findFirst({
+      where: { id: req.params.id, userId: req.user!.id },
+      select: { id: true, isFavorite: true },
+    });
+    if (!existing) return res.status(404).json({ error: 'Broadcast not found' });
+    const updated = await prisma.newsletterBroadcast.update({
+      where: { id: existing.id },
+      data: { isFavorite: !existing.isFavorite },
+    });
+    res.json(updated);
+  } catch (err) { next(err); }
 };
 
 export const triggerNewsletterSweep = async (_req: AuthRequest, res: Response) => {

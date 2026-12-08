@@ -16,6 +16,8 @@ export const getSettings = async (req: AuthRequest, res: Response, next: NextFun
         aiKeyDecryptionFailed: false,
         brandingEnabled: false,
         digestEnabled: true,
+        antiSlopEnabled: true,
+        bannedLexicon: [],
         publicHandle: null,
         onboardingPersona: null,
         onboardingCompletedAt: null,
@@ -50,6 +52,10 @@ export const updateSettings = async (req: AuthRequest, res: Response, next: Next
       customOptOutText,
       publicHandle,
       digestEnabled,
+      voicePersona,
+      antiSlopEnabled,
+      bannedLexicon,
+      defaultAuthorName,
       onboardingPersona,
       completeOnboarding,
       aiProvider,
@@ -97,6 +103,22 @@ export const updateSettings = async (req: AuthRequest, res: Response, next: Next
 
     if (digestEnabled !== undefined) {
       data.digestEnabled = Boolean(digestEnabled);
+    }
+
+    if (antiSlopEnabled !== undefined) {
+      data.antiSlopEnabled = Boolean(antiSlopEnabled);
+    }
+
+    if (Array.isArray(bannedLexicon)) {
+      data.bannedLexicon = bannedLexicon.map((w) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 100);
+    }
+
+    if (voicePersona !== undefined) {
+      data.voicePersona = voicePersona || null;
+    }
+
+    if (defaultAuthorName !== undefined) {
+      data.defaultAuthorName = typeof defaultAuthorName === 'string' && defaultAuthorName.trim() ? defaultAuthorName.trim() : null;
     }
 
     if (onboardingPersona !== undefined) {

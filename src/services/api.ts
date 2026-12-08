@@ -270,6 +270,8 @@ export const campaignAPI = {
     api.post(`/campaigns/${campaignId}/drafts/custom`, data),
   generateDraft: (campaignId: string) =>
     api.post(`/campaigns/${campaignId}/drafts/generate`),
+  generateAdaptivePortfolio: (campaignId: string, tone?: string) =>
+    api.post(`/campaigns/${campaignId}/drafts/adaptive-portfolio`, { tone }),
   updateActiveHours: (
     id: string,
     data: {
@@ -375,6 +377,15 @@ export const townCrierAPI = {
     isPublicArchive?: boolean;
   }) => api.post('/town-crier/broadcasts', data),
   queueBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/queue`),
+  generateBroadcastVariants: (data: {
+    gongId?: string;
+    topic: string;
+    goal?: string;
+    contentType?: 'personal_newsletter' | 'editorial_essay' | 'product_update';
+    sampleDraft?: string;
+    count?: number;
+  }) => api.post('/town-crier/broadcasts/generate-variants', data),
+  toggleFavoriteBroadcast: (id: string) => api.patch(`/town-crier/broadcasts/${id}/favorite`),
   deleteBroadcast: (id: string) => api.delete(`/town-crier/broadcasts/${id}`),
   triggerSweep: () => api.post('/town-crier/sweep'),
   sendTestPreview: (data: {
@@ -435,6 +446,7 @@ export const aiAPI = {
     confirmToolCall?: { name: string; arguments: Record<string, any> };
     frameworkHint?: string;
   }) => api.post('/ai/agent-command', data),
+  extractVoicePersona: (samples: string[]) => api.post('/ai/extract-voice-persona', { samples }),
   diagnostics: (passive = false) =>
     api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),
   testConfig: (data: { provider: string; model?: string; apiKey?: string; gatewayUrl?: string }) =>

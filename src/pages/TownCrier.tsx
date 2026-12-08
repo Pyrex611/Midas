@@ -6,13 +6,14 @@ import { TownCrierAnalytics } from '../components/townCrier/TownCrierAnalytics';
 import { TownCrierBroadcastsTab } from '../components/townCrier/tabs/TownCrierBroadcastsTab';
 import { TownCrierGongsTab } from '../components/townCrier/tabs/TownCrierGongsTab';
 import { TownCrierAudienceTab } from '../components/townCrier/tabs/TownCrierAudienceTab';
+import { TownCrierTriggersTab } from '../components/townCrier/tabs/TownCrierTriggersTab';
 import { TownCrierComposerDrawer } from '../components/townCrier/drawers/TownCrierComposerDrawer';
 import { TownCrierGongDrawer } from '../components/townCrier/drawers/TownCrierGongDrawer';
 import { TownCrierAddRecipientDrawer } from '../components/townCrier/drawers/TownCrierAddRecipientDrawer';
 import { TownCrierEmbedDrawer } from '../components/townCrier/drawers/TownCrierEmbedDrawer';
 import { GongQuickstartModal } from '../components/townCrier/GongQuickstartModal';
 
-type Tab = 'broadcasts' | 'gongs' | 'audience';
+type Tab = 'broadcasts' | 'gongs' | 'triggers' | 'audience';
 
 export const TownCrier: React.FC = () => {
   const { toast } = useToast();
@@ -141,8 +142,9 @@ export const TownCrier: React.FC = () => {
       <div className="border-b border-gold-500/40">
         <nav className="flex space-x-8">
           {[
-            ['broadcasts', 'Broadcasts'],
-            ['gongs', `Gongs / Channels (${gongs.length})`],
+            ['broadcasts', 'Broadcasts & Essays'],
+            ['gongs', `Channels / Gongs (${gongs.length})`],
+            ['triggers', 'Triggers & Signals'],
             ['audience', `Audience (${pagination.total || analytics.totalSubscribers || 0})`],
           ].map(([key, label]) => (
             <button
@@ -191,6 +193,8 @@ export const TownCrier: React.FC = () => {
           }}
         />
       )}
+
+      {activeTab === 'triggers' && <TownCrierTriggersTab gongs={gongs} />}
 
       {activeTab === 'audience' && (
         <TownCrierAudienceTab

@@ -278,6 +278,50 @@ export const getCampaignDetails = async (req: CampaignRequest, res: Response, ne
     const totalLeads = campaign.leads.length;
     const contactedCount = campaign.leads.filter(l => l.outreachStatus === 'SENT' || l.status === 'CONTACTED' || l.status === 'REPLIED').length;
 
+    const [oooCount, positiveReplyCount, stepEmails] = await Promise.all([
+      prisma.outboundEmail.count({ where: { campaignId: id, isIncoming: true, intent: 'OUT_OF_OFFICE' } }),
+      prisma.outboundEmail.count({
+        where: {
+          campaignId: id,
+          isIncoming: true,
+          OR: [
+            { intent: { in: ['INTERESTED_DEMO', 'INTERESTED_INFO'] } },
+            { sentiment: { contains: 'positive', mode: 'insensitive' } },
+          ],
+        },
+      }),
+      prisma.outboundEmail.findMany({
+        where: { campaignId: id, isIncoming: false },
+        select: { toAddress: true, status: true, repliedAt: true, draft: { select: { useCase: true, stepNumber: true } } },
+        take: 1000,
+      }),
+    ]);
+
+    const stepMap = new Map<string, { sentCount: number; replyCount: number }>();
+    const ispBreakdown = {
+      google: { sent: 0, bounced: 0, replied: 0 },
+      microsoft: { sent: 0, bounced: 0, replied: 0 },
+      other: { sent: 0, bounced: 0, replied: 0 },
+    };
+
+    for (const em of stepEmails) {
+      const label = em.draft?.useCase === 'followup' && em.draft?.stepNumber ? `Follow-Up #${em.draft.stepNumber}` : 'Initial Touch';
+      const entry = stepMap.get(label) || { sentCount: 0, replyCount: 0 };
+      entry.sentCount++;
+      if (em.repliedAt) entry.replyCount++;
+      stepMap.set(label, entry);
+
+      const dom = String(em.toAddress || '').split('@')[1]?.toLowerCase() || '';
+      const bucket = /^(gmail\.com|googlemail\.com)$/.test(dom)
+        ? ispBreakdown.google
+        : /^(outlook\.com|hotmail\.com|live\.com|msn\.com)$/.test(dom)
+        ? ispBreakdown.microsoft
+        : ispBreakdown.other;
+      bucket.sent++;
+      if (em.status === 'BOUNCED') bucket.bounced++;
+      if (em.repliedAt) bucket.replied++;
+    }
+
     const analytics = {
       totalLeads,
       contactedCount,
@@ -286,8 +330,13 @@ export const getCampaignDetails = async (req: CampaignRequest, res: Response, ne
       openedCount,
       clickedCount,
       replyCount,
+      positiveReplyCount,
+      positiveReplyRate: sentCount > 0 ? Math.round((positiveReplyCount / sentCount) * 100) : 0,
+      oooCount,
       bounceCount,
       unsubscribedCount,
+      stepBreakdown: Array.from(stepMap.entries()).map(([stepLabel, counts]) => ({ stepLabel, ...counts })),
+      ispBreakdown,
       openedLeadIds: openedLeads.map((r) => r.leadId),
       clickedLeadIds: clickedLeads.map((r) => r.leadId),
       repliedLeadIds: repliedLeads.map((r) => r.leadId),

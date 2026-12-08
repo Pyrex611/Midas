@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import prisma from '../../lib/prisma';
 import { aiService } from '../../services/ai.service';
+import { skillsService } from '../../services/skills.service';
 import { complianceService } from '../../services/compliance.service';
 import { personalisationService } from '../../services/personalisation.service';
 import { artifactService } from '../../services/artifact.service';
@@ -97,6 +98,22 @@ export const generateCampaignDraft = async (req: AuthRequest, res: Response, nex
   } catch (error: any) {
     logger.error({ error: error.message }, 'Failed to generate campaign draft');
     res.status(400).json({ error: error.message || 'Failed to generate AI draft' });
+  }
+};
+
+export const generateAdaptiveDraftPortfolio = async (req: CampaignRequest, res: Response) => {
+  try {
+    const campaignId = req.params.campaignId as string;
+    const ownerId = req.campaign?.userId || req.user!.id;
+    const result = await skillsService.generateAdaptiveOutboundPortfolio({
+      campaignId,
+      userId: ownerId,
+      tone: req.body?.tone,
+      saveToDb: true,
+    });
+    res.status(201).json(result);
+  } catch (error: any) {
+    res.status(400).json({ error: error?.message || 'Failed to generate adaptive draft portfolio' });
   }
 };
 

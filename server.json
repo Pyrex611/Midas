@@ -6,12 +6,12 @@
     "url": "https://github.com/Pyrexx-AI/midas-mcp",
     "source": "github"
   },
-  "version": "2.9.0",
+  "version": "3.0.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@midas-aem/client",
-      "version": "2.9.0",
+      "version": "3.0.0",
       "transport": {
         "type": "stdio"
       },
