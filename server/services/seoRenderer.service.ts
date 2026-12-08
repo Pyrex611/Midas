@@ -196,6 +196,7 @@ export class SeoRendererService {
       <a class="brand" href="${esc(options.baseUrl)}/">${esc(options.brandTitle || 'MIDAS')}</a>
       <nav>
         <a href="${esc(options.baseUrl)}/">Home</a>
+        <a href="${esc(options.baseUrl)}/architecture">Architecture</a>
         <a href="${esc(options.baseUrl)}/deliverability">Deliverability</a>
         <a href="${esc(options.baseUrl)}/pricing">Pricing</a>
         <a href="${esc(options.baseUrl)}/playground">Playground</a>
@@ -208,6 +209,7 @@ export class SeoRendererService {
   <footer>
     <span>&copy; 2026 MIDAS Autonomous Email Infrastructure · Pyrexx</span>
     <span>
+      <a href="${esc(options.baseUrl)}/vs/ozigi">vs Ozigi</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/instantly">vs Instantly</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/smartlead">vs Smartlead</a> &middot;
       <a href="${esc(options.baseUrl)}/vs/lemlist">vs lemlist</a> &middot;
@@ -977,6 +979,7 @@ export async function POST(req: Request) {
       'Allow: /og.png',
       'Allow: /dashboard-og.png',
       'Allow: /api/og',
+      'Allow: /architecture',
       'Allow: /pricing',
       'Allow: /deliverability-benchmarks',
       'Allow: /docs',
@@ -1009,6 +1012,7 @@ export async function POST(req: Request) {
     const today = new Date().toISOString().split('T')[0];
     const staticUrls = [
       { path: '/', priority: '1.0', freq: 'weekly' },
+      { path: '/architecture', priority: '0.95', freq: 'monthly' },
       { path: '/deliverability', priority: '0.9', freq: 'monthly' },
       { path: '/deliverability-benchmarks', priority: '0.9', freq: 'monthly' },
       { path: '/pricing', priority: '0.9', freq: 'weekly' },
@@ -1019,6 +1023,7 @@ export async function POST(req: Request) {
       { path: '/docs/shadow-dom-embeds', priority: '0.95', freq: 'weekly' },
       { path: '/docs/outbound-api', priority: '0.9', freq: 'weekly' },
       { path: '/docs/events-and-webhooks', priority: '0.9', freq: 'weekly' },
+      { path: '/vs/ozigi', priority: '0.85', freq: 'monthly' },
       { path: '/vs/instantly', priority: '0.85', freq: 'monthly' },
       { path: '/vs/smartlead', priority: '0.85', freq: 'monthly' },
       { path: '/vs/lemlist', priority: '0.85', freq: 'monthly' },
@@ -1060,8 +1065,9 @@ ${staticUrls
 
 ## Product, Pricing & Comparisons
 - [Pricing](${baseUrl}/pricing): Scout ($0 Free Forever, 2,000 emails/mo), Chief ($35/mo), Syndicate ($99/mo).
+- [System Architecture](${baseUrl}/architecture): Dual-engine Domain/Sender isolation, SKIP LOCKED pacing, Shadow DOM & MCP 2025-06-18.
 - [Deliverability Benchmarks](${baseUrl}/deliverability-benchmarks): Bounded 5-send sweeps, 20s cooldowns, Apple MPP filtering, and 5%/0.3% breakers.
-- [Comparisons](${baseUrl}/vs/instantly): Also /vs/smartlead, /vs/lemlist, /vs/woodpecker, /vs/beehiiv, /vs/mailchimp, /vs/convertkit.
+- [Comparisons](${baseUrl}/vs/ozigi): Also /vs/instantly, /vs/smartlead, /vs/lemlist, /vs/woodpecker, /vs/beehiiv, /vs/mailchimp, /vs/convertkit.
 
 ## Official Packages & Open Source Mirrors
 - TypeScript / React / Next.js SDK: \`npm install @midas-aem/client\` (https://github.com/PyrexxAI/midas-client)
