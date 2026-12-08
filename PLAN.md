@@ -167,3 +167,73 @@
 4. **2026 Copy & 7am Recipient-Local Send Optimization:** `<50–80` word first-touch scoring in `ComplianceService` + automated recipient timezone inference.
 5. **Seed-List Inbox Placement Diagnostics:** Automated Primary vs. Promotions vs. Spam reporting across Gmail, Outlook, and Yahoo seeds.
 6. **Apple OAuth Activation, Native Cal.com/Calendly Sync & Audit Logs:** Provision Apple `.p8` OAuth, auto-pause sequences on booked calendar meetings, and add workspace audit logging.
+
+# PLAN.md — Master Engineering & Product Delivery Roadmap
+
+**Project:** MIDAS Autonomous Email Management System (`Golden Email Infrastructure`)  
+**Current Version:** `v3.6.0-PROD` (Sprints 1–3 Complete, Sprint 4A Active · `@midas-aem/client@3.0.0`)  
+**Primary Repo:** `github.com/Pyrex611/Midas` · **3 Mirrors (`github.com/Pyrexx-AI`):** `midas-mcp`, `midas-client`, `midas-python`  
+
+---
+
+## 1. COMPLETED SPRINTS (SPRINTS 1–3)
+
+### Sprint 1 (A & B): Foundation Hardening, `Pyrexx-AI` 3-Repo Pipeline & UI Polish — **COMPLETE**
+- Standardized `github.com/Pyrexx-AI` 3-repo sync (`midas-client`, `midas-python`, `midas-mcp`), unified `seoRenderer.service.ts`, fixed `tc_*` bounce/complaint suppression & circuit breaker math, collaborator `ownerId` attribution, Next.js `GET`/`POST` proxy, `/g/` origin exemption, MIME SSRF guard, atomic `Subscription` upsert, UTC quotas + retries, Python SDK parity, and UI fixes.
+
+### Sprint 2: Multi-Agent OAuth 2.1, GitHub Auth, Homepage AI Hero & Gemini Voice — **COMPLETE**
+- Native MIDAS OAuth 2.1 + CIMD + DCR Authorization Server (`McpOAuthClient`, `McpOAuthAuthorizationCode`, `McpOAuthGrant`), `/dashboard/oauth/consent`, Connected AI Agents manager, and dual-mode `/mcp` (`2026-07-28` & `2025-06-18`) supporting **Claude, ChatGPT, Gemini, Cursor & Codex** with zero Google Console dependency.
+- GitHub Social Login (`Continue with GitHub`) + blurred tag-free Google/Apple buttons on Auth UI.
+- Centered Homepage AI Agent Command Bar with **Gemini Voice ("Swipe Left to Review Input")**, **GitHub Auto-Integration** spotlight, AI Connector launchers, **8-Tile Operations KPI Grid**, `UploadArea` relocated to `Leads.tsx`, and 90-Second First-Win Checklist onboarding.
+
+### Sprint 3 (A & B): Skills Engine, Centralized Ultra-Personalization, Personal Newsletters, Signal API, `ECR %` & MCP v2 (`3.0.0`) — **COMPLETE**
+- **Centralized `ContextResolverService` & Adaptive `PersonalisationService`:** Unifies CSV, Enrichment, Town Crier, Behavioral Events & 3rd-party signals (`Clay`, `Stripe`, `GitHub`, `PostHog`, `n8n` via `POST /api/signals/ingest`) with `{{#if ...}}` conditionals and per-lead richness routing (`RICH` -> `ULTRA`, `STANDARD`, `MINIMAL`).
+- **Server-Side Skills Engine (`skills.service.ts`):** Adaptive multi-tier Outbound Portfolio generator (`3 ULTRA + 1 STANDARD + 1 MINIMAL` when rich signals exist), Personal Newsletter 3-variant Anti-Slop Studio (Anti-Slop enabled by default), Voice Persona extraction, `<85`-word compliance warnings, and cost-optimized Gemini/OpenRouter AI routing.
+- **Personal Newsletters/Essays & Embed Analytics:** `WEB_ONLY` vs `EMAIL_AND_WEB`, friendly slugs (`/g/:handle/:gongSlug/issues/:slug` + `/blog/...` 301 canonicals), cover images, scheduled sends, and zero-PII `GongMetricDaily` `ECR %` beacon in `widget.js`.
+- **Full 30-Tool MCP v2 + `TownCrierTriggersTab` + Sales/ISP Analytics:** Confirmation-gated live email publishing (`confirmSend: true`), Triggers & Events UI tab, Positive Reply / Step Attribution / Target ISP Health Matrix, and `@midas-aem/client@3.0.0`.
+
+---
+
+## 2. ACTIVE HIGHER-PRIORITY DEVELOPMENT SPRINTS (SPRINTS 4–5)
+
+### SPRINT 4 (4A Backend Active / 4B UI Next): GitHub PR Auto-Integration, Refugee Migrators, Creator Affiliate Ledger & Deliverability Multipliers
+1. **Zero-Sandbox GitHub App & PAT 1-Click PR Integration (`CHIEF` & `SYNDICATE` Exclusive):**
+   - `GitHubConnection` model + `githubApp.service.ts` supporting both GitHub App Installations and encrypted PAT fallback, framework detection, `blog_with_newsletter` preset (for auto-integrating `/blog` + Shadow-DOM signup onto `midas.pyrexxai.com`), and Git Database API PR opening.
+2. **1-Click Competitor Refugee Migrators & Registrar DNS Guides:**
+   - Dedicated CSV + read-only API mappers (`refugeeMigrator.service.ts`) for **Mailchimp**, **Beehiiv**, **Kit**, and **Instantly** preserving tags and mandatory `unsubscribed`/`bounced` suppression flags, plus Cloudflare/Namecheap/GoDaddy DNS setup guides.
+3. **Creator Partner & Affiliate Program (`CREATOR_PARTNER` 30% Recurring Default):**
+   - `ReferralProfile`, `ReferralConversion`, and `PartnerPayoutLedger` wired directly into `dodo.service.ts` webhooks (14-day refund clearing + refund reversal + optional viral Scout `+500` sends).
+4. **SMTP + IMAP Reply Sync, Double Opt-In (`DOI`), Paid Newsletters & Webhook Replay:**
+   - Pure-JS `imapflow` IMAP polling cron (`/api/cron/imap`), provider-safe SMTP presets (Microsoft `8/day`, Google `20/day`), Gong `doubleOptInEnabled` + Dodo `isPaidOnly` checkouts, and `lead.bounced`/`lead.unsubscribed`/`gong.unsubscribed` + 1-click Webhook Delivery Replay.
+
+### SPRINT 5: Immediate Launch Lead Sourcing, Social Distribution, Zero-Signup Free Tools & External Agent Skills
+1. **Fast-Launch B2B Prospect & Signal Sourcing Pipelines (`sourcing.service.ts`):**
+   - **Embed Detection:** Fingerprint Mailchimp/Beehiiv/Kit embed sites (`Serper` + `safePublicFetch`) into `Lead.signalData`.
+   - **GitHub Tech-Stack Triggers:** Query GitHub API for `Next.js + Resend/Nodemailer` repos missing newsletter capture.
+   - **Hiring & Agency Pipelines:** Greenhouse/Lever/Ashby public boards (`GTM Engineer`, `SDR`) + agency finder feeding Syndicate campaigns.
+2. **Multi-Channel Social Teaser Repurposing & GTM Blueprints:**
+   - 1-click LinkedIn/X post synthesis from Town Crier broadcasts + official **`n8n-nodes-midas`** & **Clay HTTP Action** templates.
+3. **Zero-Signup Free Tools Hub (`midas-web`):**
+   - Ship 2026 Bulk-Sender DNS Inspector, Cold Email & Anti-Slop Grader, Shadow-DOM Modal Builder, and Bill-Shock Savings Calculator + Meta Pixel warm retargeting.
+4. **External Open-Source Agent Skills (`Pyrexx-AI/midas-agent-skills` — Final Distribution Phase):**
+   - Publish `agentskills.io` `SKILL.md` skills (`midas-outbound-pro`, `midas-newsletter-writer`, `midas-gtm-events`) for Claude Code, Codex, Cursor, Copilot, Gemini CLI, and Windsurf.
+
+---
+
+## 3. PRESERVED INITIAL HANDOVER CONTINUATION PLAN (STAGE 6 — QUEUED AFTER SPRINT 5)
+*Preserved verbatim from original repository handover roadmap so all planned infrastructure & UX multipliers are executed cleanly after Sprints 4–5:*
+
+1. **Perplexity `perplexity/sonar` Web-Grounded Lead Enrichment (`enrichment.service.ts`):**
+   - Route live company research through Vercel AI Gateway using **`perplexity/sonar`** (`low` search context—avoiding expensive `sonar-deep-research` loops), persisting live citations, recent company achievements, and hiring hooks into `Lead.enrichedData` (`{{recent_achievement}}`, `{{company_specialization}}`).
+2. **AI Hero Image Generation inside Town Crier 3-Draft Studio:**
+   - Generate tailored hero image prompt $\rightarrow$ synthesize image (`gpt-image-1` / `imagen-3`) $\rightarrow$ upload permanently via `BlobService` $\rightarrow$ auto-register as `Artifact` (`type: 'IMAGE'`) embedded inside `EmailTemplateService` (`card` / `editorial`).
+3. **Peer-to-Peer Warmup Exchange Pool (`WarmupPool`):**
+   - Opt-in cross-tenant real mailbox reply threads + automated spam-folder rescue loop + scheduled warmup cron.
+4. **Seed-List Inbox Placement Tester:**
+   - Automated Primary vs. Promotions vs. Spam diagnostic reporting across seeded Gmail, Outlook, and Yahoo accounts.
+5. **Google Workspace & Microsoft 365 Direct OAuth Mailboxes + Apple OAuth Activation:**
+   - Provision Google Cloud Console OAuth (`Gmail API`), Microsoft Entra OAuth (`Graph API`), and Apple Developer Services ID + `.p8` 6-month JWT rotation in Supabase, and unblur the Google & Apple buttons in `AuthExperience.tsx`.
+6. **Global Cross-Campaign Lead Suppression, A/B Auto-Winner, Calendar Sync & Audit Logs:**
+   - Auto-suppress leads across *all* workspace campaigns on any unsubscribe/bounce/complaint + bulk DNC CSV sync.
+   - Campaign A/B Variant Winner Auto-Promotion (shift `70%+` of remaining queue volume toward the highest human-reply/open `Draft` after `50+` sends).
+   - Native **Cal.com / Calendly** booking sync (auto-pause outreach sequences when a prospect books a meeting) + workspace security audit log table.

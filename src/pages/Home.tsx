@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Sheet } from '../components/common/Sheet';
+import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
 import { Icons } from '../lib/icons';
 
 interface SystemAlert {
@@ -873,10 +874,13 @@ export const Home: React.FC = () => {
         isOpen={githubDrawerOpen}
         onClose={() => setGithubDrawerOpen(false)}
         title="GitHub Auto-Integration (Gemini Code Studio)"
-        description="Generate framework-exact Shadow-DOM forms, Next.js proxies & newsletter/blog pages — and automate PRs on Chief & Syndicate."
-        width="lg"
+        description="Generate framework-exact Shadow-DOM forms, Next.js proxies & /blog pages — or open a Pull Request directly."
+        width="xl"
       >
-        <div className="space-y-4 text-xs">
+        <div className="space-y-6 text-xs">
+          <GitHubPrPanel defaultPreset="blog_with_newsletter" defaultGoal={githubGoal} />
+          <div className="pt-4 border-t border-gold-500/35 space-y-3">
+            <p className="font-bold text-royal-800 uppercase text-[10px]">Or Preview Framework Files Locally Without Connecting GitHub</p>
           <div>
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Framework</label>
             <select
@@ -916,6 +920,7 @@ export const Home: React.FC = () => {
             >
               Generate Repo Integration Files &rarr;
             </button>
+          </div>
           </div>
         </div>
       </Sheet>

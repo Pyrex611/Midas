@@ -59,6 +59,13 @@ export const DomainCard: React.FC<DomainCardProps> = ({
   const [webhookKeyInput, setWebhookKeyInput] = useState('');
   const [savingWebhookKey, setSavingWebhookKey] = useState(false);
 
+  const [imapFormOpen, setImapFormOpen] = useState(false);
+  const [imapHost, setImapHost] = useState('imap.gmail.com');
+  const [imapPort, setImapPort] = useState(993);
+  const [imapUser, setImapUser] = useState('');
+  const [imapPass, setImapPass] = useState('');
+  const [savingImap, setSavingImap] = useState(false);
+
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<any[]>([]);
   const [loadingSnapshots, setLoadingSnapshots] = useState(false);
@@ -138,6 +145,27 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       toast.error(getErrorMessage(err, 'Failed to update webhook signing key'), 'Error');
     } finally {
       setSavingWebhookKey(false);
+    }
+  };
+
+  const handleSaveImap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingImap(true);
+    try {
+      await domainAPI.updateImapConfig(domain.id, {
+        host: imapHost.trim(),
+        port: Number(imapPort) || 993,
+        secure: true,
+        user: imapUser.trim(),
+        pass: imapPass,
+      });
+      toast.success('IMAP reply sync enabled for this domain', 'IMAP Active');
+      setImapFormOpen(false);
+      onRefresh();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to save IMAP config'), 'Error');
+    } finally {
+      setSavingImap(false);
     }
   };
 
@@ -303,6 +331,15 @@ export const DomainCard: React.FC<DomainCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
+          {(domain.espProvider || 'mailgun') === 'smtp' && (
+            <button
+              type="button"
+              onClick={() => setImapFormOpen((prev) => !prev)}
+              className="text-xs font-bold text-royal-800 hover:underline whitespace-nowrap"
+            >
+              + IMAP Reply Sync
+            </button>
+          )}
           {(domain.espProvider || 'mailgun') === 'mailgun' && (
             <button
               type="button"
@@ -373,6 +410,18 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             DMARC: {dnsReport.dmarc.record || 'Missing _dmarc TXT record'}
           </p>
         </div>
+      )}
+
+      {imapFormOpen && (
+        <form onSubmit={handleSaveImap} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl grid grid-cols-1 sm:grid-cols-5 gap-2 items-end text-xs">
+          <input type="text" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.gmail.com" className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
+          <input type="number" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))} className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
+          <input type="text" value={imapUser} onChange={(e) => setImapUser(e.target.value)} placeholder="IMAP Email *" required className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
+          <input type="password" value={imapPass} onChange={(e) => setImapPass(e.target.value)} placeholder="App Password *" required className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
+          <button type="submit" disabled={savingImap} className="px-3 py-1.5 btn-royal rounded-lg font-bold">
+            {savingImap ? 'Saving...' : 'Save IMAP'}
+          </button>
+        </form>
       )}
 
       {webhookFormOpen && (

@@ -33,6 +33,10 @@ const GongInputSchema = z.object({
   tags: z.array(z.string()).optional(),
   showMidasBranding: z.boolean().optional(),
   archiveEnabled: z.boolean().optional(),
+  doubleOptInEnabled: z.boolean().optional(),
+  isPaidOnly: z.boolean().optional(),
+  dodoProductId: z.string().max(120).optional().nullable(),
+  priceUsdMonthly: z.number().int().min(1).max(10000).optional().nullable(),
   welcomeEmailEnabled: z.boolean().optional(),
   welcomeSubject: z.string().max(300).optional().nullable(),
   welcomeBody: z.string().max(25000).optional().nullable(),
@@ -663,7 +667,8 @@ export const rotateGongPublishableKey = async (req: AuthRequest, res: Response, 
 };
 
 const GONG_WRITABLE_FIELDS = [
-  'description', 'cadence', 'templateStyle', 'archiveEnabled',
+  'description', 'cadence', 'templateStyle', 'archiveEnabled', 'doubleOptInEnabled',
+  'isPaidOnly', 'dodoProductId', 'priceUsdMonthly',
   'welcomeEmailEnabled', 'welcomeSubject', 'welcomeBody',
   'cartRecoveryEnabled', 'cartRecoveryMode', 'cartRecoveryDelayMinutes', 'cartRecoverySubject', 'cartRecoveryBody',
   'embedTheme', 'themeMode', 'accentColor', 'bgColor', 'textColor', 'buttonTextColor',

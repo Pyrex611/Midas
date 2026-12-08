@@ -1620,12 +1620,17 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
     const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
     const enrichedMeta = extractEnrichedContext(req, payload.metadata);
 
+    const needsDoi = Boolean(targetGong?.doubleOptInEnabled);
+    const confirmToken = needsDoi ? crypto.randomBytes(16).toString('hex') : null;
+    const initialSubStatus = needsDoi ? 'PENDING_CONFIRMATION' : 'SUBSCRIBED';
+
     const recipient = await prisma.newsletterRecipient.upsert({
       where: { userId_email: { userId, email: cleanEmail } },
       update: {
         name: payload.name ? String(payload.name).trim() : undefined,
         cadence: requestedCadence,
-        status: 'SUBSCRIBED',
+        status: initialSubStatus,
+        ...(confirmToken ? { confirmationToken: confirmToken } : {}),
         gongId: targetGong?.id || undefined,
         tags: mergedTags,
         metadata: enrichedMeta,
@@ -1637,10 +1642,11 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
         cadence: requestedCadence,
         gongId: targetGong?.id || null,
         source: isPublishableKey ? 'publishable_embed' : 'website_form',
-        status: 'SUBSCRIBED',
+        status: initialSubStatus,
         tags: mergedTags,
         metadata: enrichedMeta,
         unsubscribeToken: unsubToken,
+        confirmationToken: confirmToken,
       },
     });
 
@@ -1660,7 +1666,27 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
       safeWaitUntil(incrementGongDailyMetric(targetGong.id, 'completions'));
     }
 
-    if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
+    if (needsDoi && confirmToken && targetGong) {
+      const confirmUrl = `${getInfraOrigin()}/api/public/town-crier/confirm/${confirmToken}`;
+      const doiBody = `Hi ${recipient.name || 'there'},\n\nPlease confirm your subscription to ${targetGong.name} by clicking below:\n\n${confirmUrl}`;
+      const activeDoiSender = targetGong.dedicatedSender?.status === 'active'
+        ? targetGong.dedicatedSender
+        : await prisma.sender.findFirst({ where: { userId, status: 'active', domain: { status: 'active' } }, include: { domain: true } });
+
+      if (activeDoiSender) {
+        safeWaitUntil(
+          emailService.sendEmailNow(
+            { ...activeDoiSender.domain, senderLocalPart: activeDoiSender.localPart },
+            recipient.email,
+            `Confirm your subscription to ${targetGong.name}`,
+            doiBody.replace(/\n/g, '<br>'),
+            doiBody,
+            `tc_doi_${recipient.id}`,
+            activeDoiSender.displayName || targetGong.name
+          )
+        );
+      }
+    } else if (targetGong && targetGong.welcomeEmailEnabled && targetGong.welcomeSubject && targetGong.welcomeBody) {
       safeWaitUntil(dispatchWelcomeAutoresponder(userId, targetGong, recipient));
     }
 

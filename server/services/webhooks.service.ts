@@ -65,11 +65,7 @@ export class WebhooksService {
       if (byName) candidateDomains.push(byName);
     }
 
-    if (
-      candidateDomains.length === 0 &&
-      outboundIdHint &&
-      !this.isTownCrierTaggedId(outboundIdHint)
-    ) {
+    if (candidateDomains.length === 0 && outboundIdHint && !outboundIdHint.startsWith('tc_')) {
       const emailRow = await prisma.outboundEmail.findUnique({
         where: { id: outboundIdHint },
         select: { domain: { select: { mailgunWebhookKeyEncrypted: true } } },
@@ -85,18 +81,6 @@ export class WebhooksService {
     }
 
     return false;
-  }
-
-  private isTownCrierTaggedId(outboundEmailId: string): boolean {
-    return (
-      outboundEmailId.startsWith('tc_') ||
-      outboundEmailId.startsWith('tcq_') ||
-      outboundEmailId.startsWith('tcw_') ||
-      outboundEmailId.startsWith('tcr_') ||
-      outboundEmailId.startsWith('tce_') ||
-      outboundEmailId.startsWith('tcd_') ||
-      outboundEmailId.startsWith('tcp_')
-    );
   }
 
   verifyCustomInboundToken(domainId: string, providedToken?: string): boolean {
@@ -169,15 +153,14 @@ export class WebhooksService {
 
     const tags = data.tags;
     let outboundEmailId: string | undefined;
+    let domainId: string | undefined;
     if (tags && typeof tags === 'object' && !Array.isArray(tags)) {
       outboundEmailId = tags.outbound_email_id;
+      domainId = tags.domain_id;
     } else if (Array.isArray(tags)) {
       outboundEmailId = tags.find((t: any) => t.name === 'outbound_email_id')?.value;
+      domainId = tags.find((t: any) => t.name === 'domain_id')?.value;
     }
-
-    const domainId: string | undefined = Array.isArray(tags)
-      ? tags.find((t: any) => t.name === 'domain_id')?.value
-      : tags?.domain_id;
 
     if (!outboundEmailId) return;
 
@@ -192,16 +175,16 @@ export class WebhooksService {
     const mapped = eventMap[eventType];
     if (!mapped) return;
 
-    const toArr = Array.isArray(data.to) ? data.to : data.to ? [String(data.to)] : [];
-    const recipientEmail = toArr[0] ? String(toArr[0]).trim().toLowerCase() : undefined;
-    const fromEmail = data.from ? String(data.from) : '';
-    const senderDomain = fromEmail.includes('@') ? fromEmail.split('@')[1].replace(/[>\s]/g, '').toLowerCase() : undefined;
+    const rawTo = Array.isArray(data.to) ? data.to[0] : data.to;
+    const recipient = rawTo ? (String(rawTo).match(/<(.+)>/)?.[1] || String(rawTo)).trim().toLowerCase() : undefined;
+    const fromStr = String(data.from || '');
+    const fromDomain = fromStr.includes('@') ? (fromStr.match(/@([a-z0-9.-]+)/i)?.[1] || '').toLowerCase() : undefined;
 
     await this.processDeliverabilityEvent({
       'event-data': {
         event: mapped,
-        recipient: recipientEmail,
-        domain: senderDomain,
+        recipient,
+        domain: fromDomain,
         timestamp: Math.floor(new Date(payload.created_at || Date.now()).getTime() / 1000),
         'user-variables': { outbound_email_id: outboundEmailId, ...(domainId ? { domain_id: domainId } : {}) },
         'delivery-status': { message: data.bounce?.message || data.reason || eventType },
@@ -209,183 +192,130 @@ export class WebhooksService {
     });
   }
 
-  private async resolveDomainOwnerForEvent(eventData: any): Promise<{ domainId?: string; userId?: string }> {
-    let resolvedDomainId: string | undefined = eventData['user-variables']?.domain_id || undefined;
-    let resolvedUserId: string | undefined;
-
-    if (resolvedDomainId) {
-      const dom = await prisma.domain.findUnique({
-        where: { id: resolvedDomainId },
-        select: { id: true, userId: true },
-      });
-      if (dom) {
-        resolvedDomainId = dom.id;
-        resolvedUserId = dom.userId;
-      }
-    }
-
-    if (!resolvedUserId && eventData.domain) {
-      const dom = await prisma.domain.findFirst({
-        where: { domainName: String(eventData.domain).toLowerCase().trim() },
-        select: { id: true, userId: true },
-      });
-      if (dom) {
-        resolvedDomainId = dom.id;
-        resolvedUserId = dom.userId;
-      }
-    }
-
-    return { domainId: resolvedDomainId, userId: resolvedUserId };
-  }
-
-  private async suppressTenantRecipient(
-    userId: string,
-    email: string,
-    kind: 'bounce' | 'complaint'
-  ) {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) return;
-
-    const nextRecipientStatus = kind === 'complaint' ? 'UNSUBSCRIBED' : 'BOUNCED';
-    const recipient = await prisma.newsletterRecipient.findUnique({
-      where: { userId_email: { userId, email: cleanEmail } },
-      select: { id: true },
-    });
-
-    if (recipient) {
-      await prisma.newsletterRecipient.update({
-        where: { id: recipient.id },
-        data: { status: nextRecipientStatus },
-      });
-      await prisma.gongSubscription.updateMany({
-        where: { recipientId: recipient.id },
-        data: { status: nextRecipientStatus },
-      });
-      await prisma.newsletterQueueItem.deleteMany({
-        where: { recipientId: recipient.id, status: 'PENDING' },
-      });
-    }
-
-    const lead = await prisma.lead.findUnique({
-      where: { userId_email: { userId, email: cleanEmail } },
-      select: { id: true },
-    });
-
-    if (lead) {
-      await prisma.lead.update({
-        where: { id: lead.id },
-        data: {
-          status: kind === 'complaint' ? 'UNSUBSCRIBED' : 'BOUNCED',
-          outreachStatus: kind === 'complaint' ? 'UNSUBSCRIBED' : 'BOUNCED',
-        },
-      });
-      await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id } });
-    }
-  }
-
   async processDeliverabilityEvent(payload: any) {
     const eventData = payload['event-data'];
     if (!eventData) return;
 
     const outboundEmailId = eventData['user-variables']?.outbound_email_id;
-    if (!outboundEmailId || typeof outboundEmailId !== 'string') return;
+    if (!outboundEmailId) return;
 
     const eventType = eventData.event;
     const now = new Date((eventData.timestamp || Math.floor(Date.now() / 1000)) * 1000);
-    const kind: 'bounce' | 'complaint' | null =
-      eventType === 'complained'
-        ? 'complaint'
-        : eventType === 'bounced' || eventType === 'failed'
-        ? 'bounce'
-        : null;
 
     try {
-      if (this.isTownCrierTaggedId(outboundEmailId)) {
-        if (!kind) return;
+      if (outboundEmailId.startsWith('tc_')) {
+        const isBounceOrFail = eventType === 'bounced' || eventType === 'failed';
+        const isComplaint = eventType === 'complained';
+        if (!isBounceOrFail && !isComplaint) return;
 
-        const { domainId: resolvedDomainId, userId: resolvedUserId } =
-          await this.resolveDomainOwnerForEvent(eventData);
-        const eventRecipient =
-          typeof eventData.recipient === 'string' ? eventData.recipient.trim().toLowerCase() : null;
+        let resolvedDomainId: string | undefined = eventData['user-variables']?.domain_id;
+        let resolvedUserId: string | undefined;
 
-        // 1. Broadcast queue item (tcq_<id> or legacy tc_<id>)
-        const isBroadcastQueueId =
-          outboundEmailId.startsWith('tcq_') ||
-          (outboundEmailId.startsWith('tc_') &&
-            !outboundEmailId.startsWith('tc_welcome_') &&
-            !outboundEmailId.startsWith('tc_recover_') &&
-            !outboundEmailId.startsWith('tc_evt_') &&
-            !outboundEmailId.startsWith('tc_digest_') &&
-            !outboundEmailId.startsWith('tc_preview_') &&
-            !outboundEmailId.startsWith('tc_cprev_'));
+        if (!resolvedDomainId && eventData.domain) {
+          const dom = await prisma.domain.findFirst({
+            where: { domainName: String(eventData.domain).toLowerCase().trim() },
+            select: { id: true, userId: true },
+          });
+          resolvedDomainId = dom?.id;
+          resolvedUserId = dom?.userId;
+        } else if (resolvedDomainId) {
+          const dom = await prisma.domain.findUnique({
+            where: { id: resolvedDomainId },
+            select: { userId: true },
+          });
+          resolvedUserId = dom?.userId;
+        }
 
-        if (isBroadcastQueueId) {
-          const queueItemId = outboundEmailId.replace(/^tcq?_/, '');
-          const queueItem = await prisma.newsletterQueueItem.findUnique({ where: { id: queueItemId } });
+        const recipientEmail = String(eventData.recipient || eventData['recipient-email'] || '').trim().toLowerCase();
+        const nextStatus = isBounceOrFail ? 'BOUNCED' : 'UNSUBSCRIBED';
+        let targetRecipientId: string | null = null;
+
+        if (outboundEmailId.startsWith('tc_welcome_')) {
+          targetRecipientId = outboundEmailId.replace(/^tc_welcome_/, '');
+        } else if (outboundEmailId.startsWith('tc_recover_')) {
+          const sessionId = outboundEmailId.replace(/^tc_recover_/, '');
+          const sess = await prisma.captureSession.findUnique({
+            where: { id: sessionId },
+            select: { userId: true, email: true },
+          });
+          if (sess) {
+            resolvedUserId = resolvedUserId || sess.userId;
+            await prisma.captureSession.update({ where: { id: sessionId }, data: { status: 'SUPPRESSED' } });
+            await prisma.newsletterRecipient.updateMany({
+              where: { userId: sess.userId, email: sess.email },
+              data: { status: nextStatus },
+            });
+          }
+        } else if (
+          !outboundEmailId.startsWith('tc_evt_') &&
+          !outboundEmailId.startsWith('tc_digest_') &&
+          !outboundEmailId.startsWith('tc_preview_') &&
+          !outboundEmailId.startsWith('tc_cprev_')
+        ) {
+          const queueItemId = outboundEmailId.replace(/^tc_/, '');
+          const queueItem = await prisma.newsletterQueueItem.findUnique({
+            where: { id: queueItemId },
+            include: { broadcast: { include: { gong: { include: { dedicatedSender: true } } } } },
+          });
           if (queueItem) {
-            if (kind === 'bounce') {
+            targetRecipientId = queueItem.recipientId;
+            resolvedUserId = resolvedUserId || queueItem.userId;
+            resolvedDomainId = resolvedDomainId || queueItem.broadcast?.gong?.dedicatedSender?.domainId || undefined;
+            if (isBounceOrFail) {
               await prisma.newsletterQueueItem.update({
                 where: { id: queueItemId },
                 data: { status: 'FAILED', error: eventData['delivery-status']?.message || 'Bounced' },
               });
             }
-            await prisma.newsletterRecipient.update({
-              where: { id: queueItem.recipientId },
-              data: { status: kind === 'complaint' ? 'UNSUBSCRIBED' : 'BOUNCED' },
+          }
+        }
+
+        if (targetRecipientId) {
+          await prisma.newsletterRecipient.updateMany({
+            where: { id: targetRecipientId },
+            data: { status: nextStatus },
+          });
+          await prisma.gongSubscription.updateMany({
+            where: { recipientId: targetRecipientId },
+            data: { status: 'UNSUBSCRIBED' },
+          });
+          await prisma.newsletterQueueItem.deleteMany({
+            where: { recipientId: targetRecipientId, status: 'PENDING' },
+          });
+        } else if (
+          resolvedUserId &&
+          recipientEmail &&
+          !outboundEmailId.startsWith('tc_preview_') &&
+          !outboundEmailId.startsWith('tc_cprev_') &&
+          !outboundEmailId.startsWith('tc_digest_')
+        ) {
+          const recs = await prisma.newsletterRecipient.findMany({
+            where: { userId: resolvedUserId, email: recipientEmail },
+            select: { id: true },
+          });
+          if (recs.length > 0) {
+            const recIds = recs.map((r) => r.id);
+            await prisma.newsletterRecipient.updateMany({
+              where: { id: { in: recIds } },
+              data: { status: nextStatus },
             });
             await prisma.gongSubscription.updateMany({
-              where: { recipientId: queueItem.recipientId },
-              data: { status: kind === 'complaint' ? 'UNSUBSCRIBED' : 'BOUNCED' },
+              where: { recipientId: { in: recIds } },
+              data: { status: 'UNSUBSCRIBED' },
             });
             await prisma.newsletterQueueItem.deleteMany({
-              where: { recipientId: queueItem.recipientId, status: 'PENDING' },
+              where: { recipientId: { in: recIds }, status: 'PENDING' },
             });
-            if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, kind);
-            return;
           }
-        }
-
-        // 2. Welcome autoresponder (tcw_<recipientId> or legacy tc_welcome_<recipientId>)
-        if (outboundEmailId.startsWith('tcw_') || outboundEmailId.startsWith('tc_welcome_')) {
-          const recipientId = outboundEmailId.replace(/^tc(?:w|_welcome)_/, '');
-          const rec = await prisma.newsletterRecipient.findUnique({
-            where: { id: recipientId },
-            select: { id: true, userId: true, email: true },
+          await prisma.lead.updateMany({
+            where: { userId: resolvedUserId, email: recipientEmail },
+            data: { status: nextStatus, outreachStatus: nextStatus },
           });
-          if (rec) {
-            await this.suppressTenantRecipient(rec.userId, rec.email, kind);
-          } else if (resolvedUserId && eventRecipient) {
-            await this.suppressTenantRecipient(resolvedUserId, eventRecipient, kind);
-          }
-          if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, kind);
-          return;
         }
 
-        // 3. Cart recovery nudge (tcr_<sessionId> or legacy tc_recover_<sessionId>)
-        if (outboundEmailId.startsWith('tcr_') || outboundEmailId.startsWith('tc_recover_')) {
-          const sessionId = outboundEmailId.replace(/^tc(?:r|_recover)_/, '');
-          const sess = await prisma.captureSession.findUnique({
-            where: { id: sessionId },
-            select: { id: true, userId: true, email: true },
-          });
-          if (sess) {
-            await prisma.captureSession.update({
-              where: { id: sess.id },
-              data: { status: 'SUPPRESSED' },
-            });
-            await this.suppressTenantRecipient(sess.userId, sess.email, kind);
-          } else if (resolvedUserId && eventRecipient) {
-            await this.suppressTenantRecipient(resolvedUserId, eventRecipient, kind);
-          }
-          if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, kind);
-          return;
+        if (resolvedDomainId) {
+          await this.updateDomainHealth(resolvedDomainId, isBounceOrFail ? 'bounce' : 'complaint', true);
         }
-
-        // 4. Behavioral event, digest, preview, or sandbox transactional dispatch
-        if (resolvedUserId && eventRecipient) {
-          await this.suppressTenantRecipient(resolvedUserId, eventRecipient, kind);
-        }
-        if (resolvedDomainId) await this.updateDomainHealth(resolvedDomainId, kind);
         return;
       }
 
@@ -393,19 +323,7 @@ export class WebhooksService {
         where: { id: outboundEmailId },
         include: { domain: true },
       });
-      if (!email) {
-        if (kind) {
-          const { domainId: fallbackDomainId, userId: fallbackUserId } =
-            await this.resolveDomainOwnerForEvent(eventData);
-          const eventRecipient =
-            typeof eventData.recipient === 'string' ? eventData.recipient.trim().toLowerCase() : null;
-          if (fallbackUserId && eventRecipient) {
-            await this.suppressTenantRecipient(fallbackUserId, eventRecipient, kind);
-          }
-          if (fallbackDomainId) await this.updateDomainHealth(fallbackDomainId, kind);
-        }
-        return;
-      }
+      if (!email) return;
 
       if (eventType === 'opened' && !email.openedAt) {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { openedAt: now } });
@@ -437,19 +355,27 @@ export class WebhooksService {
     }
   }
 
-  async updateDomainHealth(domainId: string, _type: 'bounce' | 'complaint') {
+  private async updateDomainHealth(domainId: string, type: 'bounce' | 'complaint', isTc: boolean = false) {
     const domain = await prisma.domain.findUnique({ where: { id: domainId } });
     if (!domain) return;
 
-    const [totalSentRaw, bouncedCount, complaintCount] = await Promise.all([
+    const [totalSentRaw, bouncedCount, complaintCount, tcSentCount] = await Promise.all([
       prisma.outboundEmail.count({ where: { domainId, isIncoming: false, status: { in: ['SENT', 'BOUNCED'] } } }),
       prisma.outboundEmail.count({ where: { domainId, isIncoming: false, status: 'BOUNCED' } }),
       prisma.outboundEmail.count({ where: { domainId, isIncoming: false, spamComplaint: true } }),
+      isTc ? prisma.newsletterQueueItem.count({ where: { userId: domain.userId, status: { in: ['SENT', 'FAILED'] } } }) : Promise.resolve(0),
     ]);
 
-    const totalSent = Math.max(1, totalSentRaw);
-    const newBounceRate = Number((bouncedCount / totalSent).toFixed(4));
-    const newComplaintRate = Number((complaintCount / totalSent).toFixed(4));
+    const effectiveBounced = isTc
+      ? Math.max(bouncedCount, domain.bounceCount + (type === 'bounce' ? 1 : 0))
+      : bouncedCount;
+    const effectiveComplaints = isTc && type === 'complaint'
+      ? Math.max(1, complaintCount + 1)
+      : complaintCount;
+
+    const totalSent = Math.max(1, totalSentRaw + (isTc ? tcSentCount : 0));
+    const newBounceRate = Number((effectiveBounced / totalSent).toFixed(4));
+    const newComplaintRate = Number((effectiveComplaints / totalSent).toFixed(4));
 
     let status = domain.status;
     if (newBounceRate >= 0.05 || newComplaintRate >= 0.003) {
@@ -484,37 +410,26 @@ export class WebhooksService {
       data: {
         bounceRate: newBounceRate,
         complaintRate: newComplaintRate,
-        bounceCount: bouncedCount,
+        bounceCount: effectiveBounced,
         status,
       },
     });
   }
 
-  private extractCandidateMessageIds(rawInReplyTo?: string | null, rawReferences?: string | null): string[] {
-    const combined = `${rawInReplyTo || ''} ${rawReferences || ''}`.trim();
-    if (!combined) return [];
-    const tokens = combined.split(/\s+/).filter(Boolean);
-    const candidates: string[] = [];
-    for (const tok of tokens) {
-      const bare = tok.replace(/^<|>$/g, '').trim();
-      if (!bare || !bare.includes('@')) continue;
-      candidates.push(bare, `<${bare}>`);
-    }
-    return Array.from(new Set<string>(candidates));
-  }
-
   async processInboundEmail(payload: any) {
     try {
       const messageId = payload['Message-Id'] || payload['message-id'];
-      const rawInReplyTo = payload['In-Reply-To'] || payload['in-reply-to'];
-      const rawReferences = payload['References'] || payload['references'];
+      const rawInReplyTo = payload['In-Reply-To'] || payload['in-reply-to'] || payload['References'] || payload['references'];
       const from = payload.sender || payload.from;
       const to = payload.recipient || payload.to;
       const subject = payload.subject || 'Re: Outreach';
       const body = payload['stripped-text'] || payload['body-plain'] || payload['stripped-html'] || '';
 
-      const candidateIds = this.extractCandidateMessageIds(rawInReplyTo, rawReferences);
-      const cleanInReplyTo = candidateIds[0] || null;
+      const refTokens = String(rawInReplyTo || '')
+        .split(/[\s,]+/)
+        .map((s) => s.replace(/^<|>$/g, '').trim())
+        .filter(Boolean);
+      const cleanInReplyTo = refTokens[0] || null;
 
       if (to) {
         const recipientAddress = (String(to).match(/<(.+)>/)?.[1] || String(to)).trim().toLowerCase();
@@ -538,9 +453,10 @@ export class WebhooksService {
       }
 
       let originalEmail: any = null;
-      if (candidateIds.length > 0) {
+      if (refTokens.length > 0) {
+        const msgIdCandidates = Array.from(new Set([...refTokens, ...refTokens.map((t) => `<${t}>`)]));
         originalEmail = await prisma.outboundEmail.findFirst({
-          where: { isIncoming: false, messageId: { in: candidateIds } },
+          where: { isIncoming: false, messageId: { in: msgIdCandidates } },
           orderBy: { sentAt: 'desc' },
           select: { id: true, leadId: true, campaignId: true, userId: true, domainId: true, senderId: true, draftId: true },
         });
@@ -576,7 +492,7 @@ export class WebhooksService {
       }
 
       if (!originalEmail) {
-        logger.debug({ rawInReplyTo, rawReferences, from }, 'Could not map inbound email to outbound campaign');
+        logger.debug({ rawInReplyTo, from }, 'Could not map inbound email to outbound campaign');
         return;
       }
 
@@ -602,68 +518,87 @@ export class WebhooksService {
 
       await prisma.outboundEmail.update({ where: { id: originalEmail.id }, data: { repliedAt: new Date() } });
 
-      const lead = await prisma.lead.update({
-        where: { id: originalEmail.leadId },
-        data: { outreachStatus: 'REPLIED', status: 'REPLIED' },
-      });
-
-      await prisma.leadActivityEvent.create({
-        data: {
-          leadId: lead.id,
-          campaignId: originalEmail.campaignId || null,
-          eventType: 'EMAIL_REPLIED',
-          metadata: { inboundEmailId: inboundEmail.id, subject, fromAddress: from },
-        },
-      }).catch(() => {});
-
+      let detectedIntent: string | null = null;
       if (originalEmail.campaignId) {
         await sequenceAgentService
           .processInboundTransition(originalEmail.leadId, originalEmail.campaignId, inboundEmail.id, body)
           .catch((err) => {
             logger.error({ err: err?.message }, '[STATE-GRAPH] Transition execution failure');
           });
-      } else {
-        await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id } });
+        const refreshed = await prisma.outboundEmail.findUnique({
+          where: { id: inboundEmail.id },
+          select: { intent: true },
+        });
+        detectedIntent = refreshed?.intent || null;
       }
 
-      const updatedInbound = await prisma.outboundEmail.findUnique({
-        where: { id: inboundEmail.id },
-        select: { intent: true, sentiment: true },
-      });
-      const isOooAutoReply = updatedInbound?.intent === 'OUT_OF_OFFICE';
+      if (detectedIntent === 'OUT_OF_OFFICE') {
+        const oooLead = await prisma.lead.findUnique({ where: { id: originalEmail.leadId } });
+        if (oooLead) {
+          notificationService.create({
+            userId: originalEmail.userId,
+            title: `Out-of-Office Auto-Freeze: ${oooLead.name}`,
+            message: `Sequence paused automatically until prospect returns.`,
+            type: 'INFO',
+            link: '/inbox',
+            metadata: { leadId: oooLead.id, emailId: inboundEmail.id, intent: 'OUT_OF_OFFICE' },
+          }).catch(() => {});
+        }
+        return;
+      }
 
-      if (originalEmail.draftId && !isOooAutoReply) {
+      if (originalEmail.draftId) {
         await prisma.draft.update({ where: { id: originalEmail.draftId }, data: { replyCount: { increment: 1 } } }).catch(() => {});
       }
 
-      if (!isOooAutoReply) {
-        await Promise.allSettled([
-          notificationService.create({
-            userId: originalEmail.userId,
-            title: `New Reply from ${lead.name}`,
-            message: `${subject}: "${body.slice(0, 90).replace(/\s+/g, ' ')}..."`,
-            type: 'INBOUND_REPLY',
-            link: `/inbox`,
-            metadata: { leadId: lead.id, emailId: inboundEmail.id, intent: updatedInbound?.intent || null },
-          }),
-          webhookDispatchService.dispatch({
-            userId: originalEmail.userId,
-            event: 'lead.replied',
-            payload: {
-              leadId: lead.id,
-              leadEmail: lead.email,
-              leadName: lead.name,
-              campaignId: originalEmail.campaignId || null,
-              emailId: inboundEmail.id,
-              subject,
-              intent: updatedInbound?.intent || null,
-              sentiment: updatedInbound?.sentiment || null,
-              snippet: body.slice(0, 240),
-              repliedAt: inboundEmail.sentAt.toISOString(),
-            },
-          }),
-        ]);
+      const lead =
+        detectedIntent === 'UNSUBSCRIBE_REQUEST'
+          ? await prisma.lead.findUnique({ where: { id: originalEmail.leadId } })
+          : await prisma.lead.update({
+              where: { id: originalEmail.leadId },
+              data: { outreachStatus: 'REPLIED', status: 'REPLIED' },
+            });
+
+      if (!lead) return;
+
+      if (!originalEmail.campaignId) {
+        await prisma.pendingEmail.deleteMany({ where: { leadId: lead.id } });
       }
+
+      await prisma.leadActivityEvent.create({
+        data: {
+          leadId: lead.id,
+          campaignId: originalEmail.campaignId || null,
+          eventType: 'EMAIL_REPLIED',
+          metadata: { inboundEmailId: inboundEmail.id, subject, fromAddress: from, intent: detectedIntent },
+        },
+      }).catch(() => {});
+
+      await Promise.allSettled([
+        notificationService.create({
+          userId: originalEmail.userId,
+          title: `New Reply from ${lead.name}`,
+          message: `${subject}: "${body.slice(0, 90).replace(/\s+/g, ' ')}..."`,
+          type: 'INBOUND_REPLY',
+          link: `/inbox`,
+          metadata: { leadId: lead.id, emailId: inboundEmail.id },
+        }),
+        webhookDispatchService.dispatch({
+          userId: originalEmail.userId,
+          event: 'lead.replied',
+          payload: {
+            leadId: lead.id,
+            leadEmail: lead.email,
+            leadName: lead.name,
+            campaignId: originalEmail.campaignId || null,
+            emailId: inboundEmail.id,
+            subject,
+            intent: detectedIntent,
+            snippet: body.slice(0, 240),
+            repliedAt: inboundEmail.sentAt.toISOString(),
+          },
+        }),
+      ]);
     } catch (error) {
       logger.error({ error }, 'Failed to process inbound email');
     }

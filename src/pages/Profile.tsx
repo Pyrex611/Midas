@@ -5,6 +5,8 @@ import { UserSettings } from '../components/UserSettings';
 import { WebhookSettings } from '../components/settings/WebhookSettings';
 import { ApiKeySettings } from '../components/settings/ApiKeySettings';
 import { BillingSettings } from '../components/settings/BillingSettings';
+import { ReferralSettings } from '../components/settings/ReferralSettings';
+import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
 import { KnowledgeBasePanel } from '../components/knowledge/KnowledgeBasePanel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
@@ -170,9 +172,10 @@ export const Profile: React.FC = () => {
           {[
             ['profile', 'Operator Profile'],
             ['billing', 'Plan & Billing'],
+            ['partner', 'Partner Program (30%)'],
             ['knowledge', 'Knowledge Base'],
             ['settings', 'Settings & AI Studio'],
-            ['apiKeys', 'Developer API Keys'],
+            ['apiKeys', 'API Keys & Integrations'],
             ['webhooks', 'Webhooks (CRM Sync)'],
             ['domains', `Sending Infrastructure (${domains.length})`],
           ].map(([key, label]) => (
@@ -289,10 +292,12 @@ export const Profile: React.FC = () => {
       )}
 
       {activeTab === 'billing' && <BillingSettings />}
+      {activeTab === 'partner' && <ReferralSettings />}
       {activeTab === 'knowledge' && <KnowledgeBasePanel />}
       {activeTab === 'settings' && <UserSettings />}
       {activeTab === 'apiKeys' && (
         <div className="space-y-6">
+          <GitHubPrPanel />
           <ApiKeySettings />
           <div className="p-6 card-midas rounded-2xl space-y-4">
             <div className="pb-3 border-b border-gold-500/35">

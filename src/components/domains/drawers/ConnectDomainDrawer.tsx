@@ -32,6 +32,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
   const [smtpSecure, setSmtpSecure] = useState(false);
   const [smtpUser, setSmtpUser] = useState('');
   const [smtpPass, setSmtpPass] = useState('');
+  const [dnsGuideOpen, setDnsGuideOpen] = useState(false);
 
   const [connecting, setConnecting] = useState(false);
 
@@ -206,6 +207,22 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
 
         {espTab === 'smtp' && (
           <div className="space-y-3 p-4 bg-thistle-50 border border-gold-500/35 rounded-xl text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => { setSmtpHost('smtp.gmail.com'); setSmtpPort(587); setSmtpSecure(false); }}
+                className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg font-bold text-royal-800"
+              >
+                Google Workspace (20/day safe)
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSmtpHost('smtp.office365.com'); setSmtpPort(587); setSmtpSecure(false); }}
+                className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg font-bold text-royal-800"
+              >
+                Microsoft 365 (8/day safe)
+              </button>
+            </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
                 <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">SMTP Host *</label>
@@ -264,6 +281,23 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
             </label>
           </div>
         )}
+
+        <div className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl text-[11px] space-y-2">
+          <button
+            type="button"
+            onClick={() => setDnsGuideOpen((p) => !p)}
+            className="font-bold text-royal-800 hover:underline"
+          >
+            {dnsGuideOpen ? 'Hide Registrar DNS Setup Guide ▲' : 'Need Cloudflare / Namecheap / GoDaddy DNS Records? ▼'}
+          </button>
+          {dnsGuideOpen && (
+            <div className="space-y-1.5 text-royal-950/80 pt-1">
+              <p><strong>SPF (TXT @):</strong> <code className="font-mono bg-white px-1">v=spf1 include:mailgun.org ~all</code></p>
+              <p><strong>DMARC (TXT _dmarc):</strong> <code className="font-mono bg-white px-1">v=DMARC1; p=quarantine; rua=mailto:dmarc@{newDomain || 'yourdomain.com'}</code></p>
+              <p className="text-[10px] text-thistle-500">Cloudflare tip: keep Proxy status DNS-Only (grey cloud) for CNAME tracking &amp; MX records.</p>
+            </div>
+          )}
+        </div>
 
         <div className="pt-4 flex justify-end gap-3 border-t border-gold-500/35">
           <button

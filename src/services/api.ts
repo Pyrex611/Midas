@@ -40,6 +40,39 @@ export const userAPI = {
   updateProfile: (data: { name: string }) => api.put('/user/profile', data),
 };
 
+export const githubAPI = {
+  getStatus: () => api.get('/github/status'),
+  connectPat: (token: string, selectedRepo?: string) => api.post('/github/connect-pat', { token, selectedRepo }),
+  connectInstallation: (installationId: string) => api.post('/github/connect-installation', { installationId }),
+  disconnect: () => api.delete('/github/disconnect'),
+  listRepos: () => api.get('/github/repos'),
+  planPr: (data: { repoFullName: string; preset?: 'newsletter_modal' | 'blog_with_newsletter' | 'custom'; goal?: string; gongSlug?: string }) =>
+    api.post('/github/plan-pr', data),
+  openPr: (data: { repoFullName: string; baseBranch?: string; branchName?: string; prTitle: string; prBody: string; files: any[] }) =>
+    api.post('/github/open-pr', data),
+};
+
+export const migratorAPI = {
+  importCsv: (file: File, opts: { source: 'mailchimp' | 'beehiiv' | 'kit' | 'instantly'; targetMode: 'TOWN_CRIER' | 'CAMPAIGN_LEADS'; gongId?: string; campaignId?: string }) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('source', opts.source);
+    fd.append('targetMode', opts.targetMode);
+    if (opts.gongId) fd.append('gongId', opts.gongId);
+    if (opts.campaignId) fd.append('campaignId', opts.campaignId);
+    return api.post('/migrator/csv', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  importBeehiivApi: (data: { apiKey: string; publicationId: string; gongId?: string }) =>
+    api.post('/migrator/beehiiv-api', data),
+};
+
+export const referralAPI = {
+  getMe: () => api.get('/referrals/me'),
+  updateSettings: (data: { code?: string; payoutMethod?: string; payoutDetails?: string }) =>
+    api.patch('/referrals/settings', data),
+  attribute: (code: string) => api.post('/referrals/attribute', { code }),
+};
+
 export const oauthAPI = {
   getClientInfo: (params: Record<string, string>) => api.get('/oauth/client-info', { params }),
   approve: (data: {
@@ -178,6 +211,7 @@ export const webhookAPI = {
   delete: (id: string) => api.delete(`/user/webhooks/${id}`),
   test: (id: string) => api.post(`/user/webhooks/${id}/test`),
   getDeliveries: (id: string) => api.get(`/user/webhooks/${id}/deliveries`),
+  replayDelivery: (deliveryId: string) => api.post(`/user/webhooks/deliveries/${deliveryId}/replay`),
 };
 
 export const leadAPI = {
@@ -342,6 +376,8 @@ export const domainAPI = {
     api.get(`/domains/${id}/snapshots`, { params: { days } }),
   updateWebhookKey: (id: string, mailgunWebhookKey?: string | null) =>
     api.patch(`/domains/${id}/webhook-key`, { mailgunWebhookKey }),
+  updateImapConfig: (id: string, data: { host?: string; port?: number; secure?: boolean; user?: string; pass?: string }) =>
+    api.patch(`/domains/${id}/imap-config`, data),
   delete: (id: string) => api.delete(`/domains/${id}`),
   checkDmarcBimi: (id: string) => api.get(`/domains/${id}/dmarc-bimi`),
   updateBimi: (id: string, data: { bimiEnabled: boolean; bimiSvgUrl?: string; bimiVmcUrl?: string }) =>

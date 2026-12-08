@@ -1,8 +1,8 @@
 name: sync-pyrexxai-standalone-repos
 
-# Mirrors packages/client, packages/python, and root MCP server manifest into
-# standalone repositories under github.com/Pyrexx-AI using non-destructive
-# `git subtree split`, keeping Pyrex611/Midas as the single source of truth.
+# Mirrors packages/client and packages/python cleanly into standalone repositories
+# under github.com/Pyrexx-AI using non-destructive `git subtree split`, keeping
+# Pyrex611/Midas as the single source of truth so root tests never regress.
 on:
   push:
     branches:
@@ -12,39 +12,52 @@ on:
       - 'packages/client/**'
       - 'packages/python/**'
       - 'server.json'
-      - 'LICENSE'
   workflow_dispatch: {}
 
 jobs:
   mirror-packages:
     runs-on: ubuntu-latest
-    if: ${{ secrets.PYREXXAI_SYNC_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check sync token availability
+        id: token_check
+        env:
+          SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
+        run: |
+          if [ -n "$SYNC_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "PYREXXAI_SYNC_TOKEN is not set in Repository Secrets; skipping standalone repo sync."
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.token_check.outputs.enabled == 'true'
         with:
           fetch-depth: 0
 
-      - name: Configure Git identity
-        run: |
-          git config user.name "Pyrexx Automation"
-          git config user.email "hello@pyrexxai.com"
-
       - name: Mirror packages/client to Pyrexx-AI/midas-client
+        if: steps.token_check.outputs.enabled == 'true'
+        env:
+          SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
           git subtree split --prefix=packages/client -b sync-midas-client
-          git push "https://x-access-token:${{ secrets.PYREXXAI_SYNC_TOKEN }}@github.com/Pyrexx-AI/midas-client.git" sync-midas-client:main --force
-          git branch -D sync-midas-client
+          git push "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-client.git" sync-midas-client:main --force
 
       - name: Mirror packages/python to Pyrexx-AI/midas-python
+        if: steps.token_check.outputs.enabled == 'true'
+        env:
+          SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
           git subtree split --prefix=packages/python -b sync-midas-python
-          git push "https://x-access-token:${{ secrets.PYREXXAI_SYNC_TOKEN }}@github.com/Pyrexx-AI/midas-python.git" sync-midas-python:main --force
-          git branch -D sync-midas-python
+          git push "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-python.git" sync-midas-python:main --force
 
-      - name: Sync server.json and MCP package docs to Pyrexx-AI/midas-mcp
+      - name: Sync server.json and MCP docs to Pyrexx-AI/midas-mcp
+        if: steps.token_check.outputs.enabled == 'true'
+        env:
+          SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
           mkdir -p /tmp/midas-mcp-sync
-          git clone "https://x-access-token:${{ secrets.PYREXXAI_SYNC_TOKEN }}@github.com/Pyrexx-AI/midas-mcp.git" /tmp/midas-mcp-sync
+          git clone "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-mcp.git" /tmp/midas-mcp-sync
           cp server.json /tmp/midas-mcp-sync/server.json
           cp LICENSE /tmp/midas-mcp-sync/LICENSE
           cp packages/client/README.md /tmp/midas-mcp-sync/README.md
@@ -54,6 +67,6 @@ jobs:
           git config user.email "hello@pyrexxai.com"
           git add .
           if ! git diff --cached --quiet; then
-            git commit -m "chore(sync): mirror MCP server.json, glama.json and docs from Pyrex611/Midas"
+            git commit -m "chore(sync): mirror MCP server.json and docs from Pyrex611/Midas"
             git push origin HEAD:main
           fi

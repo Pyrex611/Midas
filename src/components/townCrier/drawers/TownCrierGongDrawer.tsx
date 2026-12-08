@@ -56,6 +56,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
   const [buttonTextColor, setButtonTextColor] = useState('');
   const [showMidasBranding, setShowMidasBranding] = useState(true);
   const [archiveEnabled, setArchiveEnabled] = useState(true);
+  const [doubleOptInEnabled, setDoubleOptInEnabled] = useState(false);
 
   const [headline, setHeadline] = useState('Join our newsletter');
   const [subheadline, setSubheadline] = useState('Get the latest updates delivered directly to your inbox.');
@@ -124,6 +125,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         setButtonTextColor(editingGong.buttonTextColor || '');
         setShowMidasBranding(editingGong.showMidasBranding !== false);
         setArchiveEnabled(editingGong.archiveEnabled !== false);
+        setDoubleOptInEnabled(Boolean(editingGong.doubleOptInEnabled));
 
         setHeadline(editingGong.headline || 'Join our newsletter');
         setSubheadline(editingGong.subheadline || 'Get the latest updates delivered directly to your inbox.');
@@ -158,6 +160,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         setButtonTextColor('');
         setShowMidasBranding(true);
         setArchiveEnabled(true);
+        setDoubleOptInEnabled(false);
 
         setHeadline('Join our newsletter');
         setSubheadline('Get the latest updates delivered directly to your inbox.');
@@ -243,6 +246,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         allowedOrigins: allowedOriginsText.split(/[,;\n]/).map((o) => o.trim()).filter(Boolean),
         knowledgeBaseId: selectedKbId || null,
         archiveEnabled,
+        doubleOptInEnabled,
         showMidasBranding,
         welcomeEmailEnabled,
         welcomeSubject: welcomeSubject.trim() || undefined,
@@ -790,6 +794,15 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 className="rounded border-thistle-400 text-royal-700"
               />
               <span>Publish Public Newsletter Archive (/g/{slug || 'slug'})</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold text-royal-950">
+              <input
+                type="checkbox"
+                checked={doubleOptInEnabled}
+                onChange={(e) => setDoubleOptInEnabled(e.target.checked)}
+                className="rounded border-thistle-400 text-royal-700"
+              />
+              <span>Require Double Opt-In Email Confirmation</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer font-semibold text-royal-950">
               <input

@@ -12,6 +12,7 @@ import { TownCrierGongDrawer } from '../components/townCrier/drawers/TownCrierGo
 import { TownCrierAddRecipientDrawer } from '../components/townCrier/drawers/TownCrierAddRecipientDrawer';
 import { TownCrierEmbedDrawer } from '../components/townCrier/drawers/TownCrierEmbedDrawer';
 import { GongQuickstartModal } from '../components/townCrier/GongQuickstartModal';
+import { RefugeeMigratorDrawer } from '../components/migrator/RefugeeMigratorDrawer';
 
 type Tab = 'broadcasts' | 'gongs' | 'triggers' | 'audience';
 
@@ -48,6 +49,7 @@ export const TownCrier: React.FC = () => {
   const [isGongDrawerOpen, setIsGongDrawerOpen] = useState(false);
   const [isAddRecipientOpen, setIsAddRecipientOpen] = useState(false);
   const [isEmbedDrawerOpen, setIsEmbedDrawerOpen] = useState(false);
+  const [isMigratorOpen, setIsMigratorOpen] = useState(false);
 
   const fetchAnalytics = async () => {
     try {
@@ -131,6 +133,7 @@ export const TownCrier: React.FC = () => {
           setIsGongDrawerOpen(true);
         }}
         onOpenEmbedDrawer={() => setIsEmbedDrawerOpen(true)}
+        onOpenMigrator={() => setIsMigratorOpen(true)}
         onRefreshAudience={() => {
           fetchRecipients(1);
           fetchAnalytics();
@@ -261,6 +264,17 @@ export const TownCrier: React.FC = () => {
         isOpen={isEmbedDrawerOpen}
         onClose={() => setIsEmbedDrawerOpen(false)}
         gongs={gongs}
+      />
+
+      <RefugeeMigratorDrawer
+        isOpen={isMigratorOpen}
+        onClose={() => setIsMigratorOpen(false)}
+        defaultTargetMode="TOWN_CRIER"
+        gongs={gongs}
+        onSuccess={() => {
+          fetchRecipients(1);
+          fetchAnalytics();
+        }}
       />
     </div>
   );

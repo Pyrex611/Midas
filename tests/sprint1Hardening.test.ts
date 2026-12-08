@@ -70,10 +70,14 @@ import { createMidasProxyHandlers } from '../packages/client/src/next';
 describe('Sprint 1 Hardening: Non-Broadcast tc_* Bounces & Multi-Hop Inbound', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.prismaMock.newsletterRecipient.findUnique.mockResolvedValue({ id: 'rec_123' });
     mocks.prismaMock.newsletterRecipient.updateMany.mockResolvedValue({});
     mocks.prismaMock.gongSubscription.updateMany.mockResolvedValue({});
     mocks.prismaMock.newsletterQueueItem.deleteMany.mockResolvedValue({});
     mocks.prismaMock.domain.update.mockResolvedValue({});
+    mocks.processInboundTransitionMock.mockResolvedValue(undefined);
+    mocks.notificationCreateMock.mockResolvedValue(null);
+    mocks.webhookDispatchMock.mockResolvedValue(undefined);
   });
 
   it('suppresses recipient and updates domain health on tc_welcome_ bounce', async () => {

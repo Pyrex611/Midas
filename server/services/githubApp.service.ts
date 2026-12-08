@@ -333,13 +333,11 @@ INSTRUCTIONS BY PRESET:
     const baseBranch = options.baseBranch || repoMeta.default_branch || 'main';
     const newBranch = (options.branchName || `midas/auto-integrate-${Date.now()}`).replace(/[^a-zA-Z0-9/_-]/g, '-');
 
-    // 1. Get HEAD commit SHA and its base tree SHA
     const baseRef = await this.ghFetch(token, `/repos/${options.repoFullName}/git/ref/heads/${encodeURIComponent(baseBranch)}`);
     const baseCommitSha = baseRef.object.sha;
     const baseCommit = await this.ghFetch(token, `/repos/${options.repoFullName}/git/commits/${baseCommitSha}`);
     const baseTreeSha = baseCommit.tree.sha;
 
-    // 2. Create blobs for each file cleanly
     const treeEntries: Array<{ path: string; mode: string; type: string; sha: string }> = [];
     for (const f of options.files) {
       const cleanPath = f.path.replace(/^\/+/, '');
@@ -352,7 +350,6 @@ INSTRUCTIONS BY PRESET:
       treeEntries.push({ path: cleanPath, mode: '100644', type: 'blob', sha: blob.sha });
     }
 
-    // 3. Create new tree & commit
     const newTree = await this.ghFetch(token, `/repos/${options.repoFullName}/git/trees`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -369,7 +366,6 @@ INSTRUCTIONS BY PRESET:
       }),
     });
 
-    // 4. Create new branch ref & open Pull Request
     await this.ghFetch(token, `/repos/${options.repoFullName}/git/refs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

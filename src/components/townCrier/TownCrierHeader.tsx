@@ -9,6 +9,7 @@ interface TownCrierHeaderProps {
   onOpenAddRecipient: () => void;
   onOpenCreateGong: () => void;
   onOpenEmbedDrawer: () => void;
+  onOpenMigrator?: () => void;
   onRefreshAudience: () => void;
 }
 
@@ -18,6 +19,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
   onOpenAddRecipient,
   onOpenCreateGong,
   onOpenEmbedDrawer,
+  onOpenMigrator,
   onRefreshAudience,
 }) => {
   const { toast } = useToast();
@@ -96,6 +98,17 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
+        {onOpenMigrator && (
+          <button
+            type="button"
+            onClick={onOpenMigrator}
+            className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+          >
+            <Icons.Upload className="text-gold-600" />
+            <span>Migrate List</span>
+          </button>
+        )}
+
         <button
           onClick={onOpenEmbedDrawer}
           className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"

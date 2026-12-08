@@ -27,6 +27,7 @@ export const WebhookSettings: React.FC = () => {
   const [deliveries, setDeliveries] = useState<any[]>([]);
   const [loadingDeliveries, setLoadingDeliveries] = useState(false);
   const [pingingId, setPingingId] = useState<string | null>(null);
+  const [replayingId, setReplayingId] = useState<string | null>(null);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -99,6 +100,23 @@ export const WebhookSettings: React.FC = () => {
       toast.error(getErrorMessage(err, 'Test ping request failed'), 'Error');
     } finally {
       setPingingId(null);
+    }
+  };
+
+  const handleReplay = async (deliveryId: string, subscriptionId: string) => {
+    setReplayingId(deliveryId);
+    try {
+      const res = await webhookAPI.replayDelivery(deliveryId);
+      if (res.data?.success) {
+        toast.success('Webhook event replayed cleanly', 'Replayed');
+      } else {
+        toast.warning('Replay attempt returned non-2xx', 'Replay Failed');
+      }
+      await handleInspect(subscriptionId);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Replay failed'), 'Error');
+    } finally {
+      setReplayingId(null);
     }
   };
 
@@ -270,6 +288,14 @@ export const WebhookSettings: React.FC = () => {
                               HTTP {d.statusCode || 'ERR'}
                             </span>
                             <span className="text-thistle-500">{d.durationMs}ms</span>
+                            <button
+                              type="button"
+                              disabled={replayingId === d.id}
+                              onClick={() => handleReplay(d.id, sub.id)}
+                              className="px-2 py-0.5 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 rounded font-sans font-bold text-royal-800"
+                            >
+                              {replayingId === d.id ? '...' : 'Replay'}
+                            </button>
                           </div>
                         </div>
                       ))

@@ -4,6 +4,7 @@ import { leadAPI, campaignAPI } from '../services/api';
 import { Lead } from '../types/lead';
 import { LeadDrawer } from '../components/leads/LeadDrawer';
 import { UploadArea } from '../components/UploadArea';
+import { RefugeeMigratorDrawer } from '../components/migrator/RefugeeMigratorDrawer';
 import { Pagination } from '../components/Pagination';
 import { AddToCampaignModal } from '../components/AddToCampaignModal';
 import { useToast } from '../context/ToastContext';
@@ -24,6 +25,7 @@ export const Leads: React.FC = () => {
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showUploadStudio, setShowUploadStudio] = useState(true);
+  const [showMigrator, setShowMigrator] = useState(false);
   const [showAddToCampaignModal, setShowAddToCampaignModal] = useState(false);
 
   const fetchCampaigns = async () => {
@@ -130,6 +132,14 @@ export const Leads: React.FC = () => {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setShowMigrator(true)}
+            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+          >
+            Import from Instantly / Mailchimp
+          </button>
 
           <button
             type="button"
@@ -279,6 +289,14 @@ export const Leads: React.FC = () => {
         lead={selectedLead}
         campaignId={campaignFilter !== 'all' ? campaignFilter : undefined}
         onUpdate={() => fetchLeads(pagination.page)}
+      />
+
+      <RefugeeMigratorDrawer
+        isOpen={showMigrator}
+        onClose={() => setShowMigrator(false)}
+        defaultTargetMode="CAMPAIGN_LEADS"
+        campaigns={campaigns}
+        onSuccess={() => fetchLeads(1, pagination.pageSize)}
       />
 
       <AddToCampaignModal

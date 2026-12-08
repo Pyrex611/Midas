@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { supabaseAuth } from '../../lib/supabaseAuth';
+import { referralAPI } from '../../services/api';
 import { Icons } from '../../lib/icons';
 
 interface AuthExperienceProps {
@@ -57,6 +58,11 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    if (ref && ref.trim()) {
+      localStorage.setItem('midas_ref_code', ref.trim());
+    }
     const urlError = supabaseAuth.consumeUrlAuthError();
     if (urlError) {
       toast.error(urlError, 'Authentication Redirect Error');
@@ -70,6 +76,13 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   }, [magicLinkError, toast]);
 
   useEffect(() => {
+    if (!loading && user) {
+      const pendingRef = localStorage.getItem('midas_ref_code');
+      if (pendingRef) {
+        localStorage.removeItem('midas_ref_code');
+        referralAPI.attribute(pendingRef).catch(() => {});
+      }
+    }
     if (!loading && user && !needsPasswordSetup && redirectOnAuth) {
       const pendingRedirect = sessionStorage.getItem('midas_post_login_redirect');
       if (pendingRedirect) {
