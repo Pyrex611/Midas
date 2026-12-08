@@ -45,6 +45,22 @@ export class NewsletterQueueService {
     const attachmentsCache = new Map<string, EspAttachment[]>();
 
     try {
+      // Promote any scheduled broadcasts whose scheduledFor timestamp has arrived
+      const dueScheduled = await prisma.newsletterBroadcast.findMany({
+        where: {
+          status: 'SCHEDULED',
+          deliveryMode: 'EMAIL_AND_WEB',
+          scheduledFor: { lte: new Date() },
+        },
+        select: { id: true, userId: true },
+        take: 3,
+      });
+      for (const b of dueScheduled) {
+        await this.queueBroadcast(b.id, b.userId).catch((err) => {
+          logger.warn({ err: err?.message, broadcastId: b.id }, '[NEWSLETTER] Scheduled broadcast promotion failed');
+        });
+      }
+
       await prisma.$executeRaw`
         UPDATE "NewsletterQueueItem"
         SET status = 'PENDING'

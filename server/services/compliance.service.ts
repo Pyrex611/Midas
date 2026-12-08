@@ -170,6 +170,12 @@ export class ComplianceService {
       warnings.push('Subject line contains multiple exclamation or question marks.');
     }
 
+    const bodyWords = body.trim().split(/\s+/).filter(Boolean).length;
+    if (bodyWords > 85 && !body.includes('Unsubscribe:')) {
+      score -= 5;
+      warnings.push(`Cold email body is ${bodyWords} words. Aim for <= 80 words for peak 2026 reply rates.`);
+    }
+
     const permutations = this.calculateSpintaxPermutations(body);
     if (permutations === 1) {
       score -= 10;

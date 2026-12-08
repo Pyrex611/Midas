@@ -36,6 +36,7 @@ import seoRoutes from './routes/seo.routes';
 import mcpRoutes from './routes/mcp.routes';
 import eventRoutes from './routes/event.routes';
 import oauthRoutes from './routes/oauth.routes';
+import signalRoutes from './routes/signal.routes';
 
 const app = express();
 
@@ -206,6 +207,7 @@ app.use('/api/domains', requireAuthOrApiKey, domainRoutes);
 app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
 app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
 app.use('/api/events', requireAuthOrApiKey, eventRoutes);
+app.use('/api/signals', requireAuthOrApiKey, signalRoutes);
 
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);

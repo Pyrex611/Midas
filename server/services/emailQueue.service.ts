@@ -8,6 +8,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { eventTriggerService } from './eventTrigger.service';
 import { inferTimezoneFromEmailOrMeta } from '../utils/timezone';
 import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../lib/unsubscribe';
+import { contextResolverService } from './contextResolver.service';
 import { env } from '../config/env';
 
 export class EmailQueueService {
@@ -117,6 +118,7 @@ export class EmailQueueService {
             campaign: {
               include: {
                 senderLinks: { include: { sender: { include: { domain: true } } } },
+                drafts: { where: { isActive: true, useCase: 'initial' } },
               },
             },
             lead: true,
@@ -320,10 +322,29 @@ export class EmailQueueService {
             const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
             const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
 
+            // Adaptive draft routing: if this is an initial step and multi-tier drafts exist, pick the best tier for this lead
+            let effectiveDraftId = pending.draftId;
+            let rawSubject = pending.subject;
+            let rawBody = pending.body;
+
+            if (pending.priority === 1 && campaign.drafts && campaign.drafts.length > 1) {
+              const prospectCtx = contextResolverService.resolve({
+                lead,
+                senderName: selectedSender.displayName || campaign.senderName,
+                companyName: userSettings?.companyName,
+              });
+              const chosenDraft = contextResolverService.selectBestDraftForLead(campaign.drafts, prospectCtx);
+              if (chosenDraft) {
+                effectiveDraftId = chosenDraft.id;
+                rawSubject = chosenDraft.subject;
+                rawBody = chosenDraft.body;
+              }
+            }
+
             const { subject, body } = personalisationService.personalise(
               lead,
-              pending.subject,
-              pending.body,
+              rawSubject,
+              rawBody,
               campaign.reference,
               selectedSender.displayName || campaign.senderName,
               unsubscribeUrl,
@@ -346,7 +367,7 @@ export class EmailQueueService {
                 toAddress: lead.email,
                 leadId: pending.leadId,
                 campaignId: pending.campaignId,
-                draftId: pending.draftId,
+                draftId: effectiveDraftId,
                 subject,
                 body,
                 status: 'PROCESSING',
@@ -404,8 +425,8 @@ export class EmailQueueService {
                 },
               });
 
-              if (pending.draftId) {
-                await prisma.draft.update({ where: { id: pending.draftId }, data: { sentCount: { increment: 1 } } });
+              if (effectiveDraftId) {
+                await prisma.draft.update({ where: { id: effectiveDraftId }, data: { sentCount: { increment: 1 } } });
               }
 
               userRemainingLimitCache.set(

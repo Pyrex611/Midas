@@ -298,6 +298,9 @@ model Lead {
   company              String?
   position             String?
   timezone             String?
+  signalData           Json?     @map("signal_data")
+  customAttributes     Json?     @map("custom_attributes")
+  lastSignalAt         DateTime? @map("last_signal_at")
   engagedViaNewsletter Boolean   @default(false) @map("engaged_via_newsletter")
   status               String    @default("NEW")
   outreachStatus       String?   @map("outreach_status")
@@ -350,8 +353,9 @@ model Draft {
   campaign     Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   leadId       String?  @map("lead_id")
   lead         Lead?    @relation("LeadDrafts", fields: [leadId], references: [id], onDelete: SetNull)
-  isReplyDraft Boolean  @default(false) @map("is_reply_draft")
-  stepNumber   Int?     @map("step_number")
+  isReplyDraft        Boolean  @default(false) @map("is_reply_draft")
+  stepNumber          Int?     @map("step_number")
+  personalizationTier String   @default("STANDARD") @map("personalization_tier")
   sentCount    Int      @default(0) @map("sent_count")
   replyCount   Int      @default(0) @map("reply_count")
 
@@ -461,6 +465,10 @@ model UserSettings {
   customOptOutText  String?   @map("custom_opt_out_text")
   publicHandle      String?   @unique @map("public_handle")
   digestEnabled     Boolean   @default(true) @map("digest_enabled")
+  voicePersona      Json?     @map("voice_persona")
+  antiSlopEnabled   Boolean   @default(true) @map("anti_slop_enabled")
+  bannedLexicon     String[]  @default([]) @map("banned_lexicon")
+  defaultAuthorName String?   @map("default_author_name")
   lastDigestSentAt  DateTime? @map("last_digest_sent_at")
 
   onboardingPersona     String?   @map("onboarding_persona")
@@ -593,6 +601,9 @@ model Gong {
   allowedOrigins       String[]               @default([]) @map("allowed_origins")
   showMidasBranding    Boolean                @default(true) @map("show_midas_branding")
   archiveEnabled       Boolean                @default(true) @map("archive_enabled")
+  voicePersona         Json?                  @map("voice_persona")
+  antiSlopEnabled      Boolean                @default(true) @map("anti_slop_enabled")
+  bannedLexicon        String[]               @default([]) @map("banned_lexicon")
 
   welcomeEmailEnabled  Boolean                @default(false) @map("welcome_email_enabled")
   welcomeSubject       String?                @map("welcome_subject")
@@ -625,6 +636,7 @@ model Gong {
   captureSessions      CaptureSession[]
   artifacts            Artifact[]
   eventTriggerRules    EventTriggerRule[]
+  dailyMetrics         GongMetricDaily[]
 
   @@unique([userId, slug])
   @@index([userId])
@@ -701,8 +713,15 @@ model NewsletterBroadcast {
   knowledgeBaseId String?               @map("knowledge_base_id")
   knowledgeBase   KnowledgeBase?        @relation(fields: [knowledgeBaseId], references: [id], onDelete: SetNull)
   subject         String
+  slug            String?
+  excerpt         String?               @db.Text
+  seoDescription  String?               @map("seo_description")
+  coverImageUrl   String?               @map("cover_image_url")
   body            String
   status          String                @default("DRAFT")
+  deliveryMode    String                @default("EMAIL_AND_WEB") @map("delivery_mode")
+  isFavorite      Boolean               @default(false) @map("is_favorite")
+  scheduledFor    DateTime?             @map("scheduled_for")
   templateStyle   String                @default("card") @map("template_style")
   isPublicArchive Boolean               @default(true) @map("is_public_archive")
   tagFilter       String?               @map("tag_filter")
@@ -711,9 +730,27 @@ model NewsletterBroadcast {
   queueItems      NewsletterQueueItem[]
   artifacts       Artifact[]
 
+  @@unique([gongId, slug])
   @@index([userId])
   @@index([gongId])
   @@index([knowledgeBaseId])
+  @@index([status, scheduledFor])
+}
+
+model GongMetricDaily {
+  id          String   @id @default(cuid())
+  gongId      String   @map("gong_id")
+  gong        Gong     @relation(fields: [gongId], references: [id], onDelete: Cascade)
+  metricDate  String   @map("metric_date")
+  impressions Int      @default(0)
+  modalOpens  Int      @default(0) @map("modal_opens")
+  step1Starts Int      @default(0) @map("step1_starts")
+  completions Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([gongId, metricDate])
+  @@index([gongId])
 }
 
 model NewsletterQueueItem {

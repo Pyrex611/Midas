@@ -152,6 +152,17 @@ export class AIService {
         gatewayUrl = gatewayUrl.replace('api.vercel.ai', 'ai-gateway.vercel.sh');
       }
 
+      // Cost optimization: route Gemini models directly through Google AI Studio when a Gemini key exists
+      if (providerName === 'aigateway' && model && model.toLowerCase().includes('gemini')) {
+        const directGemKey = await this.resolveGeminiKey(userId);
+        if (directGemKey) {
+          return this.createProviderInstance('gemini', {
+            model: model.replace(/^google\//, ''),
+            apiKey: directGemKey,
+          });
+        }
+      }
+
       return this.createProviderInstance(providerName, { model, apiKey: decryptedKey, gatewayUrl });
     } catch {
       return this.defaultPrimaryProvider;
@@ -180,6 +191,15 @@ export class AIService {
       if (this.defaultFallbackProvider) {
         try {
           return await this.defaultFallbackProvider.complete(prompt, system);
+        } catch {}
+      }
+
+      // Automatic OpenRouter failover on Gateway 402/429 quota limits when OPENROUTER_API_KEY is available
+      const msg = String(primaryError?.message || '');
+      if (provider.name !== 'openrouter' && process.env.OPENROUTER_API_KEY && /(402|429|quota|credit|rate)/i.test(msg)) {
+        try {
+          const openRouterFailover = this.createProviderInstance('openrouter');
+          return await openRouterFailover.complete(prompt, system);
         } catch {}
       }
 
@@ -217,6 +237,17 @@ export class AIService {
     }
 
     throw new Error(`AI generated response could not be parsed as JSON: ${cleaned.substring(0, 180)}`);
+  }
+
+  async completeWithCritiqueProvider(prompt: string, system?: string, userId?: string): Promise<string> {
+    if (process.env.OPENROUTER_API_KEY) {
+      try {
+        const critique = this.createProviderInstance('openrouter');
+        return await critique.complete(prompt, system);
+      } catch {}
+    }
+    const provider = await this.resolveUserProvider(userId);
+    return this.attemptComplete(prompt, system, provider, true);
   }
 
   async complete(prompt: string, system?: string, userId?: string): Promise<string> {

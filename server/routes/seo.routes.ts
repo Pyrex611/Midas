@@ -310,12 +310,13 @@ router.get(
     );
     if (!resolved) return res.status(404).send('Publication not found');
 
+    const issueParam = req.params.broadcastId;
     const broadcast = await prisma.newsletterBroadcast.findFirst({
       where: {
-        id: req.params.broadcastId,
         gongId: resolved.gong.id,
         status: 'COMPLETED',
         isPublicArchive: true,
+        OR: [{ id: issueParam }, { slug: issueParam.toLowerCase() }],
       },
     });
     if (!broadcast) return res.status(404).send('Issue not found');
@@ -338,6 +339,11 @@ router.get(
     );
   }
 );
+
+router.get('/blog/:handle/:gongSlug/:issueSlug', (req: Request, res: Response) => {
+  const baseUrl = resolveBaseUrl(req);
+  res.redirect(301, `${baseUrl}/g/${req.params.handle}/${req.params.gongSlug}/issues/${req.params.issueSlug}`);
+});
 
 router.get(['/g/:handleOrId', '/g/:handle/:gongSlug'], async (req: Request, res: Response) => {
   const baseUrl = resolveBaseUrl(req);
