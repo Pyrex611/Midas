@@ -19,6 +19,7 @@ export interface PlanQuotaConfig {
   allowAutoReplyAgent: boolean;
   allowTeamInvites: boolean;
   allowCustomTrackingDomain: boolean;
+  allowGitHubPrIntegration: boolean;
 }
 
 export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
@@ -41,6 +42,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: false,
     allowTeamInvites: false,
     allowCustomTrackingDomain: false,
+    allowGitHubPrIntegration: false,
   },
   CHIEF: {
     tier: 'CHIEF',
@@ -61,6 +63,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
+    allowGitHubPrIntegration: true,
   },
   SYNDICATE: {
     tier: 'SYNDICATE',
@@ -81,6 +84,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
+    allowGitHubPrIntegration: true,
   },
 };
 

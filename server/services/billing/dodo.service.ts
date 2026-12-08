@@ -3,6 +3,7 @@ import prisma from '../../lib/prisma';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { PlanTier } from './plans';
+import { referralService } from '../referral.service';
 
 export class DodoService {
   private getMode(): 'test_mode' | 'live_mode' {
@@ -243,6 +244,31 @@ export class DodoService {
     const dodoSubscriptionId = data.subscription_id || undefined;
     const nextBillingDate = data.next_billing_date ? new Date(data.next_billing_date) : undefined;
 
+    // Handle Paid Gong Newsletter checkout fulfillments cleanly
+    if (metadata?.type === 'paid_gong_subscription' && metadata?.gongId && data.customer?.email && eventType === 'payment.succeeded') {
+      const subEmail = String(data.customer.email).toLowerCase().trim();
+      const gongOwnerId = String(metadata.ownerUserId || userId);
+      const rec = await prisma.newsletterRecipient.upsert({
+        where: { userId_email: { userId: gongOwnerId, email: subEmail } },
+        update: { status: 'SUBSCRIBED', gongId: String(metadata.gongId), tags: { push: 'paid_subscriber' } },
+        create: {
+          userId: gongOwnerId,
+          email: subEmail,
+          name: data.customer?.name || null,
+          gongId: String(metadata.gongId),
+          status: 'SUBSCRIBED',
+          source: 'dodo_paid_gong',
+          tags: ['paid_subscriber'],
+        },
+      });
+      await prisma.gongSubscription.upsert({
+        where: { gongId_recipientId: { gongId: String(metadata.gongId), recipientId: rec.id } },
+        update: { status: 'SUBSCRIBED' },
+        create: { gongId: String(metadata.gongId), recipientId: rec.id, status: 'SUBSCRIBED' },
+      });
+      return;
+    }
+
     if (
       eventType === 'subscription.active' ||
       eventType === 'subscription.renewed' ||
@@ -270,6 +296,15 @@ export class DodoService {
           currentPeriodEnd: nextBillingDate,
         },
       });
+      const fallbackCents = resolvedPlan === 'SYNDICATE' ? 9900 : 3500;
+      const grossCents = Number(data.total_amount || data.settlement_amount || fallbackCents);
+      if (eventType === 'payment.succeeded' || eventType === 'subscription.renewed') {
+        await referralService.recordPaidConversion({
+          referredUserId: userId,
+          dodoPaymentId: data.payment_id || data.subscription_id || undefined,
+          grossAmountCents: grossCents,
+        });
+      }
       logger.info({ userId, plan: resolvedPlan, eventType }, '[DODO] Subscription activated/renewed');
     } else if (eventType === 'subscription.on_hold' || eventType === 'payment.failed') {
       await prisma.subscription.updateMany({

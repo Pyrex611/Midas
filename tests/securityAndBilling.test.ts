@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import crypto from 'crypto';
+
+vi.mock('../server/lib/prisma', () => ({ default: {} }));
 import {
   isPrivateIpAddress,
   isPrivateOrLocalHostname,

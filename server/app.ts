@@ -37,6 +37,9 @@ import mcpRoutes from './routes/mcp.routes';
 import eventRoutes from './routes/event.routes';
 import oauthRoutes from './routes/oauth.routes';
 import signalRoutes from './routes/signal.routes';
+import githubRoutes from './routes/github.routes';
+import migratorRoutes from './routes/migrator.routes';
+import referralRoutes from './routes/referral.routes';
 
 const app = express();
 
@@ -208,6 +211,9 @@ app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
 app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
 app.use('/api/events', requireAuthOrApiKey, eventRoutes);
 app.use('/api/signals', requireAuthOrApiKey, signalRoutes);
+app.use('/api/github', requireAuth, githubRoutes);
+app.use('/api/migrator', requireAuth, migratorRoutes);
+app.use('/api/referrals', requireAuth, referralRoutes);
 
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);

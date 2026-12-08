@@ -4,6 +4,7 @@ import { followUpService } from '../services/followUp.service';
 import { leadQueueService } from '../services/leadQueue.service';
 import { newsletterQueueService } from '../services/newsletterQueue.service';
 import { snapshotService } from '../services/snapshot.service';
+import { imapSyncService } from '../services/imapSync.service';
 import { withCronLock } from '../lib/cronLock';
 import { verifyCronRequest } from '../middleware/cronAuth.middleware';
 
@@ -30,6 +31,10 @@ const handlers = {
     const result = await withCronLock('snapshots', () => snapshotService.captureDailySnapshots());
     res.json({ success: true, ...result });
   },
+  imap: async (_req: any, res: any) => {
+    const result = await withCronLock('imap', () => imapSyncService.pollDomains());
+    res.json({ success: true, ...result });
+  },
 };
 
 router.get('/queue', verifyCronRequest, handlers.queue);
@@ -46,5 +51,8 @@ router.post('/newsletter', verifyCronRequest, handlers.newsletter);
 
 router.get('/snapshots', verifyCronRequest, handlers.snapshots);
 router.post('/snapshots', verifyCronRequest, handlers.snapshots);
+
+router.get('/imap', verifyCronRequest, handlers.imap);
+router.post('/imap', verifyCronRequest, handlers.imap);
 
 export default router;

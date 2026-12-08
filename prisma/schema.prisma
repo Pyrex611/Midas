@@ -46,6 +46,8 @@ model User {
   artifacts            Artifact[]
   mcpOAuthCodes        McpOAuthAuthorizationCode[]
   mcpOAuthGrants       McpOAuthGrant[]
+  githubConnection     GitHubConnection?
+  referralProfile      ReferralProfile?
 
   @@map("users")
 }
@@ -89,6 +91,8 @@ model Domain {
   mailgunApiKeyEncrypted     String?  @db.Text @map("mailgun_api_key_encrypted")
   mailgunWebhookKeyEncrypted String?  @db.Text @map("mailgun_webhook_key_encrypted")
   smtpConfigEncrypted        String?  @db.Text @map("smtp_config_encrypted")
+  imapConfigEncrypted        String?  @db.Text @map("imap_config_encrypted")
+  imapLastPolledAt           DateTime? @map("imap_last_polled_at")
   mailgunRegion              String?  @map("mailgun_region")
 
   trackingDomain             String?  @map("tracking_domain")
@@ -601,6 +605,10 @@ model Gong {
   allowedOrigins       String[]               @default([]) @map("allowed_origins")
   showMidasBranding    Boolean                @default(true) @map("show_midas_branding")
   archiveEnabled       Boolean                @default(true) @map("archive_enabled")
+  doubleOptInEnabled   Boolean                @default(false) @map("double_opt_in_enabled")
+  isPaidOnly           Boolean                @default(false) @map("is_paid_only")
+  dodoProductId        String?                @map("dodo_product_id")
+  priceUsdMonthly      Int?                   @map("price_usd_monthly")
   voicePersona         Json?                  @map("voice_persona")
   antiSlopEnabled      Boolean                @default(true) @map("anti_slop_enabled")
   bannedLexicon        String[]               @default([]) @map("banned_lexicon")
@@ -657,8 +665,10 @@ model NewsletterRecipient {
   source           String   @default("ui")
   tags             String[] @default([])
   metadata         Json?
-  unsubscribeToken String?  @unique @map("unsubscribe_token")
-  createdAt        DateTime @default(now()) @map("created_at")
+  unsubscribeToken  String?   @unique @map("unsubscribe_token")
+  confirmationToken String?   @unique @map("confirmation_token")
+  confirmedAt       DateTime? @map("confirmed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   gongSubscriptions GongSubscription[]
@@ -931,6 +941,64 @@ model McpOAuthGrant {
 
   @@index([userId])
   @@index([accessTokenPrefix])
+}
+
+model GitHubConnection {
+  id             String   @id @default(cuid())
+  userId         String   @unique @map("user_id") @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  authType       String   @default("PERSONAL_TOKEN") @map("auth_type")
+  installationId String?  @map("installation_id")
+  tokenEncrypted String?  @db.Text @map("token_encrypted")
+  accountLogin   String?  @map("account_login")
+  selectedRepo   String?  @map("selected_repo")
+  defaultBranch  String?  @map("default_branch")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+}
+
+model ReferralProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique @map("user_id") @db.Uuid
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code               String   @unique
+  programType        String   @default("CREATOR_PARTNER") @map("program_type")
+  commissionRatePct  Int      @default(30) @map("commission_rate_pct")
+  payoutMethod       String?  @map("payout_method")
+  payoutDetails      String?  @map("payout_details")
+  bonusCreditsEarned Int      @default(0) @map("bonus_credits_earned")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+}
+
+model ReferralConversion {
+  id             String   @id @default(cuid())
+  referrerUserId String   @map("referrer_user_id") @db.Uuid
+  referredUserId String   @unique @map("referred_user_id") @db.Uuid
+  referralCode   String   @map("referral_code")
+  status         String   @default("SIGNED_UP")
+  bonusGranted   Boolean  @default(false) @map("bonus_granted")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  payouts PartnerPayoutLedger[]
+
+  @@index([referrerUserId])
+}
+
+model PartnerPayoutLedger {
+  id               String             @id @default(cuid())
+  referrerUserId   String             @map("referrer_user_id") @db.Uuid
+  conversionId     String             @map("conversion_id")
+  conversion       ReferralConversion @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+  dodoPaymentId    String?            @unique @map("dodo_payment_id")
+  grossAmountCents Int                @map("gross_amount_cents")
+  commissionCents  Int                @map("commission_cents")
+  status           String             @default("PENDING_CLEARANCE")
+  availableAt      DateTime           @map("available_at")
+  paidAt           DateTime?          @map("paid_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  @@index([referrerUserId])
 }
 
 model CronLock {

@@ -1313,6 +1313,34 @@ router.post(
   }
 );
 
+router.get('/confirm/:token', async (req: Request, res: Response) => {
+  try {
+    const rec = await prisma.newsletterRecipient.findUnique({
+      where: { confirmationToken: req.params.token },
+      include: { gong: { include: { dedicatedSender: { include: { domain: true } } } } },
+    });
+    if (!rec) return res.status(404).send('<h2>Confirmation Link Invalid or Expired</h2>');
+
+    await prisma.newsletterRecipient.update({
+      where: { id: rec.id },
+      data: { status: 'SUBSCRIBED', confirmedAt: new Date(), confirmationToken: null },
+    });
+    if (rec.gongId) {
+      await prisma.gongSubscription.upsert({
+        where: { gongId_recipientId: { gongId: rec.gongId, recipientId: rec.id } },
+        update: { status: 'SUBSCRIBED', cadence: rec.cadence },
+        create: { gongId: rec.gongId, recipientId: rec.id, cadence: rec.cadence, status: 'SUBSCRIBED' },
+      });
+    }
+    if (rec.gong?.welcomeEmailEnabled) {
+      safeWaitUntil(dispatchWelcomeAutoresponder(rec.userId, rec.gong, rec));
+    }
+    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>Subscription Confirmed!</h2><p>${escHtml(rec.email)} is now verified and subscribed.</p></body></html>`);
+  } catch {
+    res.status(500).send('Unable to confirm subscription.');
+  }
+});
+
 router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
   try {
     const { resumeToken } = req.params;
@@ -1409,6 +1437,13 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
       await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
       await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
       await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
+      safeWaitUntil(
+        webhookDispatchService.dispatch({
+          userId: recipient.userId,
+          event: 'gong.unsubscribed',
+          payload: { recipientId: recipient.id, email: recipient.email, gongId: recipient.gongId },
+        })
+      );
     }
 
     res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>You Have Been Unsubscribed</h2><p>${escHtml(recipient.email)} will no longer receive broadcast newsletters.</p></body></html>`);

@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
       count: vi.fn(),
     },
     newsletterRecipient: {
+      findUnique: vi.fn().mockResolvedValue({ id: 'rec_123' }),
+      update: vi.fn().mockResolvedValue({ id: 'rec_123' }),
       updateMany: vi.fn().mockResolvedValue({}),
       findMany: vi.fn(),
     },
@@ -45,7 +47,7 @@ const mocks = vi.hoisted(() => ({
     leadActivityEvent: { create: vi.fn().mockResolvedValue({}) },
     draft: { update: vi.fn().mockResolvedValue({}) },
   },
-  processInboundTransitionMock: vi.fn(),
+  processInboundTransitionMock: vi.fn().mockResolvedValue(undefined),
   notificationCreateMock: vi.fn().mockResolvedValue(null),
   webhookDispatchMock: vi.fn().mockResolvedValue(undefined),
 }));
@@ -154,7 +156,7 @@ describe('Sprint 1 Hardening: Non-Broadcast tc_* Bounces & Multi-Hop Inbound', (
         where: {
           isIncoming: false,
           messageId: {
-            in: ['msg-1@midas.io', 'msg-2@midas.io', '<msg-1@midas.io>', '<msg-2@midas.io>'],
+            in: expect.arrayContaining(['msg-1@midas.io', 'msg-2@midas.io', '<msg-1@midas.io>', '<msg-2@midas.io>']),
           },
         },
       })

@@ -4,6 +4,8 @@ import { domainService } from '../services/domain.service';
 import { senderService } from '../services/sender.service';
 import { dnsService } from '../services/dns.service';
 import { snapshotService } from '../services/snapshot.service';
+import prisma from '../lib/prisma';
+import { encrypt } from '../lib/encryption';
 import { idempotencyGuard } from '../middleware/idempotency.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 
@@ -61,6 +63,35 @@ router.post('/', requireScopeIfApiKey('domains:write'), idempotencyGuard(), asyn
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'This domain is already registered in MIDAS.' });
     }
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.patch('/:id/imap-config', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
+  try {
+    const { host, port, secure, user, pass } = req.body || {};
+    const dom = await prisma.domain.findFirst({ where: { id: req.params.id, userId: req.user.id } });
+    if (!dom) return res.status(404).json({ error: 'Domain not found' });
+
+    if (!host || !user || !pass) {
+      await prisma.domain.update({ where: { id: dom.id }, data: { imapConfigEncrypted: null } });
+      return res.json({ success: true, imapConfigured: false });
+    }
+
+    await prisma.domain.update({
+      where: { id: dom.id },
+      data: {
+        imapConfigEncrypted: encrypt(JSON.stringify({
+          host: String(host).trim(),
+          port: Number(port) || 993,
+          secure: secure !== false,
+          user: String(user).trim(),
+          pass: String(pass),
+        })),
+      },
+    });
+    res.json({ success: true, imapConfigured: true });
+  } catch (error: any) {
     res.status(400).json({ error: error.message });
   }
 });

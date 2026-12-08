@@ -415,11 +415,21 @@ export class WebhooksService {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { bouncedAt: now, status: 'BOUNCED' } });
         await prisma.lead.update({ where: { id: email.leadId }, data: { outreachStatus: 'BOUNCED', status: 'BOUNCED' } });
         await prisma.pendingEmail.deleteMany({ where: { leadId: email.leadId } });
+        webhookDispatchService.dispatch({
+          userId: email.userId,
+          event: 'lead.bounced',
+          payload: { leadId: email.leadId, email: email.toAddress, campaignId: email.campaignId, bouncedAt: now.toISOString() },
+        }).catch(() => {});
         if (email.domainId) await this.updateDomainHealth(email.domainId, 'bounce');
       } else if (eventType === 'complained') {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { spamComplaint: true } });
         await prisma.lead.update({ where: { id: email.leadId }, data: { status: 'UNSUBSCRIBED', outreachStatus: 'UNSUBSCRIBED' } });
         await prisma.pendingEmail.deleteMany({ where: { leadId: email.leadId } });
+        webhookDispatchService.dispatch({
+          userId: email.userId,
+          event: 'lead.unsubscribed',
+          payload: { leadId: email.leadId, email: email.toAddress, reason: 'spam_complaint' },
+        }).catch(() => {});
         if (email.domainId) await this.updateDomainHealth(email.domainId, 'complaint');
       }
     } catch (error) {

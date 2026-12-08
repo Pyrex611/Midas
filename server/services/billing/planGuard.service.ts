@@ -18,6 +18,7 @@ const ADMIN_UNLIMITED_CONFIG: PlanQuotaConfig = {
   allowAutoReplyAgent: true,
   allowTeamInvites: true,
   allowCustomTrackingDomain: true,
+  allowGitHubPrIntegration: true,
 };
 
 export class PlanGuardService {
@@ -160,7 +161,7 @@ export class PlanGuardService {
 
   async assertFeatureAccess(
     userId: string,
-    feature: 'allowAutoReplyAgent' | 'allowTeamInvites' | 'allowCustomTrackingDomain'
+    feature: 'allowAutoReplyAgent' | 'allowTeamInvites' | 'allowCustomTrackingDomain' | 'allowGitHubPrIntegration'
   ): Promise<PlanQuotaConfig> {
     const { config, isAdmin } = await this.getOrInitSubscription(userId);
     if (isAdmin) return config;
@@ -170,6 +171,7 @@ export class PlanGuardService {
         allowAutoReplyAgent: 'Autonomous AI Auto-Reply Agent',
         allowTeamInvites: 'Team Collaboration Invites',
         allowCustomTrackingDomain: 'Custom Branded Tracking CNAMEs',
+        allowGitHubPrIntegration: 'GitHub 1-Click PR Integration',
       };
       throw new Error(
         `${labels[feature]} requires the Chief ($35/mo) or Syndicate ($99/mo) plan. Upgrade in Plan Settings.`

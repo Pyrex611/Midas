@@ -3,7 +3,7 @@ import { logger } from '../config/logger';
 
 const STALE_LOCK_MINUTES = 10;
 
-export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'snapshots';
+export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'snapshots' | 'imap';
 
 export async function acquireCronLock(name: CronJobName): Promise<boolean> {
   try {

@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { isEmailBlocked } from '../lib/blocklist';
+import { getInfraOrigin } from '../lib/urls';
 import { generatePublishableKey } from '../lib/apiKeys';
 import { planGuardService } from './billing/planGuard.service';
 import { sandboxService } from './sandbox.service';

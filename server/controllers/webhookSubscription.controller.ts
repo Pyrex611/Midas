@@ -106,3 +106,24 @@ export const listDeliveries = async (req: AuthRequest, res: Response, next: Next
     next(error);
   }
 };
+
+export const replayDelivery = async (req: AuthRequest, res: Response) => {
+  try {
+    const delivery = await prisma.webhookDelivery.findUnique({
+      where: { id: req.params.deliveryId },
+      include: { subscription: true },
+    });
+    if (!delivery || delivery.subscription.userId !== req.user!.id) {
+      return res.status(404).json({ error: 'Webhook delivery record not found' });
+    }
+    const envelopeData = ((delivery.payload as any)?.data || delivery.payload || {}) as Record<string, any>;
+    const replayed = await webhookDispatchService.deliverToSubscription(
+      delivery.subscription,
+      delivery.event,
+      envelopeData
+    );
+    res.json({ success: replayed.status === 'DELIVERED', delivery: replayed });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Webhook delivery replay failed' });
+  }
+};
