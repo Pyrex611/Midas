@@ -33,7 +33,7 @@ export class OllamaProvider implements AIProvider {
         stream: false,
         options: { temperature: 0.7 },
       }),
-      signal: AbortSignal.timeout(50_000),
+      signal: AbortSignal.timeout(240_000),
     });
 
     const rawText = await response.text();

@@ -4,6 +4,7 @@ import { encrypt, tryDecrypt } from '../lib/encryption';
 import { planGuardService } from './billing/planGuard.service';
 import { aiService } from './ai.service';
 import { assertSafeIntegrationFiles } from '../lib/prPathPolicy';
+import { parseModelJson } from '../lib/safeJson';
 
 export interface GeneratedRepoFile {
   path: string;
@@ -293,18 +294,16 @@ INSTRUCTIONS BY PRESET:
 }`;
 
     const gemKey = await aiService.resolveGeminiKey(options.userId);
-    let raw: string;
-    if (gemKey) {
-      const gemini = aiService.createProviderInstance('gemini', { apiKey: gemKey, model: 'gemini-2.5-flash' });
-      raw = await gemini.complete(prompt, 'Output valid JSON only.');
-    } else {
-      raw = await aiService.complete(prompt, 'Output valid JSON only.', options.userId);
-    }
-
-    const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    const match = cleaned.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Could not parse generated integration files JSON');
-    const parsed = JSON.parse(match[0]);
+    const generate = async (): Promise<any> => {
+      const raw = gemKey
+        ? await aiService.createProviderInstance('gemini', { apiKey: gemKey, model: 'gemini-2.5-flash' }).complete(prompt, 'Output valid JSON only.')
+        : await aiService.complete(prompt, 'Output valid JSON only.', options.userId);
+      const out = parseModelJson(raw);
+      return out && Array.isArray(out.files) && out.files.length > 0 ? out : null;
+    };
+    // The model occasionally returns malformed JSON; retry once before reporting a clear error.
+    const parsed = (await generate()) || (await generate());
+    if (!parsed) throw new Error('The AI returned an unreadable plan twice. Nothing was changed in your repository. Please try again.');
 
     return {
       framework: parsed.framework || 'nextjs-app',

@@ -10,7 +10,7 @@ export function requestTimeoutGuard(timeoutMs: number = 15000) {
 
     // AI and repository operations get the full function budget (vercel.json maxDuration: 60s).
     const isLongRunning = /\/(api\/(ai|github|town-crier|campaigns|knowledge|leads|inbox|mcp)|mcp)(\/|\?|$)|generate|draft|enrich/.test(req.originalUrl);
-    const effectiveTimeoutMs = isLongRunning ? 58000 : timeoutMs;
+    const effectiveTimeoutMs = isLongRunning ? 290000 : timeoutMs;
 
     const timer = setTimeout(() => {
       if (res.headersSent) return;
