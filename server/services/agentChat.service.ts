@@ -20,6 +20,12 @@ export interface AgentCommandResult {
 
 const CONFIRMATION_REQUIRED_TOOLS = new Set([
   'midas_send_sandbox_test',
+  'midas_publish_newsletter_issue',
+  'midas_control_campaign',
+  'midas_reply_inbox_thread',
+  'midas_manage_suppression',
+  'midas_bulk_import_subscribers',
+  'midas_enroll_leads',
   'midas_create_gong_channel',
   'midas_subscribe_contact',
   'midas_track_event',
@@ -52,7 +58,7 @@ export class AgentChatService {
 
     // 1. Direct confirmed execution path
     if (options.confirmToolCall?.name) {
-      const outcome = await mcpService.callTool(options.confirmToolCall.name, options.confirmToolCall.arguments || {}, {
+      const outcome = await mcpService.callTool(options.confirmToolCall.name, { ...(options.confirmToolCall.arguments || {}), confirmSend: true }, {
         userId: options.userId,
         userEmail: options.userEmail,
         scopes: ['*'],
@@ -81,8 +87,7 @@ export class AgentChatService {
     // 2. GitHub Auto-Integration request detection (uses Gemini AI Studio when available + maps cleanly to Sprint 4 PR contract)
     const lower = promptText.toLowerCase();
     if (
-      (lower.includes('github') || lower.includes('repo') || lower.includes('auto-integrate') || lower.includes('blog')) &&
-      (lower.includes('integrat') || lower.includes('install') || lower.includes('pr') || lower.includes('next') || lower.includes('blog'))
+      /\b(github|repo|repository|codebase|pull request|auto-integrate)\b/.test(lower)
     ) {
       const framework = options.frameworkHint || (lower.includes('astro') ? 'astro' : lower.includes('vite') ? 'vite-react' : 'nextjs-app');
       const codePrompt = `The user wants to integrate MIDAS into their "${framework}" repository based on this request:

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Sheet } from '../components/common/Sheet';
-import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
+import { GitHubIntegrateModal } from '../components/integrations/GitHubIntegrateModal';
 import { Icons } from '../lib/icons';
 
 interface SystemAlert {
@@ -442,19 +442,17 @@ export const Home: React.FC = () => {
           <div className="p-4 rounded-2xl bg-royal-950 text-white border border-gold-500/50 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-royal-800 border border-gold-400/40 flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5 fill-gold-300" viewBox="0 0 24 24">
-                  <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                </svg>
+                <i className="lni lni-github-original text-gold-300 text-xl" aria-hidden="true" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-white">GitHub Auto-Integration</span>
+                  <span className="text-xs font-black text-white">Add MIDAS to your repository</span>
                   <span className="px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-gold-400 text-royal-950">
                     Gemini Code Studio
                   </span>
                 </div>
                 <p className="text-[11px] text-thistle-300 mt-0.5">
-                  Auto-generate Next.js / React / Astro Shadow-DOM forms, `/blog` pages &amp; event hooks directly for your codebase.
+                  We open a pull request with a signup form and blog pages. New files only, and you approve the merge.
                 </p>
               </div>
             </div>
@@ -463,7 +461,7 @@ export const Home: React.FC = () => {
               onClick={() => setGithubDrawerOpen(true)}
               className="px-4 py-2 rounded-xl bg-white hover:bg-thistle-100 text-royal-950 text-xs font-black whitespace-nowrap shrink-0"
             >
-              Auto-Integrate Repo &rarr;
+              Choose repository &rarr;
             </button>
           </div>
 
@@ -562,9 +560,7 @@ export const Home: React.FC = () => {
                   }`}
                   title="Speak voice command (transcribed by Gemini AI Studio)"
                 >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-3.1A5 5 0 0 0 17 11z" />
-                  </svg>
+                  <i className="lni lni-mic text-sm" aria-hidden="true" />
                   <span>
                     {transcribingVoice ? 'Transcribing...' : recording ? `Listening (${recordSeconds}s) · Stop` : 'Speak'}
                   </span>
@@ -576,10 +572,10 @@ export const Home: React.FC = () => {
 
                 {/* Claude, ChatGPT, Gemini, Cursor Quick Launchers */}
                 {[
-                  { id: 'claude' as const, label: 'Claude', mark: '✦' },
-                  { id: 'chatgpt' as const, label: 'ChatGPT', mark: '◎' },
-                  { id: 'gemini' as const, label: 'Gemini', mark: '✧' },
-                  { id: 'cursor' as const, label: 'Cursor', mark: '⌘' },
+                  { id: 'claude' as const, label: 'Claude', mark: 'lni-bolt-alt' },
+                  { id: 'chatgpt' as const, label: 'ChatGPT', mark: 'lni-comments' },
+                  { id: 'gemini' as const, label: 'Gemini', mark: 'lni-star' },
+                  { id: 'cursor' as const, label: 'Cursor', mark: 'lni-code-alt' },
                 ].map((agent) => (
                   <button
                     key={agent.id}
@@ -588,7 +584,7 @@ export const Home: React.FC = () => {
                     className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-thistle-50 border border-gold-500/35 text-[11px] font-bold text-royal-950 glow-gold-hover flex items-center gap-1"
                     title={`Connect ${agent.label} via MIDAS OAuth MCP`}
                   >
-                    <span className="text-gold-600">{agent.mark}</span>
+                    <span className="text-gold-600"><i className={`lni ${agent.mark}`} aria-hidden="true" /></span>
                     <span>{agent.label}</span>
                   </button>
                 ))}
@@ -612,12 +608,13 @@ export const Home: React.FC = () => {
               'Check my campaign health and active senders',
               'Create a weekly newsletter channel called Founder Notes',
               'Send a Sandbox test email to my inbox',
-              'Auto-integrate newsletter modal + blog into my Next.js GitHub repo',
+              'Auto-integrate MIDAS into my GitHub repository',
             ].map((chip) => (
               <button
                 key={chip}
                 type="button"
                 onClick={() => {
+                  if (chip.startsWith('Auto-integrate')) return setGithubDrawerOpen(true);
                   setCommandInput(chip);
                   handleRunAgentCommand(chip);
                 }}
@@ -869,61 +866,16 @@ export const Home: React.FC = () => {
         </div>
       </Sheet>
 
-      {/* GitHub Auto-Integration Drawer */}
-      <Sheet
+      <GitHubIntegrateModal
         isOpen={githubDrawerOpen}
         onClose={() => setGithubDrawerOpen(false)}
-        title="GitHub Auto-Integration (Gemini Code Studio)"
-        description="Generate framework-exact Shadow-DOM forms, Next.js proxies & /blog pages — or open a Pull Request directly."
-        width="xl"
-      >
-        <div className="space-y-6 text-xs">
-          <GitHubPrPanel defaultPreset="blog_with_newsletter" defaultGoal={githubGoal} />
-          <div className="pt-4 border-t border-gold-500/35 space-y-3">
-            <p className="font-bold text-royal-800 uppercase text-[10px]">Or Preview Framework Files Locally Without Connecting GitHub</p>
-          <div>
-            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Framework</label>
-            <select
-              value={githubFramework}
-              onChange={(e) => setGithubFramework(e.target.value as any)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950"
-            >
-              <option value="nextjs-app">Next.js App Router</option>
-              <option value="vite-react">Vite + React</option>
-              <option value="astro">Astro / Static HTML</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">What Should Be Integrated?</label>
-            <textarea
-              rows={3}
-              value={githubGoal}
-              onChange={(e) => setGithubGoal(e.target.value)}
-              className="w-full p-3 bg-thistle-50 border border-gold-500/40 rounded-xl"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-gold-500/35">
-            <button type="button" onClick={() => setGithubDrawerOpen(false)} className="px-4 py-2 font-bold text-thistle-500">
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setGithubDrawerOpen(false);
-                const msg = `Auto-integrate into my ${githubFramework} GitHub repo: ${githubGoal}`;
-                setCommandInput(msg);
-                handleRunAgentCommand(msg, githubFramework);
-              }}
-              className="px-5 py-2 btn-royal rounded-xl font-bold"
-            >
-              Generate Repo Integration Files &rarr;
-            </button>
-          </div>
-          </div>
-        </div>
-      </Sheet>
+        onPreviewWithoutGitHub={() => {
+          setGithubDrawerOpen(false);
+          const msg = `Auto-integrate into my ${githubFramework} GitHub repo: ${githubGoal}`;
+          setCommandInput(msg);
+          handleRunAgentCommand(msg, githubFramework);
+        }}
+      />
     </div>
   );
 };

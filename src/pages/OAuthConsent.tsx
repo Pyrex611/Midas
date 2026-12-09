@@ -182,7 +182,7 @@ export const OAuthConsent: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || selectedScopes.length === 0}
                 onClick={() => handleDecision('allow')}
                 className="flex-1 py-2.5 btn-royal rounded-xl text-xs font-bold"
               >

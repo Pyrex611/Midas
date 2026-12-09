@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { encrypt, tryDecrypt } from '../lib/encryption';
 import { planGuardService } from './billing/planGuard.service';
 import { aiService } from './ai.service';
+import { assertSafeIntegrationFiles } from '../lib/prPathPolicy';
 
 export interface GeneratedRepoFile {
   path: string;
@@ -262,6 +263,7 @@ export class GitHubAppService {
     const resolvedPubKey = gong?.publishableKey || 'midas_pk_REPLACE_ME';
 
     const prompt = `You are a Principal Full-Stack Engineer generating clean, zero-conflict Pull Request files to integrate MIDAS into an existing repository.
+Hard rules: only CREATE new files; never edit existing files, package.json or config files; every path must contain midas, blog, newsletter, subscribe or town-crier; read only environment variables containing MIDAS. Put install and wiring steps in the PR body.
 Target Repository: ${options.repoFullName} (Branch: ${baseBranch})
 Preset Mode: ${options.preset}
 User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blog archive'}
@@ -330,18 +332,21 @@ INSTRUCTIONS BY PRESET:
 
     const { token } = await this.resolveTokenForUser(options.userId);
     const repoMeta = await this.ghFetch(token, `/repos/${options.repoFullName}`);
-    const baseBranch = options.baseBranch || repoMeta.default_branch || 'main';
-    const newBranch = (options.branchName || `midas/auto-integrate-${Date.now()}`).replace(/[^a-zA-Z0-9/_-]/g, '-');
+    const baseBranch = repoMeta.default_branch || 'main'; // never trust a client-supplied base
+    const newBranch = `midas/auto-integrate-${Date.now()}`;
 
     const baseRef = await this.ghFetch(token, `/repos/${options.repoFullName}/git/ref/heads/${encodeURIComponent(baseBranch)}`);
     const baseCommitSha = baseRef.object.sha;
     const baseCommit = await this.ghFetch(token, `/repos/${options.repoFullName}/git/commits/${baseCommitSha}`);
     const baseTreeSha = baseCommit.tree.sha;
 
+    const baseTree = await this.ghFetch(token, `/repos/${options.repoFullName}/git/trees/${baseTreeSha}?recursive=1`);
+    if (baseTree.truncated) throw new Error('Repository is too large to verify safely; no changes were made');
+    assertSafeIntegrationFiles(options.files, (baseTree.tree || []).filter((t: any) => t.type !== 'tree').map((t: any) => String(t.path)));
+
     const treeEntries: Array<{ path: string; mode: string; type: string; sha: string }> = [];
     for (const f of options.files) {
-      const cleanPath = f.path.replace(/^\/+/, '');
-      if (!cleanPath || cleanPath.includes('..')) continue;
+      const cleanPath = f.path;
       const blob = await this.ghFetch(token, `/repos/${options.repoFullName}/git/blobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -151,6 +151,11 @@ export const artifactAPI = {
   createLink: (data: {
     title: string;
     slug?: string;
+    excerpt?: string;
+    seoDescription?: string;
+    coverImageUrl?: string;
+    deliveryMode?: string;
+    scheduledFor?: string;
     description?: string;
     usagePrompt?: string;
     url: string;
@@ -166,6 +171,11 @@ export const artifactAPI = {
     meta?: {
       title?: string;
       slug?: string;
+      excerpt?: string;
+      seoDescription?: string;
+      coverImageUrl?: string;
+      deliveryMode?: string;
+      scheduledFor?: string;
       description?: string;
       usagePrompt?: string;
       attachmentMode?: 'LINK' | 'MIME_ATTACHMENT';
@@ -411,6 +421,12 @@ export const townCrierAPI = {
     templateStyle?: string;
     knowledgeBaseId?: string;
     isPublicArchive?: boolean;
+    slug?: string;
+    excerpt?: string;
+    seoDescription?: string;
+    coverImageUrl?: string;
+    deliveryMode?: string;
+    scheduledFor?: string;
   }) => api.post('/town-crier/broadcasts', data),
   queueBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/queue`),
   generateBroadcastVariants: (data: {

@@ -33,6 +33,6 @@
     { "path": "/api/cron/snapshots", "schedule": "0 23 * * *" }
   ],
   "functions": {
-    "api/**/*.ts": { "maxDuration": 30 }
+    "api/**/*.ts": { "maxDuration": 60 }
   }
 }
