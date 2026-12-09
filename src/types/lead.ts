@@ -21,8 +21,18 @@ export interface Lead {
   company: string | null;
   position: string | null;
   status: LeadStatus;
-  outreachStatus?: OutreachStatus; // ✅ ADDED
-  campaignId?: string;
+  outreachStatus?: OutreachStatus;
+  verificationStatus?: string;
+  enrichedData?: {
+    companySummary?: string;
+    industry?: string;
+    likelyPainPoints?: string[];
+    recentAchievementOrFocus?: string;
+    personalizationHook?: string;
+    rawSummary?: string;
+  } | null;
+  enrichedAt?: string | null;
+  campaignId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -55,4 +65,5 @@ export interface UploadPreviewResponse {
       position: string | null;
     };
   }[];
+  createdLeadIds?: string[];
 }

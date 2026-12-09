@@ -17,6 +17,7 @@ import {
   deleteDraft,
   createCustomDraft,
   generateCampaignDraft,
+  generateAdaptiveDraftPortfolio,
   updateAutoReply,
   getFollowUpSteps,
   setFollowUpSteps,
@@ -31,54 +32,76 @@ import {
   acceptInvite,
   createInvite,
   updateCampaignStrategy,
+  gradeCampaignDraft,
+  sendCampaignDraftPreviewToSelf,
+  pauseCampaign,
+  resumeCampaign,
+  getCampaignHealth,
+  dispatchCampaignNow,
+  reconcileQueueEndpoint,
+  repersonalizeCampaignQueue,
+  updateScheduledEmail,
+  sendScheduledEmailNow,
 } from '../controllers/campaign.controller';
 import { requireCampaignRole } from '../middleware/campaignAccess.middleware';
+import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
+import { idempotencyGuard } from '../middleware/idempotency.middleware';
 
 const router = Router();
 
-// Collaboration & Team Management (no campaignId in scope for these two)
-router.get('/invites/my', getMyInvites);
-router.post('/invites/:token/accept', acceptInvite);
+router.get('/invites/my', requireScopeIfApiKey('campaigns:read'), getMyInvites);
+router.post('/invites/:token/accept', requireScopeIfApiKey('campaigns:write'), acceptInvite);
 
-router.post('/', createCampaign);
-router.get('/', getCampaigns);
+router.post('/', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), createCampaign);
+router.get('/', requireScopeIfApiKey('campaigns:read'), getCampaigns);
 
-// --- Everything below targets a specific campaign and MUST be role-gated. ---
-// VIEWER = read-only. EDITOR = manage leads/drafts/automation. OWNER = destructive/ownership actions.
+router.put('/:id/auto-reply', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateAutoReply);
+router.put('/:id/active-hours', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateActiveHours);
+router.put('/:id/send-hour', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateSendHour);
+router.put('/:id/strategy', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateCampaignStrategy);
 
-router.put('/:id/auto-reply', requireCampaignRole('EDITOR'), updateAutoReply);
-router.put('/:id/active-hours', requireCampaignRole('EDITOR'), updateActiveHours);
-router.put('/:id/send-hour', requireCampaignRole('EDITOR'), updateSendHour);
-router.put('/:id/strategy', requireCampaignRole('EDITOR'), updateCampaignStrategy);
+router.post('/:id/pause', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), pauseCampaign);
+router.post('/:id/resume', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), resumeCampaign);
+router.post('/:id/reconcile-queue', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), reconcileQueueEndpoint);
+router.post('/:id/repersonalize-queue', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), repersonalizeCampaignQueue);
+router.get('/:id/health', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignHealth);
+router.post('/:id/dispatch-now', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), dispatchCampaignNow);
 
-router.get('/:id/followup-steps', requireCampaignRole('VIEWER'), getFollowUpSteps);
-router.post('/:id/followup-steps', requireCampaignRole('EDITOR'), setFollowUpSteps);
-router.delete('/:id/followup-steps/:stepId', requireCampaignRole('EDITOR'), deleteFollowUpStep);
+router.get('/:id/followup-steps', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getFollowUpSteps);
+router.post('/:id/followup-steps', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), setFollowUpSteps);
+router.delete('/:id/followup-steps/:stepId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), deleteFollowUpStep);
 
-router.get('/:id/senders', requireCampaignRole('VIEWER'), getCampaignSenders);
-router.post('/:id/senders', requireCampaignRole('EDITOR'), addSenderToCampaign);
-router.delete('/:id/senders/:senderId', requireCampaignRole('EDITOR'), removeSenderFromCampaign);
+router.get('/:id/senders', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignSenders);
+router.post('/:id/senders', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), addSenderToCampaign);
+router.delete('/:id/senders/:senderId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), removeSenderFromCampaign);
 
-router.put('/:id', requireCampaignRole('EDITOR'), updateCampaign);
-router.delete('/:id', requireCampaignRole('OWNER'), deleteCampaign);
-router.get('/:id', requireCampaignRole('VIEWER'), getCampaignDetails);
+router.post('/:id/drafts/grade', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), gradeCampaignDraft);
+router.post('/:campaignId/drafts/test-preview', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendCampaignDraftPreviewToSelf);
 
-router.post('/:id/leads', requireCampaignRole('EDITOR'), addLeadsToCampaign);
-router.post('/:id/invites', requireCampaignRole('EDITOR'), createInvite);
+router.put('/:id', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateCampaign);
+router.delete('/:id', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('OWNER'), deleteCampaign);
+router.get('/:id', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignDetails);
 
-router.get('/:campaignId/leads/:leadId/thread', requireCampaignRole('VIEWER'), getLeadEmailThread);
-router.get('/:campaignId/leads/:leadId/preview/:draftId', requireCampaignRole('VIEWER'), previewLeadWithDraft);
-router.post('/:campaignId/leads/:leadId/send', requireCampaignRole('EDITOR'), sendLeadEmail);
+router.post('/:id/leads', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), addLeadsToCampaign);
+router.post('/:id/invites', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), createInvite);
 
-router.get('/:campaignId/leads/:leadId/reply-draft', requireCampaignRole('VIEWER'), getReplyDraft);
-router.post('/:campaignId/leads/:leadId/generate-reply-draft', requireCampaignRole('EDITOR'), generateReplyDraft);
-router.post('/:campaignId/leads/:leadId/send-reply-draft', requireCampaignRole('EDITOR'), sendReplyDraft);
+router.get('/:campaignId/leads/:leadId/thread', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getLeadEmailThread);
+router.get('/:campaignId/leads/:leadId/preview/:draftId', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), previewLeadWithDraft);
+router.post('/:campaignId/leads/:leadId/send', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendLeadEmail);
 
-router.get('/:campaignId/drafts', requireCampaignRole('VIEWER'), getCampaignDrafts);
-router.put('/:campaignId/drafts/:draftId', requireCampaignRole('EDITOR'), updateDraft);
-router.delete('/:campaignId/drafts/:draftId', requireCampaignRole('EDITOR'), deleteDraft);
-router.post('/:campaignId/drafts/custom', requireCampaignRole('EDITOR'), createCustomDraft);
-router.post('/:campaignId/drafts/generate', requireCampaignRole('EDITOR'), generateCampaignDraft);
-router.post('/:campaignId/steps/:stepNumber/generate-draft', requireCampaignRole('EDITOR'), generateStepDraft);
+router.put('/:campaignId/scheduled/:pendingId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateScheduledEmail);
+router.post('/:campaignId/scheduled/:pendingId/send-now', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendScheduledEmailNow);
+
+router.get('/:campaignId/leads/:leadId/reply-draft', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getReplyDraft);
+router.post('/:campaignId/leads/:leadId/generate-reply-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateReplyDraft);
+router.post('/:campaignId/leads/:leadId/send-reply-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendReplyDraft);
+
+router.get('/:campaignId/drafts', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignDrafts);
+router.put('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateDraft);
+router.delete('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), deleteDraft);
+router.post('/:campaignId/drafts/custom', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), createCustomDraft);
+router.post('/:campaignId/drafts/generate', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateCampaignDraft);
+router.post('/:campaignId/drafts/adaptive-portfolio', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateAdaptiveDraftPortfolio);
+router.post('/:campaignId/steps/:stepNumber/generate-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateStepDraft);
 
 export default router;

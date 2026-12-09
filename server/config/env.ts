@@ -16,70 +16,103 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().default('3000'),
   DATABASE_URL: z.string().url(),
-  CORS_ORIGIN: z.string().default('http://localhost:5173,https://midas-aem.vercel.app'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173,https://midas-aem.vercel.app,https://midas.pyrexxai.com'),
   CORS_VERCEL_PROJECT_PREFIX: z.string().default('midas-aem'),
   MAX_FILE_SIZE_MB: z.string().default('10'),
   ENCRYPTION_KEY: z.string().optional(),
   EMAIL_SERVICE: z.enum(['ethereal', 'smtp', 'mailgun']).default('mailgun'),
   EMAIL_FROM: z.string().default('midas-aem.vercel.app'),
-
-  // This deployment's own public URL, with no trailing slash — used to
-  // build the Mailgun inbound-Route webhook target
-  // (`${APP_URL}/api/webhooks/mailgun/inbound`) when domain.service.ts
-  // provisions a domain's Route automatically. Optional: falls back to
-  // the default Vercel deployment URL at the call site (see
-  // domain.service.ts::appUrl()) with a warning log, so this only needs
-  // to be set once you have a stable production/custom domain.
   APP_URL: z.string().url().optional(),
+  PUBLIC_APP_URL: z.string().url().optional(),
+  INFRA_BASE_URL: z.string().url().optional(),
+  DASHBOARD_BASE_PATH: z.string().default('/dashboard'),
+  REDIRECT_ROOT_TO_PUBLIC: z.enum(['true', 'false']).default('false'),
 
-  // Clerk Authentication Keys
+  // Authentication Mode ('clerk' | 'supabase' | 'dual')
+  AUTH_PROVIDER: z.enum(['clerk', 'supabase', 'dual']).default('dual'),
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_PUBLISHABLE_KEY: z.string().optional(),
   VITE_CLERK_PUBLISHABLE_KEY: z.string().optional(),
   CLERK_WEBHOOK_SECRET: z.string().optional(),
 
-  // Mailgun Deliverability Infrastructure
+  // Supabase Infrastructure & Send Email Auth Hook
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_ANON_KEY: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().default('midas-uploads'),
+  SUPABASE_SEND_EMAIL_HOOK_SECRET: z.string().optional(),
+  STORAGE_PROVIDER: z.enum(['auto', 'supabase', 'vercel_blob']).default('auto'),
+
+  // Platform Transactional Auth Email Credentials (OTP / Magic Link)
+  AUTH_EMAIL_DOMAIN: z.string().optional(),
+  AUTH_EMAIL_MAILGUN_KEY: z.string().optional(),
+  AUTH_EMAIL_REGION: z.enum(['us', 'eu']).optional(),
+  AUTH_EMAIL_FROM_ADDRESS: z.string().optional(),
+
+  // Dodo Payments
+  DODO_PAYMENTS_API_KEY: z.string().optional(),
+  DODO_PAYMENTS_WEBHOOK_SECRET: z.string().optional(),
+  DODO_PAYMENTS_MODE: z.enum(['test_mode', 'live_mode']).default('test_mode'),
+  DODO_PRODUCT_CHIEF_MONTHLY: z.string().optional(),
+  DODO_PRODUCT_CHIEF_ANNUAL: z.string().optional(),
+  DODO_PRODUCT_SYNDICATE_MONTHLY: z.string().optional(),
+  DODO_PRODUCT_SYNDICATE_ANNUAL: z.string().optional(),
+
+  // ESP Webhooks & Credentials
   MAILGUN_API_KEY: z.string().optional(),
   MAILGUN_WEBHOOK_KEY: z.string().optional(),
-  // 'us' (default, api.mailgun.net) or 'eu' (api.eu.mailgun.net) — Mailgun
-  // accounts are region-locked at signup and the wrong base URL fails silently.
   MAILGUN_REGION: z.enum(['us', 'eu']).default('us'),
+  RESEND_WEBHOOK_SECRET: z.string().optional(),
 
-  // Automation & Cron Infrastructure. No hardcoded default (a known static
-  // secret is a real vulnerability) and NOT hard-required at this global
-  // level (a missing value here must only disable cron endpoints, not the
-  // whole app) — enforced instead in server/middleware/cronAuth.middleware.ts.
+  // Upstash Redis REST
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+
+  // Zero-Setup Sandbox Mode
+  SANDBOX_DOMAIN: z.string().optional(),
+  SANDBOX_MAILGUN_KEY: z.string().optional(),
+  SANDBOX_REGION: z.enum(['us', 'eu']).default('us'),
+  SANDBOX_DAILY_LIMIT: z.string().default('15').transform((v) => Math.max(1, Number(v) || 15)),
+
+  // Cloudflare for SaaS Tracking Custom Hostnames
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_ZONE_ID: z.string().optional(),
+  CLOUDFLARE_SAAS_FALLBACK_ORIGIN: z.string().optional(),
+
+  // Automation & Cron Infrastructure
   CRON_SECRET: z.string().optional(),
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
 
-  // --- Optional Upstash QStash signature verification (see docs/QSTASH_SETUP.md) ---
-  // Both optional and safe to leave unset: cronAuth.middleware.ts falls back
-  // to the CRON_SECRET bearer check, and the @upstash/qstash import used to
-  // check these is loaded lazily/defensively so a missing dependency or
-  // unset keys never affect any other route.
+  // Send Rate Safety Guards
+  SEND_SWEEP_BATCH_SIZE: z.string().default('5').transform((v) => Math.min(Math.max(1, Number(v) || 5), 10)),
+  SENDER_COOLDOWN_SECONDS: z.string().default('20').transform((v) => Math.max(5, Number(v) || 20)),
+  MAX_WARMUP_DAILY_LIMIT: z.string().default('50').transform((v) => Math.max(10, Number(v) || 50)),
+
+  // Optional Upstash QStash signature verification
   QSTASH_CURRENT_SIGNING_KEY: z.string().optional(),
   QSTASH_NEXT_SIGNING_KEY: z.string().optional(),
 
-  // --- Modular email verification (see server/services/verification) ---
-  // 'mock' (default — no real vendor call, used until a provider key exists),
-  // 'bounceban' | 'neverbounce' | 'zerobounce'. Adding a new vendor only
-  // requires a new provider file + an entry in this enum + its own API key var.
+  // Modular email verification
   VERIFICATION_PROVIDER: z.enum(['mock', 'bounceban', 'neverbounce', 'zerobounce']).default('mock'),
   BOUNCEBAN_API_KEY: z.string().optional(),
   NEVERBOUNCE_API_KEY: z.string().optional(),
   ZEROBOUNCE_API_KEY: z.string().optional(),
 
   // AI Provider Credentials
-  AI_PROVIDER: z.enum(['mock', 'openai', 'gemini', 'ollama', 'deepseek', 'openrouter']).default('mock'),
-  PRIMARY_FALLBACK_PROVIDER: z.enum(['mock', 'openai', 'gemini', 'ollama', 'deepseek', 'openrouter']).optional(),
+  AI_PROVIDER: z.enum(['mock', 'openai', 'gemini', 'ollama', 'deepseek', 'openrouter', 'aigateway']).default('aigateway'),
+  PRIMARY_FALLBACK_PROVIDER: z.enum(['mock', 'openai', 'gemini', 'ollama', 'deepseek', 'openrouter', 'aigateway']).optional(),
   OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL: z.string().default('gpt-4-turbo-preview'),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash-lite'),
+  GEMINI_MODEL: z.string().default('gemini-1.5-flash'),
   DEEPSEEK_API_KEY: z.string().optional(),
   DEEPSEEK_MODEL: z.string().default('deepseek-chat'),
   OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default('deepseek/deepseek-r1:free'),
+  OPENROUTER_MODEL: z.string().default('deepseek/deepseek-chat'),
+  AI_GATEWAY_API_KEY: z.string().optional(),
+  AI_GATEWAY_KEY: z.string().optional(),
+  AI_GATEWAY_URL: z.string().default('https://ai-gateway.vercel.sh/v1'),
+  AI_GATEWAY_MODEL: z.string().default('openai/gpt-4o-mini'),
   OLLAMA_URL: z.string().default('http://localhost:11434'),
   OLLAMA_FAST_MODEL: z.string().default('llama3.2:1b'),
   OLLAMA_POWERFUL_MODEL: z.string().default('llama3.1:8b'),
@@ -94,13 +127,3 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-
-// Post-parse, scoped warnings (never fatal) for vars that are optional at
-// the schema level but should really be set before relying on the feature
-// that needs them.
-if (env.NODE_ENV === 'production' && (!process.env.CRON_SECRET || process.env.CRON_SECRET.length < 32)) {
-  console.warn(
-    '[env] CRON_SECRET is unset or shorter than 32 chars — /api/cron/* endpoints will refuse ' +
-    'all requests until it is set (generate one with: openssl rand -hex 32). Nothing else is affected.'
-  );
-}

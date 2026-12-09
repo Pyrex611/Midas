@@ -1,9 +1,95 @@
 import { logger } from '../config/logger';
-import { domainService } from './domain.service';
+import { encodeOpenToken, encodeClickToken } from '../lib/tracking';
+import { getInfraOrigin } from '../lib/urls';
+import { emailTemplateService, BrandEnvelopeOptions } from './emailTemplate.service';
+import { espRouter } from './esp';
+import { EspAttachment } from './esp/types';
 
 export class EmailService {
+  private trackingBaseUrl(domain?: any): string {
+    if (domain?.trackingDomain && domain?.trackingHostnameStatus === 'active') {
+      return `https://${domain.trackingDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+    }
+    return getInfraOrigin();
+  }
+
+  private instrumentHtmlTracking(
+    html: string,
+    outboundEmailId: string,
+    leadId: string,
+    campaignId?: string | null,
+    domain?: any
+  ): string {
+    const baseUrl = this.trackingBaseUrl(domain);
+
+    const parts = html.split(/(<[^>]+>)/g);
+    let insideAnchor = false;
+    const autoLinkedHtml = parts
+      .map((part) => {
+        if (part.startsWith('<')) {
+          if (/^<a\b/i.test(part)) insideAnchor = true;
+          else if (/^<\/a>/i.test(part)) insideAnchor = false;
+          return part;
+        }
+        if (insideAnchor) return part;
+        return part.replace(/https?:\/\/[^\s<>"')]+/gi, (rawUrl) => {
+          const match = rawUrl.match(/^(.*?)([.,;:!?]+)?$/);
+          const cleanUrl = match?.[1] || rawUrl;
+          const trailing = match?.[2] || '';
+          if (
+            cleanUrl.includes('/api/unsubscribe/') ||
+            cleanUrl.includes('/api/public/town-crier/recipients/')
+          ) {
+            return rawUrl;
+          }
+          return `<a href="${cleanUrl}">${cleanUrl}</a>${trailing}`;
+        });
+      })
+      .join('');
+
+    const trackedHtml = autoLinkedHtml.replace(
+      /<a\s+(?:[^>]*?\s+)?href=(["'])(.*?)\1/gi,
+      (match, _quote, originalUrl) => {
+        const cleanUrl = originalUrl.trim();
+        if (
+          cleanUrl.startsWith('mailto:') ||
+          cleanUrl.startsWith('tel:') ||
+          cleanUrl.startsWith('#') ||
+          cleanUrl.includes('/api/unsubscribe/') ||
+          cleanUrl.includes('/api/public/town-crier/recipients/')
+        ) {
+          return match;
+        }
+
+        const clickToken = encodeClickToken({
+          outboundEmailId,
+          leadId,
+          campaignId,
+          targetUrl: cleanUrl,
+        });
+
+        const trackingRedirectUrl = `${baseUrl}/api/track/click/${clickToken}`;
+        return match.replace(originalUrl, trackingRedirectUrl);
+      }
+    );
+
+    const openToken = encodeOpenToken({
+      outboundEmailId,
+      leadId,
+      campaignId,
+    });
+    const pixelUrl = `${baseUrl}/api/track/open/${openToken}`;
+    const pixelTag = `<img src="${pixelUrl}" width="1" height="1" style="display:none!important;max-height:0;max-width:0;opacity:0;overflow:hidden" alt="" />`;
+
+    if (trackedHtml.includes('</body>')) {
+      return trackedHtml.replace('</body>', `${pixelTag}\n</body>`);
+    }
+
+    return `${trackedHtml}\n${pixelTag}`;
+  }
+
   async sendEmailNow(
-    domain: any, // a Domain row, with `senderLocalPart` set by the caller to the chosen Sender's local part
+    domain: any,
     to: string,
     subject: string,
     html: string,
@@ -11,73 +97,57 @@ export class EmailService {
     outboundEmailId: string,
     senderName?: string | null,
     inReplyTo?: string | null,
-    unsubscribeUrl?: string | null
+    unsubscribeUrl?: string | null,
+    trackingContext?: { leadId: string; campaignId?: string | null },
+    brandOptions?: BrandEnvelopeOptions,
+    attachments?: EspAttachment[]
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     try {
       const localPart = domain.senderLocalPart || 'hello';
       const fromEmail = `${localPart}@${domain.domainName}`;
       const fromHeader = senderName ? `"${senderName}" <${fromEmail}>` : fromEmail;
 
-      const { authHeader, baseUrl } = domainService.getMailgunContextForDomain(domain);
-
-      const formData = new URLSearchParams();
-      formData.append('from', fromHeader);
-      formData.append('to', to);
-      formData.append('subject', subject);
-      formData.append('text', text);
-      formData.append('html', html);
-      formData.append('v:outbound_email_id', outboundEmailId);
-      formData.append('o:tracking', 'yes');
-      formData.append('o:tracking-clicks', 'yes');
-      formData.append('o:tracking-opens', 'yes');
-      formData.append('h:Reply-To', fromEmail);
-
-      // RFC 8058 One-Click List-Unsubscribe. Previously this pointed at a
-      // `mailto:unsubscribe@domain` address that nothing ever processed —
-      // an inbound "unsubscribe" email would just sit there unread. Now it
-      // points at a real HTTPS endpoint (server/routes/unsubscribe.routes.ts)
-      // that actually marks the lead unsubscribed, which is what the
-      // `List-Unsubscribe-Post: One-Click` header promises mail clients
-      // (Gmail/Yahoo/etc. POST to this URL with no user confirmation when
-      // the user clicks "Unsubscribe" in their own UI).
-      if (unsubscribeUrl) {
-        formData.append('h:List-Unsubscribe', `<${unsubscribeUrl}>`);
-        formData.append('h:List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+      let finalHtml = html;
+      if (brandOptions?.brandingEnabled || brandOptions?.templateStyle) {
+        finalHtml = emailTemplateService.wrapInBrandTemplate(html, brandOptions);
       }
 
-      if (inReplyTo) {
-        const cleanReplyId = inReplyTo.replace(/^<|>$/g, '').trim();
-        formData.append('h:In-Reply-To', `<${cleanReplyId}>`);
-        formData.append('h:References', `<${cleanReplyId}>`);
+      if (trackingContext?.leadId) {
+        finalHtml = this.instrumentHtmlTracking(
+          finalHtml,
+          outboundEmailId,
+          trackingContext.leadId,
+          trackingContext.campaignId,
+          domain
+        );
       }
 
-      const res = await fetch(`${baseUrl}/${domain.domainName}/messages`, {
-        method: 'POST',
-        headers: {
-          'Authorization': authHeader,
-          'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: formData.toString(),
-        // This is the send path every queued email and every auto-reply
-        // goes through. Without a bound here, one stalled Mailgun call
-        // doesn't just fail slowly — inside emailQueue.service.ts's batch
-        // loop it stalls the REST of that invocation's up-to-15-email
-        // batch too (eventually caught by requestTimeoutGuard/maxDuration,
-        // but only after burning the whole window on a single send).
-        signal: AbortSignal.timeout(10_000),
+      const isColdOutreach = !outboundEmailId.startsWith('tc_');
+
+      const result = await espRouter.send({
+        domain,
+        fromEmail,
+        fromHeader,
+        to,
+        subject,
+        html: finalHtml,
+        text,
+        outboundEmailId,
+        inReplyTo,
+        unsubscribeUrl,
+        isColdOutreach,
+        attachments,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.message || 'Mailgun sending failed');
+      if (result.success) {
+        logger.info(
+          { messageId: result.messageId, to, domain: domain.domainName, esp: domain.espProvider || 'mailgun' },
+          'Email sent via ESP router'
+        );
       }
-
-      const cleanMessageId = (data.id || '').replace(/^<|>$/g, '').trim();
-      logger.info({ messageId: cleanMessageId, to, domain: domain.domainName }, 'Email sent via Mailgun');
-      return { success: true, messageId: cleanMessageId };
+      return result;
     } catch (error: any) {
-      logger.error({ error: error.message, to, domain: domain.domainName }, 'Mailgun API Error');
+      logger.error({ error: error.message, to, domain: domain.domainName }, 'ESP Dispatch Error');
       return { success: false, error: error.message };
     }
   }

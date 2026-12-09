@@ -1,49 +1,74 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { campaignAPI, senderAPI } from '../services/api';
-import { LeadEmailPreviewModal } from '../components/LeadEmailPreviewModal';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { campaignAPI, senderAPI, getErrorMessage } from '../services/api';
+import { Sheet } from '../components/common/Sheet';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { TokenTextarea } from '../components/common/TokenTextarea';
+import { SequenceCanvas } from '../components/campaigns/SequenceCanvas';
+import { LeadDrawer } from '../components/leads/LeadDrawer';
+import { UploadArea } from '../components/UploadArea';
 import { RenameCampaignModal } from '../components/RenameCampaignModal';
 import { DeleteCampaignModal } from '../components/DeleteCampaignModal';
-import { EditDraftModal } from '../components/EditDraftModal';
-import { CustomDraftModal } from '../components/CustomDraftModal';
 import { EditStrategyModal } from '../components/EditStrategyModal';
 import { InviteCollaboratorModal } from '../components/InviteCollaboratorModal';
+import { CampaignHeader } from '../components/campaigns/CampaignHeader';
+import { CampaignHealthBanner, HealthAlert } from '../components/campaigns/CampaignHealthBanner';
+import { CampaignOverviewTab } from '../components/campaigns/tabs/CampaignOverviewTab';
+import { CampaignDraftsTab } from '../components/campaigns/tabs/CampaignDraftsTab';
+import { CampaignAutomationTab } from '../components/campaigns/tabs/CampaignAutomationTab';
+import { CampaignSettingsTab } from '../components/campaigns/tabs/CampaignSettingsTab';
+import { DrilldownDrawer } from '../components/campaigns/DrilldownDrawer';
+import { useToast } from '../context/ToastContext';
+import { Icons } from '../lib/icons';
 
-const TIMEZONES = [
-  'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
-  'Europe/London', 'Europe/Berlin', 'Africa/Lagos', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Australia/Sydney',
-];
+type TabType = 'dashboard' | 'flow' | 'leads' | 'drafts' | 'automation' | 'settings';
+type DrilldownCategory = 'ALL' | 'CONTACTED' | 'OPENED' | 'CLICKED' | 'REPLIED' | 'BOUNCED' | 'UNSUBSCRIBED';
 
 export const CampaignDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [campaign, setCampaign] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'leads' | 'drafts' | 'automation'>('leads');
-  const [previewLead, setPreviewLead] = useState<{
-    id: string;
-    name: string;
-    email: string;
-    outreachStatus?: string;
-  } | null>(null);
+  const { toast } = useToast();
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [campaign, setCampaign] = useState<any>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const isFirstLoadRef = useRef(true);
+
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+
+  const [drilldownCategory, setDrilldownCategory] = useState<DrilldownCategory | null>(null);
+  const [drilldownSearch, setDrilldownSearch] = useState('');
+
+  const [healthAlerts, setHealthAlerts] = useState<HealthAlert[]>([]);
+  const [isDispatchingNow, setIsDispatchingNow] = useState(false);
+  const [isReconciling, setIsReconciling] = useState(false);
+  const [isRepersonalizing, setIsRepersonalizing] = useState(false);
+
+  const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState(false);
+
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showStrategyModal, setShowStrategyModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
 
-  const [editingDraft, setEditingDraft] = useState<any>(null);
-  const [showEditDraftModal, setShowEditDraftModal] = useState(false);
-  const [showCustomDraftModal, setShowCustomDraftModal] = useState(false);
+  const [previewLead, setPreviewLead] = useState<any | null>(null);
+  const [isLeadDrawerOpen, setIsLeadDrawerOpen] = useState(false);
+
+  const [isDraftDrawerOpen, setIsDraftDrawerOpen] = useState(false);
+  const [editingDraft, setEditingDraft] = useState<any | null>(null);
+  const [draftSubject, setDraftSubject] = useState('');
+  const [draftBody, setDraftBody] = useState('');
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [sendingPreview, setSendingPreview] = useState(false);
   const [generatingDraft, setGeneratingDraft] = useState(false);
+  const [generatingPortfolio, setGeneratingPortfolio] = useState(false);
+
+  const [pendingDeleteDraftId, setPendingDeleteDraftId] = useState<string | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
 
   const [userSenders, setUserSenders] = useState<any[]>([]);
   const [campaignSenderIds, setCampaignSenderIds] = useState<Set<string>>(new Set());
   const [updatingSender, setUpdatingSender] = useState(false);
 
-  // --- Automation tab state ---
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
   const [savingAutoReply, setSavingAutoReply] = useState(false);
   const [sendHourUTC, setSendHourUTC] = useState(9);
@@ -51,148 +76,301 @@ export const CampaignDetail: React.FC = () => {
   const [activeStartHour, setActiveStartHour] = useState<number | ''>('');
   const [activeEndHour, setActiveEndHour] = useState<number | ''>('');
   const [timezone, setTimezone] = useState('UTC');
+  const [useRecipientTimezone, setUseRecipientTimezone] = useState(false);
+  const [pauseOnNewsletterSignup, setPauseOnNewsletterSignup] = useState(true);
   const [savingActiveHours, setSavingActiveHours] = useState(false);
   const [followUpSteps, setFollowUpSteps] = useState<any[]>([]);
   const [savingSteps, setSavingSteps] = useState(false);
-  const [generatingStepDraft, setGeneratingStepDraft] = useState<number | null>(null);
+  const [generatingDraftFor, setGeneratingDraftFor] = useState<number | null>(null);
 
   const role: 'OWNER' | 'EDITOR' | 'VIEWER' = campaign?.role || 'VIEWER';
   const canEdit = role === 'OWNER' || role === 'EDITOR';
   const canDelete = role === 'OWNER';
 
-  const fetchCampaign = async () => {
+  const fetchCampaign = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
-    setError(null);
+    if (isFirstLoadRef.current) setInitialLoading(true);
+
     try {
-      const res = await campaignAPI.get(id);
+      const [res, healthRes] = await Promise.all([
+        campaignAPI.get(id),
+        campaignAPI.getHealth(id).catch(() => ({ data: { alerts: [] } })),
+      ]);
+
       setCampaign(res.data);
       setAutoReplyEnabled(res.data.autoReplyEnabled || false);
       setSendHourUTC(res.data.sendHourUTC ?? 9);
       setActiveStartHour(res.data.activeStartHour ?? '');
       setActiveEndHour(res.data.activeEndHour ?? '');
       setTimezone(res.data.timezone || 'UTC');
+      setUseRecipientTimezone(Boolean(res.data.useRecipientTimezone));
+      setPauseOnNewsletterSignup(res.data.pauseOnNewsletterSignup !== false);
       setFollowUpSteps((res.data.followUpSteps || []).sort((a: any, b: any) => a.stepNumber - b.stepNumber));
-    } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to load campaign');
+      setHealthAlerts(healthRes.data?.alerts || []);
+    } catch {
+      toast.error('Failed to load campaign data', 'Network Error');
     } finally {
-      setLoading(false);
+      isFirstLoadRef.current = false;
+      setInitialLoading(false);
     }
-  };
+  }, [id, toast]);
 
-  const fetchUserSenders = async () => {
-    try {
-      const res = await senderAPI.listAll();
-      setUserSenders(res.data);
-    } catch (err) {
-      console.error('Failed to fetch senders', err);
-    }
-  };
-
-  const fetchCampaignSenders = async () => {
+  const fetchSenders = useCallback(async () => {
     if (!id) return;
     try {
-      const res = await campaignAPI.getCampaignSenders(id);
-      setCampaignSenderIds(new Set(res.data.map((s: any) => s.id)));
-    } catch (err) {
-      console.error('Failed to fetch campaign senders', err);
-    }
-  };
-
-  useEffect(() => {
-    fetchCampaign();
-    fetchUserSenders();
+      const [allRes, assignedRes] = await Promise.all([
+        senderAPI.listAll(),
+        campaignAPI.getCampaignSenders(id),
+      ]);
+      setUserSenders(allRes.data || []);
+      setCampaignSenderIds(new Set((assignedRes.data || []).map((s: any) => s.id)));
+    } catch {}
   }, [id]);
 
   useEffect(() => {
-    if (campaign) {
-      fetchCampaignSenders();
-    }
-  }, [campaign?.id]);
-
-  const handleUpdate = () => {
     fetchCampaign();
-    fetchCampaignSenders();
-    setMenuOpen(false);
+    fetchSenders();
+  }, [fetchCampaign, fetchSenders]);
+
+  const handleReconcileQueue = async () => {
+    if (!id) return;
+    setIsReconciling(true);
+    try {
+      const res = await campaignAPI.reconcileQueue(id);
+      toast.success(res.data?.message || 'Queue synced', 'Queue Staged');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not sync queue'), 'Queue Error');
+    } finally {
+      setIsReconciling(false);
+    }
   };
 
-  const handleDelete = async () => {
+  const handleRepersonalizeQueue = async () => {
+    if (!id) return;
+    setIsRepersonalizing(true);
+    try {
+      const res = await campaignAPI.repersonalizeQueue(id);
+      toast.success(res.data?.message || 'Queue refreshed from active reserves', 'Re-Personalized');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not refresh queue from reserves'), 'Error');
+    } finally {
+      setIsRepersonalizing(false);
+    }
+  };
+
+  const handleTogglePauseResume = async () => {
+    if (!id || !campaign) return;
+    try {
+      if (campaign.status === 'PAUSED') {
+        await campaignAPI.resume(id);
+        toast.success('Campaign outreach resumed and queue synced', 'Active');
+      } else {
+        await campaignAPI.pause(id);
+        toast.warning('Campaign outreach paused', 'Halted');
+      }
+      await fetchCampaign();
+    } catch {
+      toast.error('Could not update campaign status', 'Error');
+    }
+  };
+
+  const handleDispatchNow = async () => {
+    if (!id) return;
+    setIsDispatchingNow(true);
+    try {
+      const res = await campaignAPI.dispatchNow(id);
+      const sent = res.data?.summary?.sent || 0;
+      toast.success(`Dispatched send batch: ${sent} email(s) sent`, 'Batch Sent (≤5)');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not trigger queue sweep'), 'Dispatch Error');
+    } finally {
+      setIsDispatchingNow(false);
+    }
+  };
+
+  const handleAlertAction = (actionType?: string) => {
+    switch (actionType) {
+      case 'RESUME':
+      case 'ACTIVATE':
+        handleTogglePauseResume();
+        break;
+      case 'RECONCILE_QUEUE':
+        handleReconcileQueue();
+        break;
+      case 'REPERSONALIZE':
+        handleRepersonalizeQueue();
+        break;
+      case 'ASSIGN_SENDERS':
+        setActiveTab('settings');
+        break;
+      case 'NAVIGATE_DOMAINS':
+        navigate('/domains');
+        break;
+      case 'DISPATCH_NOW':
+        handleDispatchNow();
+        break;
+      case 'ADJUST_HOURS':
+        setActiveTab('automation');
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleDeleteCampaign = async () => {
     if (!id) return;
     try {
       await campaignAPI.delete(id);
+      toast.info('Campaign purged permanently', 'Deleted');
       navigate('/campaigns');
-    } catch (error) {
-      alert('Could not delete campaign');
+    } catch {
+      toast.error('Could not delete campaign', 'Error');
     }
   };
 
-  const handleGenerateDraft = async () => {
-    if (!campaign?.id) return;
-    setGeneratingDraft(true);
-    try {
-      await campaignAPI.generateDraft(campaign.id);
-      await fetchCampaign();
-    } catch (error) {
-      alert('Could not generate draft');
-    } finally {
-      setGeneratingDraft(false);
-    }
-  };
-
-  const handleEditDraft = async (draftId: string, data: { subject: string; body: string }) => {
-    if (!campaign?.id) return;
-    await campaignAPI.updateDraft(campaign.id, draftId, data);
-    await fetchCampaign();
-  };
-
-  const handleDeleteDraft = async (draftId: string) => {
-    if (!campaign?.id) return;
-    if (!confirm('Are you sure you want to delete this draft?')) return;
-    try {
-      await campaignAPI.deleteDraft(campaign.id, draftId);
-      await fetchCampaign();
-    } catch (error) {
-      alert('Could not delete draft');
-    }
-  };
-
-  const handleCreateCustomDraft = async (data: { subject: string; body: string }) => {
-    if (!campaign?.id) return;
-    await campaignAPI.createCustomDraft(campaign.id, data);
-    await fetchCampaign();
-  };
-
-  const toggleSender = async (senderId: string, checked: boolean) => {
+  const handleToggleSender = async (senderId: string, checked: boolean) => {
+    if (!id) return;
     setUpdatingSender(true);
     try {
       if (checked) {
-        await campaignAPI.addSenderToCampaign(id!, senderId);
-        setCampaignSenderIds(prev => new Set(prev).add(senderId));
+        await campaignAPI.addSenderToCampaign(id, senderId);
+        setCampaignSenderIds((prev) => new Set(prev).add(senderId));
+        toast.success('Mailbox attached to campaign rotation', 'Sender Active');
       } else {
-        await campaignAPI.removeSenderFromCampaign(id!, senderId);
-        setCampaignSenderIds(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(senderId);
-          return newSet;
+        await campaignAPI.removeSenderFromCampaign(id, senderId);
+        setCampaignSenderIds((prev) => {
+          const next = new Set(prev);
+          next.delete(senderId);
+          return next;
         });
+        toast.info('Mailbox unlinked from rotation', 'Sender Removed');
       }
-    } catch (err) {
-      alert('Could not update sender assignment');
+      await fetchCampaign();
+    } catch {
+      toast.error('Could not update sender link', 'Error');
     } finally {
       setUpdatingSender(false);
     }
   };
 
-  // --- Automation tab handlers ---
+  const handleOpenDraftDrawer = (draft?: any) => {
+    if (draft) {
+      setEditingDraft(draft);
+      setDraftSubject(draft.subject || '');
+      setDraftBody(draft.body || '');
+    } else {
+      setEditingDraft(null);
+      setDraftSubject('');
+      setDraftBody('');
+    }
+    setIsDraftDrawerOpen(true);
+  };
+
+  const handleSaveDraft = async () => {
+    if (!id || !draftSubject.trim() || !draftBody.trim()) return;
+    setSavingDraft(true);
+    try {
+      if (editingDraft) {
+        await campaignAPI.updateDraft(id, editingDraft.id, { subject: draftSubject, body: draftBody });
+        toast.success('Draft variation updated', 'Saved');
+      } else {
+        await campaignAPI.createCustomDraft(id, { subject: draftSubject, body: draftBody });
+        toast.success('New draft variation created', 'Saved');
+      }
+      setIsDraftDrawerOpen(false);
+      await fetchCampaign();
+    } catch {
+      toast.error('Could not save draft', 'Error');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleSendDraftPreview = async () => {
+    if (!id || !draftSubject.trim() || !draftBody.trim()) {
+      return toast.warning('Enter subject and body before sending preview', 'Validation');
+    }
+    setSendingPreview(true);
+    try {
+      const res = await campaignAPI.sendDraftPreview(id, { subject: draftSubject, body: draftBody });
+      toast.success(`Preview dispatched to ${res.data.to} via ${res.data.via}`, 'Preview Sent');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not send preview'), 'Preview Error');
+    } finally {
+      setSendingPreview(false);
+    }
+  };
+
+  const handleConfirmDeleteDraft = async () => {
+    if (!id || !pendingDeleteDraftId) return;
+    setDeletingDraft(true);
+    try {
+      await campaignAPI.deleteDraft(id, pendingDeleteDraftId);
+      toast.info('Draft variation deleted', 'Deleted');
+      setPendingDeleteDraftId(null);
+      await fetchCampaign();
+    } catch {
+      toast.error('Could not delete draft', 'Error');
+    } finally {
+      setDeletingDraft(false);
+    }
+  };
+
+  const handleGeneratePortfolio = async () => {
+    if (!id) return;
+    setGeneratingPortfolio(true);
+    try {
+      const res = await campaignAPI.generateAdaptivePortfolio(id);
+      toast.success(`Created ${res.data?.drafts?.length || 0} adaptive multi-tier draft(s)`, 'Adaptive Portfolio Ready');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not generate adaptive draft portfolio'), 'AI Error');
+    } finally {
+      setGeneratingPortfolio(false);
+    }
+  };
+
+  const handleGenerateAiDraft = async () => {
+    if (!id) return;
+    setGeneratingDraft(true);
+    try {
+      await campaignAPI.generateDraft(id);
+      toast.success('AI synthesized a fresh tonal draft variation', 'Synthesized');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to synthesize draft with active AI provider'), 'AI Error');
+    } finally {
+      setGeneratingDraft(false);
+    }
+  };
+
+  const handleGenerateStepDraft = async (stepNumber: number) => {
+    if (!id) return;
+    setGeneratingDraftFor(stepNumber);
+    try {
+      await campaignAPI.generateStepDraft(id, stepNumber);
+      toast.success(`Synthesized AI draft for step #${stepNumber}`, 'Complete');
+      await fetchCampaign();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, `Failed to generate draft for step #${stepNumber}`), 'AI Step Draft Error');
+    } finally {
+      setGeneratingDraftFor(null);
+    }
+  };
+
   const handleToggleAutoReply = async (checked: boolean) => {
     if (!id) return;
-    setAutoReplyEnabled(checked); // optimistic
+    setAutoReplyEnabled(checked);
     setSavingAutoReply(true);
     try {
       await campaignAPI.updateAutoReply(id, { autoReplyEnabled: checked });
-    } catch (err) {
+      toast.success(`Autonomous AI auto-reply is now ${checked ? 'ACTIVE' : 'PAUSED'}`, 'Auto-Reply');
+    } catch (err: any) {
       setAutoReplyEnabled(!checked);
-      alert('Could not update auto-reply setting');
+      toast.error(getErrorMessage(err, 'Could not update auto-reply setting'), 'Plan / Feature Gate');
     } finally {
       setSavingAutoReply(false);
     }
@@ -203,8 +381,9 @@ export const CampaignDetail: React.FC = () => {
     setSavingSendHour(true);
     try {
       await campaignAPI.updateSendHour(id, sendHourUTC);
-    } catch (err) {
-      alert('Could not update send hour');
+      toast.success(`Preferred send window anchored to ${sendHourUTC}:00 UTC`, 'Saved');
+    } catch {
+      toast.error('Could not update preferred send hour', 'Error');
     } finally {
       setSavingSendHour(false);
     }
@@ -218,27 +397,15 @@ export const CampaignDetail: React.FC = () => {
         activeStartHour: activeStartHour === '' ? null : Number(activeStartHour),
         activeEndHour: activeEndHour === '' ? null : Number(activeEndHour),
         timezone,
+        useRecipientTimezone,
+        pauseOnNewsletterSignup,
       });
-    } catch (err) {
-      alert('Could not update active hours');
+      toast.success('Automation window and deliverability guardrails updated', 'Saved');
+    } catch {
+      toast.error('Could not update automation settings', 'Error');
     } finally {
       setSavingActiveHours(false);
     }
-  };
-
-  const addFollowUpStep = () => {
-    const nextStepNumber = (followUpSteps[followUpSteps.length - 1]?.stepNumber || 0) + 1;
-    setFollowUpSteps([...followUpSteps, { stepNumber: nextStepNumber, delayDays: 3, enabled: true, _isNew: true }]);
-  };
-
-  const updateStepDelay = (index: number, delayDays: number) => {
-    const next = [...followUpSteps];
-    next[index] = { ...next[index], delayDays };
-    setFollowUpSteps(next);
-  };
-
-  const removeStep = (index: number) => {
-    setFollowUpSteps(followUpSteps.filter((_, i) => i !== index));
   };
 
   const handleSaveFollowUpSteps = async () => {
@@ -247,179 +414,250 @@ export const CampaignDetail: React.FC = () => {
     try {
       await campaignAPI.setFollowUpSteps(
         id,
-        followUpSteps.map(s => ({ stepNumber: s.stepNumber, delayDays: Number(s.delayDays) }))
+        followUpSteps.map((s) => ({ stepNumber: s.stepNumber, delayDays: s.delayDays }))
       );
+      toast.success('Follow-up sequence timeline persisted', 'Flow Updated');
       await fetchCampaign();
-    } catch (err) {
-      alert('Could not save follow-up steps');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not save follow-up sequence'), 'Flow Error');
     } finally {
       setSavingSteps(false);
     }
   };
 
-  const handleGenerateStepDraft = async (stepNumber: number) => {
-    if (!id) return;
-    setGeneratingStepDraft(stepNumber);
-    try {
-      await campaignAPI.generateStepDraft(id, stepNumber);
-      alert(`Draft generated for follow-up step ${stepNumber}. Check the Email Drafts tab.`);
-    } catch (err) {
-      alert('Could not generate a draft for this step');
-    } finally {
-      setGeneratingStepDraft(null);
+  if (initialLoading && !campaign) {
+    return <div className="py-24 text-center text-xs text-thistle-500">Loading campaign workflow...</div>;
+  }
+  if (!campaign) {
+    return <div className="py-24 text-center text-rose-500">Campaign not found.</div>;
+  }
+
+  const analytics = campaign.analytics || {
+    totalLeads: campaign.leads?.length || 0,
+    contactedCount: 0,
+    queuedCount: campaign.queuedCount || 0,
+    sentCount: 0,
+    openRate: 0,
+    clickRate: 0,
+    replyRate: 0,
+    bounceRate: 0,
+    unsubscribedCount: 0,
+  };
+
+  const unsubscribeRate =
+    analytics.sentCount > 0 ? Number(((analytics.unsubscribedCount / analytics.sentCount) * 100).toFixed(1)) : 0;
+
+  const getFilteredLeadsForCategory = () => {
+    const list = campaign.leads || [];
+    const emails = campaign.emails || [];
+
+    switch (drilldownCategory) {
+      case 'CONTACTED':
+        return list.filter((l: any) => l.outreachStatus === 'SENT' || l.status === 'CONTACTED' || l.status === 'REPLIED');
+      case 'OPENED': {
+        const openedLeadIds = new Set(
+          analytics.openedLeadIds || emails.filter((e: any) => e.openedAt && !e.isIncoming).map((e: any) => e.leadId)
+        );
+        return list.filter((l: any) => openedLeadIds.has(l.id));
+      }
+      case 'CLICKED': {
+        const clickedLeadIds = new Set(
+          analytics.clickedLeadIds || emails.filter((e: any) => e.clickedAt && !e.isIncoming).map((e: any) => e.leadId)
+        );
+        return list.filter((l: any) => clickedLeadIds.has(l.id));
+      }
+      case 'REPLIED': {
+        const repliedLeadIds = new Set(
+          analytics.repliedLeadIds ||
+            emails.filter((e: any) => e.isIncoming && e.intent !== 'OUT_OF_OFFICE').map((e: any) => e.leadId)
+        );
+        return list.filter((l: any) => l.status === 'REPLIED' || repliedLeadIds.has(l.id));
+      }
+      case 'BOUNCED':
+        return list.filter((l: any) => l.status === 'BOUNCED' || l.outreachStatus === 'BOUNCED');
+      case 'UNSUBSCRIBED':
+        return list.filter((l: any) => l.status === 'UNSUBSCRIBED');
+      case 'ALL':
+      default:
+        return list;
     }
   };
 
-  if (loading) return <div className="text-center py-20 pt-28">Loading campaign details...</div>;
-  if (error || !campaign) return <div className="text-center py-20 text-red-600 pt-28">{error || 'Campaign not found'}</div>;
+  const filteredDrilldownLeads = getFilteredLeadsForCategory().filter((l: any) => {
+    if (!drilldownSearch.trim()) return true;
+    const q = drilldownSearch.toLowerCase();
+    return (
+      (l.name || '').toLowerCase().includes(q) ||
+      (l.email || '').toLowerCase().includes(q) ||
+      (l.company || '').toLowerCase().includes(q)
+    );
+  });
+
+  const openLeadDrawer = (lead: any) => {
+    setPreviewLead(lead);
+    setIsLeadDrawerOpen(true);
+  };
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 pt-20">
-      <div className="mb-6 flex justify-between items-center">
-        <Link to="/campaigns" className="text-blue-600 hover:text-blue-800 flex items-center">
-          ← Back to Campaigns
-        </Link>
+    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      <CampaignHeader
+        campaign={campaign}
+        role={role}
+        canEdit={canEdit}
+        canDelete={canDelete}
+        onUploadLeadsClick={() => setIsUploadDrawerOpen(true)}
+        onInviteClick={() => setShowInviteModal(true)}
+        onTogglePauseResume={handleTogglePauseResume}
+        onReconcileQueue={handleReconcileQueue}
+        onRepersonalizeQueue={handleRepersonalizeQueue}
+        onRenameClick={() => setShowRenameModal(true)}
+        onStrategyClick={() => setShowStrategyModal(true)}
+        onDeleteClick={() => setShowDeleteModal(true)}
+        isReconciling={isReconciling}
+        isRepersonalizing={isRepersonalizing}
+      />
 
-        <div className="flex items-center gap-3">
-          {role === 'VIEWER' && (
-            <span className="px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">
-              👁 View-only access
-            </span>
-          )}
+      <CampaignHealthBanner
+        alerts={healthAlerts}
+        onAction={handleAlertAction}
+        isDispatchingNow={isDispatchingNow}
+        isReconciling={isReconciling}
+        isRepersonalizing={isRepersonalizing}
+      />
 
-          {canEdit && (
-            <button onClick={() => setShowInviteModal(true)} className="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700">
-              👥 Invite Collaborator
+      <div className="border-b border-gold-500/40">
+        <nav className="flex space-x-8 overflow-x-auto" aria-label="Campaign views">
+          {[
+            ['dashboard', 'Overview & Analytics'],
+            ['flow', 'Sequence Flow'],
+            ['leads', `Leads (${campaign.leads?.length || 0})`],
+            ['drafts', `Copywriting (${campaign.drafts?.length || 0})`],
+            ['automation', 'Automation Rules'],
+            ['settings', 'Senders & Strategy'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActiveTab(key as TabType)}
+              className={`py-3 px-1 border-b-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === key
+                  ? 'border-royal-700 text-royal-800'
+                  : 'border-transparent text-thistle-500 hover:text-royal-800'
+              }`}
+            >
+              {label}
             </button>
-          )}
+          ))}
+        </nav>
+      </div>
+
+      {activeTab === 'dashboard' && (
+        <CampaignOverviewTab
+          analytics={analytics}
+          unsubscribeRate={unsubscribeRate}
+          campaign={campaign}
+          onSelectCategory={(cat) => setDrilldownCategory(cat)}
+          onReconcileQueue={handleReconcileQueue}
+          onDispatchNow={handleDispatchNow}
+          isReconciling={isReconciling}
+          isDispatchingNow={isDispatchingNow}
+        />
+      )}
+
+      {activeTab === 'flow' && (
+        <div className="space-y-8">
+          <SequenceCanvas
+            steps={followUpSteps}
+            drafts={campaign.drafts || []}
+            canEdit={canEdit}
+            onAddStep={() => {
+              const nextNum = (followUpSteps[followUpSteps.length - 1]?.stepNumber || 0) + 1;
+              const lastDelay = followUpSteps.length > 0 ? (followUpSteps[followUpSteps.length - 1]?.delayDays || 0) : 0;
+              setFollowUpSteps([...followUpSteps, { stepNumber: nextNum, delayDays: lastDelay + 3 }]);
+            }}
+            onUpdateDelay={(idx, days) => {
+              const next = [...followUpSteps];
+              next[idx] = { ...next[idx], delayDays: days };
+              setFollowUpSteps(next);
+            }}
+            onRemoveStep={(idx) => setFollowUpSteps(followUpSteps.filter((_, i) => i !== idx))}
+            onGenerateDraft={handleGenerateStepDraft}
+            generatingDraftFor={generatingDraftFor}
+          />
 
           {canEdit && (
-            <div className="relative">
-              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-full hover:bg-gray-200">
-                <svg className="h-6 w-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
-                </svg>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveFollowUpSteps}
+                disabled={savingSteps}
+                className="px-5 py-2.5 btn-royal text-xs font-bold rounded-xl"
+              >
+                {savingSteps ? 'Saving...' : 'Save Sequence Timeline'}
               </button>
-              {menuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
-                  <button onClick={() => { setShowRenameModal(true); setMenuOpen(false); }} className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                    Rename Campaign
-                  </button>
-                  <button onClick={() => { setShowStrategyModal(true); setMenuOpen(false); }} className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                    Edit Strategy
-                  </button>
-                  {canDelete && (
-                    <button onClick={() => { setShowDeleteModal(true); setMenuOpen(false); }} className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-100">
-                      Delete Campaign
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           )}
         </div>
-      </div>
+      )}
 
-      <RenameCampaignModal isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} campaign={campaign} onSuccess={handleUpdate} />
-      <DeleteCampaignModal isOpen={showDeleteModal} onClose={() => setShowDeleteModal(false)} onConfirm={handleDelete} campaignName={campaign.name} />
-      <EditDraftModal isOpen={showEditDraftModal} onClose={() => setShowEditDraftModal(false)} draft={editingDraft} onSave={handleEditDraft} />
-      <CustomDraftModal isOpen={showCustomDraftModal} onClose={() => setShowCustomDraftModal(false)} onSubmit={handleCreateCustomDraft} />
-      <EditStrategyModal isOpen={showStrategyModal} onClose={() => setShowStrategyModal(false)} campaign={campaign} onSuccess={handleUpdate} />
-      <InviteCollaboratorModal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)} campaignId={campaign.id} onSuccess={handleUpdate} />
-
-      <div className="bg-white shadow rounded-lg p-6">
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{campaign.name}</h1>
-            <p className="text-sm text-gray-500 mt-1">{campaign.description || 'No description provided.'}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 text-xs font-bold rounded-full bg-blue-100 text-blue-800">
-              {campaign.status}
-            </span>
-            <span className="px-3 py-1 text-xs font-bold rounded-full bg-green-100 text-green-800">
-              {campaign.queuedCount || 0} Queued
-            </span>
-          </div>
-        </div>
-
-        {/* Sending Senders Assignment */}
-        <div className="mt-6 p-4 bg-white border rounded-lg shadow-sm">
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Senders (Round-Robin)</h3>
-          <p className="text-sm text-gray-600 mb-4">Select the mailboxes to rotate this campaign's sends across — each has its own daily quota.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {userSenders.length === 0 ? (
-              <p className="text-xs text-gray-400 italic">No senders yet. <Link to="/domains" className="text-blue-600 underline">Connect a domain and add a sender</Link>.</p>
-            ) : (
-              userSenders.map((s) => (
-                <label key={s.id} className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 ${canEdit ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}`}>
-                  <input
-                    type="checkbox"
-                    checked={campaignSenderIds.has(s.id)}
-                    onChange={(e) => toggleSender(s.id, e.target.checked)}
-                    disabled={!canEdit || updatingSender || s.status !== 'active' || s.domain?.status !== 'active'}
-                    className="h-4 w-4 text-blue-600 rounded"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-gray-800">{s.localPart}@{s.domain?.domainName}</p>
-                    <p className="text-xs text-gray-500">
-                      {s.displayName ? `"${s.displayName}" · ` : ''}{s.dailyLimit}/day limit ({s.domain?.status?.toUpperCase()})
-                    </p>
-                  </div>
-                </label>
-              ))
+      {activeTab === 'leads' && (
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Prospects in this Sequence</span>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setIsUploadDrawerOpen(true)}
+                className="px-3.5 py-1.5 btn-royal text-xs font-bold rounded-xl flex items-center gap-1.5"
+              >
+                <Icons.Plus className="text-gold-300" />
+                <span>Upload Leads to Campaign</span>
+              </button>
             )}
           </div>
-        </div>
 
-        {/* Tabs */}
-        <div className="border-b border-gray-200 mt-8">
-          <nav className="-mb-px flex space-x-8">
-            <button
-              onClick={() => setActiveTab('leads')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'leads' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'}`}
-            >
-              Leads ({campaign.leads?.length || 0})
-            </button>
-            <button
-              onClick={() => setActiveTab('drafts')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'drafts' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'}`}
-            >
-              Email Drafts ({campaign.drafts?.length || 0})
-            </button>
-            <button
-              onClick={() => setActiveTab('automation')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'automation' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'}`}
-            >
-              Automation
-            </button>
-          </nav>
-        </div>
-
-        {/* Leads Tab Content */}
-        {activeTab === 'leads' && (
-          <div className="mt-6 overflow-x-auto">
+          <div className="bg-white rounded-2xl border border-gold-500/40 overflow-hidden shadow-xs">
             {(!campaign.leads || campaign.leads.length === 0) ? (
-              <div className="py-12 text-center text-gray-400">No leads attached to this campaign.</div>
+              <div className="py-20 text-center text-xs text-thistle-500 space-y-2">
+                <p>No leads attached to this sequence yet.</p>
+                {canEdit && (
+                  <button type="button" onClick={() => setIsUploadDrawerOpen(true)} className="text-royal-700 font-bold hover:underline">
+                    Upload and map your first lead list
+                  </button>
+                )}
+              </div>
             ) : (
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
+                <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Company</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Outreach Status</th>
+                    <th className="py-3 px-4">Name</th>
+                    <th className="py-3 px-4">Email</th>
+                    <th className="py-3 px-4">Company</th>
+                    <th className="py-3 px-4">Outreach Status</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {campaign.leads.map((lead: any) => (
-                    <tr key={lead.id} onClick={() => setPreviewLead(lead)} className="hover:bg-gray-50 cursor-pointer">
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">{lead.name}</td>
-                      <td className="px-4 py-3 text-sm text-gray-500">{lead.email}</td>
-                      <td className="px-4 py-3 text-sm text-gray-500">{lead.company || '-'}</td>
-                      <td className="px-4 py-3 text-sm">
-                        <span className="px-2 py-0.5 text-xs font-semibold rounded bg-gray-100 text-gray-800">
-                          {lead.outreachStatus || lead.status}
+                <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+                  {campaign.leads.map((l: any) => (
+                    <tr
+                      key={l.id}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Inspect conversation and enrichment for ${l.name}`}
+                      onClick={() => openLeadDrawer(l)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openLeadDrawer(l);
+                        }
+                      }}
+                      className="hover:bg-thistle-50/80 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 px-4 font-bold text-royal-950">{l.name}</td>
+                      <td className="py-3 px-4 font-mono text-thistle-500">{l.email}</td>
+                      <td className="py-3 px-4 text-royal-950/75">{l.company || '—'}</td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-gold-500/30">
+                          {l.outreachStatus || l.status}
                         </span>
                       </td>
                     </tr>
@@ -428,239 +666,164 @@ export const CampaignDetail: React.FC = () => {
               </table>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Drafts Tab Content */}
-        {activeTab === 'drafts' && (
-          <div className="mt-6 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-sm font-bold text-gray-700 uppercase">Copywriting Drafts</h3>
-              {canEdit && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleGenerateDraft}
-                    disabled={generatingDraft}
-                    className="px-3 py-1.5 bg-blue-600 text-white rounded text-xs font-bold hover:bg-blue-700 disabled:opacity-50"
-                  >
-                    {generatingDraft ? 'Generating...' : '✨ Generate AI Variation'}
-                  </button>
-                  <button
-                    onClick={() => setShowCustomDraftModal(true)}
-                    className="px-3 py-1.5 bg-gray-800 text-white rounded text-xs font-bold hover:bg-gray-900"
-                  >
-                    + Custom Draft
-                  </button>
-                </div>
-              )}
-            </div>
+      {activeTab === 'drafts' && (
+        <CampaignDraftsTab
+          campaignId={campaign.id}
+          drafts={campaign.drafts || []}
+          canEdit={canEdit}
+          onGenerateAiDraft={handleGenerateAiDraft}
+          onGeneratePortfolio={handleGeneratePortfolio}
+          generatingPortfolio={generatingPortfolio}
+          onOpenCustomDraftModal={() => handleOpenDraftDrawer()}
+          onEditDraft={handleOpenDraftDrawer}
+          onDeleteDraft={(draftId) => setPendingDeleteDraftId(draftId)}
+          generatingDraft={generatingDraft}
+        />
+      )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(campaign.drafts || []).map((draft: any) => (
-                <div key={draft.id} className="border rounded-xl p-4 bg-gray-50 shadow-sm relative">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-blue-100 text-blue-800 rounded">
-                      Tone: {draft.tone} ({draft.useCase}{draft.stepNumber ? ` #${draft.stepNumber}` : ''})
-                    </span>
-                    {canEdit && (
-                      <div className="flex gap-2">
-                        <button onClick={() => { setEditingDraft(draft); setShowEditDraftModal(true); }} className="text-xs text-blue-600 hover:underline">Edit</button>
-                        <button onClick={() => handleDeleteDraft(draft.id)} className="text-xs text-red-600 hover:underline">Delete</button>
-                      </div>
-                    )}
-                  </div>
-                  <h4 className="text-sm font-bold text-gray-900 mb-1">{draft.subject}</h4>
-                  <p className="text-xs text-gray-600 whitespace-pre-wrap font-sans line-clamp-4">{draft.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+      {activeTab === 'automation' && (
+        <CampaignAutomationTab
+          canEdit={canEdit}
+          autoReplyEnabled={autoReplyEnabled}
+          savingAutoReply={savingAutoReply}
+          onToggleAutoReply={handleToggleAutoReply}
+          sendHourUTC={sendHourUTC}
+          savingSendHour={savingSendHour}
+          onSendHourChange={setSendHourUTC}
+          onSaveSendHour={handleSaveSendHour}
+          activeStartHour={activeStartHour}
+          activeEndHour={activeEndHour}
+          timezone={timezone}
+          useRecipientTimezone={useRecipientTimezone}
+          pauseOnNewsletterSignup={pauseOnNewsletterSignup}
+          savingActiveHours={savingActiveHours}
+          onStartHourChange={setActiveStartHour}
+          onEndHourChange={setActiveEndHour}
+          onTimezoneChange={setTimezone}
+          onUseRecipientTimezoneChange={setUseRecipientTimezone}
+          onPauseOnNewsletterChange={setPauseOnNewsletterSignup}
+          onSaveActiveHours={handleSaveActiveHours}
+        />
+      )}
 
-        {/* Automation Tab Content */}
-        {activeTab === 'automation' && (
-          <div className="mt-6 space-y-8">
-            {!canEdit && (
-              <div className="p-3 bg-gray-50 border rounded-md text-xs text-gray-500">
-                You have view-only access to this campaign — automation settings are shown but can't be changed.
-              </div>
-            )}
+      {activeTab === 'settings' && (
+        <CampaignSettingsTab
+          campaign={campaign}
+          userSenders={userSenders}
+          campaignSenderIds={campaignSenderIds}
+          canEdit={canEdit}
+          updatingSender={updatingSender}
+          onToggleSender={handleToggleSender}
+          onEditStrategyClick={() => setShowStrategyModal(true)}
+        />
+      )}
 
-            {/* Auto-reply */}
-            <div className="p-4 border rounded-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900">Auto-Reply</h3>
-                  <p className="text-xs text-gray-500 mt-1 max-w-xl">
-                    When enabled, incoming replies are answered automatically by AI as soon as they arrive,
-                    with no manual approval step. Leave this off if you want to review and send replies
-                    yourself from each lead's thread.
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={autoReplyEnabled}
-                    disabled={!canEdit || savingAutoReply}
-                    onChange={(e) => handleToggleAutoReply(e.target.checked)}
-                  />
-                  <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-blue-600 peer-disabled:opacity-50 transition-colors" />
-                  <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5" />
-                </label>
-              </div>
-            </div>
-
-            {/* Send hour */}
-            <div className="p-4 border rounded-lg">
-              <h3 className="text-sm font-bold text-gray-900">Preferred Send Hour (UTC)</h3>
-              <p className="text-xs text-gray-500 mt-1 mb-3">The queue prefers to start new domain-limit windows around this hour.</p>
-              <div className="flex items-center gap-3">
-                <select
-                  value={sendHourUTC}
-                  disabled={!canEdit}
-                  onChange={(e) => setSendHourUTC(Number(e.target.value))}
-                  className="px-3 py-2 border rounded-md text-sm disabled:opacity-50"
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <option key={h} value={h}>{String(h).padStart(2, '0')}:00 UTC</option>
-                  ))}
-                </select>
-                {canEdit && (
-                  <button
-                    onClick={handleSaveSendHour}
-                    disabled={savingSendHour}
-                    className="px-4 py-2 bg-gray-800 text-white rounded text-sm font-medium hover:bg-gray-900 disabled:opacity-50"
-                  >
-                    {savingSendHour ? 'Saving...' : 'Save'}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Active hours & timezone */}
-            <div className="p-4 border rounded-lg">
-              <h3 className="text-sm font-bold text-gray-900">Active Sending Window</h3>
-              <p className="text-xs text-gray-500 mt-1 mb-3">
-                Emails only send during this window, in the selected timezone. Leave both hours blank to send
-                any time of day.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Start Hour</label>
-                  <input
-                    type="number" min={0} max={23}
-                    value={activeStartHour}
-                    disabled={!canEdit}
-                    onChange={(e) => setActiveStartHour(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-2 border rounded-md text-sm disabled:opacity-50"
-                    placeholder="e.g. 8"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">End Hour</label>
-                  <input
-                    type="number" min={0} max={23}
-                    value={activeEndHour}
-                    disabled={!canEdit}
-                    onChange={(e) => setActiveEndHour(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-2 border rounded-md text-sm disabled:opacity-50"
-                    placeholder="e.g. 18"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Timezone</label>
-                  <select
-                    value={timezone}
-                    disabled={!canEdit}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md text-sm disabled:opacity-50"
-                  >
-                    {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
-                  </select>
-                </div>
-                {canEdit && (
-                  <button
-                    onClick={handleSaveActiveHours}
-                    disabled={savingActiveHours}
-                    className="px-4 py-2 bg-gray-800 text-white rounded text-sm font-medium hover:bg-gray-900 disabled:opacity-50"
-                  >
-                    {savingActiveHours ? 'Saving...' : 'Save'}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Follow-up sequence */}
-            <div className="p-4 border rounded-lg">
-              <div className="flex justify-between items-center mb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900">Follow-Up Sequence</h3>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Each step fires automatically the given number of days after the initial email, if the lead
-                    hasn't replied yet. A draft (tone: "followup") must exist for a step or it will be skipped.
-                  </p>
-                </div>
-                {canEdit && (
-                  <button onClick={addFollowUpStep} className="px-3 py-1.5 bg-gray-800 text-white rounded text-xs font-bold hover:bg-gray-900">
-                    + Add Step
-                  </button>
-                )}
-              </div>
-
-              {followUpSteps.length === 0 ? (
-                <p className="text-xs text-gray-400 italic">No follow-up steps configured.</p>
-              ) : (
-                <div className="space-y-2">
-                  {followUpSteps.map((step, i) => (
-                    <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 border rounded-md">
-                      <span className="text-xs font-bold text-gray-500 w-16">Step {step.stepNumber}</span>
-                      <span className="text-xs text-gray-500">Send after</span>
-                      <input
-                        type="number" min={1} max={60}
-                        value={step.delayDays}
-                        disabled={!canEdit}
-                        onChange={(e) => updateStepDelay(i, Number(e.target.value))}
-                        className="w-16 px-2 py-1 border rounded text-sm disabled:opacity-50"
-                      />
-                      <span className="text-xs text-gray-500">days</span>
-                      {canEdit && (
-                        <div className="ml-auto flex gap-3">
-                          <button
-                            onClick={() => handleGenerateStepDraft(step.stepNumber)}
-                            disabled={generatingStepDraft === step.stepNumber}
-                            className="text-xs text-blue-600 hover:underline"
-                          >
-                            {generatingStepDraft === step.stepNumber ? 'Generating...' : '✨ Generate Draft'}
-                          </button>
-                          <button onClick={() => removeStep(i)} className="text-xs text-red-600 hover:underline">Remove</button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {canEdit && (
-                <button
-                  onClick={handleSaveFollowUpSteps}
-                  disabled={savingSteps}
-                  className="mt-4 px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {savingSteps ? 'Saving...' : 'Save Follow-Up Sequence'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <LeadEmailPreviewModal
-        isOpen={!!previewLead}
-        onClose={() => setPreviewLead(null)}
-        campaignId={campaign.id}
-        lead={previewLead}
-        onSendSuccess={fetchCampaign}
+      <DrilldownDrawer
+        isOpen={Boolean(drilldownCategory)}
+        onClose={() => {
+          setDrilldownCategory(null);
+          setDrilldownSearch('');
+        }}
+        category={drilldownCategory}
+        leads={filteredDrilldownLeads}
+        searchQuery={drilldownSearch}
+        onSearchChange={setDrilldownSearch}
+        onLeadClick={(lead) => openLeadDrawer(lead)}
       />
+
+      <Sheet
+        isOpen={isUploadDrawerOpen}
+        onClose={() => setIsUploadDrawerOpen(false)}
+        title={`Import Leads into "${campaign.name}"`}
+        description="Ingest, verify, and match fields directly. Ingested leads are queued for outreach immediately."
+        width="2xl"
+      >
+        <UploadArea
+          campaignId={campaign.id}
+          onJobComplete={() => {
+            fetchCampaign();
+            setIsUploadDrawerOpen(false);
+          }}
+        />
+      </Sheet>
+
+      <LeadDrawer
+        isOpen={isLeadDrawerOpen}
+        onClose={() => setIsLeadDrawerOpen(false)}
+        lead={previewLead}
+        campaignId={campaign.id}
+        onUpdate={() => fetchCampaign()}
+      />
+
+      <Sheet
+        isOpen={isDraftDrawerOpen}
+        onClose={() => setIsDraftDrawerOpen(false)}
+        title={editingDraft ? 'Edit Copywriting Draft' : 'Create Custom Draft'}
+        description="Include Spintax {Option A|Option B}, {{name}}, {{company}}, or {{artifact:slug}} tokens."
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Subject Line</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={draftSubject}
+                onChange={(e) => setDraftSubject(e.target.value)}
+                className="flex-1 px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              />
+              <button
+                type="button"
+                onClick={handleSendDraftPreview}
+                disabled={sendingPreview}
+                className="px-3 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1"
+              >
+                <Icons.Send className="text-gold-600" />
+                <span>{sendingPreview ? 'Sending...' : 'Preview to Me'}</span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Body Text</label>
+            <TokenTextarea
+              rows={10}
+              value={draftBody}
+              onChange={setDraftBody}
+              placeholder="Write your cold email template... Type {{ for token autocomplete."
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-gold-500/35">
+            <button type="button" onClick={() => setIsDraftDrawerOpen(false)} className="px-3 py-1.5 text-xs text-thistle-500 hover:text-royal-950 font-bold">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              disabled={savingDraft}
+              className="px-4 py-2 btn-royal text-xs font-bold rounded-xl"
+            >
+              {savingDraft ? 'Saving...' : 'Save Draft'}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeleteDraftId)}
+        onClose={() => setPendingDeleteDraftId(null)}
+        onConfirm={handleConfirmDeleteDraft}
+        title="Delete Draft Variation"
+        description="Are you sure you want to permanently delete this email draft variation?"
+        confirmLabel="Delete Draft"
+        loading={deletingDraft}
+      />
+
+      <RenameCampaignModal isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} campaign={campaign} onSuccess={() => fetchCampaign()} />
+      <DeleteCampaignModal isOpen={showDeleteModal} onClose={() => setShowDeleteModal(false)} onConfirm={handleDeleteCampaign} campaignName={campaign.name} />
+      <EditStrategyModal isOpen={showStrategyModal} onClose={() => setShowStrategyModal(false)} campaign={campaign} onSuccess={() => fetchCampaign()} />
+      <InviteCollaboratorModal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)} campaignId={campaign.id} onSuccess={() => fetchCampaign()} />
     </div>
   );
 };

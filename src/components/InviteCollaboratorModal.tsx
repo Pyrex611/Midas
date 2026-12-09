@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { campaignAPI } from '../services/api';
+import { campaignAPI, getErrorMessage } from '../services/api';
+import { useToast } from '../context/ToastContext';
+import { Sheet } from './common/Sheet';
 
 interface Props {
   isOpen: boolean;
@@ -9,66 +11,67 @@ interface Props {
 }
 
 export const InviteCollaboratorModal: React.FC<Props> = ({ isOpen, onClose, campaignId, onSuccess }) => {
+  const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('EDITOR');
   const [submitting, setSubmitting] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       await campaignAPI.createInvite(campaignId, { email, role });
-      alert(`Invite sent to ${email}`);
+      toast.success(`Invitation sent to ${email}`, 'Collaborator Invited');
+      setEmail('');
       onSuccess();
       onClose();
-    } catch (err) {
-      alert('Failed to send invite. Ensure the user is registered.');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to send invite. Ensure the user is registered.'), 'Invite Error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">Invite Collaborator</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Email Address</label>
-            <input
-              type="email"
-              required
-              className="mt-1 block w-full border rounded-md p-2"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="colleague@company.com"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Role</label>
-            <select 
-              className="mt-1 block w-full border rounded-md p-2"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-            >
-              <option value="EDITOR">Editor (Can manage leads/drafts)</option>
-              <option value="VIEWER">Viewer (Read-only)</option>
-            </select>
-          </div>
-          <div className="flex justify-end space-x-3 mt-6">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-gray-600">Cancel</button>
-            <button 
-              type="submit" 
-              disabled={submitting}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
-            >
-              {submitting ? 'Sending...' : 'Send Invitation'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Invite Team Collaborator"
+      description="Grant Editor or View-Only permissions to another registered MIDAS user."
+      width="md"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <div>
+          <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Collaborator Email</label>
+          <input
+            type="email"
+            required
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono focus:outline-none focus:border-gold-500"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="colleague@company.com"
+          />
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Workspace Role</label>
+          <select
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-semibold text-royal-950 focus:outline-none"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            <option value="EDITOR">Editor (Manage leads, drafts &amp; sequences)</option>
+            <option value="VIEWER">Viewer (Read-only analytics &amp; threads)</option>
+          </select>
+        </div>
+        <div className="flex justify-end gap-3 pt-3 border-t border-gold-500/35">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-thistle-500 hover:text-royal-950 font-bold">
+            Cancel
+          </button>
+          <button type="submit" disabled={submitting} className="px-5 py-2 btn-royal rounded-xl font-bold">
+            {submitting ? 'Sending...' : 'Send Invitation'}
+          </button>
+        </div>
+      </form>
+    </Sheet>
   );
 };

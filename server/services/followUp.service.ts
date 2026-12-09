@@ -1,12 +1,11 @@
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
-import { personalisationService } from './personalisation.service';
 
 export class FollowUpService {
-
   async checkFollowUps(): Promise<{ queued: number; campaignsScanned: number }> {
     let queued = 0;
     let campaignsScanned = 0;
+
     try {
       const campaigns = await prisma.campaign.findMany({
         where: {
@@ -18,82 +17,169 @@ export class FollowUpService {
             where: { enabled: true },
             orderBy: { stepNumber: 'asc' },
           },
+          senderLinks: { include: { sender: true } },
+          drafts: {
+            where: { useCase: 'followup', isActive: true },
+            orderBy: { createdAt: 'desc' },
+          },
         },
       });
       campaignsScanned = campaigns.length;
 
       for (const campaign of campaigns) {
-        const userId = campaign.userId;
         const leads = await prisma.lead.findMany({
           where: {
             campaignId: campaign.id,
-            outreachStatus: 'SENT',
-          },
-          include: {
-            sentEmails: {
-              where: { isIncoming: false },
-              orderBy: { sentAt: 'asc' },
-              take: 1,
-            },
+            outreachStatus: { in: ['SENT', 'OOO_FROZEN'] },
+            status: { notIn: ['UNSUBSCRIBED', 'BOUNCED', 'REPLIED'] },
           },
         });
 
+        if (leads.length === 0) continue;
+
+        const leadIds = leads.map(l => l.id);
+
+        const [allEmails, allPending, oooEvents] = await Promise.all([
+          prisma.outboundEmail.findMany({
+            where: { campaignId: campaign.id, leadId: { in: leadIds } },
+            include: { draft: { select: { stepNumber: true } } },
+            orderBy: { sentAt: 'asc' },
+          }),
+          prisma.pendingEmail.findMany({
+            where: { campaignId: campaign.id, leadId: { in: leadIds } },
+            include: { draft: { select: { stepNumber: true } } },
+          }),
+          prisma.leadActivityEvent.findMany({
+            where: { campaignId: campaign.id, leadId: { in: leadIds }, eventType: 'EMAIL_REPLIED' },
+            orderBy: { createdAt: 'desc' },
+          }),
+        ]);
+
+        const emailsByLead = new Map<string, typeof allEmails>();
+        for (const email of allEmails) {
+          const list = emailsByLead.get(email.leadId) || [];
+          list.push(email);
+          emailsByLead.set(email.leadId, list);
+        }
+
+        const pendingByLead = new Map<string, typeof allPending>();
+        for (const p of allPending) {
+          const list = pendingByLead.get(p.leadId) || [];
+          list.push(p);
+          pendingByLead.set(p.leadId, list);
+        }
+
+        const latestOooUntilByLead = new Map<string, Date>();
+        for (const ev of oooEvents) {
+          if (latestOooUntilByLead.has(ev.leadId)) continue;
+          const meta = ev.metadata as any;
+          if (meta?.intent === 'OUT_OF_OFFICE' && meta?.frozenUntil) {
+            const parsed = new Date(meta.frozenUntil);
+            if (!isNaN(parsed.getTime())) latestOooUntilByLead.set(ev.leadId, parsed);
+          }
+        }
+
+        const draftByStep = new Map<number, (typeof campaign.drafts)[number]>();
+        for (const d of campaign.drafts) {
+          if (d.stepNumber && !draftByStep.has(d.stepNumber)) {
+            draftByStep.set(d.stepNumber, d);
+          }
+        }
+
+        const senderByDomain = new Map<string, string>();
+        for (const link of campaign.senderLinks) {
+          if (link.sender.status === 'active' && !senderByDomain.has(link.sender.domainId)) {
+            senderByDomain.set(link.sender.domainId, link.sender.id);
+          }
+        }
+
+        const now = new Date();
+
         for (const lead of leads) {
-          const initialEmail = lead.sentEmails[0];
+          const leadEmails = emailsByLead.get(lead.id) || [];
+          const leadPending = pendingByLead.get(lead.id) || [];
+
+          const hasHumanReply = leadEmails.some(e => e.isIncoming && e.intent !== 'OUT_OF_OFFICE');
+          if (hasHumanReply) continue;
+
+          if (lead.outreachStatus === 'OOO_FROZEN') {
+            const frozenUntil = latestOooUntilByLead.get(lead.id);
+            if (frozenUntil && now < frozenUntil) continue;
+          }
+
+          if (leadPending.some(p => p.status === 'PENDING' || p.status === 'PROCESSING')) continue;
+
+          const initialEmail = leadEmails.find(e => !e.isIncoming);
           if (!initialEmail) continue;
 
-          // Stop follow-ups if prospect replied
-          const hasReplied = await prisma.outboundEmail.findFirst({
-            where: {
-              leadId: lead.id,
-              campaignId: campaign.id,
-              isIncoming: true,
-            },
-          });
-          if (hasReplied) continue;
+          const sentStepNumbers = new Set<number>();
+          for (const e of leadEmails) {
+            if (e.id !== initialEmail.id && !e.isIncoming && e.status === 'SENT' && e.draft?.stepNumber) {
+              sentStepNumbers.add(e.draft.stepNumber);
+            }
+          }
 
-          // Verify both sent outbound and queued pending steps to prevent duplicates
-          const sentOutbound = await prisma.outboundEmail.findMany({
-            where: {
-              leadId: lead.id,
-              campaignId: campaign.id,
-              isIncoming: false,
-              NOT: { id: initialEmail.id },
-            },
-            include: { draft: true },
-          });
+          const queuedOrSentStepNumbers = new Set<number>(sentStepNumbers);
+          for (const p of leadPending) {
+            if (p.draft?.stepNumber) queuedOrSentStepNumbers.add(p.draft.stepNumber);
+          }
 
-          const queuedPending = await prisma.pendingEmail.findMany({
-            where: {
-              leadId: lead.id,
-              campaignId: campaign.id,
-            },
-            include: { draft: true },
-          });
+          for (let i = 0; i < campaign.followUpSteps.length; i++) {
+            const step = campaign.followUpSteps[i];
+            if (queuedOrSentStepNumbers.has(step.stepNumber)) continue;
 
-          const completedStepNumbers = new Set<number>();
-          sentOutbound.forEach(e => {
-            if (e.draft?.stepNumber) completedStepNumbers.add(e.draft.stepNumber);
-          });
-          queuedPending.forEach(e => {
-            if (e.draft?.stepNumber) completedStepNumbers.add(e.draft.stepNumber);
-          });
-
-          for (const step of campaign.followUpSteps) {
-            if (completedStepNumbers.has(step.stepNumber)) continue;
+            // Enforce strict sequential step order even if step delays were misconfigured
+            if (i > 0) {
+              const prevStepNum = campaign.followUpSteps[i - 1].stepNumber;
+              if (!sentStepNumbers.has(prevStepNum)) {
+                break;
+              }
+            }
 
             const targetDate = new Date(initialEmail.sentAt);
             targetDate.setDate(targetDate.getDate() + step.delayDays);
 
-            if (new Date() >= targetDate) {
-              const wasQueued = await this.sendFollowUp(
-                userId,
-                lead.id,
-                campaign.id,
-                step,
-                initialEmail
-              );
-              if (wasQueued) queued++;
+            if (now >= targetDate) {
+              const draft = draftByStep.get(step.stepNumber);
+              if (!draft) {
+                logger.warn({ leadId: lead.id, campaignId: campaign.id, stepNumber: step.stepNumber }, 'No follow-up draft available');
+                break;
+              }
+
+              const preferredSenderId = initialEmail.domainId ? senderByDomain.get(initialEmail.domainId) || null : null;
+
+              try {
+                await prisma.pendingEmail.create({
+                  data: {
+                    userId: campaign.userId,
+                    campaignId: campaign.id,
+                    leadId: lead.id,
+                    draftId: draft.id,
+                    subject: draft.subject,
+                    body: draft.body,
+                    inReplyTo: initialEmail.messageId,
+                    domainId: initialEmail.domainId,
+                    preferredSenderId,
+                    status: 'PENDING',
+                    priority: 2,
+                    scheduledAt: now,
+                  },
+                });
+
+                if (lead.outreachStatus === 'OOO_FROZEN') {
+                  await prisma.lead.update({
+                    where: { id: lead.id },
+                    data: { outreachStatus: 'SENT', status: 'FOLLOW_UP' },
+                  });
+                }
+
+                queued++;
+                logger.info({ leadId: lead.id, campaignId: campaign.id, step: step.stepNumber }, 'Follow-up queued in PendingEmail');
+              } catch (queueErr: any) {
+                logger.error({ error: queueErr?.message, leadId: lead.id, campaignId: campaign.id }, 'Failed to queue follow-up');
+              }
+
+              break;
             }
           }
         }
@@ -101,65 +187,8 @@ export class FollowUpService {
     } catch (error) {
       logger.error({ error }, 'Follow-up sequencer execution failed');
     }
+
     return { queued, campaignsScanned };
-  }
-
-  private async sendFollowUp(
-    userId: string,
-    leadId: string,
-    campaignId: string,
-    step: any,
-    initialEmail: any
-  ): Promise<boolean> {
-    try {
-      const [lead, campaign] = await Promise.all([
-        prisma.lead.findUnique({ where: { id: leadId } }),
-        prisma.campaign.findUnique({ where: { id: campaignId } }),
-      ]);
-      if (!lead || !campaign) return false;
-
-      const draft = await prisma.draft.findFirst({
-        where: {
-          campaignId,
-          useCase: 'followup',
-          stepNumber: step.stepNumber,
-          isActive: true,
-        },
-      });
-
-      if (!draft) {
-        logger.warn({ leadId, campaignId, stepNumber: step.stepNumber }, 'No follow-up draft available');
-        return false;
-      }
-
-      const { subject, body } = personalisationService.personalise(
-        lead,
-        draft.subject,
-        draft.body,
-        campaign.reference,
-        campaign.senderName
-      );
-
-      await prisma.pendingEmail.create({
-        data: {
-          userId,
-          campaignId,
-          leadId: lead.id,
-          draftId: draft.id,
-          subject,
-          body,
-          inReplyTo: initialEmail.messageId,
-          domainId: initialEmail.domainId,
-          status: 'PENDING',
-        },
-      });
-
-      logger.info({ leadId, campaignId, step: step.stepNumber }, 'Follow-up queued in PendingEmail');
-      return true;
-    } catch (error) {
-      logger.error({ error, leadId, campaignId }, 'Failed to queue follow-up');
-      return false;
-    }
   }
 }
 

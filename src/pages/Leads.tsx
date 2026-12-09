@@ -1,47 +1,44 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { LeadsTable } from '../components/LeadsTable';
-import { Pagination } from '../components/Pagination';
-import { AddToCampaignModal } from '../components/AddToCampaignModal';
+import { useSearchParams } from 'react-router-dom';
 import { leadAPI, campaignAPI } from '../services/api';
 import { Lead } from '../types/lead';
+import { LeadDrawer } from '../components/leads/LeadDrawer';
+import { UploadArea } from '../components/UploadArea';
+import { RefugeeMigratorDrawer } from '../components/migrator/RefugeeMigratorDrawer';
+import { Pagination } from '../components/Pagination';
+import { AddToCampaignModal } from '../components/AddToCampaignModal';
+import { useToast } from '../context/ToastContext';
+import { Icons } from '../lib/icons';
 
 export const Leads: React.FC = () => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const campaignFilter = searchParams.get('campaign') || 'all';
-  const campaignIdParam = searchParams.get('campaign') || undefined;
 
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    pageSize: 20, // Default starts at 20
-    total: 0,
-    totalPages: 0,
-  });
-  
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [campaignStatus, setCampaignStatus] = useState<any>(null);
   const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
+  const [loading, setLoading] = useState(false);
 
-  const [showCampaignModal, setShowCampaignModal] = useState(false);
-  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
-  const [availableCampaigns, setAvailableCampaigns] = useState<any[]>([]);
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Fetch campaigns for dropdown
-  useEffect(() => {
-    campaignAPI.getAll().then(res => setCampaigns(res.data)).catch(err => console.error(err));
-  }, []);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showUploadStudio, setShowUploadStudio] = useState(true);
+  const [showMigrator, setShowMigrator] = useState(false);
+  const [showAddToCampaignModal, setShowAddToCampaignModal] = useState(false);
 
-  /**
-   * Modified fetchLeads to accept explicit page and size
-   */
+  const fetchCampaigns = async () => {
+    try {
+      const res = await campaignAPI.getAll();
+      setCampaigns(res.data || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const fetchLeads = async (page = pagination.page, size = pagination.pageSize) => {
     setLoading(true);
-    setError(null);
     try {
       const res = await leadAPI.getAll(
         page,
@@ -49,181 +46,269 @@ export const Leads: React.FC = () => {
         undefined,
         campaignFilter !== 'all' ? campaignFilter : undefined
       );
-      setLeads(res.data.data);
+      setLeads(res.data.data || []);
       setPagination(res.data.pagination);
     } catch (err: any) {
-      console.error('Failed to fetch leads', err);
-      setError(err.response?.data?.error || err.message || 'Failed to load leads');
+      toast.error(err.response?.data?.error || 'Failed to load leads', 'Fetch Error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Poll campaign status (unchanged)
   useEffect(() => {
-    if (campaignIdParam) {
-      const interval = setInterval(async () => {
-        try {
-          const res = await campaignAPI.get(campaignIdParam);
-          setCampaignStatus(res.data);
-          setLeads(prevLeads =>
-            prevLeads.map(lead => {
-              const updated = res.data.leads?.find((l: any) => l.id === lead.id);
-              return updated ? { ...lead, outreachStatus: updated.outreachStatus } : lead;
-            })
-          );
-        } catch (error) {
-          console.error('Failed to fetch campaign status', error);
-        }
-      }, 2000);
-      return () => clearInterval(interval);
-    }
-  }, [campaignIdParam]);
+    fetchCampaigns();
+  }, []);
 
-  /**
-   * Refetch when Campaign Filter OR Page Size changes
-   */
   useEffect(() => {
     fetchLeads(1, pagination.pageSize);
   }, [campaignFilter, pagination.pageSize]);
 
-  const handlePageSizeChange = (newSize: number) => {
-    setPagination(prev => ({ ...prev, pageSize: newSize, page: 1 }));
-    // The useEffect above will trigger the actual fetch
+  const toggleSelectAll = () => {
+    if (selectedIds.size === leads.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(leads.map((l) => l.id)));
+    }
   };
 
-  // Handlers (Delete, Bulk Delete, etc. - same as before)
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure?')) return;
+  const toggleSelect = (id: string, e: React.MouseEvent | React.ChangeEvent) => {
+    e.stopPropagation();
+    const next = new Set(selectedIds);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setSelectedIds(next);
+  };
+
+  const handleRowClick = (lead: Lead) => {
+    setSelectedLead(lead);
+    setDrawerOpen(true);
+  };
+
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     try {
       await leadAPI.delete(id);
-      fetchLeads(pagination.page, pagination.pageSize);
-    } catch (error) {
-      alert('Failed to delete lead');
+      toast.success('Lead removed', 'Deleted');
+      fetchLeads(pagination.page);
+    } catch {
+      toast.error('Failed to delete lead', 'Error');
     }
   };
 
-  const handleBulkDelete = async (ids: string[]) => {
-    if (!confirm(`Delete ${ids.length} lead(s)?`)) return;
+  const handleBulkDelete = async () => {
+    const count = selectedIds.size;
     try {
-      await Promise.all(ids.map(id => leadAPI.delete(id)));
-      fetchLeads(pagination.page, pagination.pageSize);
-    } catch (error) {
-      alert('Failed to delete some leads');
+      await Promise.all(Array.from(selectedIds).map((id) => leadAPI.delete(id)));
+      toast.success(`Deleted ${count} leads`, 'Success');
+      setSelectedIds(new Set());
+      fetchLeads(pagination.page);
+    } catch {
+      toast.error('Could not delete some leads', 'Error');
     }
-  };
-
-  const handleBulkCampaign = async (ids: string[]) => {
-    setSelectedLeadIds(ids);
-    try {
-      const res = await campaignAPI.getAll();
-      setAvailableCampaigns(res.data);
-      setShowCampaignModal(true);
-    } catch (error) {
-      alert('Could not load campaigns');
-    }
-  };
-
-  const handleCampaignSuccess = (campaignId: string) => {
-    setShowCampaignModal(false);
-    navigate(`/leads?campaign=${campaignId}`);
   };
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 pt-20 pb-24">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">All Leads</h1>
-        
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Campaign Filter */}
-          <div className="flex items-center space-x-2">
-            <label htmlFor="campaign-filter" className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Campaign:</label>
-            <select
-              id="campaign-filter"
-              value={campaignFilter}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === 'all') setSearchParams({});
-                else setSearchParams({ campaign: val });
-              }}
-              className="border-2 border-gray-100 rounded-xl px-3 py-1.5 text-sm focus:border-blue-500 outline-none transition-all font-medium text-gray-700 bg-white"
-            >
-              <option value="all">All Campaigns</option>
-              {campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-gold-500/40">
+        <div>
+          <h1 className="text-2xl font-black text-royal-950 tracking-tight">Leads Command Hub</h1>
+          <p className="text-xs text-thistle-500 mt-1">Manage, enrich, and inspect prospective buyers across all active sequences.</p>
+        </div>
 
-          {/* 🔥 NEW: Page Size Dropdown */}
-          <div className="flex items-center space-x-2">
-            <label htmlFor="page-size" className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Show:</label>
-            <select
-              id="page-size"
-              value={pagination.pageSize}
-              onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="border-2 border-gray-100 rounded-xl px-3 py-1.5 text-sm focus:border-blue-500 outline-none transition-all font-bold text-gray-700 bg-white"
-            >
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-          </div>
+        <div className="flex items-center gap-3">
+          <label htmlFor="leads-campaign-filter" className="sr-only">Filter leads by campaign</label>
+          <select
+            id="leads-campaign-filter"
+            value={campaignFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchParams(val === 'all' ? {} : { campaign: val });
+            }}
+            className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
+          >
+            <option value="all">All Campaigns</option>
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
 
-          <div className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setShowMigrator(true)}
+            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+          >
+            Import from Instantly / Mailchimp
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowUploadStudio((prev) => !prev)}
+            className="px-3.5 py-1.5 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
+          >
+            <Icons.Upload className="text-gold-300" />
+            <span>{showUploadStudio ? 'Hide CSV Importer' : 'Import CSV / XLSX'}</span>
+          </button>
+
+          <span className="text-xs font-bold text-royal-800 bg-white px-3 py-1.5 rounded-xl border border-gold-500/40">
             {pagination.total} Total
-          </div>
+          </span>
         </div>
       </div>
 
-      {loading && (
-        <div className="bg-white shadow rounded-2xl p-12 text-center text-gray-400">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-          <p className="text-sm font-medium">Fetching leads...</p>
-        </div>
+      {showUploadStudio && (
+        <UploadArea
+          onJobComplete={() => {
+            fetchLeads(1, pagination.pageSize);
+            fetchCampaigns();
+          }}
+          allowCampaignSelection={true}
+        />
       )}
 
-      {error && (
-        <div className="bg-red-50 border border-red-100 text-red-600 px-6 py-4 rounded-2xl mb-4 flex justify-between items-center">
-          <span className="text-sm font-bold">{error}</span>
-          <button onClick={() => fetchLeads(1)} className="text-xs bg-red-600 text-white px-3 py-1 rounded-lg font-bold">Retry</button>
-        </div>
-      )}
-
-      {!loading && !error && leads.length === 0 && (
-        <div className="bg-white shadow rounded-2xl p-12 text-center text-gray-400 border-2 border-dashed">
-          No leads found in this segment.
-        </div>
-      )}
-
-      {!loading && !error && leads.length > 0 && (
-        <div className="bg-white shadow-sm rounded-2xl border border-gray-100 overflow-hidden">
-          <LeadsTable
-            leads={leads}
-            onDelete={handleDelete}
-            onBulkDelete={handleBulkDelete}
-            onBulkCampaign={handleBulkCampaign}
-            showOutreachStatus={true}
-            campaignStatus={campaignStatus}
-          />
-          <div className="p-4 border-t border-gray-50">
-            <Pagination
-              currentPage={pagination.page}
-              totalPages={pagination.totalPages}
-              onPageChange={(page) => fetchLeads(page, pagination.pageSize)}
-            />
+      {selectedIds.size > 0 && (
+        <div className="p-3 bg-royal-950 text-white rounded-2xl border border-gold-500/45 shadow-xl flex items-center justify-between animate-in fade-in duration-150">
+          <span className="text-xs font-bold pl-2">{selectedIds.size} lead(s) selected</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowAddToCampaignModal(true)}
+              className="px-3 py-1.5 btn-royal text-xs font-bold rounded-xl flex items-center gap-1.5"
+            >
+              <Icons.Campaigns className="text-gold-300" />
+              <span>Add to Campaign</span>
+            </button>
+            <button
+              onClick={handleBulkDelete}
+              className="px-3 py-1.5 bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1"
+            >
+              <Icons.Trash />
+              <span>Delete</span>
+            </button>
           </div>
         </div>
       )}
 
+      <div className="bg-white rounded-2xl border border-gold-500/40 shadow-xs overflow-hidden">
+        {loading ? (
+          <div className="py-24 text-center text-xs text-thistle-500">Loading leads data grid...</div>
+        ) : leads.length === 0 ? (
+          <div className="py-24 text-center text-xs text-thistle-500">No leads match this filter criteria.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
+              <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
+                <tr>
+                  <th className="p-4 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible leads"
+                      checked={selectedIds.size === leads.length && leads.length > 0}
+                      onChange={toggleSelectAll}
+                      className="rounded border-thistle-400 text-royal-700"
+                    />
+                  </th>
+                  <th className="py-3 px-4">Contact</th>
+                  <th className="py-3 px-4">Company</th>
+                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4">Outreach</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+                {leads.map((lead) => (
+                  <tr
+                    key={lead.id}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Inspect lead ${lead.name}`}
+                    onClick={() => handleRowClick(lead)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleRowClick(lead);
+                      }
+                    }}
+                    className="hover:bg-thistle-50/80 cursor-pointer transition-colors"
+                  >
+                    <td className="p-4" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select lead ${lead.name}`}
+                        checked={selectedIds.has(lead.id)}
+                        onChange={(e) => toggleSelect(lead.id, e)}
+                        className="rounded border-thistle-400 text-royal-700"
+                      />
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="font-bold text-royal-950">{lead.name}</p>
+                      <p className="text-[11px] text-thistle-500 font-mono">{lead.email}</p>
+                    </td>
+                    <td className="py-3 px-4 text-royal-950/75">{lead.company || '—'}</td>
+                    <td className="py-3 px-4 text-thistle-500">{lead.position || '—'}</td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-md font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-gold-500/30">
+                        {lead.outreachStatus || 'PENDING'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-full font-bold text-[10px] bg-royal-700 text-white">
+                        {lead.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => handleDelete(lead.id, e)}
+                        className="text-thistle-500 hover:text-rose-600 text-xs transition-colors p-1"
+                        aria-label={`Delete lead ${lead.name}`}
+                      >
+                        <Icons.Trash />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="p-4 border-t border-gold-500/35">
+          <Pagination
+            currentPage={pagination.page}
+            totalPages={pagination.totalPages}
+            onPageChange={(page) => fetchLeads(page, pagination.pageSize)}
+          />
+        </div>
+      </div>
+
+      <LeadDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        lead={selectedLead}
+        campaignId={campaignFilter !== 'all' ? campaignFilter : undefined}
+        onUpdate={() => fetchLeads(pagination.page)}
+      />
+
+      <RefugeeMigratorDrawer
+        isOpen={showMigrator}
+        onClose={() => setShowMigrator(false)}
+        defaultTargetMode="CAMPAIGN_LEADS"
+        campaigns={campaigns}
+        onSuccess={() => fetchLeads(1, pagination.pageSize)}
+      />
+
       <AddToCampaignModal
-        isOpen={showCampaignModal}
-        onClose={() => setShowCampaignModal(false)}
-        leadIds={selectedLeadIds}
-        availableCampaigns={availableCampaigns}
-        onSuccess={handleCampaignSuccess}
+        isOpen={showAddToCampaignModal}
+        onClose={() => setShowAddToCampaignModal(false)}
+        leadIds={Array.from(selectedIds)}
+        availableCampaigns={campaigns}
+        onSuccess={() => {
+          setSelectedIds(new Set());
+          fetchLeads(pagination.page);
+          toast.success('Leads added to sequence', 'Campaign Updated');
+        }}
       />
     </div>
   );

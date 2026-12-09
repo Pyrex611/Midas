@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import prisma from './prisma';
-
-const APP_BASE_URL = process.env.APP_BASE_URL || 'https://midas-aem.vercel.app';
+import { getInfraOrigin } from './urls';
 
 /** Generates a token the first time a lead needs one (self-healing for leads imported before unsubscribe tokens existed). */
 export async function ensureUnsubscribeToken(leadId: string, currentToken: string | null): Promise<string> {
@@ -12,5 +11,5 @@ export async function ensureUnsubscribeToken(leadId: string, currentToken: strin
 }
 
 export function buildUnsubscribeUrl(token: string): string {
-  return `${APP_BASE_URL.replace(/\/$/, '')}/api/unsubscribe/${token}`;
+  return `${getInfraOrigin()}/api/unsubscribe/${token}`;
 }

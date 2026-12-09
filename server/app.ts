@@ -4,12 +4,15 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { requireAuth } from './middleware/auth.middleware';
 import { requireAdmin } from './middleware/requireAdmin.middleware';
+import { requireAuthOrApiKey } from './middleware/dualAuth.middleware';
 import { requestTimeoutGuard } from './middleware/requestTimeoutGuard.middleware';
+import { createRateLimiter, limitMetadataSize } from './middleware/rateLimit.middleware';
 import cronRoutes from './routes/cron.routes';
 import leadRoutes from './routes/lead.routes';
 import campaignRoutes from './routes/campaign.routes';
 import domainRoutes from './routes/domain.routes';
 import webhookRoutes from './routes/webhooks.routes';
+import webhookSubscriptionRoutes from './routes/webhookSubscription.routes';
 import inboxRoutes from './routes/inbox.routes';
 import aiRoutes from './routes/ai.routes';
 import diagnosticRoutes from './routes/diagnostic.routes';
@@ -18,16 +21,34 @@ import userSettingsRoutes from './routes/userSettings.routes';
 import configRoutes from './routes/config.routes';
 import unsubscribeRoutes from './routes/unsubscribe.routes';
 import adminRoutes from './routes/admin.routes';
+import migrationRoutes from './routes/migration.routes';
+import trackRoutes from './routes/track.routes';
+import townCrierRoutes from './routes/townCrier.routes';
+import townCrierPublicRoutes from './routes/public/townCrier.public.routes';
+import notificationRoutes from './routes/notification.routes';
+import apiKeyRoutes from './routes/apiKey.routes';
+import sandboxRoutes from './routes/sandbox.routes';
+import knowledgeRoutes from './routes/knowledge.routes';
+import artifactRoutes from './routes/artifact.routes';
+import billingRoutes from './routes/billing.routes';
+import authChallengeRoutes from './routes/authChallenge.routes';
+import seoRoutes from './routes/seo.routes';
+import mcpRoutes from './routes/mcp.routes';
+import eventRoutes from './routes/event.routes';
+import oauthRoutes from './routes/oauth.routes';
+import signalRoutes from './routes/signal.routes';
+import githubRoutes from './routes/github.routes';
+import migratorRoutes from './routes/migrator.routes';
+import referralRoutes from './routes/referral.routes';
 
 const app = express();
 
-// Parse and clean configured allowed origins
 const allowedOrigins = (env.CORS_ORIGIN || '')
   .split(',')
-  .map(o => o.trim().replace(/\/$/, ''))
+  .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
-app.use(cors({
+const dashboardCors = cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
 
@@ -35,7 +56,7 @@ app.use(cors({
 
     const isOwnVercelPreview =
       /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(cleanOrigin) &&
-      cleanOrigin.includes(`${env.CORS_VERCEL_PROJECT_PREFIX}-`);
+      cleanOrigin.startsWith(`https://${env.CORS_VERCEL_PROJECT_PREFIX}-`);
 
     const isAllowed =
       allowedOrigins.includes(cleanOrigin) ||
@@ -47,10 +68,82 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
-}));
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'Accept',
+    'x-operator-token',
+    'x-action-passphrase',
+    'Idempotency-Key',
+  ],
+});
 
-// Request Logger: Logs every incoming request and its completion status & latency
+const publicWildcardCors = cors({
+  origin: '*',
+  credentials: false,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'X-Requested-With',
+    'Mcp-Session-Id',
+    'MCP-Protocol-Version',
+  ],
+  exposedHeaders: ['WWW-Authenticate'],
+});
+
+// Host-aware SEO header guard & bare origin root redirect
+app.use((req, res, next) => {
+  const host = (req.get('x-forwarded-host') || req.get('host') || '').toLowerCase();
+  const isVercelOrigin = host.endsWith('.vercel.app');
+
+  if (isVercelOrigin) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+
+  if (req.path === '/' && isVercelOrigin && env.PUBLIC_APP_URL) {
+    const publicOrigin = env.PUBLIC_APP_URL.replace(/\/$/, '');
+    if (!publicOrigin.includes(host)) {
+      const queryString = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(308, `${publicOrigin}/${queryString}`);
+    }
+  }
+
+  next();
+});
+
+app.use((req, res, next) => {
+  if (
+    req.path.startsWith('/api/public/town-crier') ||
+    req.path.startsWith('/api/track') ||
+    req.path.startsWith('/api/unsubscribe') ||
+    req.path.startsWith('/api/oauth') ||
+    req.path.startsWith('/api/mcp') ||
+    req.path.startsWith('/mcp') ||
+    req.path.startsWith('/.well-known/') ||
+    req.path.startsWith('/g/') ||
+    req.path.startsWith('/p/') ||
+    req.path.startsWith('/docs') ||
+    req.path.startsWith('/developers') ||
+    req.path.startsWith('/vs/') ||
+    req.path === '/architecture' ||
+    req.path === '/overview' ||
+    req.path === '/pricing' ||
+    req.path === '/deliverability-benchmarks' ||
+    req.path === '/llms.txt' ||
+    req.path === '/llms-full.txt' ||
+    req.path === '/docs.md' ||
+    req.path === '/openapi.json' ||
+    req.path === '/robots.txt' ||
+    req.path === '/sitemap.xml'
+  ) {
+    return publicWildcardCors(req, res, next);
+  }
+  return dashboardCors(req, res, next);
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
@@ -60,39 +153,78 @@ app.use((req, res, next) => {
   next();
 });
 
-// Immediate Liveness Probe (Zero upstream dependencies, resolves before guards)
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Body parsing with support for JSON and URL-encoded forms
-app.use(express.json({ limit: '10mb' }));
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Timeout guard backstop (15s default)
 app.use(requestTimeoutGuard(15000));
 
-// Public Webhook Receivers (Mailgun & Clerk)
+const publicSubscribeLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyPrefix: 'tc_sub',
+  message: 'Subscription rate limit exceeded. Please wait a minute before retrying.',
+});
+
+const publicTelemetryLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 300,
+  keyPrefix: 'pub_tel',
+});
+
+app.use('/', seoRoutes);
+
+app.use('/api/auth', authChallengeRoutes);
 app.use('/api/webhooks', webhookRoutes);
-
-// Automated Cron Triggers (Guarded by Bearer CRON_SECRET)
 app.use('/api/cron', cronRoutes);
-
-// Public Feature Flags
 app.use('/api/config', configRoutes);
+app.use('/api/unsubscribe', publicTelemetryLimiter, unsubscribeRoutes);
+app.use('/api/track', publicTelemetryLimiter, trackRoutes);
 
-// Public One-Click Unsubscribe
-app.use('/api/unsubscribe', unsubscribeRoutes);
+app.post('/api/public/town-crier/subscribe', publicSubscribeLimiter, limitMetadataSize(16384));
+app.post('/api/public/town-crier/capture-partial', limitMetadataSize(16384));
+app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
+app.use('/api/public/town-crier', townCrierPublicRoutes);
 
-// Protected Core Application Routes
-app.use('/api/leads', requireAuth, leadRoutes);
-app.use('/api/campaigns', requireAuth, campaignRoutes);
-app.use('/api/domains', requireAuth, domainRoutes);
-app.use('/api/inbox', requireAuth, inboxRoutes);
+// MCP handles unauthenticated capability discovery (initialize, ping, tools/list)
+// and strictly enforces requireAuthOrApiKey inside mcp.routes.ts on tools/call.
+app.use('/api/oauth', oauthRoutes);
+app.use('/api/mcp', mcpRoutes);
+app.use('/mcp', mcpRoutes);
+
+app.use('/api/campaigns', requireAuthOrApiKey, campaignRoutes);
+app.use('/api/leads', requireAuthOrApiKey, leadRoutes);
+app.use('/api/sandbox', requireAuthOrApiKey, sandboxRoutes);
+app.use('/api/artifacts', requireAuthOrApiKey, artifactRoutes);
+app.use('/api/domains', requireAuthOrApiKey, domainRoutes);
+app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
+app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
+app.use('/api/events', requireAuthOrApiKey, eventRoutes);
+app.use('/api/signals', requireAuthOrApiKey, signalRoutes);
+app.use('/api/github', requireAuth, githubRoutes);
+app.use('/api/migrator', requireAuth, migratorRoutes);
+app.use('/api/referrals', requireAuth, referralRoutes);
+
 app.use('/api/ai', requireAuth, aiRoutes);
+app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);
+app.use('/api/user/webhooks', requireAuth, webhookSubscriptionRoutes);
 app.use('/api/diagnostics', requireAuth, diagnosticRoutes);
-app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
+app.use('/api/town-crier', requireAuth, townCrierRoutes);
+app.use('/api/notifications', requireAuth, notificationRoutes);
+app.use('/api/api-keys', requireAuth, apiKeyRoutes);
+app.use('/api/admin/migration', requireAuth, requireAdmin, migrationRoutes);
+app.use('/api/admin', requireAuth, adminRoutes);
 
 export default app;

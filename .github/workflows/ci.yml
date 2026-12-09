@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main, vercel]
+  pull_request:
+    branches: [main, vercel]
+
+jobs:
+  build-and-typecheck:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Install root dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Run automated unit tests
+        run: npm test
+
+      - name: Typecheck server & client
+        run: npm run typecheck
+
+      - name: Build server & frontend bundle
+        run: npm run build
+
+      - name: Build @midas-aem/client package
+        run: cd packages/client && npm install --no-audit --no-fund && npm run build

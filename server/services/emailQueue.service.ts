@@ -2,10 +2,16 @@ import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
+import { senderService } from './sender.service';
+import { artifactService } from './artifact.service';
+import { planGuardService } from './billing/planGuard.service';
+import { eventTriggerService } from './eventTrigger.service';
+import { inferTimezoneFromEmailOrMeta } from '../utils/timezone';
 import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../lib/unsubscribe';
+import { contextResolverService } from './contextResolver.service';
+import { env } from '../config/env';
 
 export class EmailQueueService {
-
   private checkTimezone(timezone: string | null, startHour: number | null, endHour: number | null): boolean {
     if (startHour === null || startHour === undefined || endHour === null || endHour === undefined) return true;
     const tz = timezone || 'UTC';
@@ -17,52 +23,55 @@ export class EmailQueueService {
       return startHour <= endHour
         ? currentHour >= startHour && currentHour < endHour
         : currentHour >= startHour || currentHour < endHour;
-    } catch (e) {
+    } catch {
       return true;
     }
   }
 
-  /**
-   * Enforces the user's own configured send-rate cap (UserSettings.sendLimit
-   * / sendPeriod), if they've set one. Previously this setting saved
-   * correctly but was never actually checked anywhere — this is that
-   * enforcement. Returns true if the user is at/over their limit for the
-   * current period and this send should be deferred.
-   */
-  private async isOverUserSendLimit(userId: string): Promise<boolean> {
+  private async getRemainingUserSendQuota(userId: string): Promise<number> {
     const settings = await prisma.userSettings.findUnique({ where: { userId } });
-    if (!settings?.sendLimit || !settings?.sendPeriod) return false;
+    if (!settings?.sendLimit || !settings?.sendPeriod) return Number.MAX_SAFE_INTEGER;
 
     const periodStart = new Date();
     if (settings.sendPeriod === 'hour') {
-      periodStart.setMinutes(0, 0, 0);
+      periodStart.setUTCMinutes(0, 0, 0);
     } else {
-      periodStart.setHours(0, 0, 0, 0);
+      periodStart.setUTCHours(0, 0, 0, 0);
     }
 
     const sentInPeriod = await prisma.outboundEmail.count({
       where: { userId, isIncoming: false, sentAt: { gte: periodStart } },
     });
 
-    return sentInPeriod >= settings.sendLimit;
+    return Math.max(0, settings.sendLimit - sentInPeriod);
   }
 
-  /**
-   * Processes a batch of due PendingEmail rows and sends them.
-   *
-   * Safe to call concurrently/overlapping: rows are claimed with
-   * `SELECT ... FOR UPDATE SKIP LOCKED`, so it's fine to have multiple
-   * schedulers (Vercel Cron, a GitHub Actions backup poller, Upstash
-   * QStash, and the opportunistic "trigger on write" calls from
-   * controllers) hit this at the same time without double-sending anything.
-   *
-   * Returns a small summary so cron callers/monitors can see throughput
-   * without needing to inspect logs.
-   */
-  async processQueue(): Promise<{ claimed: number; sent: number; deferred: number; failed: number; skippedUnsubscribed: number }> {
-    const summary = { claimed: 0, sent: 0, deferred: 0, failed: 0, skippedUnsubscribed: 0 };
-    // Cache one over-limit check per user per invocation instead of one per email.
-    const userLimitCache = new Map<string, boolean>();
+  async processQueue(): Promise<{
+    claimed: number;
+    sent: number;
+    deferred: number;
+    failed: number;
+    skippedUnsubscribed: number;
+    eventsDispatched?: { claimed: number; sent: number; failed: number };
+  }> {
+    const summary: {
+      claimed: number;
+      sent: number;
+      deferred: number;
+      failed: number;
+      skippedUnsubscribed: number;
+      eventsDispatched?: { claimed: number; sent: number; failed: number };
+    } = { claimed: 0, sent: 0, deferred: 0, failed: 0, skippedUnsubscribed: 0 };
+
+    const userRemainingLimitCache = new Map<string, number>();
+    const planLimitCache = new Map<string, boolean>();
+    const userSettingsCache = new Map<string, any>();
+    const artifactMapCache = new Map<string, Record<string, { url: string; type: string; title: string }>>();
+    const campaignIndexMap = new Map<string, number>();
+    const senderResetCache = new Map<string, any>();
+
+    const batchSize = env.SEND_SWEEP_BATCH_SIZE || 5;
+    const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
     try {
       await prisma.$executeRaw`
@@ -72,216 +81,404 @@ export class EmailQueueService {
         AND updated_at < NOW() - INTERVAL '10 minutes'
       `;
 
-      // Batch size kept modest (15) so a single invocation comfortably finishes
-      // inside a serverless function's execution window even on a cold start.
-      const lockedEmails = await prisma.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "PendingEmail"
-        WHERE status = 'PENDING'
-        AND (scheduled_at IS NULL OR scheduled_at <= NOW())
-        ORDER BY priority ASC, created_at ASC
-        LIMIT 15
-        FOR UPDATE SKIP LOCKED
-      `;
-
-      if (lockedEmails.length === 0) return summary;
-
-      const emailIds = lockedEmails.map(e => e.id);
-      summary.claimed = emailIds.length;
-
-      await prisma.pendingEmail.updateMany({
-        where: { id: { in: emailIds } },
-        data: { status: 'PROCESSING' }
-      });
-
-      const emailsToProcess = await prisma.pendingEmail.findMany({
-        where: { id: { in: emailIds } },
-        include: {
-          campaign: {
-            include: {
-              senderLinks: { include: { sender: { include: { domain: true } } } },
-            },
-          },
-          lead: true,
-          draft: true,
-          preferredSender: { include: { domain: true } },
-        }
-      });
-
-      for (const pending of emailsToProcess) {
-        try {
-          const campaign = pending.campaign;
-          const lead = pending.lead;
-
-          // Never send to an unsubscribed lead, regardless of how this
-          // PendingEmail row was created (new campaign, added-later, or a
-          // follow-up queued before the unsubscribe happened).
-          if (lead.status === 'UNSUBSCRIBED') {
-            await prisma.pendingEmail.delete({ where: { id: pending.id } });
-            summary.skippedUnsubscribed++;
-            continue;
-          }
-
-          if (!this.checkTimezone(campaign.timezone, campaign.activeStartHour, campaign.activeEndHour)) {
-            await prisma.pendingEmail.update({
-              where: { id: pending.id },
-              data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) }
-            });
-            summary.deferred++;
-            continue;
-          }
-
-          if (!userLimitCache.has(pending.userId)) {
-            userLimitCache.set(pending.userId, await this.isOverUserSendLimit(pending.userId));
-          }
-          if (userLimitCache.get(pending.userId)) {
-            await prisma.pendingEmail.update({
-              where: { id: pending.id },
-              data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) }
-            });
-            summary.deferred++;
-            continue;
-          }
-
-          // Prefer the same sender the initial email in this thread used
-          // (set on follow-ups by followUp.service.ts), so a reply thread
-          // visually comes from one consistent address; otherwise round-robin.
-          const activeSenders = campaign.senderLinks.map(l => l.sender).filter(s => s.status === 'active' && s.domain.status === 'active');
-          if (activeSenders.length === 0) throw new Error('No active senders linked to this campaign');
-
-          let selectedSender = pending.preferredSender && pending.preferredSender.status === 'active' && pending.preferredSender.domain.status === 'active'
-            ? pending.preferredSender
-            : activeSenders[campaign.lastDomainIndex % activeSenders.length];
-
-          const today = new Date().toISOString().split('T')[0];
-          const lastReset = new Date(selectedSender.lastSentReset).toISOString().split('T')[0];
-
-          if (today !== lastReset) {
-            selectedSender = await prisma.sender.update({
-              where: { id: selectedSender.id },
-              data: {
-                sentCountToday: 0,
-                lastSentReset: new Date(),
-                warmupDay: { increment: 1 },
-                dailyLimit: { increment: 5 }
-              },
-              include: { domain: true },
-            });
-          }
-
-          // Atomically claim a send-slot for this SENDER (mailbox): with
-          // multiple schedulers able to invoke separate concurrent
-          // instances, a plain "read sentCountToday, compare, increment
-          // later" pattern has a race where two instances can both pass the
-          // check before either commits — overshooting the mailbox's daily
-          // limit. This single conditional UPDATE claims the slot (or
-          // fails) atomically regardless of how many instances are running.
-          const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-            UPDATE "Sender"
-            SET "sent_count_today" = "sent_count_today" + 1
-            WHERE id = ${selectedSender.id} AND "sent_count_today" < "daily_limit"
-            RETURNING id
+      let emailIds: string[] = [];
+      try {
+        emailIds = await prisma.$transaction(async (tx) => {
+          const lockedEmails = await tx.$queryRaw<{ id: string }[]>`
+            SELECT p.id FROM "PendingEmail" p
+            JOIN "Campaign" c ON p.campaign_id = c.id
+            WHERE p.status = 'PENDING'
+            AND c.status = 'ACTIVE'
+            AND (p.scheduled_at IS NULL OR p.scheduled_at <= NOW())
+            ORDER BY p.priority ASC, p.created_at ASC
+            LIMIT ${batchSize}
+            FOR UPDATE OF p SKIP LOCKED
           `;
 
-          if (claimResult.length === 0) {
-            const tomorrow = new Date();
-            tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-            tomorrow.setUTCHours(campaign.sendHourUTC || 9, 0, 0, 0);
+          if (lockedEmails.length === 0) return [];
+          const ids = lockedEmails.map(e => e.id);
 
-            await prisma.pendingEmail.update({
-              where: { id: pending.id },
-              data: { status: 'PENDING', scheduledAt: tomorrow }
-            });
-            summary.deferred++;
-            logger.info({ sender: `${selectedSender.localPart}@${selectedSender.domain.domainName}` }, 'Sender mailbox limit reached. Deferring to next window.');
-            continue;
+          await tx.pendingEmail.updateMany({
+            where: { id: { in: ids } },
+            data: { status: 'PROCESSING' },
+          });
+
+          return ids;
+        }, { maxWait: 5000, timeout: 8000 });
+      } catch (txErr: any) {
+        logger.warn({ err: txErr?.message }, 'Queue claim transaction rolled back or timed out');
+      }
+
+      if (emailIds.length > 0) {
+        summary.claimed = emailIds.length;
+
+        const emailsToProcess = await prisma.pendingEmail.findMany({
+          where: { id: { in: emailIds } },
+          include: {
+            campaign: {
+              include: {
+                senderLinks: { include: { sender: { include: { domain: true } } } },
+                drafts: { where: { isActive: true, useCase: 'initial' } },
+              },
+            },
+            lead: true,
+            draft: true,
+            preferredSender: { include: { domain: true } },
+          },
+        });
+
+        const getFreshSender = async (senderId: string) => {
+          if (!senderResetCache.has(senderId)) {
+            const resetSender = await senderService.ensureSenderDailyReset(senderId);
+            senderResetCache.set(senderId, resetSender);
           }
+          return senderResetCache.get(senderId);
+        };
 
-          const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
-          const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
+        for (const pending of emailsToProcess) {
+          try {
+            const campaign = pending.campaign;
+            const lead = pending.lead;
 
-          const { subject, body } = personalisationService.personalise(
-            lead,
-            pending.subject,
-            pending.body,
-            campaign.reference,
-            selectedSender.displayName || campaign.senderName,
-            unsubscribeUrl
-          );
+            if (campaign.status !== 'ACTIVE') {
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'PENDING' },
+              });
+              summary.deferred++;
+              continue;
+            }
 
-          const outboundRecord = await prisma.outboundEmail.create({
-            data: {
-              userId: pending.userId,
-              domainId: selectedSender.domainId,
-              leadId: pending.leadId,
-              campaignId: pending.campaignId,
-              draftId: pending.draftId,
+            if (lead.status === 'UNSUBSCRIBED' || lead.status === 'BOUNCED') {
+              await prisma.pendingEmail.delete({ where: { id: pending.id } });
+              summary.skippedUnsubscribed++;
+              continue;
+            }
+
+            let effectiveTz = campaign.timezone;
+            let effectiveStartHour = campaign.activeStartHour;
+            let effectiveEndHour = campaign.activeEndHour;
+
+            if (campaign.useRecipientTimezone) {
+              const inferred = lead.timezone || inferTimezoneFromEmailOrMeta(lead.email, lead.enrichedData);
+              if (inferred) {
+                effectiveTz = inferred;
+                if (!lead.timezone) {
+                  prisma.lead.update({ where: { id: lead.id }, data: { timezone: inferred } }).catch(() => {});
+                }
+              }
+              effectiveStartHour = campaign.activeStartHour ?? 7;
+              effectiveEndHour = campaign.activeEndHour ?? 18;
+            }
+
+            if (!this.checkTimezone(effectiveTz, effectiveStartHour, effectiveEndHour)) {
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            if (!planLimitCache.has(pending.userId)) {
+              planLimitCache.set(pending.userId, await planGuardService.isOverMonthlyEmailLimit(pending.userId));
+            }
+            if (planLimitCache.get(pending.userId)) {
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            if (!userRemainingLimitCache.has(pending.userId)) {
+              userRemainingLimitCache.set(pending.userId, await this.getRemainingUserSendQuota(pending.userId));
+            }
+            if ((userRemainingLimitCache.get(pending.userId) ?? 0) <= 0) {
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 60 * 60 * 1000) },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            const activeSenders = campaign.senderLinks
+              .map(l => l.sender)
+              .filter(s => s.status === 'active' && s.domain.status === 'active');
+
+            if (activeSenders.length === 0) throw new Error('No active senders linked to this campaign');
+
+            if (!campaignIndexMap.has(campaign.id)) {
+              campaignIndexMap.set(campaign.id, campaign.lastDomainIndex);
+            }
+
+            let selectedSender: any = null;
+            let selectedOffset = 0;
+            let hadCapacityAvailable = false;
+
+            if (
+              pending.preferredSender &&
+              pending.preferredSender.status === 'active' &&
+              pending.preferredSender.domain.status === 'active'
+            ) {
+              selectedSender = await getFreshSender(pending.preferredSender.id);
+            } else {
+              const baseIdx = campaignIndexMap.get(campaign.id) || 0;
+              for (let offset = 0; offset < activeSenders.length; offset++) {
+                const candidateRaw = activeSenders[(baseIdx + offset) % activeSenders.length];
+                const candidate = await getFreshSender(candidateRaw.id);
+                if (!candidate) continue;
+
+                if (candidate.sentCountToday < candidate.dailyLimit) {
+                  hadCapacityAvailable = true;
+                  const msSinceLast = candidate.lastDispatchedAt
+                    ? Date.now() - new Date(candidate.lastDispatchedAt).getTime()
+                    : Infinity;
+                  if (msSinceLast >= cooldownSeconds * 1000) {
+                    selectedSender = candidate;
+                    selectedOffset = offset;
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (!selectedSender) {
+              if (hadCapacityAvailable) {
+                await prisma.pendingEmail.update({
+                  where: { id: pending.id },
+                  data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 25_000) },
+                });
+              } else {
+                const tomorrow = new Date();
+                tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+                tomorrow.setUTCHours(campaign.sendHourUTC || 9, 0, 0, 0);
+
+                await prisma.pendingEmail.update({
+                  where: { id: pending.id },
+                  data: { status: 'PENDING', scheduledAt: tomorrow },
+                });
+              }
+              summary.deferred++;
+              continue;
+            }
+
+            if (selectedSender.lastDispatchedAt) {
+              const msSinceLast = Date.now() - new Date(selectedSender.lastDispatchedAt).getTime();
+              if (msSinceLast < cooldownSeconds * 1000) {
+                await prisma.pendingEmail.update({
+                  where: { id: pending.id },
+                  data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 25_000) },
+                });
+                summary.deferred++;
+                continue;
+              }
+            }
+
+            const claimResult = await prisma.$queryRaw<{ id: string }[]>`
+              UPDATE "Sender"
+              SET "sent_count_today" = "sent_count_today" + 1,
+                  "last_dispatched_at" = NOW()
+              WHERE id = ${selectedSender.id} AND "sent_count_today" < "daily_limit"
+              RETURNING id
+            `;
+
+            if (claimResult.length === 0) {
+              selectedSender.sentCountToday = selectedSender.dailyLimit;
+              const tomorrow = new Date();
+              tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+              tomorrow.setUTCHours(campaign.sendHourUTC || 9, 0, 0, 0);
+
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'PENDING', scheduledAt: tomorrow },
+              });
+              summary.deferred++;
+              continue;
+            }
+
+            selectedSender.sentCountToday += 1;
+            selectedSender.lastDispatchedAt = new Date();
+            campaignIndexMap.set(campaign.id, (campaignIndexMap.get(campaign.id) || 0) + selectedOffset + 1);
+
+            if (!userSettingsCache.has(pending.userId)) {
+              userSettingsCache.set(
+                pending.userId,
+                await prisma.userSettings.findUnique({ where: { userId: pending.userId } })
+              );
+            }
+            if (!artifactMapCache.has(pending.userId)) {
+              artifactMapCache.set(
+                pending.userId,
+                await artifactService.getArtifactMapForUser(pending.userId)
+              );
+            }
+
+            const userSettings = userSettingsCache.get(pending.userId);
+            const artifacts = artifactMapCache.get(pending.userId);
+
+            const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
+            const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
+
+            // Adaptive draft routing: if this is an initial step and multi-tier drafts exist, pick the best tier for this lead
+            let effectiveDraftId = pending.draftId;
+            let rawSubject = pending.subject;
+            let rawBody = pending.body;
+
+            if (pending.priority === 1 && campaign.drafts && campaign.drafts.length > 1) {
+              const prospectCtx = contextResolverService.resolve({
+                lead,
+                senderName: selectedSender.displayName || campaign.senderName,
+                companyName: userSettings?.companyName,
+              });
+              const chosenDraft = contextResolverService.selectBestDraftForLead(campaign.drafts, prospectCtx);
+              if (chosenDraft) {
+                effectiveDraftId = chosenDraft.id;
+                rawSubject = chosenDraft.subject;
+                rawBody = chosenDraft.body;
+              }
+            }
+
+            const { subject, body } = personalisationService.personalise(
+              lead,
+              rawSubject,
+              rawBody,
+              campaign.reference,
+              selectedSender.displayName || campaign.senderName,
+              unsubscribeUrl,
+              {
+                companyName: userSettings?.companyName,
+                physicalAddress: userSettings?.physicalAddress,
+                customOptOutText: userSettings?.customOptOutText,
+                artifacts,
+              }
+            );
+
+            const fromEmail = `${selectedSender.localPart}@${selectedSender.domain.domainName}`;
+
+            const outboundRecord = await prisma.outboundEmail.create({
+              data: {
+                userId: pending.userId,
+                domainId: selectedSender.domainId,
+                senderId: selectedSender.id,
+                fromAddress: fromEmail,
+                toAddress: lead.email,
+                leadId: pending.leadId,
+                campaignId: pending.campaignId,
+                draftId: effectiveDraftId,
+                subject,
+                body,
+                status: 'PROCESSING',
+              },
+            });
+
+            const result = await emailService.sendEmailNow(
+              { ...selectedSender.domain, senderLocalPart: selectedSender.localPart },
+              lead.email,
               subject,
+              body.replace(/\n/g, '<br>'),
               body,
-              status: 'PROCESSING'
+              outboundRecord.id,
+              selectedSender.displayName || campaign.senderName,
+              pending.inReplyTo,
+              unsubscribeUrl,
+              { leadId: pending.leadId, campaignId: pending.campaignId },
+              {
+                brandName: userSettings?.companyName,
+                brandInitials: userSettings?.brandInitials,
+                brandColorHex: userSettings?.brandColorHex,
+                logoUrl: userSettings?.logoUrl,
+                brandingEnabled: userSettings?.brandingEnabled,
+              }
+            );
+
+            if (result.success) {
+              await prisma.outboundEmail.update({
+                where: { id: outboundRecord.id },
+                data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
+              });
+
+              await planGuardService.recordEmailSent(pending.userId, 1);
+
+              await prisma.campaign.update({
+                where: { id: campaign.id },
+                data: { lastDomainIndex: campaignIndexMap.get(campaign.id) },
+              });
+
+              await prisma.lead.update({
+                where: { id: pending.leadId },
+                data: { outreachStatus: 'SENT', status: 'CONTACTED' },
+              });
+
+              await prisma.leadActivityEvent.create({
+                data: {
+                  leadId: pending.leadId,
+                  campaignId: pending.campaignId,
+                  eventType: 'EMAIL_SENT',
+                  metadata: {
+                    outboundEmailId: outboundRecord.id,
+                    senderId: selectedSender.id,
+                    sender: fromEmail,
+                  },
+                },
+              });
+
+              if (effectiveDraftId) {
+                await prisma.draft.update({ where: { id: effectiveDraftId }, data: { sentCount: { increment: 1 } } });
+              }
+
+              userRemainingLimitCache.set(
+                pending.userId,
+                Math.max(0, (userRemainingLimitCache.get(pending.userId) ?? 1) - 1)
+              );
+              await prisma.pendingEmail.delete({ where: { id: pending.id } });
+              summary.sent++;
+              logger.info({ leadId: pending.leadId, sender: fromEmail }, 'Email Sent Successfully');
+            } else {
+              selectedSender.sentCountToday = Math.max(0, selectedSender.sentCountToday - 1);
+              await prisma.sender.update({
+                where: { id: selectedSender.id },
+                data: { sentCountToday: { decrement: 1 } },
+              });
+              await prisma.outboundEmail.update({
+                where: { id: outboundRecord.id },
+                data: { status: 'FAILED', error: result.error },
+              });
+              throw new Error(result.error);
             }
-          });
+          } catch (error: any) {
+            const errMsg = error?.message || 'Unknown send failure';
+            const isTransient = /\b429\b|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(errMsg);
+            const match = String(pending.error || '').match(/^\[retry:(\d+)\]/);
+            const prevRetries = match ? parseInt(match[1], 10) : 0;
 
-          const result = await emailService.sendEmailNow(
-            { ...selectedSender.domain, senderLocalPart: selectedSender.localPart },
-            lead.email,
-            subject,
-            body.replace(/\n/g, '<br>'),
-            body,
-            outboundRecord.id,
-            selectedSender.displayName || campaign.senderName,
-            pending.inReplyTo,
-            unsubscribeUrl
-          );
-
-          if (result.success) {
-            await prisma.outboundEmail.update({
-              where: { id: outboundRecord.id },
-              data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() }
-            });
-
-            // Note: sentCountToday was already incremented atomically above
-            // (the claim IS the increment) — do not increment it again here.
-
-            // Rotation counter — indexes into the campaign's active SENDERS
-            // list (not domains) since Phase 3's Domain/Sender restructure.
-            await prisma.campaign.update({
-              where: { id: campaign.id },
-              data: { lastDomainIndex: { increment: 1 } }
-            });
-
-            await prisma.lead.update({
-              where: { id: pending.leadId },
-              data: { outreachStatus: 'SENT', status: 'CONTACTED' }
-            });
-
-            if (pending.draftId) {
-              await prisma.draft.update({ where: { id: pending.draftId }, data: { sentCount: { increment: 1 } } });
+            if (isTransient && prevRetries < 2) {
+              const nextRetry = prevRetries + 1;
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: {
+                  status: 'PENDING',
+                  scheduledAt: new Date(Date.now() + nextRetry * 5 * 60 * 1000),
+                  error: `[retry:${nextRetry}] ${errMsg}`,
+                },
+              });
+              summary.deferred++;
+              logger.warn({ error: errMsg, pendingId: pending.id, nextRetry }, 'Transient send error — scheduled retry');
+            } else {
+              summary.failed++;
+              logger.error({ error: errMsg, pendingId: pending.id }, 'Queue processing failed for email');
+              await prisma.pendingEmail.update({
+                where: { id: pending.id },
+                data: { status: 'FAILED', error: errMsg },
+              });
             }
-
-            await prisma.pendingEmail.delete({ where: { id: pending.id } });
-            summary.sent++;
-            logger.info({ leadId: pending.leadId, sender: `${selectedSender.localPart}@${selectedSender.domain.domainName}` }, 'Email Sent Successfully');
-
-          } else {
-            // Send failed after the slot was claimed — give the slot back so
-            // a real failure doesn't silently eat into the mailbox's daily
-            // capacity for no actual delivered email.
-            await prisma.sender.update({
-              where: { id: selectedSender.id },
-              data: { sentCountToday: { decrement: 1 } }
-            });
-            throw new Error(result.error);
           }
-
-        } catch (error: any) {
-          summary.failed++;
-          logger.error({ error: error.message, pendingId: pending.id }, 'Queue processing failed for email');
-          await prisma.pendingEmail.update({
-            where: { id: pending.id },
-            data: { status: 'FAILED', error: error.message }
-          });
         }
       }
+
+      summary.eventsDispatched = await eventTriggerService.processDueEventDispatches();
     } catch (error) {
       logger.error({ error }, 'Fatal Queue Processing Error');
     }

@@ -1,12 +1,19 @@
 import { Response, NextFunction } from 'express';
 import multer from 'multer';
+import { z } from 'zod';
 import { blobService } from '../services/blob.service';
 import { leadQueueService } from '../services/leadQueue.service';
+import { enrichmentService } from '../services/enrichment.service';
+import { LeadUpdateSchema } from '../types/lead.types';
 import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { logger } from '../config/logger';
 
-const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } }); // 10MB limit
+const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
+
+const LeadUpdateWithEmailSchema = LeadUpdateSchema.extend({
+  email: z.string().email().max(255).optional(),
+}).strict();
 
 export const uploadLeads = [
   upload.single('file'),
@@ -19,10 +26,17 @@ export const uploadLeads = [
       const safeName = `uploads/${userId}-${Date.now()}.${fileExt}`;
 
       const blobUrl = await blobService.uploadFile(safeName, req.file.buffer);
-
-      // multer puts non-file text fields on req.body alongside the file.
-      // Coerce string 'true'/'false' from multipart/form-data into a boolean.
       const verifyEmails = req.body.verifyEmails === 'true' || req.body.verifyEmails === true;
+      const columnMapping = typeof req.body.columnMapping === 'string' ? req.body.columnMapping : null;
+      const campaignId = typeof req.body.campaignId === 'string' && req.body.campaignId.trim() ? req.body.campaignId.trim() : null;
+
+      if (campaignId) {
+        const campaign = await prisma.campaign.findFirst({
+          where: { id: campaignId, userId },
+          select: { id: true },
+        });
+        if (!campaign) return res.status(404).json({ error: 'Target campaign not found on your account' });
+      }
 
       const job = await prisma.uploadJob.create({
         data: {
@@ -31,11 +45,11 @@ export const uploadLeads = [
           blobUrl,
           status: 'PENDING',
           verifyEmails,
-        }
+          columnMapping,
+          campaignId,
+        },
       });
 
-      // Trigger background processing asynchronously. Safe to call
-      // concurrently with the scheduled/external cron (see leadQueue.service.ts).
       leadQueueService.processPendingUploads().catch(err => {
         logger.error({ err }, 'Background lead upload worker error');
       });
@@ -44,7 +58,7 @@ export const uploadLeads = [
     } catch (error) {
       next(error);
     }
-  }
+  },
 ];
 
 export const getUploadJobs = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -52,7 +66,7 @@ export const getUploadJobs = async (req: AuthRequest, res: Response, next: NextF
     const jobs = await prisma.uploadJob.findMany({
       where: { userId: req.user!.id },
       orderBy: { createdAt: 'desc' },
-      take: 5
+      take: 5,
     });
     res.json(jobs);
   } catch (error) {
@@ -70,9 +84,11 @@ export const getBlocklist = async (req: AuthRequest, res: Response, next: NextFu
 export const addBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const { pattern } = req.body;
-    if (!pattern) return res.status(400).json({ error: 'Pattern is required' });
+    if (!pattern || typeof pattern !== 'string' || !pattern.trim()) {
+      return res.status(400).json({ error: 'Pattern is required' });
+    }
     const block = await prisma.blocklist.create({
-      data: { userId: req.user!.id, pattern: pattern.toLowerCase().trim() }
+      data: { userId: req.user!.id, pattern: pattern.toLowerCase().trim() },
     });
     res.status(201).json(block);
   } catch (error) { next(error); }
@@ -81,8 +97,6 @@ export const addBlocklist = async (req: AuthRequest, res: Response, next: NextFu
 export const deleteBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    // Scope by userId — previously any authenticated user could delete any
-    // other user's blocklist entry by guessing/enumerating its id.
     const result = await prisma.blocklist.deleteMany({ where: { id, userId: req.user!.id } });
     if (result.count === 0) return res.status(404).json({ error: 'Blocklist entry not found' });
     res.json({ success: true });
@@ -97,16 +111,12 @@ export const getLeads = async (req: AuthRequest, res: Response, next: NextFuncti
     const statusStr = req.query.status as string | undefined;
     const campaignIdStr = req.query.campaignId as string | undefined;
 
-    const p = parseInt(pageStr, 10);
-    const s = parseInt(pageSizeStr, 10);
+    const p = Math.max(1, parseInt(pageStr, 10) || 1);
+    const s = Math.min(100, Math.max(1, parseInt(pageSizeStr, 10) || 20));
 
     let where: any = { userId };
 
     if (campaignIdStr && campaignIdStr !== 'all') {
-      // A lead's userId is always its uploader (the account owner), but a
-      // campaign collaborator (EDITOR/VIEWER, not the owner) legitimately
-      // needs to see that campaign's leads too — check membership instead of
-      // hard-requiring userId to match when a specific campaign is requested.
       const campaign = await prisma.campaign.findUnique({
         where: { id: campaignIdStr },
         include: { members: { where: { userId }, select: { role: true } } },
@@ -148,30 +158,44 @@ export const getLeads = async (req: AuthRequest, res: Response, next: NextFuncti
 export const getLead = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    const lead = await prisma.lead.findFirstOrThrow({
-      where: { id, userId: req.user!.id },
-    });
+    const lead = await prisma.lead.findFirst({ where: { id, userId: req.user!.id } });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
     res.json(lead);
   } catch (error) {
     next(error);
   }
 };
 
-const LEAD_UPDATABLE_FIELDS = ['name', 'email', 'company', 'position', 'status', 'outreachStatus'] as const;
+export const enrichLead = async (req: AuthRequest, res: Response) => {
+  try {
+    const updated = await enrichmentService.enrichLead(req.user!.id, req.params.id);
+    res.json(updated);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Lead enrichment failed' });
+  }
+};
 
 export const updateLead = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    // Whitelist — `data: req.body` previously allowed setting any column,
-    // including userId/campaignId/verificationStatus.
-    const data: Record<string, any> = {};
-    for (const field of LEAD_UPDATABLE_FIELDS) {
-      if (req.body[field] !== undefined) data[field] = req.body[field];
+    const parsed = LeadUpdateWithEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid lead update fields',
+        details: parsed.error.flatten().fieldErrors,
+      });
     }
-    const lead = await prisma.lead.update({
+
+    const data: Record<string, any> = { ...parsed.data };
+    if (data.email) data.email = data.email.toLowerCase().trim();
+
+    const result = await prisma.lead.updateMany({
       where: { id, userId: req.user!.id },
       data,
     });
+    if (result.count === 0) return res.status(404).json({ error: 'Lead not found' });
+
+    const lead = await prisma.lead.findUnique({ where: { id } });
     res.json(lead);
   } catch (error) {
     next(error);
@@ -181,7 +205,8 @@ export const updateLead = async (req: AuthRequest, res: Response, next: NextFunc
 export const deleteLead = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
-    await prisma.lead.delete({ where: { id, userId: req.user!.id } });
+    const result = await prisma.lead.deleteMany({ where: { id, userId: req.user!.id } });
+    if (result.count === 0) return res.status(404).json({ error: 'Lead not found' });
     res.json({ success: true });
   } catch (error) {
     next(error);

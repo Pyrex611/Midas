@@ -3,74 +3,109 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { logger } from '../config/logger';
 
-function buildConnectionString(): string {
-  const raw =
-    process.env.DATABASE_URL_POOLED ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    '';
+export type DatabaseProviderName = 'supabase' | 'neon' | 'postgres';
 
-  if (!raw) {
+function isSupabaseUrl(raw: string): boolean {
+  const lower = raw.toLowerCase();
+  return lower.includes('supabase.co') || lower.includes('supabase.com');
+}
+
+function isNeonUrl(raw: string): boolean {
+  return raw.toLowerCase().includes('.neon.tech');
+}
+
+function buildConnectionString(): {
+  connectionString: string;
+  provider: DatabaseProviderName;
+  host: string;
+} {
+  const candidates = [
+    process.env.DATABASE_URL_POOLED,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+  ]
+    .map((v) => v?.trim())
+    .filter((v): v is string => Boolean(v));
+
+  if (candidates.length === 0) {
     throw new Error('DATABASE_URL is not set in environment variables');
+  }
+
+  // Prefer Supabase over stale Neon env vars (e.g., old Vercel Storage DATABASE_URL_POOLED)
+  const supabaseCandidate = candidates.find(isSupabaseUrl);
+  let raw = supabaseCandidate || candidates[0];
+
+  if (supabaseCandidate && candidates[0] && isNeonUrl(candidates[0])) {
+    logger.warn(
+      '[PRISMA] Ignoring stale Neon DATABASE_URL_POOLED/POSTGRES_URL because a Supabase connection string is present. Clean up old Neon env vars in Vercel.'
+    );
   }
 
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    // If connection string contains unencoded special characters, pass raw to pg
-    return raw;
+    return { connectionString: raw, provider: 'postgres', host: 'unknown' };
   }
 
-  // Universal Neon Pooler Injection:
-  // If the host belongs to neon.tech and does not already include '-pooler',
-  // inject '-pooler' into the primary endpoint identifier.
-  if (url.hostname.includes('.neon.tech') && !url.hostname.includes('-pooler')) {
+  const host = url.hostname.toLowerCase();
+  const isSupabase = isSupabaseUrl(host);
+  const isNeon = isNeonUrl(host);
+
+  // Inject '-pooler' strictly for Neon endpoints if not already pooled
+  if (isNeon && !host.includes('-pooler')) {
     const parts = url.hostname.split('.');
     parts[0] = `${parts[0]}-pooler`;
     url.hostname = parts.join('.');
   }
 
-  // Clean obsolete query parameters not recognized by node-postgres
+  // Strip query parameters unrecognized by node-postgres pg.Pool
   url.searchParams.delete('connect_timeout');
   url.searchParams.delete('pool_timeout');
   url.searchParams.delete('pgbouncer');
+  url.searchParams.delete('supa');
 
-  // Enforce TLS/SSL for Neon and cloud Postgres instances
-  if (!url.searchParams.has('sslmode')) {
-    url.searchParams.set('sslmode', 'require');
+  if (isNeon && !url.searchParams.has('sslmode')) {
+    url.searchParams.set('sslmode', 'verify-full');
   }
 
-  return url.toString();
+  return {
+    connectionString: url.toString(),
+    provider: isSupabase ? 'supabase' : isNeon ? 'neon' : 'postgres',
+    host: url.hostname,
+  };
 }
 
-const prismaClientSingleton = () => {
-  const connectionString = buildConnectionString();
-  logger.info('[PRISMA] Initializing pooled Postgres connection via pg.Pool + @prisma/adapter-pg');
+const resolvedDb = buildConnectionString();
+export const activeDbProvider: DatabaseProviderName = resolvedDb.provider;
+export const activeDbHost: string = resolvedDb.host;
 
-  // Explicit pg.Pool construction ensures connection timeouts and SSL are enforced
+const prismaClientSingleton = () => {
+  logger.info(
+    `[PRISMA] Initializing pooled Postgres connection (${resolvedDb.provider} @ ${resolvedDb.host}) via pg.Pool + @prisma/adapter-pg`
+  );
+
   const pool = new Pool({
-    connectionString,
+    connectionString: resolvedDb.connectionString,
     ssl: {
       rejectUnauthorized: false,
     },
-    // Serverless-optimized settings: 5s connection timeout, max 2 connections per instance
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 6_000,
     idleTimeoutMillis: 10_000,
     max: 2,
   });
 
-  // Dynamic capability check for Vercel Fluid Compute database pool attachment.
-  // Using dynamic lookup prevents compile-time TS2305 errors when @vercel/functions is pinned to v1.x.
+  pool.on('error', (err) => {
+    logger.error({ err: err?.message }, '[PRISMA] Unexpected idle PostgreSQL pool error');
+  });
+
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const vercelFunctions = require('@vercel/functions');
     if (typeof vercelFunctions.attachDatabasePool === 'function') {
       vercelFunctions.attachDatabasePool(pool);
     }
-  } catch {
-    // Graceful fallback when running in local development or older @vercel/functions versions
-  }
+  } catch {}
 
   const adapter = new PrismaPg(pool);
 
