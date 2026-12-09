@@ -37,7 +37,6 @@ export class AgentChatService {
     const parsed = parseModelJson(raw);
     return parsed || { action: 'reply', reply: String(raw).replace(/<think>[\s\S]*?<\/think>/gi, '').trim() };
   }
-  }
 
   public async executeCommand(options: {
     userId: string;
