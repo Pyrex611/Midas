@@ -1,6 +1,7 @@
 import { aiService } from './ai.service';
 import { mcpService } from './mcp.service';
 import { getPublicOrigin } from '../lib/urls';
+import { parseModelJson } from '../lib/safeJson';
 
 export interface AgentCommandResult {
   reply: string;
@@ -33,18 +34,8 @@ const CONFIRMATION_REQUIRED_TOOLS = new Set([
 
 export class AgentChatService {
   private extractJson(raw: string): any {
-    const cleaned = raw
-      .replace(/<think>[\s\S]*?<\/think>/gi, '')
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-    const match = cleaned.match(/\{[\s\S]*\}/);
-    if (!match) return { action: 'reply', reply: cleaned };
-    try {
-      return JSON.parse(match[0]);
-    } catch {
-      return { action: 'reply', reply: cleaned };
-    }
+    const parsed = parseModelJson(raw);
+    return parsed || { action: 'reply', reply: String(raw).replace(/<think>[\s\S]*?<\/think>/gi, '').trim() };
   }
 
   public async executeCommand(options: {
@@ -177,8 +168,17 @@ Decide the best response and output STRICT JSON only:
         baseUrl,
       });
 
+      if (toolName === 'midas_create_campaign' && !outcome.isError) {
+        const title = String((plan.arguments || {}).name || 'Your campaign');
+        return {
+          reply: `**${title}** is created as a draft.\n\nTo get it sending:\n1. **Add leads**: upload a CSV or spreadsheet, or connect a lead source.\n2. **Add a knowledge base**: share your website, a short description, a file or your portfolio so drafts use real details.\n3. **Connect a mailbox**, then send a Sandbox test to your own inbox before launch.\n\nOpen the campaign page, or keep chatting here?`,
+          executedTool: toolName,
+          toolOutput: (outcome as any).structuredContent || outcome.content,
+        };
+      }
+
       return {
-        reply: plan.reply || (outcome.isError ? 'Tool call failed.' : `Ran ${toolName}.`),
+        reply: outcome.isError ? (outcome.content?.[0]?.text || 'That action could not be completed.') : (plan.reply || `Ran ${toolName}.`),
         executedTool: toolName,
         toolOutput: (outcome as any).structuredContent || outcome.content,
       };

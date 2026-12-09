@@ -37,7 +37,7 @@ export class DeepSeekProvider implements AIProvider {
         temperature: 0.7,
         max_tokens: 1200,
       }),
-      signal: AbortSignal.timeout(50_000),
+      signal: AbortSignal.timeout(240_000),
     });
 
     const rawText = await response.text();

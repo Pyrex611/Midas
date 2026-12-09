@@ -447,9 +447,6 @@ export const Home: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-black text-white">Add MIDAS to your repository</span>
-                  <span className="px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-gold-400 text-royal-950">
-                    Gemini Code Studio
-                  </span>
                 </div>
                 <p className="text-[11px] text-thistle-300 mt-0.5">
                   We open a pull request with a signup form and blog pages. New files only, and you approve the merge.
