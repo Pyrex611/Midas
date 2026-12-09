@@ -53,7 +53,7 @@ export class OpenAIProvider implements AIProvider {
         Authorization: `Bearer ${key.trim()}`,
       },
       body: JSON.stringify(requestBody),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(50_000),
     });
 
     const rawText = await response.text();

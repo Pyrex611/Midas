@@ -45,7 +45,7 @@ export class GeminiProvider implements AIProvider {
         contents: [{ parts: [{ text: fullPrompt }] }],
         generationConfig,
       }),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(50_000),
     });
 
     const rawText = await response.text();
@@ -87,7 +87,7 @@ export class GeminiProvider implements AIProvider {
         ],
         generationConfig: { temperature: 0.1, maxOutputTokens: 500 },
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(50_000),
     });
 
     const rawText = await response.text();

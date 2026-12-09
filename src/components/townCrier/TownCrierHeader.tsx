@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { Icons } from '../../lib/icons';
 
 interface TownCrierHeaderProps {
-  activeTab: 'broadcasts' | 'gongs' | 'audience';
+  activeTab: 'broadcasts' | 'gongs' | 'audience' | 'triggers';
   onOpenComposer: () => void;
   onOpenAddRecipient: () => void;
   onOpenCreateGong: () => void;

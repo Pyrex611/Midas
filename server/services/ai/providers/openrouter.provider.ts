@@ -63,7 +63,7 @@ export class OpenRouterProvider implements AIProvider {
         temperature: 0.7,
         max_tokens: 3500,
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(50_000),
     });
 
     const rawText = await response.text();
