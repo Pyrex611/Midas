@@ -33,6 +33,7 @@ export interface GenerateDraftOptions {
   stepNumber?: number;
   userId?: string;
   campaignId?: string | null;
+  providerOverride?: AIProvider;
 }
 
 export class AIService {
@@ -258,6 +259,37 @@ export class AIService {
     return this.attemptComplete(prompt, system, provider, false);
   }
 
+  private static isUsableDraft(d: { subject: string; body: string } | null | undefined): d is { subject: string; body: string } {
+    return !!d && d.subject.trim().length >= 3 && d.body.trim().length >= 40 && !/\[(?:your|insert|name|company)[^\]]*\]/i.test(d.body);
+  }
+
+  /**
+   * Draft generation that survives model failure: validates the result, retries the same model once,
+   * then tries every other configured provider. Returns null only when all attempts fail.
+   */
+  async generateDraftResilient(options: GenerateDraftOptions): Promise<{ draft: { subject: string; body: string } | null; attempts: string[] }> {
+    const attempts: string[] = [];
+    const run = async (label: string, override?: AIProvider) => {
+      try {
+        const d = await this.generateDraft({ ...options, providerOverride: override });
+        if (AIService.isUsableDraft(d)) { attempts.push(`${label}:ok`); return d; }
+        attempts.push(`${label}:empty`);
+      } catch (err: any) { attempts.push(`${label}:${String(err?.message || 'error').slice(0, 80)}`); }
+      return null;
+    };
+    let draft = (await run('primary')) || (await run('retry'));
+    const primary = (process.env.AI_PROVIDER || '').toLowerCase();
+    const alternates: Array<[string, string | undefined]> = [
+      ['openrouter', process.env.OPENROUTER_API_KEY], ['gemini', process.env.GEMINI_API_KEY],
+      ['openai', process.env.OPENAI_API_KEY], ['deepseek', process.env.DEEPSEEK_API_KEY],
+    ];
+    for (const [name, key] of alternates) {
+      if (draft || !key || name === primary) continue;
+      try { draft = await run(`alt-${name}`, this.createProviderInstance(name)); } catch { attempts.push(`alt-${name}:unavailable`); }
+    }
+    return { draft, attempts };
+  }
+
   async generateDraft(options: GenerateDraftOptions): Promise<{ subject: string; body: string }>;
   async generateDraft(
     tone?: string,
@@ -306,7 +338,7 @@ export class AIService {
       await planGuardService.consumeAiCredits(opts.userId, 1, true);
     }
 
-    const provider = await this.resolveUserProvider(opts.userId);
+    const provider = opts.providerOverride || (await this.resolveUserProvider(opts.userId));
     const [kbContext, artifactContext] = opts.userId
       ? await Promise.all([
           knowledgeBaseService.buildPromptContext(opts.userId, { campaignId: opts.campaignId }).catch(() => null),
