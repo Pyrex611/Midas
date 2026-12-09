@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Sheet } from '../components/common/Sheet';
-import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
+import { GitHubIntegrateModal } from '../components/integrations/GitHubIntegrateModal';
 import { Icons } from '../lib/icons';
 
 interface SystemAlert {
@@ -446,13 +446,13 @@ export const Home: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-white">GitHub Auto-Integration</span>
+                  <span className="text-xs font-black text-white">Add MIDAS to your repository</span>
                   <span className="px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-gold-400 text-royal-950">
                     Gemini Code Studio
                   </span>
                 </div>
                 <p className="text-[11px] text-thistle-300 mt-0.5">
-                  Auto-generate Next.js / React / Astro Shadow-DOM forms, `/blog` pages &amp; event hooks directly for your codebase.
+                  We open a pull request with a signup form and blog pages. New files only, and you approve the merge.
                 </p>
               </div>
             </div>
@@ -461,7 +461,7 @@ export const Home: React.FC = () => {
               onClick={() => setGithubDrawerOpen(true)}
               className="px-4 py-2 rounded-xl bg-white hover:bg-thistle-100 text-royal-950 text-xs font-black whitespace-nowrap shrink-0"
             >
-              Auto-Integrate Repo &rarr;
+              Choose repository &rarr;
             </button>
           </div>
 
@@ -608,12 +608,13 @@ export const Home: React.FC = () => {
               'Check my campaign health and active senders',
               'Create a weekly newsletter channel called Founder Notes',
               'Send a Sandbox test email to my inbox',
-              'Auto-integrate newsletter modal + blog into my Next.js GitHub repo',
+              'Auto-integrate MIDAS into my GitHub repository',
             ].map((chip) => (
               <button
                 key={chip}
                 type="button"
                 onClick={() => {
+                  if (chip.startsWith('Auto-integrate')) return setGithubDrawerOpen(true);
                   setCommandInput(chip);
                   handleRunAgentCommand(chip);
                 }}
@@ -865,61 +866,16 @@ export const Home: React.FC = () => {
         </div>
       </Sheet>
 
-      {/* GitHub Auto-Integration Drawer */}
-      <Sheet
+      <GitHubIntegrateModal
         isOpen={githubDrawerOpen}
         onClose={() => setGithubDrawerOpen(false)}
-        title="GitHub Auto-Integration (Gemini Code Studio)"
-        description="Generate framework-exact Shadow-DOM forms, Next.js proxies & /blog pages — or open a Pull Request directly."
-        width="xl"
-      >
-        <div className="space-y-6 text-xs">
-          <GitHubPrPanel defaultPreset="blog_with_newsletter" defaultGoal={githubGoal} />
-          <div className="pt-4 border-t border-gold-500/35 space-y-3">
-            <p className="font-bold text-royal-800 uppercase text-[10px]">Or Preview Framework Files Locally Without Connecting GitHub</p>
-          <div>
-            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Framework</label>
-            <select
-              value={githubFramework}
-              onChange={(e) => setGithubFramework(e.target.value as any)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950"
-            >
-              <option value="nextjs-app">Next.js App Router</option>
-              <option value="vite-react">Vite + React</option>
-              <option value="astro">Astro / Static HTML</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">What Should Be Integrated?</label>
-            <textarea
-              rows={3}
-              value={githubGoal}
-              onChange={(e) => setGithubGoal(e.target.value)}
-              className="w-full p-3 bg-thistle-50 border border-gold-500/40 rounded-xl"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-gold-500/35">
-            <button type="button" onClick={() => setGithubDrawerOpen(false)} className="px-4 py-2 font-bold text-thistle-500">
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setGithubDrawerOpen(false);
-                const msg = `Auto-integrate into my ${githubFramework} GitHub repo: ${githubGoal}`;
-                setCommandInput(msg);
-                handleRunAgentCommand(msg, githubFramework);
-              }}
-              className="px-5 py-2 btn-royal rounded-xl font-bold"
-            >
-              Generate Repo Integration Files &rarr;
-            </button>
-          </div>
-          </div>
-        </div>
-      </Sheet>
+        onPreviewWithoutGitHub={() => {
+          setGithubDrawerOpen(false);
+          const msg = `Auto-integrate into my ${githubFramework} GitHub repo: ${githubGoal}`;
+          setCommandInput(msg);
+          handleRunAgentCommand(msg, githubFramework);
+        }}
+      />
     </div>
   );
 };
