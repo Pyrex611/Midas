@@ -32,6 +32,22 @@ export class NotificationService {
     }
   }
 
+  /** Tells every super admin (up to 20) about a new account. Never throws. */
+  async notifyAdminsOfSignup(email: string, name?: string | null) {
+    try {
+      const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true }, take: 20 });
+      await Promise.all(admins.map((a) => this.create({
+        userId: a.id,
+        title: 'New signup',
+        message: `${name ? `${name} (${email})` : email} just created an account.`,
+        type: 'INFO',
+        link: '/admin',
+      })));
+    } catch (error: any) {
+      logger.error({ error: error.message }, 'Failed to notify admins of signup');
+    }
+  }
+
   async list(userId: string, limit: number = 20) {
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({
