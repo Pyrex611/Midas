@@ -132,6 +132,8 @@ export const knowledgeAPI = {
   deleteBase: (id: string) => api.delete(`/knowledge/bases/${id}`),
   addTextResource: (baseId: string, data: { title: string; content: string }) =>
     api.post(`/knowledge/bases/${baseId}/resources/text`, data),
+  crawlSite: (baseId: string, data: { url: string; maxPages?: number }) =>
+    api.post(`/knowledge/bases/${baseId}/resources/crawl`, data),
   scrapeUrlResource: (baseId: string, data: { url: string; title?: string }) =>
     api.post(`/knowledge/bases/${baseId}/resources/url`, data),
   uploadFileResource: (baseId: string, file: File, title?: string) => {

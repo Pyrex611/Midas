@@ -70,6 +70,17 @@ router.post('/bases/:id/resources/url', requireScopeIfApiKey('knowledge:write'),
   }
 });
 
+router.post('/bases/:id/resources/crawl', requireScopeIfApiKey('knowledge:write'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { url, maxPages } = req.body;
+    if (!url) return res.status(400).json({ error: 'url is required' });
+    const out = await knowledgeBaseService.crawlSiteResources(req.user!.id, req.params.id, url, Number(maxPages) || 6);
+    res.status(201).json(out);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 router.post('/bases/:id/resources/file', requireScopeIfApiKey('knowledge:write'), upload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No document file uploaded (.md, .txt, .docx, .pdf)' });

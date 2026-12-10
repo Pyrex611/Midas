@@ -3,6 +3,7 @@ import { blobService } from './blob.service';
 import { extractTextFromDocument } from '../utils/documentExtractor';
 import { planGuardService } from './billing/planGuard.service';
 import { safePublicFetch } from '../lib/ssrfGuard';
+import { pickSiteLinks } from '../lib/siteLinks';
 
 export class KnowledgeBaseService {
   async listKnowledgeBases(userId: string) {
@@ -144,6 +145,27 @@ export class KnowledgeBaseService {
         content: cleanText,
       },
     });
+  }
+
+  /** Imports the start page plus its most informative same-site pages (default 6, hard cap 10). */
+  async crawlSiteResources(userId: string, knowledgeBaseId: string, startUrl: string, maxPages = 6) {
+    const limit = Math.min(Math.max(maxPages, 1), 10);
+    const first = await this.scrapeUrlResource(userId, knowledgeBaseId, startUrl);
+    const imported = [first];
+    let skipped = 0;
+    let stoppedReason: string | undefined;
+    try {
+      const res = await safePublicFetch(startUrl.trim(), { headers: { 'User-Agent': 'MidasKnowledgeBot/1.0' }, timeoutMs: 8_000, allowRedirects: true, maxRedirects: 3 });
+      const links = res.ok ? pickSiteLinks(await res.text(), startUrl.trim(), limit - 1) : [];
+      for (const link of links) {
+        try { imported.push(await this.scrapeUrlResource(userId, knowledgeBaseId, link)); }
+        catch (err: any) {
+          skipped++;
+          if (/capacity|limit|plan/i.test(String(err?.message))) { stoppedReason = err.message; break; }
+        }
+      }
+    } catch { /* the start page is already saved; link discovery is best-effort */ }
+    return { imported, skipped, stoppedReason };
   }
 
   async uploadFileResource(userId: string, knowledgeBaseId: string, file: Express.Multer.File, title?: string) {
