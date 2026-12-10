@@ -101,8 +101,14 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
     setSavingRes(true);
     try {
       if (resourceMode === 'URL') {
-        await knowledgeAPI.scrapeUrlResource(activeBase.id, { url: resUrl.trim(), title: resTitle.trim() || undefined });
-        toast.success('Website URL indexed into Knowledge Base', 'URL Indexed');
+        if (resTitle.trim()) {
+          await knowledgeAPI.scrapeUrlResource(activeBase.id, { url: resUrl.trim(), title: resTitle.trim() });
+          toast.success('Page added to your knowledge base', 'Page added');
+        } else {
+          const out = (await knowledgeAPI.crawlSite(activeBase.id, { url: resUrl.trim() })).data;
+          const n = out?.imported?.length || 1;
+          toast.success(`${n} page${n === 1 ? '' : 's'} read from your website${out?.stoppedReason ? '. Your plan limit was reached.' : '.'}`, 'Website imported');
+        }
         setResUrl('');
         setResTitle('');
       } else {
@@ -333,7 +339,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                             type="url"
                             value={resUrl}
                             onChange={(e) => setResUrl(e.target.value)}
-                            placeholder="https://company.com/docs *"
+                            placeholder="https://yourwebsite.com (we read the key pages)"
                             required
                             className="px-3 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg font-mono"
                           />
@@ -351,7 +357,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                       )}
                       <div className="flex justify-end">
                         <button type="submit" disabled={savingRes} className="px-4 py-1.5 btn-royal rounded-lg font-bold">
-                          {savingRes ? 'Indexing...' : resourceMode === 'URL' ? 'Scrape & Add URL' : 'Save Resource'}
+                          {savingRes ? 'Reading your website…' : resourceMode === 'URL' ? 'Import website' : 'Save Resource'}
                         </button>
                       </div>
                     </form>
