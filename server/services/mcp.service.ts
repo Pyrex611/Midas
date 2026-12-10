@@ -1016,6 +1016,12 @@ export class McpService {
         }
 
         case 'midas_create_campaign': {
+          // Idempotency: a retried or timed-out request must not create a second campaign.
+          const recent = await prisma.campaign.findFirst({
+            where: { userId: actor.userId, name: { equals: String(args.name).trim(), mode: 'insensitive' }, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+            include: { drafts: { select: { id: true, subject: true, body: true } } },
+          });
+          if (recent) { result = { success: true, campaign: recent, reused: true }; break; }
           const campaign = await prisma.$transaction(async (tx) => {
             const camp = await tx.campaign.create({
               data: {
@@ -1039,7 +1045,7 @@ export class McpService {
             saveToDb: true,
           });
 
-          result = { success: true, campaign, portfolio };
+          result = { success: true, campaign, portfolio, draftsCreated: portfolio?.drafts?.length ?? 0 };
           break;
         }
 

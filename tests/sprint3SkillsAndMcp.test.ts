@@ -25,6 +25,7 @@ vi.mock('../server/lib/prisma', () => ({ default: mocks.prismaMock }));
 vi.mock('../server/services/ai.service', () => ({
   aiService: {
     complete: mocks.aiCompleteMock,
+    completeValidated: async (p: string, s: string, u: string, ok: (r: string) => boolean) => { const r = await mocks.aiCompleteMock(p, s, u); return ok(r) ? r : null; },
     completeWithCritiqueProvider: mocks.critiqueMock,
   },
 }));

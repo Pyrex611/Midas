@@ -290,6 +290,24 @@ export class AIService {
     return { draft, attempts };
   }
 
+  /**
+   * Generic validated completion: runs the user's model, retries once, then tries every other
+   * configured provider until `isValid(raw)` accepts the output. Returns null if all attempts fail.
+   */
+  async completeValidated(prompt: string, system: string, userId: string, isValid: (raw: string) => boolean): Promise<string | null> {
+    const tryRun = async (run: () => Promise<string>) => {
+      try { const raw = await run(); return raw && isValid(raw) ? raw : null; } catch { return null; }
+    };
+    const own = () => this.complete(prompt, system, userId);
+    let out = (await tryRun(own)) || (await tryRun(own));
+    const primary = (process.env.AI_PROVIDER || '').toLowerCase();
+    for (const [name, key] of [['openrouter', process.env.OPENROUTER_API_KEY], ['gemini', process.env.GEMINI_API_KEY], ['openai', process.env.OPENAI_API_KEY], ['deepseek', process.env.DEEPSEEK_API_KEY]] as Array<[string, string | undefined]>) {
+      if (out || !key || name === primary) continue;
+      out = await tryRun(() => this.createProviderInstance(name).complete(prompt, system));
+    }
+    return out;
+  }
+
   async generateDraft(options: GenerateDraftOptions): Promise<{ subject: string; body: string }>;
   async generateDraft(
     tone?: string,

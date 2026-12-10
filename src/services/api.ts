@@ -1,3 +1,4 @@
+import { friendlyError } from '../lib/friendlyError';
 import axios from 'axios';
 
 const api = axios.create({
@@ -15,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const getErrorMessage = (err: any, fallback: string = 'An unexpected error occurred'): string => {
+const rawErrorMessage = (err: any, fallback: string): string => {
   if (!err) return fallback;
   if (typeof err === 'string') return err;
 
@@ -33,6 +34,9 @@ export const getErrorMessage = (err: any, fallback: string = 'An unexpected erro
   if (err.message && typeof err.message === 'string') return err.message;
   return fallback;
 };
+
+export const getErrorMessage = (err: any, fallback: string = 'An unexpected error occurred'): string =>
+  friendlyError(rawErrorMessage(err, fallback), err?.response?.status);
 
 export const userAPI = {
   getDashboardSummary: () => api.get('/user/dashboard-summary'),

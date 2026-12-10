@@ -231,7 +231,11 @@ HARD DELIVERABILITY RULES:
 
 Return strict JSON: {"subject": "...", "body": "..."}`;
 
-        const raw = await aiService.complete(prompt, 'Output valid JSON only.', ownerId);
+        const raw = await aiService.completeValidated(prompt, 'Output valid JSON only.', ownerId, (r) => {
+          const p = this.extractJson(r);
+          return String(p?.body || '').trim().length >= 40;
+        });
+        if (!raw) continue; // never save an empty draft; the caller reports how many were produced
         let parsed = this.extractJson(raw);
         let subj = String(parsed.subject || `Quick question`).trim();
         let body = String(parsed.body || '').trim();
@@ -270,6 +274,7 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
       }
     }
 
+    if (results.length === 0) throw new Error('The AI could not produce a usable draft after retrying on every available model. Please try again in a moment.');
     return { coverage, drafts: results };
   }
 
