@@ -19,6 +19,12 @@ export const Leads: React.FC = () => {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -44,7 +50,8 @@ export const Leads: React.FC = () => {
         page,
         size,
         undefined,
-        campaignFilter !== 'all' ? campaignFilter : undefined
+        campaignFilter !== 'all' ? campaignFilter : undefined,
+        debouncedQuery
       );
       setLeads(res.data.data || []);
       setPagination(res.data.pagination);
@@ -61,7 +68,7 @@ export const Leads: React.FC = () => {
 
   useEffect(() => {
     fetchLeads(1, pagination.pageSize);
-  }, [campaignFilter, pagination.pageSize]);
+  }, [campaignFilter, pagination.pageSize, debouncedQuery]);
 
   const toggleSelectAll = () => {
     if (selectedIds.size === leads.length) {
@@ -114,7 +121,16 @@ export const Leads: React.FC = () => {
           <p className="text-xs text-thistle-500 mt-1">Manage, enrich, and inspect prospective buyers across all active sequences.</p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <label htmlFor="leads-search" className="sr-only">Search leads</label>
+          <input
+            id="leads-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, email or company"
+            className="w-56 px-3 py-1.5 bg-white border border-gold-500/40 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
+          />
           <label htmlFor="leads-campaign-filter" className="sr-only">Filter leads by campaign</label>
           <select
             id="leads-campaign-filter"
@@ -192,7 +208,7 @@ export const Leads: React.FC = () => {
         {loading ? (
           <div className="py-24 text-center text-xs text-thistle-500">Loading leads data grid...</div>
         ) : leads.length === 0 ? (
-          <div className="py-24 text-center text-xs text-thistle-500">No leads match this filter criteria.</div>
+          <div className="py-24 text-center text-xs text-thistle-500">No leads match your search or filters.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">

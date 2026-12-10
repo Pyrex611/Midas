@@ -243,8 +243,8 @@ export const leadAPI = {
   getBlocklist: () => api.get('/leads/blocklist'),
   addBlocklist: (pattern: string) => api.post('/leads/blocklist', { pattern }),
   deleteBlocklist: (id: string) => api.delete(`/leads/blocklist/${id}`),
-  getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string) =>
-    api.get('/leads', { params: { page, pageSize, status, campaignId } }),
+  getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string, q?: string) =>
+    api.get('/leads', { params: { page, pageSize, status, campaignId, q: q || undefined } }),
   get: (id: string) => api.get(`/leads/${id}`),
   enrich: (id: string) => api.post(`/leads/${id}/enrich`),
   update: (id: string, data: any) => api.put(`/leads/${id}`, data),

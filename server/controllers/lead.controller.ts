@@ -131,6 +131,15 @@ export const getLeads = async (req: AuthRequest, res: Response, next: NextFuncti
       where.status = statusStr;
     }
 
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    if (q) {
+      where.AND = [{ OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { company: { contains: q, mode: 'insensitive' } },
+      ] }];
+    }
+
     const [leads, total] = await Promise.all([
       prisma.lead.findMany({
         where,
