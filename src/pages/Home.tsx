@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Sheet } from '../components/common/Sheet';
+import { AgentConnectPill, GitHubConnectPill } from '../components/chat/ConnectPills';
 import { GitHubIntegrateModal } from '../components/integrations/GitHubIntegrateModal';
 import { Icons } from '../lib/icons';
 
@@ -438,29 +439,6 @@ export const Home: React.FC = () => {
             </p>
           </div>
 
-          {/* GitHub Auto-Integration Spotlight Banner */}
-          <div className="p-4 rounded-2xl bg-royal-950 text-white border border-gold-500/50 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-royal-800 border border-gold-400/40 flex items-center justify-center shrink-0">
-                <i className="lni lni-github-original text-gold-300 text-xl" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-white">Add MIDAS to your repository</span>
-                </div>
-                <p className="text-[11px] text-thistle-300 mt-0.5">
-                  We open a pull request with a signup form and blog pages. New files only, and you approve the merge.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setGithubDrawerOpen(true)}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-thistle-100 text-royal-950 text-xs font-black whitespace-nowrap shrink-0"
-            >
-              Choose repository &rarr;
-            </button>
-          </div>
 
           {/* Swipe-Left-to-Review Pre-Dispatch Voice Pill */}
           {pendingVoiceTranscript && (
@@ -563,28 +541,8 @@ export const Home: React.FC = () => {
                   </span>
                 </button>
 
-                <span className="text-[10px] font-bold uppercase tracking-wider text-thistle-500 hidden sm:inline ml-1">
-                  Connect:
-                </span>
-
-                {/* Claude, ChatGPT, Gemini, Cursor Quick Launchers */}
-                {[
-                  { id: 'claude' as const, label: 'Claude', mark: 'lni-bolt-alt' },
-                  { id: 'chatgpt' as const, label: 'ChatGPT', mark: 'lni-comments' },
-                  { id: 'gemini' as const, label: 'Gemini', mark: 'lni-star' },
-                  { id: 'cursor' as const, label: 'Cursor', mark: 'lni-code-alt' },
-                ].map((agent) => (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    onClick={() => setConnectorModalAgent(agent.id)}
-                    className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-thistle-50 border border-gold-500/35 text-[11px] font-bold text-royal-950 glow-gold-hover flex items-center gap-1"
-                    title={`Connect ${agent.label} via MIDAS OAuth MCP`}
-                  >
-                    <span className="text-gold-600"><i className={`lni ${agent.mark}`} aria-hidden="true" /></span>
-                    <span>{agent.label}</span>
-                  </button>
-                ))}
+                <AgentConnectPill onSelect={(id) => setConnectorModalAgent(id)} />
+                <GitHubConnectPill onClick={() => setGithubDrawerOpen(true)} />
               </div>
 
               <button
