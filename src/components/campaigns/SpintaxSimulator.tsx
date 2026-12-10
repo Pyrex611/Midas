@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { Icons } from '../../lib/icons';
 
 interface SpintaxSimulatorProps {
+  autoRun?: boolean;
   subject: string;
   body: string;
 }
 
-export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ subject, body }) => {
+export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, subject, body }) => {
   const [samples, setSamples] = useState<{ subject: string; body: string }[]>([]);
 
   const resolveSpintax = (text: string): string => {
@@ -34,6 +35,8 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ subject, bod
     });
     setSamples(generated);
   };
+
+  React.useEffect(() => { if (autoRun) generateSamples(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">

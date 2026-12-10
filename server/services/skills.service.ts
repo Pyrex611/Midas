@@ -6,6 +6,7 @@ import { complianceService } from './compliance.service';
 import { contextResolverService, CampaignCoverageReport } from './contextResolver.service';
 import { planGuardService } from './billing/planGuard.service';
 import { logger } from '../config/logger';
+import { normalizeEmailBody } from '../lib/emailFormat';
 
 export const DEFAULT_BANNED_LEXICON = [
   'delve',
@@ -238,12 +239,12 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
         if (!raw) continue; // never save an empty draft; the caller reports how many were produced
         let parsed = this.extractJson(raw);
         let subj = String(parsed.subject || `Quick question`).trim();
-        let body = String(parsed.body || '').trim();
+        let body = normalizeEmailBody(String(parsed.body || ''));
 
         if (skillCfg.antiSlopEnabled) {
           const cleaned = await this.enforceAntiSlop(subj, body, skillCfg.bannedLexicon, ownerId);
           subj = cleaned.subject;
-          body = cleaned.body;
+          body = normalizeEmailBody(cleaned.body);
         }
 
         const grade = await complianceService.gradeEmail(ownerId, subj, body);

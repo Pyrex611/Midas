@@ -19,6 +19,7 @@ import { DeepSeekProvider } from './ai/providers/deepseek.provider';
 import { OpenRouterProvider } from './ai/providers/openrouter.provider';
 import { AIGatewayProvider } from './ai/providers/aigateway.provider';
 import { OllamaProvider } from './ai/providers/ollama.provider';
+import { normalizeEmailBody } from '../lib/emailFormat';
 
 export type { ReplyAnalysis, InboundClassification, InboundIntentCategory, ConfirmedProviderIntegration } from './ai/types';
 
@@ -287,7 +288,7 @@ export class AIService {
       if (draft || !key || name === primary) continue;
       try { draft = await run(`alt-${name}`, this.createProviderInstance(name)); } catch { attempts.push(`alt-${name}:unavailable`); }
     }
-    return { draft, attempts };
+    return { draft: draft ? { subject: draft.subject, body: normalizeEmailBody(draft.body) } : null, attempts };
   }
 
   /**
