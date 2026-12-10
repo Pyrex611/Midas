@@ -7,6 +7,7 @@ export interface AgentCommandResult {
   reply: string;
   executedTool?: string;
   toolOutput?: any;
+  nextActions?: Array<{ label: string; path?: string; dismiss?: boolean }>;
   requiresConfirmation?: {
     toolName: string;
     arguments: Record<string, any>;
@@ -170,10 +171,17 @@ Decide the best response and output STRICT JSON only:
 
       if (toolName === 'midas_create_campaign' && !outcome.isError) {
         const title = String((plan.arguments || {}).name || 'Your campaign');
+        const campaignId = (outcome as any).structuredContent?.campaign?.id as string | undefined;
         return {
           reply: `**${title}** is created as a draft.\n\nTo get it sending:\n1. **Add leads**: upload a CSV or spreadsheet, or connect a lead source.\n2. **Add a knowledge base**: share your website, a short description, a file or your portfolio so drafts use real details.\n3. **Connect a mailbox**, then send a Sandbox test to your own inbox before launch.\n\nOpen the campaign page, or keep chatting here?`,
           executedTool: toolName,
           toolOutput: (outcome as any).structuredContent || outcome.content,
+          nextActions: [
+            ...(campaignId ? [{ label: 'Open campaign', path: `/campaigns/${campaignId}` }] : [{ label: 'Open campaigns', path: '/campaigns' }]),
+            { label: 'Add knowledge base', path: campaignId ? `/campaigns/${campaignId}` : '/campaigns' },
+            { label: 'Connect a mailbox', path: '/domains' },
+            { label: 'Keep chatting', dismiss: true },
+          ],
         };
       }
 

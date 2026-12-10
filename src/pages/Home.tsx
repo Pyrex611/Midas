@@ -588,7 +588,25 @@ export const Home: React.FC = () => {
                   <span className="text-[10px] font-black uppercase tracking-wider text-royal-700">
                     MIDAS Agent {agentResponse.executedTool ? `· ${agentResponse.executedTool}` : ''}
                   </span>
-                  <p className="text-sm font-medium text-royal-950 leading-relaxed">{agentResponse.reply}</p>
+                  <p className="text-sm font-medium text-royal-950 leading-relaxed whitespace-pre-wrap">
+                    {String(agentResponse.reply).split(/(\*\*[^*]+\*\*)/g).map((part: string, i: number) =>
+                      part.startsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part
+                    )}
+                  </p>
+                  {Array.isArray(agentResponse.nextActions) && agentResponse.nextActions.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {agentResponse.nextActions.map((action: { label: string; path?: string; dismiss?: boolean }, i: number) => (
+                        <button
+                          key={action.label}
+                          type="button"
+                          onClick={() => (action.dismiss ? setAgentResponse(null) : action.path && navigate(action.path))}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${i === 0 ? 'bg-royal-950 text-gold-300 border-gold-500/40' : 'bg-white text-royal-950 border-gold-500/40 hover:bg-thistle-50'}`}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
