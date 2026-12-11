@@ -26,6 +26,7 @@ export interface DomainCardData {
   bimiVmcUrl: string | null;
   dmarcPolicy: string | null;
   hasMailgunWebhookKey?: boolean;
+  hasResendWebhookSecret?: boolean;
   keyDecryptionFailed?: boolean;
   senders: any[];
 }
@@ -57,6 +58,8 @@ export const DomainCard: React.FC<DomainCardProps> = ({
 
   const [webhookFormOpen, setWebhookFormOpen] = useState(false);
   const [webhookKeyInput, setWebhookKeyInput] = useState('');
+  const isResend = (domain.espProvider || 'mailgun') === 'resend';
+  const resendWebhookUrl = `${window.location.origin}/api/webhooks/resend/${domain.id}`;
   const [savingWebhookKey, setSavingWebhookKey] = useState(false);
 
   const [imapFormOpen, setImapFormOpen] = useState(false);
@@ -133,7 +136,8 @@ export const DomainCard: React.FC<DomainCardProps> = ({
     e.preventDefault();
     setSavingWebhookKey(true);
     try {
-      await domainAPI.updateWebhookKey(domain.id, webhookKeyInput.trim() || null);
+      if (isResend) await domainAPI.updateResendWebhook(domain.id, webhookKeyInput.trim() || null);
+      else await domainAPI.updateWebhookKey(domain.id, webhookKeyInput.trim() || null);
       toast.success(
         webhookKeyInput.trim() ? 'Mailgun webhook signing key saved' : 'Reverted to platform Mailgun webhook key',
         'Webhook Security'
@@ -340,6 +344,15 @@ export const DomainCard: React.FC<DomainCardProps> = ({
               + IMAP Reply Sync
             </button>
           )}
+          {isResend && (
+            <button
+              type="button"
+              onClick={() => setWebhookFormOpen((prev) => !prev)}
+              className="text-xs font-bold text-royal-800 hover:underline whitespace-nowrap"
+            >
+              {domain.hasResendWebhookSecret ? 'Webhook: Connected' : '+ Set up webhook'}
+            </button>
+          )}
           {(domain.espProvider || 'mailgun') === 'mailgun' && (
             <button
               type="button"
@@ -426,20 +439,34 @@ export const DomainCard: React.FC<DomainCardProps> = ({
 
       {webhookFormOpen && (
         <form onSubmit={handleSaveWebhookKey} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl flex flex-wrap items-end gap-3 text-xs">
+          {isResend && (
+            <div className="w-full space-y-1">
+              <p className="font-bold text-royal-950">Connect Resend webhooks in 3 steps</p>
+              <ol className="list-decimal pl-4 text-[11px] text-royal-800 space-y-0.5">
+                <li>In Resend, open Webhooks and choose Add Webhook.</li>
+                <li>Paste this endpoint and select the email events (sent, delivered, bounced, complained) and email.received for replies.</li>
+                <li>Copy the Signing Secret that Resend shows (starts with whsec_) and save it below.</li>
+              </ol>
+              <div className="flex gap-2 pt-1">
+                <input readOnly value={resendWebhookUrl} aria-label="Resend webhook endpoint" onFocus={(e) => e.currentTarget.select()} className="flex-1 px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-[11px]" />
+                <button type="button" onClick={() => navigator.clipboard?.writeText(resendWebhookUrl)} className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-bold">Copy</button>
+              </div>
+            </div>
+          )}
           <div className="flex-1 min-w-[220px]">
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">
-              BYO Mailgun HTTP Webhook Signing Key (Leave blank to clear)
+              {isResend ? 'Resend Signing Secret (leave blank to remove)' : 'BYO Mailgun HTTP Webhook Signing Key (Leave blank to clear)'}
             </label>
             <input
               type="password"
               value={webhookKeyInput}
               onChange={(e) => setWebhookKeyInput(e.target.value)}
-              placeholder="Paste HTTP webhook signing key from Mailgun API Security"
+              placeholder={isResend ? 'whsec_…' : 'Paste HTTP webhook signing key from Mailgun API Security'}
               className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
             />
           </div>
           <button type="submit" disabled={savingWebhookKey} className="px-4 py-1.5 btn-royal rounded-lg text-xs font-bold">
-            {savingWebhookKey ? 'Saving...' : 'Save Webhook Key'}
+            {savingWebhookKey ? 'Saving...' : isResend ? 'Save secret' : 'Save Webhook Key'}
           </button>
         </form>
       )}

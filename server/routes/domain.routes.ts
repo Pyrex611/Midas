@@ -96,6 +96,15 @@ router.patch('/:id/imap-config', requireScopeIfApiKey('domains:write'), async (r
   }
 });
 
+router.patch('/:id/resend-webhook', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
+  try {
+    const secret = req.body?.resendWebhookSecret;
+    res.json(await domainService.updateResendWebhookSecret(req.user.id, req.params.id, typeof secret === 'string' ? secret : null));
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 router.patch('/:id/webhook-key', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
   try {
     const webhookSigningKey = req.body?.mailgunWebhookKey;

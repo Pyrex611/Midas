@@ -91,6 +91,7 @@ model Domain {
   dnsRecords                 String?  @db.Text
   mailgunApiKeyEncrypted     String?  @db.Text @map("mailgun_api_key_encrypted")
   mailgunWebhookKeyEncrypted String?  @db.Text @map("mailgun_webhook_key_encrypted")
+  resendWebhookSecretEncrypted String? @db.Text @map("resend_webhook_secret_encrypted")
   smtpConfigEncrypted        String?  @db.Text @map("smtp_config_encrypted")
   imapConfigEncrypted        String?  @db.Text @map("imap_config_encrypted")
   imapLastPolledAt           DateTime? @map("imap_last_polled_at")

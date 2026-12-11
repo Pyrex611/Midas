@@ -390,6 +390,8 @@ export const domainAPI = {
     api.post(`/domains/${id}/tracking-domain`, { trackingDomain }),
   getSnapshots: (id: string, days = 14) =>
     api.get(`/domains/${id}/snapshots`, { params: { days } }),
+  updateResendWebhook: (id: string, resendWebhookSecret?: string | null) =>
+    api.patch(`/domains/${id}/resend-webhook`, { resendWebhookSecret }),
   updateWebhookKey: (id: string, mailgunWebhookKey?: string | null) =>
     api.patch(`/domains/${id}/webhook-key`, { mailgunWebhookKey }),
   updateImapConfig: (id: string, data: { host?: string; port?: number; secure?: boolean; user?: string; pass?: string }) =>
