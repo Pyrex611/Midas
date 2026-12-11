@@ -1,3 +1,4 @@
+import { enablePush } from '../../lib/push';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { adminAPI, billingAPI, userSettingsAPI, domainAPI, aiAPI, notificationAPI } from '../../services/api';
@@ -196,7 +197,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/vite.svg`;
-        toast.success('Desktop alerts enabled for new prospect replies', 'Alerts Enabled');
+        let pushOn = false;
+        try { pushOn = await enablePush(); } catch { /* push not configured; in-tab alerts still work */ }
+        toast.success(pushOn ? 'Alerts will reach this device even when MIDAS is closed' : 'Desktop alerts enabled while MIDAS is open', 'Alerts Enabled');
         new Notification('Midas Desktop Alerts Active', {
           body: 'You will receive immediate popups when leads reply or deliverability alerts trigger.',
           icon: iconPath,

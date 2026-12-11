@@ -230,6 +230,12 @@ export class AuthEmailHookService {
     return { html: wrappedHtml, text: plainText };
   }
 
+  /** Sends a plain platform notification email (no tracking) from the MIDAS system sender. */
+  async sendPlatformEmail(to: string, subject: string, text: string): Promise<void> {
+    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#1b1030">${text.split('\n').map((l) => `<p>${l.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string))}</p>`).join('')}</div>`;
+    await this.dispatchAuthMessages([{ to, subject, html, text }], 'PLATFORM_NOTIFICATION');
+  }
+
   private async dispatchAuthMessages(
     dispatches: Array<{ to: string; subject: string; html: string; text: string }>,
     actionType: string
