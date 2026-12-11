@@ -40,6 +40,7 @@ model User {
   eventTriggerRules    EventTriggerRule[]
   behavioralEvents     BehavioralEvent[]
   notifications        Notification[]
+  pushSubscriptions    PushSubscription[]
   webhookSubscriptions WebhookSubscription[]
   knowledgeBases       KnowledgeBase[]
   knowledgeResources   KnowledgeResource[]
@@ -841,6 +842,19 @@ model PendingEventDispatch {
   createdAt         DateTime         @default(now()) @map("created_at")
 
   @@index([status, scheduledAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
 }
 
 model Notification {
