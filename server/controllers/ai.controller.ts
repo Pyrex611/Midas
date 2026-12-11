@@ -5,6 +5,7 @@ import { skillsService } from '../services/skills.service';
 import { logger } from '../config/logger';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../lib/prisma';
+import { safeWaitUntil } from '../lib/waitUntil';
 import { encrypt, tryDecrypt } from '../lib/encryption';
 import { ConfirmedProviderIntegration } from '../services/ai/types';
 
@@ -473,4 +474,32 @@ export const deleteModel = async (req: AuthRequest, res: Response, next: NextFun
   } catch (error) {
     next(error);
   }
+};
+/** Starts a chat command as a background job so slow AI work never depends on one open HTTP request. */
+export const startAgentJob = async (req: AuthRequest, res: Response) => {
+  const { message, confirmToolCall, frameworkHint } = req.body || {};
+  if (!message && !confirmToolCall) return res.status(400).json({ error: 'Nothing to run' });
+  const job = await prisma.agentJob.create({ data: { userId: req.user!.id, input: { message, confirmToolCall, frameworkHint } } });
+  safeWaitUntil((async () => {
+    await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } });
+    try {
+      const result = await agentChatService.executeCommand({
+        userId: req.user!.id, userEmail: req.user!.email, message, confirmToolCall, frameworkHint,
+      });
+      await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'DONE', result: result as any } });
+    } catch (err: any) {
+      await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'FAILED', error: String(err?.message || 'Agent command failed').slice(0, 500) } });
+    }
+  })());
+  res.status(202).json({ jobId: job.id });
+};
+
+export const getAgentJob = async (req: AuthRequest, res: Response) => {
+  const job = await prisma.agentJob.findFirst({ where: { id: req.params.id, userId: req.user!.id }, select: { id: true, status: true, result: true, error: true, updatedAt: true } });
+  if (!job) return res.status(404).json({ error: 'Job not found' });
+  // A job still running long after the function limit was lost with its worker; report it instead of spinning forever.
+  if ((job.status === 'RUNNING' || job.status === 'QUEUED') && Date.now() - job.updatedAt.getTime() > 330_000) {
+    return res.json({ id: job.id, status: 'FAILED', error: 'This took too long and was stopped. Nothing further will run; please check the result in the app and try again.' });
+  }
+  res.json(job);
 };

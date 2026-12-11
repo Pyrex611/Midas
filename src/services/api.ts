@@ -502,6 +502,24 @@ export const adminAPI = {
     }),
 };
 
+/**
+ * Runs a chat command as a background job and polls until it finishes (up to 10 minutes).
+ * Resolves with an axios-shaped `{ data }` so callers are unchanged.
+ */
+async function runAgentJob(data: object): Promise<{ data: any }> {
+  const { data: started } = await api.post('/ai/agent-jobs', data);
+  const deadline = Date.now() + 10 * 60 * 1000;
+  let delay = 1500;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(delay + 500, 4000);
+    const { data: job } = await api.get(`/ai/agent-jobs/${started.jobId}`);
+    if (job.status === 'DONE') return { data: job.result };
+    if (job.status === 'FAILED') throw new Error(job.error || 'The command failed');
+  }
+  throw new Error('This is taking longer than expected. Check the app in a minute to see whether it finished.');
+}
+
 export const aiAPI = {
   optimizeContext: (context: string) => api.post('/ai/optimize-context', { context }),
   transcribeAudio: (audioBase64: string, mimeType: string) =>
@@ -510,7 +528,7 @@ export const aiAPI = {
     message?: string;
     confirmToolCall?: { name: string; arguments: Record<string, any> };
     frameworkHint?: string;
-  }) => api.post('/ai/agent-command', data),
+  }) => runAgentJob(data),
   extractVoicePersona: (samples: string[]) => api.post('/ai/extract-voice-persona', { samples }),
   diagnostics: (passive = false) =>
     api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),

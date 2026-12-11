@@ -41,6 +41,7 @@ model User {
   behavioralEvents     BehavioralEvent[]
   notifications        Notification[]
   pushSubscriptions    PushSubscription[]
+  agentJobs            AgentJob[]
   webhookSubscriptions WebhookSubscription[]
   knowledgeBases       KnowledgeBase[]
   knowledgeResources   KnowledgeResource[]
@@ -843,6 +844,20 @@ model PendingEventDispatch {
   createdAt         DateTime         @default(now()) @map("created_at")
 
   @@index([status, scheduledAt])
+}
+
+model AgentJob {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("QUEUED")
+  input     Json
+  result    Json?
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, createdAt])
 }
 
 model PushSubscription {
