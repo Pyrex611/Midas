@@ -42,6 +42,7 @@ model User {
   notifications        Notification[]
   pushSubscriptions    PushSubscription[]
   agentJobs            AgentJob[]
+  toolApprovals        ToolApproval[]
   webhookSubscriptions WebhookSubscription[]
   knowledgeBases       KnowledgeBase[]
   knowledgeResources   KnowledgeResource[]
@@ -844,6 +845,21 @@ model PendingEventDispatch {
   createdAt         DateTime         @default(now()) @map("created_at")
 
   @@index([status, scheduledAt])
+}
+
+model ToolApproval {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  toolName  String    @map("tool_name")
+  argsHash  String    @map("args_hash")
+  summary   String
+  status    String    @default("PENDING")
+  expiresAt DateTime  @map("expires_at")
+  decidedAt DateTime? @map("decided_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, status])
 }
 
 model AgentJob {

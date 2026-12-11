@@ -54,6 +54,7 @@ export class AgentChatService {
         userId: options.userId,
         userEmail: options.userEmail,
         scopes: ['*'],
+        humanConfirmed: true,
         baseUrl,
       });
 

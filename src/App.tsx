@@ -12,6 +12,7 @@ import { Login } from './pages/Login';
 import { Signup } from './pages/SignUp';
 import { Domains } from './pages/Domains';
 import { Inbox } from './pages/Inbox';
+import Approvals from './pages/Approvals';
 import { TownCrier } from './pages/TownCrier';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { DeveloperDocs } from './pages/DeveloperDocs';
@@ -42,6 +43,7 @@ function AppRoutes() {
       <Route path="/town-crier" element={<ProtectedRoute><TownCrier /></ProtectedRoute>} />
       <Route path="/domains" element={<ProtectedRoute><Domains /></ProtectedRoute>} />
       <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
+      <Route path="/approvals" element={<ProtectedRoute><Approvals /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
     </Routes>

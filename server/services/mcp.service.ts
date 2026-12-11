@@ -17,12 +17,15 @@ import { emailQueueService } from './emailQueue.service';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { emailService } from './email.service';
 import { senderService } from './sender.service';
+import { approvalService } from './approval.service';
 
 export interface McpActor {
   userId: string;
   userEmail: string;
   scopes?: string[];
   baseUrl: string;
+  /** True only when a person confirmed in the dashboard. Outside agents never set this. */
+  humanConfirmed?: boolean;
 }
 
 interface McpToolAnnotations {
@@ -610,6 +613,16 @@ export class McpService {
     if (!tool) return { isError: true, content: [{ type: 'text', text: `Unknown MCP tool "${name}"` }] };
     if (!this.hasScope(actor.scopes, tool)) {
       return { isError: true, content: [{ type: 'text', text: `Forbidden: credentials lack required scope "${tool.requiredScope}".` }] };
+    }
+
+    // Outside agents cannot approve their own sends: a person must approve in the dashboard first.
+    const needsApproval = args.confirmSend === true && !actor.humanConfirmed
+      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread');
+    if (needsApproval) {
+      const check = await approvalService.check(actor.userId, name, args, `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`);
+      if (check.ok === false) {
+        return { isError: false, content: [{ type: 'text', text: check.message }], structuredContent: { requiresApproval: true, approvalId: check.approvalId } };
+      }
     }
 
     try {
