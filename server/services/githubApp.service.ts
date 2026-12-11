@@ -119,18 +119,26 @@ export class GitHubAppService {
     });
     // Optional live check so an expired or revoked token is reported instead of failing later.
     let tokenStatus: 'valid' | 'invalid' | 'unchecked' = 'unchecked';
+    let tokenError: string | undefined;
     if (verify && conn) {
       try {
         const { token } = await this.resolveTokenForUser(userId);
         if (conn.authType !== 'APP_INSTALLATION') await this.ghFetch(token, '/user');
         tokenStatus = 'valid';
-      } catch {
+      } catch (err: any) {
         tokenStatus = 'invalid';
+        tokenError = /credentials .* not configured/i.test(String(err?.message))
+          ? 'The MIDAS GitHub app is not configured on this server, so this connection cannot be used. Reconnect with a token.'
+          : /Bad credentials|401|expired|revoked/i.test(String(err?.message))
+            ? 'GitHub rejected this connection. The token expired, was revoked, or the app was uninstalled.'
+            : String(err?.message || 'GitHub could not be reached.').slice(0, 200);
       }
     }
     return {
       connected: Boolean(conn),
       tokenStatus,
+      tokenError,
+      authType: conn?.authType || null,
       githubAppConfigured: this.isGitHubAppConfigured(),
       installUrl: this.getAppInstallUrl(),
       connection: conn,

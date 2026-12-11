@@ -31,6 +31,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [plan, setPlan] = useState<any>(null);
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
+  const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; authType?: string | null; connected?: boolean }>({});
   const [pr, setPr] = useState<any>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -45,8 +46,9 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     setNotice(''); setAccount('');
     githubAPI.getStatus(true)
       .then(async (res) => {
+        setAppInfo({ installUrl: res.data?.githubAppConfigured ? res.data?.installUrl : null, authType: res.data?.authType, connected: !!res.data?.connected });
         if (res.data?.connected && res.data?.tokenStatus === 'invalid') {
-          setNotice('Your GitHub token has expired or was revoked. Paste a new one to continue.');
+          setNotice((res.data?.tokenError || 'This GitHub connection no longer works.') + ' Reconnect below.');
           setStep('connect');
         } else if (res.data?.connected) {
           setAccount(res.data.connection?.accountLogin || '');
@@ -82,6 +84,19 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     setStep('configure');
   });
 
+  const refreshAfterAppChange = () => run(async () => {
+    await loadRepos();
+    setNotice('');
+    setStep('configure');
+  });
+
+  const disconnect = () => run(async () => {
+    await githubAPI.disconnect();
+    setAppInfo((a) => ({ ...a, connected: false }));
+    setRepos([]); setRepo('');
+    setNotice('GitHub disconnected. Connect again to continue.');
+  });
+
   const analyze = () => run(async () => {
     const res = await githubAPI.planPr({ repoFullName: repo, preset, goal: preset === 'custom' ? goal.trim() : undefined });
     setPlan(res.data);
@@ -115,12 +130,28 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
           {!loading && step === 'connect' && (
             <>
               {notice && <div role="status" className="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">{notice}</div>}
-              <p className="text-xs text-royal-800">Paste a fine-grained token for the repositories you want to use. Under <b>Repository permissions</b>, set <b>Contents</b> and <b>Pull requests</b> to read and write.</p>
-              <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" className={field} aria-label="GitHub token" />
-              <p className="text-[11px] text-thistle-500">Your token is encrypted and can be removed any time in Settings.</p>
+
+              <div className="p-3.5 border border-gold-500/40 rounded-xl space-y-2">
+                <p className="text-xs font-bold text-royal-950">Option 1: Use a GitHub token</p>
+                <p className="text-[11px] text-royal-800">Create a fine-grained token on GitHub. Under <b>Repository access</b> pick <b>All repositories</b> or only the ones you want. Under <b>Repository permissions</b>, set <b>Contents</b> and <b>Pull requests</b> to read and write. Pasting a new token replaces the old one.</p>
+                <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" className={field} aria-label="GitHub token" />
+                <div className="flex justify-end"><button type="button" disabled={busy || token.trim().length < 20} onClick={connect} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Connecting…' : 'Save token'}</button></div>
+              </div>
+
+              {appInfo.installUrl && (
+                <div className="p-3.5 border border-gold-500/40 rounded-xl space-y-2">
+                  <p className="text-xs font-bold text-royal-950">Option 2: Use the MIDAS GitHub app</p>
+                  <p className="text-[11px] text-royal-800">No token to expire. On GitHub, choose which repositories MIDAS may use. You can change that choice at any time.</p>
+                  <div className="flex flex-wrap gap-2 justify-end">
+                    <a href={appInfo.installUrl} target="_blank" rel="noopener noreferrer" className="px-4 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950">Choose repositories on GitHub</a>
+                    {appInfo.authType === 'APP_INSTALLATION' && <button type="button" disabled={busy} onClick={refreshAfterAppChange} className="px-4 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">I have updated access</button>}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between gap-2">
                 {onPreviewWithoutGitHub ? <button type="button" onClick={onPreviewWithoutGitHub} className="text-xs font-bold text-thistle-500 underline">Preview files without GitHub</button> : <span />}
-                <button type="button" disabled={busy || token.trim().length < 20} onClick={connect} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Connecting…' : 'Connect GitHub'}</button>
+                {appInfo.connected && <button type="button" onClick={disconnect} className="text-xs font-bold text-red-700 underline">Disconnect GitHub</button>}
               </div>
             </>
           )}
@@ -129,7 +160,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
             <>
               <div className="flex items-center justify-between text-[11px] text-thistle-500">
                 <span>Connected{account ? ` as @${account}` : ''} · {repos.length} repositor{repos.length === 1 ? 'y' : 'ies'} available</span>
-                <button type="button" onClick={() => { setNotice('Paste a token with the access you want, such as all repositories. It replaces the current one.'); setStep('connect'); }} className="font-bold text-royal-800 underline">Change access</button>
+                <button type="button" onClick={() => { setNotice('Update this connection to change which repositories MIDAS can use.'); setStep('connect'); }} className="font-bold text-royal-800 underline">Change access</button>
               </div>
               <div className="relative">
                 <label className="block text-[11px] font-bold uppercase text-thistle-500 mb-1" htmlFor="gh-repo">Repository</label>
