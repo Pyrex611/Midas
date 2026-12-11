@@ -69,6 +69,34 @@ export class NotificationService {
     }
   }
 
+  /** Notifies the owner and every collaborator of a campaign (deduplicated). Never throws. */
+  async notifyCampaignTeam(campaignId: string | null | undefined, fallbackUserId: string, params: Omit<Parameters<NotificationService['create']>[0], 'userId'>) {
+    try {
+      const ids = new Set<string>([fallbackUserId]);
+      if (campaignId) {
+        const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { userId: true, members: { select: { userId: true } } } });
+        if (campaign) { ids.add(campaign.userId); campaign.members.forEach((m) => ids.add(m.userId)); }
+      }
+      await Promise.allSettled([...ids].map((userId) => this.create({ ...params, userId })));
+    } catch (error: any) {
+      logger.error({ error: error.message }, 'Failed to notify campaign team');
+    }
+  }
+
+  /** One alert per channel per hour, so a busy signup form does not flood the owner. */
+  async notifyNewSubscriber(ownerId: string, gongId: string, gongName: string, email: string) {
+    try {
+      const recent = await prisma.notification.findFirst({
+        where: { userId: ownerId, type: 'INFO', createdAt: { gte: new Date(Date.now() - 3_600_000) }, metadata: { path: ['gongId'], equals: gongId } },
+        select: { id: true },
+      });
+      if (recent) return;
+      await this.create({ userId: ownerId, title: `New subscriber to ${gongName}`, message: `${email} just signed up. More signups this hour will not alert you again.`, type: 'INFO', link: '/town-crier', metadata: { gongId } });
+    } catch (error: any) {
+      logger.error({ error: error.message }, 'Failed to notify new subscriber');
+    }
+  }
+
   async list(userId: string, limit: number = 20) {
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({
