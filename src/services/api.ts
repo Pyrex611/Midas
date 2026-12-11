@@ -215,6 +215,11 @@ export const notificationAPI = {
   markAllRead: () => api.post('/notifications/read-all'),
 };
 
+export const supportAPI = {
+  chat: (message: string, history: Array<{ role: 'user' | 'bot'; text: string }>) => api.post('/support/chat', { message, history }),
+  ticket: (message: string, page: string) => api.post('/support/ticket', { message, page }),
+};
+
 export const apiKeyAPI = {
   list: () => api.get('/api-keys'),
   create: (label: string, scopes?: string[]) => api.post('/api-keys', { label, scopes }),

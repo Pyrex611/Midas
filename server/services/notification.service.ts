@@ -55,6 +55,20 @@ export class NotificationService {
     }
   }
 
+  /** Sends a support request to every super admin: in-app, push and email. Never throws. */
+  async notifyAdminsOfSupport(email: string, name: string | null | undefined, message: string, page?: string) {
+    try {
+      const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true, email: true }, take: 20 });
+      const who = name ? `${name} (${email})` : email;
+      await Promise.all(admins.map((a) => this.create({ userId: a.id, title: 'Support request', message: `${who}: ${message.slice(0, 140)}`, type: 'INFO', link: '/admin' })));
+      const { authEmailHookService } = await import('./authEmailHook.service');
+      await Promise.allSettled(admins.filter((a) => a.email && !a.email.endsWith('@clerk.local')).map((a) =>
+        authEmailHookService.sendPlatformEmail(a.email, `MIDAS support: ${who}`, `${who} wrote:\n\n${message}\n\nPage: ${page || 'unknown'}\nReply to: ${email}`)));
+    } catch (error: any) {
+      logger.error({ error: error.message }, 'Failed to notify admins of support request');
+    }
+  }
+
   async list(userId: string, limit: number = 20) {
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({

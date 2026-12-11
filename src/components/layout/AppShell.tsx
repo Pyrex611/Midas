@@ -1,3 +1,4 @@
+import { SupportBubble } from '../support/SupportBubble';
 import { enablePush } from '../../lib/push';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -689,6 +690,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         onClose={() => setCmdOpen(false)}
         isAdmin={canAccessAdmin}
       />
+
+      <SupportBubble />
 
       <PersonaOnboardingModal
         isOpen={onboardingOpen}
