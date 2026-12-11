@@ -45,7 +45,7 @@ export const userAPI = {
 };
 
 export const githubAPI = {
-  getStatus: () => api.get('/github/status'),
+  getStatus: (verify = false) => api.get('/github/status', { params: verify ? { verify: 1 } : undefined }),
   connectPat: (token: string, selectedRepo?: string) => api.post('/github/connect-pat', { token, selectedRepo }),
   connectInstallation: (installationId: string) => api.post('/github/connect-installation', { installationId }),
   disconnect: () => api.delete('/github/disconnect'),

@@ -104,7 +104,7 @@ export class GitHubAppService {
     return data;
   }
 
-  public async getStatus(userId: string) {
+  public async getStatus(userId: string, verify = false) {
     const conn = await prisma.gitHubConnection.findUnique({
       where: { userId },
       select: {
@@ -117,8 +117,20 @@ export class GitHubAppService {
         updatedAt: true,
       },
     });
+    // Optional live check so an expired or revoked token is reported instead of failing later.
+    let tokenStatus: 'valid' | 'invalid' | 'unchecked' = 'unchecked';
+    if (verify && conn) {
+      try {
+        const { token } = await this.resolveTokenForUser(userId);
+        if (conn.authType !== 'APP_INSTALLATION') await this.ghFetch(token, '/user');
+        tokenStatus = 'valid';
+      } catch {
+        tokenStatus = 'invalid';
+      }
+    }
     return {
       connected: Boolean(conn),
+      tokenStatus,
       githubAppConfigured: this.isGitHubAppConfigured(),
       installUrl: this.getAppInstallUrl(),
       connection: conn,
@@ -208,8 +220,15 @@ export class GitHubAppService {
         private: r.private,
       }));
     }
-    const repos = await this.ghFetch(token, '/user/repos?sort=updated&per_page=50');
-    return (Array.isArray(repos) ? repos : []).map((r: any) => ({
+    // Up to 300 repositories (3 pages) so widening the token's scope is visible in the picker.
+    const all: any[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const batch = await this.ghFetch(token, `/user/repos?sort=updated&per_page=100&page=${page}`);
+      if (!Array.isArray(batch)) break;
+      all.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return all.map((r: any) => ({
       fullName: r.full_name,
       defaultBranch: r.default_branch,
       private: r.private,

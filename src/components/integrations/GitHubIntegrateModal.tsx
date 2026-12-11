@@ -29,6 +29,8 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [preset, setPreset] = useState<Preset>('newsletter_modal');
   const [goal, setGoal] = useState('');
   const [plan, setPlan] = useState<any>(null);
+  const [account, setAccount] = useState('');
+  const [notice, setNotice] = useState('');
   const [pr, setPr] = useState<any>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -40,9 +42,14 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   useEffect(() => {
     if (!isOpen) return;
     setError(''); setPlan(null); setPr(null); setLoading(true);
-    githubAPI.getStatus()
+    setNotice(''); setAccount('');
+    githubAPI.getStatus(true)
       .then(async (res) => {
-        if (res.data?.connected) {
+        if (res.data?.connected && res.data?.tokenStatus === 'invalid') {
+          setNotice('Your GitHub token has expired or was revoked. Paste a new one to continue.');
+          setStep('connect');
+        } else if (res.data?.connected) {
+          setAccount(res.data.connection?.accountLogin || '');
           await loadRepos();
           if (res.data.connection?.selectedRepo) setRepo(res.data.connection.selectedRepo);
           setStep('configure');
@@ -56,7 +63,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
-  const shown = useMemo(() => repos.filter((r) => r.fullName.toLowerCase().includes(query.toLowerCase())).slice(0, 8), [repos, query]);
+  const shown = useMemo(() => repos.filter((r) => r.fullName.toLowerCase().includes(query.toLowerCase())).slice(0, 30), [repos, query]);
 
   if (!isOpen) return null;
 
@@ -107,6 +114,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
 
           {!loading && step === 'connect' && (
             <>
+              {notice && <div role="status" className="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">{notice}</div>}
               <p className="text-xs text-royal-800">Paste a fine-grained token for the repositories you want to use. Under <b>Repository permissions</b>, set <b>Contents</b> and <b>Pull requests</b> to read and write.</p>
               <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" className={field} aria-label="GitHub token" />
               <p className="text-[11px] text-thistle-500">Your token is encrypted and can be removed any time in Settings.</p>
@@ -119,6 +127,10 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
 
           {!loading && step === 'configure' && (
             <>
+              <div className="flex items-center justify-between text-[11px] text-thistle-500">
+                <span>Connected{account ? ` as @${account}` : ''} · {repos.length} repositor{repos.length === 1 ? 'y' : 'ies'} available</span>
+                <button type="button" onClick={() => { setNotice('Paste a token with the access you want, such as all repositories. It replaces the current one.'); setStep('connect'); }} className="font-bold text-royal-800 underline">Change access</button>
+              </div>
               <div className="relative">
                 <label className="block text-[11px] font-bold uppercase text-thistle-500 mb-1" htmlFor="gh-repo">Repository</label>
                 <button id="gh-repo" type="button" aria-expanded={repoOpen} aria-haspopup="listbox" onClick={() => setRepoOpen(!repoOpen)} className={`${field} text-left flex justify-between`}>
