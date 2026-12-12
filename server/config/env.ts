@@ -60,6 +60,7 @@ const envSchema = z.object({
 
   // ESP Webhooks & Credentials
   MAILGUN_API_KEY: z.string().optional(),
+  SUPPORT_EMAIL: z.string().optional(),
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),

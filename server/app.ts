@@ -26,6 +26,10 @@ import trackRoutes from './routes/track.routes';
 import townCrierRoutes from './routes/townCrier.routes';
 import townCrierPublicRoutes from './routes/public/townCrier.public.routes';
 import notificationRoutes from './routes/notification.routes';
+import prisma from './lib/prisma';
+import { runHealthChecks } from './services/health.service';
+import { incidentService } from './services/incident.service';
+import { errorHandler } from './middleware/errorHandler.middleware';
 import pushRoutes from './routes/push.routes';
 import supportRoutes from './routes/support.routes';
 import approvalRoutes from './routes/approval.routes';
@@ -156,8 +160,12 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/api/health', async (req, res) => {
+  if (req.query.deep !== '1') return res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  // Deep check: used by the uptime monitor. Returns 503 and alerts admins when a dependency is failing.
+  const report = await runHealthChecks([{ name: 'database', run: async () => { await prisma.$queryRaw`SELECT 1`; } }]);
+  if (report.status !== 'ok') void incidentService.report('health:deep', 'Platform health check failed', JSON.stringify(report.checks));
+  res.status(report.status === 'ok' ? 200 : 503).json(report);
 });
 
 app.use(
@@ -232,5 +240,13 @@ app.use('/api/approvals', approvalRoutes);
 app.use('/api/api-keys', requireAuth, apiKeyRoutes);
 app.use('/api/admin/migration', requireAuth, requireAdmin, migrationRoutes);
 app.use('/api/admin', requireAuth, adminRoutes);
+
+// Must stay last: turns any unhandled error into a safe response and alerts admins.
+app.use(errorHandler);
+
+// Background failures cannot crash a request, but admins should still hear about them (throttled).
+process.on('unhandledRejection', (reason: any) => {
+  void incidentService.report('unhandledRejection', 'Unhandled promise rejection', String(reason?.message || reason).slice(0, 400));
+});
 
 export default app;
