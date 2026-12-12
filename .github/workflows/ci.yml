@@ -34,5 +34,14 @@ jobs:
       - name: Build server & frontend bundle
         run: npm run build
 
+      - name: Guard against ESM-only server dependencies
+        run: npm run check:deps
+
+      - name: Compile the server exactly as production does
+        run: npm run build:server
+
+      - name: Boot the compiled server and check key routes
+        run: npm run test:smoke
+
       - name: Build @midas-aem/client package
         run: cd packages/client && npm install --no-audit --no-fund && npm run build

@@ -48,3 +48,18 @@ jobs:
           curl -sf -X POST "${{ secrets.MIDAS_BASE_URL }}/api/cron/imap" \
             -H "Authorization: Bearer ${{ secrets.MIDAS_CRON_SECRET }}" \
             || echo "imap trigger failed (non-fatal, will retry in 5 min)"
+
+  uptime:
+    # Fails (and GitHub emails the repository owner) whenever the platform or its database is unhealthy.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deep health check
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 30 "${{ secrets.MIDAS_BASE_URL }}/api/health?deep=1" || echo 000)
+            if [ "$code" = "200" ]; then echo "healthy"; exit 0; fi
+            echo "attempt $i failed with status $code"; cat /tmp/health.json 2>/dev/null; sleep 20
+          done
+          echo "::error::MIDAS health check failed three times"
+          exit 1
+
