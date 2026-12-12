@@ -308,9 +308,9 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
       { label: 'Contrarian Essay', instruction: 'Challenge common industry advice concisely with clear reasoning.' },
     ].slice(0, count);
 
-    const variants = await Promise.all(
+    const settled = await Promise.allSettled(
       angles.map(async (angle) => {
-        await planGuardService.consumeAiCredits(options.userId, 1, true);
+        // Credits are charged only for variants that actually come back usable (see below).
         const prompt = `You are MIDAS's PersonalNewsletterSkill (the exact Anti-Slop editorial engine we run internally).
 Publication: ${gong?.name || 'Personal Newsletter'} (${gong?.description || 'Direct insights for readers'})
 Topic / Prompt: ${options.topic}
@@ -334,7 +334,9 @@ Return strict JSON:
   "body": "clean, readable issue body in plain/markdown paragraphs"
 }`;
 
-        const raw = await aiService.complete(prompt, 'Output valid JSON only.', options.userId);
+        const raw = await aiService.completeValidated(prompt, 'Output valid JSON only.', options.userId, (r) => String(this.extractJson(r)?.body || '').trim().length >= 200);
+        if (!raw) throw new Error(`The AI could not write the "${angle.label}" version.`);
+        await planGuardService.consumeAiCredits(options.userId, 1, true);
         let parsed = this.extractJson(raw);
         let subject = String(parsed.subject || options.topic).trim();
         let body = String(parsed.body || '').trim();
@@ -362,7 +364,9 @@ Return strict JSON:
       })
     );
 
-    return { variants };
+    const variants = settled.filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled').map((r) => r.value);
+    if (variants.length === 0) throw new Error('The AI could not write this piece after retrying on every available model. No credits were used. Please try again in a moment.');
+    return { variants, partial: variants.length < angles.length };
   }
 
   private extractJson(raw: string): any {
