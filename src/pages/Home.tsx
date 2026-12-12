@@ -26,6 +26,7 @@ export const Home: React.FC = () => {
   const [commandInput, setCommandInput] = useState('');
   const [runningCommand, setRunningCommand] = useState(false);
   const [agentResponse, setAgentResponse] = useState<any>(null);
+  const [chatHistory, setChatHistory] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
 
   // Gemini Voice Input + "Swipe Left to Review Input" 2.5s Pre-Dispatch State
   const [recording, setRecording] = useState(false);
@@ -179,8 +180,9 @@ export const Home: React.FC = () => {
     setRunningCommand(true);
 
     try {
-      const res = await aiAPI.runAgentCommand({ message: query, frameworkHint });
+      const res = await aiAPI.runAgentCommand({ message: query, frameworkHint, history: chatHistory.slice(-6) });
       setAgentResponse(res.data);
+      setChatHistory((h) => [...h, { role: 'user' as const, text: query }, { role: 'assistant' as const, text: String(res.data?.reply || '') }].slice(-12));
       fetchDashboardSummary();
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not process agent command'), 'Agent Error');
@@ -583,6 +585,16 @@ export const Home: React.FC = () => {
           {/* Agent Response / Confirmation / GitHub File Preview Card */}
           {agentResponse && (
             <div className="bg-white rounded-2xl border border-gold-500/45 p-5 shadow-lg space-y-4 text-xs animate-in fade-in duration-150">
+              {chatHistory.length > 2 && (
+                <details className="text-[11px] text-thistle-500">
+                  <summary className="cursor-pointer font-bold">Earlier in this conversation ({Math.floor((chatHistory.length - 2) / 2)})</summary>
+                  <ul className="mt-1 space-y-1">
+                    {chatHistory.slice(0, -2).map((t, i) => (
+                      <li key={i} className={t.role === 'user' ? 'font-semibold text-royal-800' : ''}>{t.role === 'user' ? 'You: ' : 'MIDAS: '}{t.text.slice(0, 160)}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-royal-700">

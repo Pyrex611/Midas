@@ -528,6 +528,7 @@ export const aiAPI = {
     message?: string;
     confirmToolCall?: { name: string; arguments: Record<string, any> };
     frameworkHint?: string;
+    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
   }) => runAgentJob(data),
   extractVoicePersona: (samples: string[]) => api.post('/ai/extract-voice-persona', { samples }),
   diagnostics: (passive = false) =>

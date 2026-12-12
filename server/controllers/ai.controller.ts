@@ -88,7 +88,7 @@ export const extractVoicePersonaEndpoint = async (req: AuthRequest, res: Respons
 
 export const runHomepageAgentCommand = async (req: AuthRequest, res: Response) => {
   try {
-    const { message, confirmToolCall, frameworkHint } = req.body || {};
+    const { message, confirmToolCall, frameworkHint, history } = req.body || {};
     const result = await agentChatService.executeCommand({
       userId: req.user!.id,
       userEmail: req.user!.email,
@@ -477,14 +477,14 @@ export const deleteModel = async (req: AuthRequest, res: Response, next: NextFun
 };
 /** Starts a chat command as a background job so slow AI work never depends on one open HTTP request. */
 export const startAgentJob = async (req: AuthRequest, res: Response) => {
-  const { message, confirmToolCall, frameworkHint } = req.body || {};
+  const { message, confirmToolCall, frameworkHint, history } = req.body || {};
   if (!message && !confirmToolCall) return res.status(400).json({ error: 'Nothing to run' });
-  const job = await prisma.agentJob.create({ data: { userId: req.user!.id, input: { message, confirmToolCall, frameworkHint } } });
+  const job = await prisma.agentJob.create({ data: { userId: req.user!.id, input: { message, confirmToolCall, frameworkHint, history } } });
   safeWaitUntil((async () => {
     await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } });
     try {
       const result = await agentChatService.executeCommand({
-        userId: req.user!.id, userEmail: req.user!.email, message, confirmToolCall, frameworkHint,
+        userId: req.user!.id, userEmail: req.user!.email, message, confirmToolCall, frameworkHint, history,
       });
       await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'DONE', result: result as any } });
     } catch (err: any) {
