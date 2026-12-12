@@ -18,6 +18,7 @@ import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { emailService } from './email.service';
 import { senderService } from './sender.service';
 import { approvalService } from './approval.service';
+import { articleService } from './article.service';
 
 export interface McpActor {
   userId: string;
@@ -225,6 +226,24 @@ const MCP_TOOLS: McpToolDef[] = [
         coverImageUrl: { type: 'string' },
         deliveryMode: { type: 'string', enum: ['EMAIL_AND_WEB', 'WEB_ONLY'] },
         templateStyle: { type: 'string', enum: ['card', 'editorial', 'minimal', 'plain'] },
+      },
+    },
+  },
+  {
+    name: 'midas_draft_article',
+    title: 'Write an SEO Article / Blog Post',
+    description: 'Researches nothing from the web; plans an outline, writes each section grounded only in the Knowledge Base, adds an FAQ and meta data, and saves a WEB_ONLY draft. Flags numbers and claims a human must verify. Takes a few minutes.',
+    requiredScope: 'town_crier:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['topic'],
+      properties: {
+        topic: { type: 'string', description: 'What the article is about and who it is for.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Target search keywords.' },
+        audience: { type: 'string' },
+        gongIdOrSlug: { type: 'string', description: 'Publication (Gong) to save the draft under.' },
+        targetWords: { type: 'number', description: '600 to 2500. Default 1200.' },
       },
     },
   },
@@ -893,6 +912,18 @@ export class McpService {
           });
 
           result = { success: true, broadcast };
+          break;
+        }
+
+        case 'midas_draft_article': {
+          const gong = args.gongIdOrSlug ? await this.resolveGong(actor.userId, args.gongIdOrSlug) : null;
+          const article = await articleService.write({ userId: actor.userId, topic: String(args.topic), keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : [], audience: args.audience ? String(args.audience) : undefined, gongId: gong?.id || null, targetWords: Number(args.targetWords) || undefined });
+          const taken = await prisma.newsletterBroadcast.findFirst({ where: { userId: actor.userId, slug: article.slug }, select: { id: true } });
+          const broadcast = await prisma.newsletterBroadcast.create({
+            data: { userId: actor.userId, gongId: gong?.id || null, subject: article.subject, slug: taken ? `${article.slug}-${Date.now().toString(36)}` : article.slug, excerpt: article.excerpt, seoDescription: article.seoDescription, body: article.body, status: 'DRAFT', deliveryMode: 'WEB_ONLY', templateStyle: gong?.templateStyle || 'editorial', isPublicArchive: true },
+          });
+          const images = await articleService.suggestImages(article.imageQueries);
+          result = { success: true, broadcast: { id: broadcast.id, subject: broadcast.subject, slug: broadcast.slug }, claimsToVerify: article.claimsToVerify, internalLinkSuggestions: article.internalLinkSuggestions, imageSuggestions: images, imageQueries: article.imageQueries, note: 'Saved as a draft. Review the flagged claims before publishing.' };
           break;
         }
 
