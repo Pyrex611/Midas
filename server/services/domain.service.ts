@@ -22,7 +22,7 @@ export class DomainService {
 
   private sanitize(domain: any) {
     if (!domain) return domain;
-    const { mailgunApiKeyEncrypted, mailgunWebhookKeyEncrypted, smtpConfigEncrypted, ...rest } = domain;
+    const { mailgunApiKeyEncrypted, mailgunWebhookKeyEncrypted, resendWebhookSecretEncrypted, smtpConfigEncrypted, ...rest } = domain;
     const keyDecryptionFailed =
       (Boolean(mailgunApiKeyEncrypted) && !tryDecrypt(mailgunApiKeyEncrypted)) ||
       (Boolean(mailgunWebhookKeyEncrypted) && !tryDecrypt(mailgunWebhookKeyEncrypted)) ||
@@ -31,6 +31,7 @@ export class DomainService {
       ...rest,
       hasMailgunKey: !!mailgunApiKeyEncrypted,
       hasMailgunWebhookKey: !!mailgunWebhookKeyEncrypted,
+      hasResendWebhookSecret: !!resendWebhookSecretEncrypted,
       hasSmtpConfig: !!smtpConfigEncrypted,
       keyDecryptionFailed,
     };
@@ -93,6 +94,15 @@ export class DomainService {
       },
     });
 
+    return this.sanitize(updated);
+  }
+
+  async updateResendWebhookSecret(userId: string, domainId: string, secret?: string | null) {
+    const domain = await prisma.domain.findFirst({ where: { id: domainId, userId } });
+    if (!domain) throw new Error('Domain not found');
+    const clean = secret?.trim() || '';
+    if (clean && !clean.startsWith('whsec_')) throw new Error('That does not look like a Resend signing secret. It starts with whsec_.');
+    const updated = await prisma.domain.update({ where: { id: domainId }, data: { resendWebhookSecretEncrypted: clean ? encrypt(clean) : null } });
     return this.sanitize(updated);
   }
 

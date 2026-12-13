@@ -1754,6 +1754,8 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
       })
     );
 
+    if (targetGong?.id) safeWaitUntil(notificationService.notifyNewSubscriber(userId, targetGong.id, targetGong.name || 'your newsletter', recipient.email));
+
     if (payload.campaignId && typeof payload.campaignId === 'string') {
       if (isPublishableKey) {
         return res.status(403).json({ error: 'Forbidden: Cold campaign enrollment requires a secret midas_live_ API key.' });

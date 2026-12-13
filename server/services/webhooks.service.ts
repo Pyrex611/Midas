@@ -575,8 +575,7 @@ export class WebhooksService {
       }).catch(() => {});
 
       await Promise.allSettled([
-        notificationService.create({
-          userId: originalEmail.userId,
+        notificationService.notifyCampaignTeam((lead as any).campaignId, originalEmail.userId, {
           title: `New Reply from ${lead.name}`,
           message: `${subject}: "${body.slice(0, 90).replace(/\s+/g, ' ')}..."`,
           type: 'INBOUND_REPLY',

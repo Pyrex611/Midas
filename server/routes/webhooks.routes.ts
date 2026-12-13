@@ -7,6 +7,7 @@ import { webhooksService } from '../services/webhooks.service';
 import { dodoService } from '../services/billing/dodo.service';
 import { authEmailHookService } from '../services/authEmailHook.service';
 import { logger } from '../config/logger';
+import { decrypt } from '../lib/encryption';
 
 const router = Router();
 const upload = multer();
@@ -82,10 +83,9 @@ router.post('/mailgun/inbound', upload.none(), async (req: Request, res: Respons
 });
 
 // 3. Resend Svix Webhook (Deliverability + email.received Inbound Replies)
-router.post('/resend', async (req: Request, res: Response) => {
-  const secret = env.RESEND_WEBHOOK_SECRET;
+async function handleResend(req: Request, res: Response, secret: string | undefined | null) {
   if (!secret) {
-    logger.error('RESEND_WEBHOOK_SECRET is not configured');
+    logger.error('Resend webhook secret is not configured');
     return res.status(500).json({ error: 'Resend webhook secret not configured' });
   }
 
@@ -99,12 +99,7 @@ router.post('/resend', async (req: Request, res: Response) => {
 
   const rawPayload = (req as any).rawBody ? (req as any).rawBody.toString('utf8') : JSON.stringify(req.body);
   try {
-    const wh = new Webhook(secret);
-    wh.verify(rawPayload, {
-      'svix-id': svixId,
-      'svix-timestamp': svixTimestamp,
-      'svix-signature': svixSignature,
-    });
+    new Webhook(secret).verify(rawPayload, { 'svix-id': svixId, 'svix-timestamp': svixTimestamp, 'svix-signature': svixSignature });
   } catch (err: any) {
     logger.warn({ err: err?.message }, 'Resend Svix signature verification failed');
     return res.status(401).json({ error: 'Invalid Resend webhook signature' });
@@ -117,6 +112,17 @@ router.post('/resend', async (req: Request, res: Response) => {
   );
 
   res.status(200).json({ received: true });
+}
+
+// Platform-level secret (MIDAS's own Resend account)
+router.post('/resend', (req: Request, res: Response) => handleResend(req, res, env.RESEND_WEBHOOK_SECRET));
+
+// Per-domain secret: each connected Resend account signs with its own secret
+router.post('/resend/:domainId', async (req: Request, res: Response) => {
+  const domain = await prisma.domain.findUnique({ where: { id: req.params.domainId }, select: { resendWebhookSecretEncrypted: true } }).catch(() => null);
+  let secret: string | null = null;
+  try { secret = domain?.resendWebhookSecretEncrypted ? decrypt(domain.resendWebhookSecretEncrypted) : null; } catch { secret = null; }
+  return handleResend(req, res, secret);
 });
 
 // 4. Generic Custom Inbound Webhook

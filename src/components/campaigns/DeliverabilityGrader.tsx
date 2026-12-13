@@ -4,12 +4,14 @@ import { useToast } from '../../context/ToastContext';
 import { Icons } from '../../lib/icons';
 
 interface DeliverabilityGraderProps {
+  autoRun?: boolean;
   campaignId: string;
   subject: string;
   body: string;
 }
 
 export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
+  autoRun,
   campaignId,
   subject,
   body,
@@ -38,6 +40,8 @@ export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
       setGrading(false);
     }
   };
+
+  React.useEffect(() => { if (autoRun) runDeliverabilityAudit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const getBadgeColor = (rating: string) => {
     switch (rating) {

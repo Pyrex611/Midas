@@ -3,6 +3,8 @@ import { campaignAPI, getErrorMessage } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { DeliverabilityGrader } from '../DeliverabilityGrader';
 import { SpintaxSimulator } from '../SpintaxSimulator';
+import { Dialog } from '../../common/Dialog';
+import { normalizeEmailBody } from '../../../lib/emailFormat';
 import { ArtifactsPanel } from '../../artifacts/ArtifactsPanel';
 import { Icons } from '../../../lib/icons';
 
@@ -33,6 +35,8 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
 }) => {
   const { toast } = useToast();
   const [previewingDraftId, setPreviewingDraftId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<any | null>(null);
+  const [tool, setTool] = useState<{ kind: 'audit' | 'spin'; draft: any } | null>(null);
 
   const handleSendPreview = async (draft: any) => {
     setPreviewingDraftId(draft.id);
@@ -123,8 +127,10 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
               </div>
             </div>
 
-            <h4 className="text-sm font-bold text-royal-950">{draft.subject}</h4>
-            <p className="text-xs text-royal-950/75 whitespace-pre-wrap font-sans line-clamp-4">{draft.body}</p>
+            <button type="button" onClick={() => setViewing(draft)} className="block w-full text-left space-y-1 group" aria-label={`Open draft: ${draft.subject}`}>
+              <h4 className="text-sm font-bold text-royal-950 group-hover:underline">{draft.subject}</h4>
+              <p className="text-xs text-royal-950/75 whitespace-pre-wrap font-sans line-clamp-4">{normalizeEmailBody(draft.body)}</p>
+            </button>
 
             <div className="p-2.5 bg-thistle-50/80 border border-gold-500/35 rounded-xl flex items-center justify-between text-[11px] text-thistle-500">
               <div>Sent: <strong className="text-royal-950">{draft.sentCount || 0}</strong></div>
@@ -133,17 +139,32 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
               <div>Replies: <strong className="text-emerald-700">{draft.replyCount || 0} ({draft.replyRate || 0}%)</strong></div>
             </div>
 
-            <div className="space-y-3 pt-3 border-t border-gold-500/30">
-              <DeliverabilityGrader
-                campaignId={campaignId}
-                subject={draft.subject}
-                body={draft.body}
-              />
-              <SpintaxSimulator subject={draft.subject} body={draft.body} />
+            <div className="flex flex-wrap gap-2 pt-3 border-t border-gold-500/30">
+              <button type="button" onClick={() => setTool({ kind: 'audit', draft })} className="px-3 py-1.5 rounded-xl bg-white border border-gold-500/40 text-[11px] font-bold text-royal-950 hover:bg-thistle-50">Audit deliverability</button>
+              <button type="button" onClick={() => setTool({ kind: 'spin', draft })} className="px-3 py-1.5 rounded-xl bg-royal-950 text-gold-300 border border-gold-500/40 text-[11px] font-bold hover:bg-royal-800">Spin 3 permutations</button>
             </div>
           </div>
         ))}
       </div>
+
+      <Dialog
+        open={!!viewing}
+        onClose={() => setViewing(null)}
+        title={viewing?.subject || 'Draft'}
+        wide
+        leading={canEdit && viewing ? (
+          <button type="button" onClick={() => { const d = viewing; setViewing(null); onEditDraft(d); }} aria-label="Edit this draft" title="Edit this draft" className="p-1.5 rounded-lg border border-gold-500/40 text-royal-800 hover:bg-thistle-100">
+            <i className="lni lni-pencil" aria-hidden="true" />
+          </button>
+        ) : undefined}
+      >
+        <p className="text-sm text-royal-950 whitespace-pre-wrap font-sans leading-relaxed">{viewing ? normalizeEmailBody(viewing.body) : ''}</p>
+      </Dialog>
+
+      <Dialog open={!!tool} onClose={() => setTool(null)} title={tool?.kind === 'audit' ? 'Deliverability audit' : 'Spintax permutations'} wide>
+        {tool?.kind === 'audit' && <DeliverabilityGrader autoRun campaignId={campaignId} subject={tool.draft.subject} body={tool.draft.body} />}
+        {tool?.kind === 'spin' && <SpintaxSimulator autoRun subject={tool.draft.subject} body={tool.draft.body} />}
+      </Dialog>
     </div>
   );
 };

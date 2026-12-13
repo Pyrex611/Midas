@@ -1,9 +1,10 @@
+import { friendlyError } from '../lib/friendlyError';
 import axios from 'axios';
 
 const api = axios.create({
   baseURL: '/api',
   headers: { 'Content-Type': 'application/json' },
-  timeout: 60000,
+  timeout: 300000,
 });
 
 api.interceptors.request.use((config) => {
@@ -15,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const getErrorMessage = (err: any, fallback: string = 'An unexpected error occurred'): string => {
+const rawErrorMessage = (err: any, fallback: string): string => {
   if (!err) return fallback;
   if (typeof err === 'string') return err;
 
@@ -34,6 +35,9 @@ export const getErrorMessage = (err: any, fallback: string = 'An unexpected erro
   return fallback;
 };
 
+export const getErrorMessage = (err: any, fallback: string = 'An unexpected error occurred'): string =>
+  friendlyError(rawErrorMessage(err, fallback), err?.response?.status);
+
 export const userAPI = {
   getDashboardSummary: () => api.get('/user/dashboard-summary'),
   getProfile: () => api.get('/user/profile'),
@@ -41,7 +45,7 @@ export const userAPI = {
 };
 
 export const githubAPI = {
-  getStatus: () => api.get('/github/status'),
+  getStatus: (verify = false) => api.get('/github/status', { params: verify ? { verify: 1 } : undefined }),
   connectPat: (token: string, selectedRepo?: string) => api.post('/github/connect-pat', { token, selectedRepo }),
   connectInstallation: (installationId: string) => api.post('/github/connect-installation', { installationId }),
   disconnect: () => api.delete('/github/disconnect'),
@@ -128,6 +132,8 @@ export const knowledgeAPI = {
   deleteBase: (id: string) => api.delete(`/knowledge/bases/${id}`),
   addTextResource: (baseId: string, data: { title: string; content: string }) =>
     api.post(`/knowledge/bases/${baseId}/resources/text`, data),
+  crawlSite: (baseId: string, data: { url: string; maxPages?: number }) =>
+    api.post(`/knowledge/bases/${baseId}/resources/crawl`, data),
   scrapeUrlResource: (baseId: string, data: { url: string; title?: string }) =>
     api.post(`/knowledge/bases/${baseId}/resources/url`, data),
   uploadFileResource: (baseId: string, file: File, title?: string) => {
@@ -151,6 +157,11 @@ export const artifactAPI = {
   createLink: (data: {
     title: string;
     slug?: string;
+    excerpt?: string;
+    seoDescription?: string;
+    coverImageUrl?: string;
+    deliveryMode?: string;
+    scheduledFor?: string;
     description?: string;
     usagePrompt?: string;
     url: string;
@@ -166,6 +177,11 @@ export const artifactAPI = {
     meta?: {
       title?: string;
       slug?: string;
+      excerpt?: string;
+      seoDescription?: string;
+      coverImageUrl?: string;
+      deliveryMode?: string;
+      scheduledFor?: string;
       description?: string;
       usagePrompt?: string;
       attachmentMode?: 'LINK' | 'MIME_ATTACHMENT';
@@ -199,6 +215,11 @@ export const notificationAPI = {
   markAllRead: () => api.post('/notifications/read-all'),
 };
 
+export const supportAPI = {
+  chat: (message: string, history: Array<{ role: 'user' | 'bot'; text: string }>) => api.post('/support/chat', { message, history }),
+  ticket: (message: string, page: string) => api.post('/support/ticket', { message, page }),
+};
+
 export const apiKeyAPI = {
   list: () => api.get('/api-keys'),
   create: (label: string, scopes?: string[]) => api.post('/api-keys', { label, scopes }),
@@ -229,8 +250,8 @@ export const leadAPI = {
   getBlocklist: () => api.get('/leads/blocklist'),
   addBlocklist: (pattern: string) => api.post('/leads/blocklist', { pattern }),
   deleteBlocklist: (id: string) => api.delete(`/leads/blocklist/${id}`),
-  getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string) =>
-    api.get('/leads', { params: { page, pageSize, status, campaignId } }),
+  getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string, q?: string) =>
+    api.get('/leads', { params: { page, pageSize, status, campaignId, q: q || undefined } }),
   get: (id: string) => api.get(`/leads/${id}`),
   enrich: (id: string) => api.post(`/leads/${id}/enrich`),
   update: (id: string, data: any) => api.put(`/leads/${id}`, data),
@@ -374,6 +395,8 @@ export const domainAPI = {
     api.post(`/domains/${id}/tracking-domain`, { trackingDomain }),
   getSnapshots: (id: string, days = 14) =>
     api.get(`/domains/${id}/snapshots`, { params: { days } }),
+  updateResendWebhook: (id: string, resendWebhookSecret?: string | null) =>
+    api.patch(`/domains/${id}/resend-webhook`, { resendWebhookSecret }),
   updateWebhookKey: (id: string, mailgunWebhookKey?: string | null) =>
     api.patch(`/domains/${id}/webhook-key`, { mailgunWebhookKey }),
   updateImapConfig: (id: string, data: { host?: string; port?: number; secure?: boolean; user?: string; pass?: string }) =>
@@ -411,6 +434,12 @@ export const townCrierAPI = {
     templateStyle?: string;
     knowledgeBaseId?: string;
     isPublicArchive?: boolean;
+    slug?: string;
+    excerpt?: string;
+    seoDescription?: string;
+    coverImageUrl?: string;
+    deliveryMode?: string;
+    scheduledFor?: string;
   }) => api.post('/town-crier/broadcasts', data),
   queueBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/queue`),
   generateBroadcastVariants: (data: {
@@ -473,6 +502,24 @@ export const adminAPI = {
     }),
 };
 
+/**
+ * Runs a chat command as a background job and polls until it finishes (up to 10 minutes).
+ * Resolves with an axios-shaped `{ data }` so callers are unchanged.
+ */
+async function runAgentJob(data: object): Promise<{ data: any }> {
+  const { data: started } = await api.post('/ai/agent-jobs', data);
+  const deadline = Date.now() + 10 * 60 * 1000;
+  let delay = 1500;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(delay + 500, 4000);
+    const { data: job } = await api.get(`/ai/agent-jobs/${started.jobId}`);
+    if (job.status === 'DONE') return { data: job.result };
+    if (job.status === 'FAILED') throw new Error(job.error || 'The command failed');
+  }
+  throw new Error('This is taking longer than expected. Check the app in a minute to see whether it finished.');
+}
+
 export const aiAPI = {
   optimizeContext: (context: string) => api.post('/ai/optimize-context', { context }),
   transcribeAudio: (audioBase64: string, mimeType: string) =>
@@ -481,7 +528,8 @@ export const aiAPI = {
     message?: string;
     confirmToolCall?: { name: string; arguments: Record<string, any> };
     frameworkHint?: string;
-  }) => api.post('/ai/agent-command', data),
+    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }) => runAgentJob(data),
   extractVoicePersona: (samples: string[]) => api.post('/ai/extract-voice-persona', { samples }),
   diagnostics: (passive = false) =>
     api.get('/ai/diagnostics', { params: passive ? { passive: 'true' } : undefined }),

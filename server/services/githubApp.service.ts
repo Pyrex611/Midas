@@ -3,6 +3,8 @@ import prisma from '../lib/prisma';
 import { encrypt, tryDecrypt } from '../lib/encryption';
 import { planGuardService } from './billing/planGuard.service';
 import { aiService } from './ai.service';
+import { assertSafeIntegrationFiles } from '../lib/prPathPolicy';
+import { parseModelJson } from '../lib/safeJson';
 
 export interface GeneratedRepoFile {
   path: string;
@@ -102,7 +104,7 @@ export class GitHubAppService {
     return data;
   }
 
-  public async getStatus(userId: string) {
+  public async getStatus(userId: string, verify = false) {
     const conn = await prisma.gitHubConnection.findUnique({
       where: { userId },
       select: {
@@ -115,8 +117,28 @@ export class GitHubAppService {
         updatedAt: true,
       },
     });
+    // Optional live check so an expired or revoked token is reported instead of failing later.
+    let tokenStatus: 'valid' | 'invalid' | 'unchecked' = 'unchecked';
+    let tokenError: string | undefined;
+    if (verify && conn) {
+      try {
+        const { token } = await this.resolveTokenForUser(userId);
+        if (conn.authType !== 'APP_INSTALLATION') await this.ghFetch(token, '/user');
+        tokenStatus = 'valid';
+      } catch (err: any) {
+        tokenStatus = 'invalid';
+        tokenError = /credentials .* not configured/i.test(String(err?.message))
+          ? 'The MIDAS GitHub app is not configured on this server, so this connection cannot be used. Reconnect with a token.'
+          : /Bad credentials|401|expired|revoked/i.test(String(err?.message))
+            ? 'GitHub rejected this connection. The token expired, was revoked, or the app was uninstalled.'
+            : String(err?.message || 'GitHub could not be reached.').slice(0, 200);
+      }
+    }
     return {
       connected: Boolean(conn),
+      tokenStatus,
+      tokenError,
+      authType: conn?.authType || null,
       githubAppConfigured: this.isGitHubAppConfigured(),
       installUrl: this.getAppInstallUrl(),
       connection: conn,
@@ -206,8 +228,15 @@ export class GitHubAppService {
         private: r.private,
       }));
     }
-    const repos = await this.ghFetch(token, '/user/repos?sort=updated&per_page=50');
-    return (Array.isArray(repos) ? repos : []).map((r: any) => ({
+    // Up to 300 repositories (3 pages) so widening the token's scope is visible in the picker.
+    const all: any[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const batch = await this.ghFetch(token, `/user/repos?sort=updated&per_page=100&page=${page}`);
+      if (!Array.isArray(batch)) break;
+      all.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return all.map((r: any) => ({
       fullName: r.full_name,
       defaultBranch: r.default_branch,
       private: r.private,
@@ -262,6 +291,7 @@ export class GitHubAppService {
     const resolvedPubKey = gong?.publishableKey || 'midas_pk_REPLACE_ME';
 
     const prompt = `You are a Principal Full-Stack Engineer generating clean, zero-conflict Pull Request files to integrate MIDAS into an existing repository.
+Hard rules: only CREATE new files; never edit existing files, package.json or config files; every path must contain midas, blog, newsletter, subscribe or town-crier; read only environment variables containing MIDAS. Put install and wiring steps in the PR body.
 Target Repository: ${options.repoFullName} (Branch: ${baseBranch})
 Preset Mode: ${options.preset}
 User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blog archive'}
@@ -291,18 +321,16 @@ INSTRUCTIONS BY PRESET:
 }`;
 
     const gemKey = await aiService.resolveGeminiKey(options.userId);
-    let raw: string;
-    if (gemKey) {
-      const gemini = aiService.createProviderInstance('gemini', { apiKey: gemKey, model: 'gemini-2.5-flash' });
-      raw = await gemini.complete(prompt, 'Output valid JSON only.');
-    } else {
-      raw = await aiService.complete(prompt, 'Output valid JSON only.', options.userId);
-    }
-
-    const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    const match = cleaned.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Could not parse generated integration files JSON');
-    const parsed = JSON.parse(match[0]);
+    const generate = async (): Promise<any> => {
+      const raw = gemKey
+        ? await aiService.createProviderInstance('gemini', { apiKey: gemKey, model: 'gemini-2.5-flash' }).complete(prompt, 'Output valid JSON only.')
+        : await aiService.complete(prompt, 'Output valid JSON only.', options.userId);
+      const out = parseModelJson(raw);
+      return out && Array.isArray(out.files) && out.files.length > 0 ? out : null;
+    };
+    // The model occasionally returns malformed JSON; retry once before reporting a clear error.
+    const parsed = (await generate()) || (await generate());
+    if (!parsed) throw new Error('The AI returned an unreadable plan twice. Nothing was changed in your repository. Please try again.');
 
     return {
       framework: parsed.framework || 'nextjs-app',
@@ -330,18 +358,21 @@ INSTRUCTIONS BY PRESET:
 
     const { token } = await this.resolveTokenForUser(options.userId);
     const repoMeta = await this.ghFetch(token, `/repos/${options.repoFullName}`);
-    const baseBranch = options.baseBranch || repoMeta.default_branch || 'main';
-    const newBranch = (options.branchName || `midas/auto-integrate-${Date.now()}`).replace(/[^a-zA-Z0-9/_-]/g, '-');
+    const baseBranch = repoMeta.default_branch || 'main'; // never trust a client-supplied base
+    const newBranch = `midas/auto-integrate-${Date.now()}`;
 
     const baseRef = await this.ghFetch(token, `/repos/${options.repoFullName}/git/ref/heads/${encodeURIComponent(baseBranch)}`);
     const baseCommitSha = baseRef.object.sha;
     const baseCommit = await this.ghFetch(token, `/repos/${options.repoFullName}/git/commits/${baseCommitSha}`);
     const baseTreeSha = baseCommit.tree.sha;
 
+    const baseTree = await this.ghFetch(token, `/repos/${options.repoFullName}/git/trees/${baseTreeSha}?recursive=1`);
+    if (baseTree.truncated) throw new Error('Repository is too large to verify safely; no changes were made');
+    assertSafeIntegrationFiles(options.files, (baseTree.tree || []).filter((t: any) => t.type !== 'tree').map((t: any) => String(t.path)));
+
     const treeEntries: Array<{ path: string; mode: string; type: string; sha: string }> = [];
     for (const f of options.files) {
-      const cleanPath = f.path.replace(/^\/+/, '');
-      if (!cleanPath || cleanPath.includes('..')) continue;
+      const cleanPath = f.path;
       const blob = await this.ghFetch(token, `/repos/${options.repoFullName}/git/blobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

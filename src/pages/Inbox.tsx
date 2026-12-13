@@ -8,6 +8,8 @@ export const Inbox: React.FC = () => {
   const { toast } = useToast();
   const [threads, setThreads] = useState<any[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  // Phones show one pane at a time: the conversation list, or the open conversation.
+  const [mobileView, setMobileView] = useState<'list' | 'thread'>('list');
   const [filterSentiment, setFilterSentiment] = useState<'ALL' | 'POSITIVE' | 'OBJECTION'>('ALL');
   const [replyBody, setReplyBody] = useState('');
   const [sending, setSending] = useState(false);
@@ -203,6 +205,7 @@ export const Inbox: React.FC = () => {
       await fetchInbox();
       if (res.data?.lead?.id) {
         setActiveThreadId(res.data.lead.id);
+        setMobileView('thread');
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Could not start conversation', 'Send Error');
@@ -230,8 +233,8 @@ export const Inbox: React.FC = () => {
 
   return (
     <div className="h-[calc(100vh-64px)] flex bg-thistle-canvas overflow-hidden">
-      {/* COLUMN 1: THREAD LIST WITH DOMAIN & SENDER MAILBOX SWITCHERS */}
-      <div className="w-80 md:w-96 bg-white border-r border-gold-500/40 flex flex-col flex-shrink-0">
+      {/* RIGHT PANE (desktop): mailbox switchers and conversation list. Full screen on phones until a thread opens. */}
+      <div className={`${mobileView === 'thread' ? 'hidden' : 'flex'} md:flex w-full md:w-96 md:order-2 bg-white md:border-l border-gold-500/40 flex-col flex-shrink-0`}>
         <div className="p-4 border-b border-gold-500/35 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-black text-royal-950 tracking-tight">Unified Inbox</h2>
@@ -323,7 +326,7 @@ export const Inbox: React.FC = () => {
               return (
                 <div
                   key={thread.id}
-                  onClick={() => setActiveThreadId(thread.id)}
+                  onClick={() => { setActiveThreadId(thread.id); setMobileView('thread'); }}
                   className={`p-4 cursor-pointer transition-colors text-left space-y-1 ${
                     isSelected ? 'bg-thistle-100/80 border-l-4 border-l-gold-500' : 'hover:bg-thistle-50'
                   }`}
@@ -359,11 +362,12 @@ export const Inbox: React.FC = () => {
       </div>
 
       {/* COLUMN 2: ACTIVE CONVERSATION CANVAS */}
-      <div className="flex-1 flex flex-col bg-white overflow-hidden">
+      <div className={`${mobileView === 'list' ? 'hidden' : 'flex'} md:flex md:order-1 flex-1 min-w-0 flex-col bg-white overflow-hidden`}>
         {activeThread ? (
           <>
-            <div className="h-16 px-6 border-b border-gold-500/35 flex items-center justify-between bg-thistle-50/70 flex-shrink-0">
-              <div>
+            <div className="h-16 px-3 md:px-6 border-b border-gold-500/35 flex items-center justify-between gap-2 bg-thistle-50/70 flex-shrink-0">
+              <button type="button" onClick={() => setMobileView('list')} aria-label="Back to conversations" className="md:hidden p-2 -ml-1 text-royal-800 text-lg"><i className="lni lni-arrow-left" aria-hidden="true" /></button>
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-bold text-royal-950">{activeThread.name}</h3>
                 <p className="text-[11px] text-thistle-500 font-mono">
                   {activeThread.email} · {activeThread.company || 'Direct Contact'}
@@ -380,7 +384,7 @@ export const Inbox: React.FC = () => {
               {(activeThread.sentEmails || []).map((msg: any) => (
                 <div key={msg.id} className={`flex ${msg.isIncoming ? 'justify-start' : 'justify-end'}`}>
                   <div
-                    className={`max-w-[75%] p-4 rounded-2xl shadow-xs text-xs space-y-1 ${
+                    className={`max-w-[88%] md:max-w-[75%] p-4 rounded-2xl shadow-xs text-xs space-y-1 ${
                       msg.isIncoming
                         ? 'bg-white border border-gold-500/40 text-royal-950'
                         : 'bg-royal-700 text-white border border-gold-400/50'

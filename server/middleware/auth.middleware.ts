@@ -5,6 +5,7 @@ import { ClerkExpressRequireAuth, clerkClient } from '@clerk/clerk-sdk-node';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+import { notificationService } from '../services/notification.service';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -111,6 +112,7 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
     });
 
     if (!user) {
+      const alreadyExisted = !!(await prisma.user.findUnique({ where: { email }, select: { id: true } }));
       user = await prisma.user.upsert({
         where: { email },
         update: { supabaseAuthId: sbId },
@@ -121,6 +123,7 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
         },
         select: { id: true, email: true, isAdmin: true },
       });
+      if (!alreadyExisted) void notificationService.notifyAdminsOfSignup(email, displayName);
     }
 
     const resolved: CachedUser = { id: user.id, email: user.email, isAdmin: user.isAdmin };
@@ -204,12 +207,14 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
         if (!email) email = `user-${clerkId.substring(0, 8)}@clerk.local`;
         if (!name) name = email.split('@')[0];
 
+        const alreadyExisted = !!(await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() }, select: { id: true } }));
         user = await prisma.user.upsert({
           where: { email: email.toLowerCase().trim() },
           update: { clerkId },
           create: { clerkId, email: email.toLowerCase().trim(), name },
           select: { id: true, email: true, isAdmin: true },
         });
+        if (!alreadyExisted) void notificationService.notifyAdminsOfSignup(email, name);
       }
 
       const resolvedUser: CachedUser = { id: user.id, email: user.email, isAdmin: user.isAdmin };

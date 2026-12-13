@@ -17,12 +17,16 @@ import { emailQueueService } from './emailQueue.service';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { emailService } from './email.service';
 import { senderService } from './sender.service';
+import { approvalService } from './approval.service';
+import { articleService } from './article.service';
 
 export interface McpActor {
   userId: string;
   userEmail: string;
   scopes?: string[];
   baseUrl: string;
+  /** True only when a person confirmed in the dashboard. Outside agents never set this. */
+  humanConfirmed?: boolean;
 }
 
 interface McpToolAnnotations {
@@ -222,6 +226,24 @@ const MCP_TOOLS: McpToolDef[] = [
         coverImageUrl: { type: 'string' },
         deliveryMode: { type: 'string', enum: ['EMAIL_AND_WEB', 'WEB_ONLY'] },
         templateStyle: { type: 'string', enum: ['card', 'editorial', 'minimal', 'plain'] },
+      },
+    },
+  },
+  {
+    name: 'midas_draft_article',
+    title: 'Write an SEO Article / Blog Post',
+    description: 'Researches nothing from the web; plans an outline, writes each section grounded only in the Knowledge Base, adds an FAQ and meta data, and saves a WEB_ONLY draft. Flags numbers and claims a human must verify. Takes a few minutes.',
+    requiredScope: 'town_crier:write',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['topic'],
+      properties: {
+        topic: { type: 'string', description: 'What the article is about and who it is for.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Target search keywords.' },
+        audience: { type: 'string' },
+        gongIdOrSlug: { type: 'string', description: 'Publication (Gong) to save the draft under.' },
+        targetWords: { type: 'number', description: '600 to 2500. Default 1200.' },
       },
     },
   },
@@ -612,6 +634,16 @@ export class McpService {
       return { isError: true, content: [{ type: 'text', text: `Forbidden: credentials lack required scope "${tool.requiredScope}".` }] };
     }
 
+    // Outside agents cannot approve their own sends: a person must approve in the dashboard first.
+    const needsApproval = args.confirmSend === true && !actor.humanConfirmed
+      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread');
+    if (needsApproval) {
+      const check = await approvalService.check(actor.userId, name, args, `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`);
+      if (check.ok === false) {
+        return { isError: false, content: [{ type: 'text', text: check.message }], structuredContent: { requiresApproval: true, approvalId: check.approvalId } };
+      }
+    }
+
     try {
       let result: any;
 
@@ -883,6 +915,18 @@ export class McpService {
           break;
         }
 
+        case 'midas_draft_article': {
+          const gong = args.gongIdOrSlug ? await this.resolveGong(actor.userId, args.gongIdOrSlug) : null;
+          const article = await articleService.write({ userId: actor.userId, topic: String(args.topic), keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : [], audience: args.audience ? String(args.audience) : undefined, gongId: gong?.id || null, targetWords: Number(args.targetWords) || undefined });
+          const taken = await prisma.newsletterBroadcast.findFirst({ where: { userId: actor.userId, slug: article.slug }, select: { id: true } });
+          const broadcast = await prisma.newsletterBroadcast.create({
+            data: { userId: actor.userId, gongId: gong?.id || null, subject: article.subject, slug: taken ? `${article.slug}-${Date.now().toString(36)}` : article.slug, excerpt: article.excerpt, seoDescription: article.seoDescription, body: article.body, status: 'DRAFT', deliveryMode: 'WEB_ONLY', templateStyle: gong?.templateStyle || 'editorial', isPublicArchive: true },
+          });
+          const images = await articleService.suggestImages(article.imageQueries);
+          result = { success: true, broadcast: { id: broadcast.id, subject: broadcast.subject, slug: broadcast.slug }, claimsToVerify: article.claimsToVerify, internalLinkSuggestions: article.internalLinkSuggestions, imageSuggestions: images, imageQueries: article.imageQueries, note: 'Saved as a draft. Review the flagged claims before publishing.' };
+          break;
+        }
+
         case 'midas_update_newsletter_issue': {
           const existing = await prisma.newsletterBroadcast.findFirst({
             where: { id: String(args.broadcastId), userId: actor.userId },
@@ -1016,6 +1060,12 @@ export class McpService {
         }
 
         case 'midas_create_campaign': {
+          // Idempotency: a retried or timed-out request must not create a second campaign.
+          const recent = await prisma.campaign.findFirst({
+            where: { userId: actor.userId, name: { equals: String(args.name).trim(), mode: 'insensitive' }, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+            include: { drafts: { select: { id: true, subject: true, body: true } } },
+          });
+          if (recent) { result = { success: true, campaign: recent, reused: true }; break; }
           const campaign = await prisma.$transaction(async (tx) => {
             const camp = await tx.campaign.create({
               data: {
@@ -1039,7 +1089,7 @@ export class McpService {
             saveToDb: true,
           });
 
-          result = { success: true, campaign, portfolio };
+          result = { success: true, campaign, portfolio, draftsCreated: portfolio?.drafts?.length ?? 0 };
           break;
         }
 

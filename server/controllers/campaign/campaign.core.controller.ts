@@ -93,22 +93,20 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
       body: `Hi {{name}},\n\nI noticed your work at {{company}}. We help teams automate pipeline conversion without adding overhead.\n\nWorth exploring?\n\nBest,\n{{senderName}}`,
     };
 
+    let draftFallbackUsed = false;
     try {
-      const generated = await Promise.race([
-        aiService.generateDraft({
-          tone: 'professional',
-          useCase: 'initial',
-          campaignContext: context,
-          reference,
-          userId,
-          campaignId: campaign.id,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('AI initial draft generation timed out')), 4000)
-        ),
-      ]);
-      if (generated && generated.subject && generated.body) {
-        initialDraftData = generated;
+      const { draft, attempts } = await aiService.generateDraftResilient({
+        tone: 'professional',
+        useCase: 'initial',
+        campaignContext: context,
+        reference,
+        userId,
+        campaignId: campaign.id,
+      });
+      if (draft) initialDraftData = draft;
+      else {
+        draftFallbackUsed = true;
+        logger.error({ attempts, campaignId: campaign.id }, 'All AI draft attempts failed — saved baseline template');
       }
     } catch (aiErr: any) {
       logger.warn({ err: aiErr?.message }, 'Primary draft AI synthesis timed out or failed — utilizing baseline');
@@ -157,6 +155,7 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     res.status(201).json({
       success: true,
       campaignId: campaign.id,
+      draftFallbackUsed,
       message: ownedEligibleLeadIds.length > 0
         ? `Campaign started with ${ownedEligibleLeadIds.length} leads queued`
         : 'Campaign created',

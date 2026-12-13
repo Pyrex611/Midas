@@ -75,8 +75,12 @@ export function matchesRegisteredRedirectUri(requested: string, registeredList: 
   return false;
 }
 
-function normalizeScopes(rawScope?: string | string[] | null): string[] {
-  if (!rawScope) return ['*'];
+function normalizeScopes(rawScope?: string | string[] | null, strict = false): string[] {
+  // strict (granting): an empty or unrecognised selection must never widen to full access
+  if (!rawScope || (strict && Array.isArray(rawScope) && rawScope.length === 0)) {
+    if (strict) throw new Error('invalid_scope: select at least one permission');
+    return ['*'];
+  }
   const tokens = Array.isArray(rawScope)
     ? rawScope.map((s) => String(s).trim())
     : String(rawScope)
@@ -84,6 +88,7 @@ function normalizeScopes(rawScope?: string | string[] | null): string[] {
         .map((s) => s.trim());
 
   const valid = tokens.filter((s) => (SUPPORTED_MCP_SCOPES as readonly string[]).includes(s));
+  if (valid.length === 0 && strict) throw new Error('invalid_scope: select at least one permission');
   return valid.length > 0 ? Array.from(new Set<string>(valid)) : ['*'];
 }
 
@@ -253,6 +258,7 @@ export class OAuthService {
     scopes: string[];
     resource?: string | null;
   }): Promise<string> {
+    const scopes = normalizeScopes(input.scopes, true); // reject before any lookup
     const validated = await this.validateAuthorizeParams({
       response_type: 'code',
       client_id: input.clientId,
@@ -264,7 +270,6 @@ export class OAuthService {
 
     const rawCode = `midas_ac_${crypto.randomBytes(24).toString('hex')}`;
     const codeHash = hashApiKey(rawCode);
-    const scopes = normalizeScopes(input.scopes);
 
     await prisma.mcpOAuthAuthorizationCode.create({
       data: {

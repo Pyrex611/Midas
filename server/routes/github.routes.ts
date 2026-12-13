@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/status', async (req: AuthRequest, res: Response) => {
   try {
-    const status = await githubAppService.getStatus(req.user!.id);
+    const status = await githubAppService.getStatus(req.user!.id, req.query.verify === '1');
     res.json(status);
   } catch (err: any) {
     res.status(500).json({ error: err?.message });
