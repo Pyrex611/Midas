@@ -1,3 +1,4 @@
+import { cleanPersonName, greetingFirstName } from '../lib/nameClean';
 import prisma from '../lib/prisma';
 
 export type RichnessTier = 'RICH' | 'STANDARD' | 'MINIMAL';
@@ -119,19 +120,20 @@ export class ContextResolverService {
     const allMetaSources = [eventProps, signalData, customAttrs, recMeta, enriched];
 
     const email = cleanStr(lead.email || rec.email || eventProps.email) || '';
-    const fullName =
+    const fullName = cleanPersonName(
       cleanStr(lead.name || rec.name) ||
-      pickFirstString(allMetaSources, ['fullName', 'full_name', 'name']);
+      pickFirstString(allMetaSources, ['fullName', 'full_name', 'name'])
+    );
 
     const explicitFirst = pickFirstString(allMetaSources, ['firstName', 'first_name', 'fname']);
     const explicitLast = pickFirstString(allMetaSources, ['lastName', 'last_name', 'lname']);
 
     const firstName =
-      explicitFirst ||
-      (fullName ? fullName.split(/\s+/)[0] : null);
+      cleanPersonName(explicitFirst) ||
+      greetingFirstName(fullName);
     const lastName =
-      explicitLast ||
-      (fullName && fullName.includes(' ') ? fullName.split(/\s+/).slice(1).join(' ') : null);
+      cleanPersonName(explicitLast) ||
+      (fullName && fullName.includes(' ') ? fullName.split(/\s+/).filter((p) => !/^(?:dr|mr|mrs|ms|miss|prof)\.?$/i.test(p)).slice(1).join(' ') || null : null);
 
     const company =
       cleanStr(lead.company) ||

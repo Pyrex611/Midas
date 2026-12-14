@@ -341,7 +341,7 @@ export class EmailQueueService {
               }
             }
 
-            const { subject, body } = personalisationService.personalise(
+            const { subject, body, unresolved } = personalisationService.personalise(
               lead,
               rawSubject,
               rawBody,
@@ -355,6 +355,13 @@ export class EmailQueueService {
                 artifacts,
               }
             );
+
+            // Never send an email with a missing value. Release the sender's slot and hold it for the user to fix.
+            if (unresolved.length > 0) {
+              selectedSender.sentCountToday = Math.max(0, selectedSender.sentCountToday - 1);
+              await prisma.sender.update({ where: { id: selectedSender.id }, data: { sentCountToday: { decrement: 1 } } });
+              throw new Error(`Held for review: no value for ${unresolved.join(', ')}. Add it to the lead, or use a fallback such as {{${unresolved[0]}|your team}}.`);
+            }
 
             const fromEmail = `${selectedSender.localPart}@${selectedSender.domain.domainName}`;
 

@@ -12,20 +12,28 @@ export interface ComplianceOptions {
 }
 
 export class PersonalisationService {
-  private resolveSpintax(text: string): string {
-    const spintaxRegex = /\{([^{}]+?\|[^{}]+?)\}/g;
-    let result = text;
-    let iterations = 0;
-    const maxIterations = 50;
+  /** Small seeded generator: the same lead and draft always pick the same wording, so a preview matches what is sent. */
+  private rng(seed: string): () => number {
+    let h = 1779033703 ^ seed.length;
+    for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
 
-    while (spintaxRegex.test(result) && iterations < maxIterations) {
+  /** Picks one option from {a|b|c} groups. {{variable}} tags are set aside first so they are never mistaken for choices. */
+  private resolveSpintax(text: string, rand: () => number = Math.random): string {
+    const held: string[] = [];
+    let result = text.replace(/\{\{[^}]*\}\}/g, (m) => `\u0001${held.push(m) - 1}\u0002`);
+    const spintaxRegex = /\{([^{}]+?\|[^{}]+?)\}/g;
+    let iterations = 0;
+    while (spintaxRegex.test(result) && iterations < 50) {
       result = result.replace(spintaxRegex, (_, choices) => {
         const options = choices.split('|');
-        return options[Math.floor(Math.random() * options.length)] || '';
+        return options[Math.floor(rand() * options.length)] || '';
       });
       iterations++;
     }
-    return result;
+    return result.replace(/\u0001(\d+)\u0002/g, (_m, i) => held[Number(i)]);
   }
 
   private lookupPathValue(ctx: NormalizedProspectContext, rawPath: string): string | null {
@@ -108,7 +116,7 @@ export class PersonalisationService {
     return output;
   }
 
-  private resolveAllVariables(text: string, ctx: NormalizedProspectContext): string {
+  private resolveAllVariables(text: string, ctx: NormalizedProspectContext, missing?: Set<string>): string {
     const defaultFallbacks: Record<string, string> = {
       name: 'there',
       fullname: 'there',
@@ -139,7 +147,9 @@ export class PersonalisationService {
       if (key.toLowerCase().startsWith('artifact:')) return _m;
       const val = this.lookupPathValue(ctx, key);
       if (val !== null) return val;
-      return defaultFallbacks[key.toLowerCase()] ?? '';
+      const fallback = defaultFallbacks[key.toLowerCase()];
+      if (fallback === undefined) missing?.add(key); // no value and no default: the caller can hold the send
+      return fallback ?? '';
     });
 
     // 3. Single-brace known variable compatibility ({name|there}, {company}) without breaking Spintax {A|B}
@@ -173,7 +183,7 @@ export class PersonalisationService {
     senderName?: string | null,
     unsubscribeUrl?: string | null,
     compliance?: ComplianceOptions
-  ): { subject: string; body: string } {
+  ): { subject: string; body: string; unresolved: string[] } {
     const ctx = contextResolverService.resolve({
       lead,
       recipient: compliance?.recipient,
@@ -186,8 +196,15 @@ export class PersonalisationService {
     let pSubject = this.evaluateConditionals(subject, ctx);
     let pBody = this.evaluateConditionals(body, ctx);
 
-    pSubject = this.resolveAllVariables(pSubject, ctx);
-    pBody = this.resolveAllVariables(pBody, ctx);
+    // Wording choices come first and use a seeded generator, so lead data can never be read as template syntax
+    // and a preview matches what is sent.
+    const rand = this.rng(`${lead?.id || lead?.email || ''}|${subject}|${body.length}`);
+    pSubject = this.resolveSpintax(pSubject, rand);
+    pBody = this.resolveSpintax(pBody, rand);
+
+    const missing = new Set<string>();
+    pSubject = this.resolveAllVariables(pSubject, ctx, missing);
+    pBody = this.resolveAllVariables(pBody, ctx, missing);
 
     pSubject = this.resolveArtifacts(pSubject, compliance?.artifacts);
     pBody = this.resolveArtifacts(pBody, compliance?.artifacts);
@@ -199,8 +216,11 @@ export class PersonalisationService {
       pSubject = pSubject.replace(/\{\{?reference_company\}?\}/gi, 'a recent partner');
     }
 
-    pSubject = this.resolveSpintax(pSubject);
-    pBody = this.resolveSpintax(pBody);
+    // Anything still in double braces had no value and no fallback. Report it so the caller can hold the send.
+    const unresolved = Array.from(new Set([
+      ...missing,
+      ...[...`${pSubject}\n${pBody}`.matchAll(/\{\{\s*([A-Za-z_][\w.]*)[^}]*\}\}/g)].map((m) => m[1]),
+    ]));
 
     // Strip any leftover unresolved double-brace tags & tidy whitespace artifacts
     pSubject = pSubject.replace(/\{\{[^}]+\}\}/g, '').replace(/[ \t]{2,}/g, ' ').trim();
@@ -227,7 +247,7 @@ export class PersonalisationService {
       pBody = `${pBody}\n\n---\n${legalLines.join('\n')}`;
     }
 
-    return { subject: pSubject, body: pBody };
+    return { subject: pSubject, body: pBody, unresolved };
   }
 }
 
