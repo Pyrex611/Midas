@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Papa from 'papaparse';
-import * as XLSX from 'xlsx';
 import { leadAPI, configAPI, campaignAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
@@ -112,6 +111,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
     const isExcel = lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls');
 
     if (isExcel) {
+      const XLSX = await import('xlsx'); // loaded only when a spreadsheet is chosen
       const arrayBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];

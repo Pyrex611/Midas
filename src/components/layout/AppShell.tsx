@@ -101,7 +101,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       setUnreadNotifCount(unread);
 
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/vite.svg`;
+        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`;
         items.forEach((notif) => {
           if (!notif.isRead && !seenNotifIdsRef.current.has(notif.id)) {
             seenNotifIdsRef.current.add(notif.id);
@@ -197,7 +197,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     try {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
-        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/vite.svg`;
+        const iconPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`;
         let pushOn = false;
         try { pushOn = await enablePush(); } catch { /* push not configured; in-tab alerts still work */ }
         toast.success(pushOn ? 'Alerts will reach this device even when MIDAS is closed' : 'Desktop alerts enabled while MIDAS is open', 'Alerts Enabled');
