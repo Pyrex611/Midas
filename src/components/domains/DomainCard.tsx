@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { domainAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { copyText } from '../../lib/clipboard';
 import { DomainSenderList } from './DomainSenderList';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icons } from '../../lib/icons';
@@ -449,7 +450,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
               </ol>
               <div className="flex gap-2 pt-1">
                 <input readOnly value={resendWebhookUrl} aria-label="Resend webhook endpoint" onFocus={(e) => e.currentTarget.select()} className="flex-1 px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-[11px]" />
-                <button type="button" onClick={() => navigator.clipboard?.writeText(resendWebhookUrl)} className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-bold">Copy</button>
+                <button type="button" onClick={async () => ((await copyText(resendWebhookUrl)) ? toast.success('Webhook URL copied', 'Copied') : toast.error('Could not copy. Select the field and copy it by hand.', 'Copy failed'))} className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-bold">Copy</button>
               </div>
             </div>
           )}

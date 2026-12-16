@@ -1,3 +1,4 @@
+import { checkOneToOneAllowed } from '../lib/oneToOne';
 import { Response, NextFunction } from 'express';
 import prisma from '../lib/prisma';
 import { emailService } from '../services/email.service';
@@ -107,6 +108,9 @@ export const startConversation = async (req: AuthRequest, res: Response, next: N
     if (sender.sentCountToday >= sender.dailyLimit) {
       return res.status(429).json({ error: 'Selected sender mailbox has reached its daily quota limit' });
     }
+
+    const rule = checkOneToOneAllowed({ confirmed: req.body.confirmOneToOne, espProvider: (sender.domain as any)?.espProvider });
+    if (rule.ok === false) return res.status(400).json({ error: rule.error });
 
     let targetLead: any = null;
     if (leadId) {

@@ -1,8 +1,12 @@
+import { saveDraft, loadDraft, clearDraft, hasContent } from '../lib/draftStore';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { inboxAPI, senderAPI, leadAPI, domainAPI } from '../services/api';
 import { Sheet } from '../components/common/Sheet';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
+
+const NEW_DRAFT_KEY = 'midas:inbox:new-message';
+const REPLY_DRAFT_PREFIX = 'midas:inbox:reply:';
 
 export const Inbox: React.FC = () => {
   const { toast } = useToast();
@@ -36,6 +40,9 @@ export const Inbox: React.FC = () => {
   const [convoSubject, setConvoSubject] = useState('');
   const [convoBody, setConvoBody] = useState('');
   const [startingConvo, setStartingConvo] = useState(false);
+  const [allowSend, setAllowSend] = useState(false);
+  const [draftNotice, setDraftNotice] = useState('');
+  const [hasNewDraft, setHasNewDraft] = useState(() => !!loadDraft(NEW_DRAFT_KEY));
 
   const fetchInbox = useCallback(async () => {
     try {
@@ -144,6 +151,7 @@ export const Inbox: React.FC = () => {
 
     const bodyToSend = replyBody;
     setReplyBody('');
+    if (activeThreadId) clearDraft(`${REPLY_DRAFT_PREFIX}${activeThreadId}`);
 
     try {
       await inboxAPI.sendReply(activeThreadId, bodyToSend);
@@ -157,8 +165,59 @@ export const Inbox: React.FC = () => {
     }
   };
 
+  const selectedSender = availableSenders.find((s: any) => s.id === selectedSenderId);
+  const senderIsResend = ((selectedSender?.domain?.espProvider || selectedSender?.espProvider || '') as string).toLowerCase() === 'resend';
+
+  // Restore a half-written new message when the composer opens.
+  useEffect(() => {
+    if (!isNewConvoOpen) return;
+    const d = loadDraft<any>(NEW_DRAFT_KEY);
+    if (d && !hasContent([convoSubject, convoBody, recipientEmail])) {
+      setConvoMode(d.convoMode || 'SELECT_LEAD'); setSelectedLeadId(d.selectedLeadId || ''); setRecipientName(d.recipientName || '');
+      setRecipientEmail(d.recipientEmail || ''); setRecipientCompany(d.recipientCompany || ''); setRecipientPosition(d.recipientPosition || '');
+      setSelectedSenderId(d.selectedSenderId || ''); setConvoSubject(d.convoSubject || ''); setConvoBody(d.convoBody || '');
+      setDraftNotice('We restored your unfinished message.');
+    } else setDraftNotice('');
+  }, [isNewConvoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the unfinished message while typing.
+  useEffect(() => {
+    if (!isNewConvoOpen) return;
+    const t = setTimeout(() => {
+      if (hasContent([convoSubject, convoBody, recipientEmail, recipientName])) {
+        saveDraft(NEW_DRAFT_KEY, { convoMode, selectedLeadId, recipientName, recipientEmail, recipientCompany, recipientPosition, selectedSenderId, convoSubject, convoBody });
+        setHasNewDraft(true);
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [isNewConvoOpen, convoMode, selectedLeadId, recipientName, recipientEmail, recipientCompany, recipientPosition, selectedSenderId, convoSubject, convoBody]);
+
+  const discardNewDraft = () => {
+    clearDraft(NEW_DRAFT_KEY); setHasNewDraft(false); setDraftNotice('');
+    setConvoSubject(''); setConvoBody(''); setRecipientEmail(''); setRecipientName(''); setRecipientCompany(''); setRecipientPosition(''); setSelectedLeadId('');
+    toast.success('Draft discarded', 'Done');
+  };
+
+  // Reply drafts are remembered per conversation.
+  useEffect(() => {
+    if (!activeThreadId) return;
+    const d = loadDraft<{ body: string }>(`${REPLY_DRAFT_PREFIX}${activeThreadId}`);
+    setReplyBody(d?.body || '');
+  }, [activeThreadId]);
+  useEffect(() => {
+    if (!activeThreadId) return;
+    const key = `${REPLY_DRAFT_PREFIX}${activeThreadId}`;
+    if (hasContent([replyBody])) saveDraft(key, { body: replyBody }); else clearDraft(key);
+  }, [replyBody, activeThreadId]);
+
   const handleStartNewConversation = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!allowSend) {
+      return toast.warning('Tick the box to confirm this one-to-one message', 'Confirm to send');
+    }
+    if (senderIsResend) {
+      return toast.warning('This mailbox is on Resend, which does not allow this kind of message. Choose another mailbox.', 'Mailbox not allowed');
+    }
     if (!selectedSenderId) {
       return toast.warning('Please select an active sending mailbox', 'Validation');
     }
@@ -178,6 +237,7 @@ export const Inbox: React.FC = () => {
         senderId: selectedSenderId,
         subject: convoSubject.trim(),
         body: convoBody.trim(),
+        confirmOneToOne: true,
       };
 
       if (convoMode === 'SELECT_LEAD') {
@@ -193,6 +253,7 @@ export const Inbox: React.FC = () => {
       const res = await inboxAPI.startConversation(payload);
       toast.success(`Direct conversation dispatched to ${res.data?.lead?.email}`, 'Dispatched');
 
+      clearDraft(NEW_DRAFT_KEY); setHasNewDraft(false); setAllowSend(false);
       setConvoSubject('');
       setConvoBody('');
       setRecipientEmail('');
@@ -243,7 +304,7 @@ export const Inbox: React.FC = () => {
               className="px-3 py-1.5 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
             >
               <Icons.Plus className="text-gold-300" />
-              <span>New</span>
+              <span>{hasNewDraft ? 'Resume draft' : 'New'}</span>
             </button>
           </div>
 
@@ -442,7 +503,7 @@ export const Inbox: React.FC = () => {
               className="px-4 py-2 btn-royal text-xs font-bold rounded-xl flex items-center gap-1.5"
             >
               <Icons.Plus className="text-gold-300" />
-              <span>Start New Conversation</span>
+              <span>{hasNewDraft ? 'Resume your draft' : 'Start New Conversation'}</span>
             </button>
           </div>
         )}
@@ -603,17 +664,31 @@ export const Inbox: React.FC = () => {
             />
           </div>
 
+          {draftNotice && (
+            <p role="status" className="text-[11px] text-royal-800 bg-thistle-50 border border-gold-500/30 rounded-lg px-3 py-2">
+              {draftNotice} <button type="button" onClick={discardNewDraft} className="font-bold underline">Discard draft</button>
+            </p>
+          )}
+
+          <label className={`flex items-start gap-2 text-[11px] ${senderIsResend ? 'text-thistle-500' : 'text-royal-950'}`}>
+            <input type="checkbox" checked={allowSend && !senderIsResend} disabled={senderIsResend} onChange={(e) => setAllowSend(e.target.checked)} className="mt-0.5" />
+            <span>
+              I confirm this is a one-to-one message to a person I have a real reason to contact, and I am allowed to send it.
+              {senderIsResend && <b className="block text-red-700">This mailbox is on Resend, which does not allow this. Choose an SMTP or Mailgun mailbox.</b>}
+            </span>
+          </label>
+
           <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsNewConvoOpen(false)}
               className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950"
             >
-              Cancel
+              Save and close
             </button>
             <button
               type="submit"
-              disabled={startingConvo || availableSenders.length === 0}
+              disabled={startingConvo || availableSenders.length === 0 || !allowSend || senderIsResend}
               className="px-5 py-2 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
             >
               <Icons.Send className="text-gold-300" />

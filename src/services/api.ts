@@ -565,6 +565,7 @@ export const inboxAPI = {
     senderId: string;
     subject: string;
     body: string;
+    confirmOneToOne: boolean;
   }) => api.post('/inbox/start', data),
   sendReply: (leadId: string, body: string) => api.post(`/inbox/${leadId}/reply`, { body }),
 };

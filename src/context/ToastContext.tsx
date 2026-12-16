@@ -28,7 +28,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const addToast = useCallback((type: Toast['type'], message: string, title?: string, action?: Toast['action']) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const newToast: Toast = { id, type, message, title, action, duration: 5000 };
+    const newToast: Toast = { id, type, message, title, action, duration: type === 'success' ? 3000 : 5000 };
 
     setToasts((prev) => [...prev, newToast]);
 
