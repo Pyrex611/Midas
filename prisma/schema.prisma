@@ -407,6 +407,7 @@ model OutboundEmail {
   status      String   @default("SENT")
   error       String?
 
+  deliveredAt   DateTime? @map("delivered_at")
   openedAt      DateTime? @map("opened_at")
   clickedAt     DateTime? @map("clicked_at")
   bouncedAt     DateTime? @map("bounced_at")

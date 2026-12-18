@@ -165,6 +165,7 @@ export class WebhooksService {
     if (!outboundEmailId) return;
 
     const eventMap: Record<string, string> = {
+      'email.delivered': 'delivered',
       'email.opened': 'opened',
       'email.clicked': 'clicked',
       'email.bounced': 'bounced',
@@ -201,6 +202,14 @@ export class WebhooksService {
 
     const eventType = eventData.event;
     const now = new Date((eventData.timestamp || Math.floor(Date.now() / 1000)) * 1000);
+
+    // Delivery confirmation: the receiving server accepted the message (shown as double ticks in the inbox).
+    if (eventType === 'delivered') {
+      if (!outboundEmailId.startsWith('tc_')) {
+        await prisma.outboundEmail.updateMany({ where: { id: outboundEmailId, deliveredAt: null }, data: { deliveredAt: now } }).catch(() => undefined);
+      }
+      return;
+    }
 
     try {
       if (outboundEmailId.startsWith('tc_')) {

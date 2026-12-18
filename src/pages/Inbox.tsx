@@ -1,3 +1,4 @@
+import { DeliveryTicks } from '../components/inbox/DeliveryTicks';
 import { saveDraft, loadDraft, clearDraft, hasContent } from '../lib/draftStore';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { inboxAPI, senderAPI, leadAPI, domainAPI } from '../services/api';
@@ -455,7 +456,7 @@ export const Inbox: React.FC = () => {
                       <span className="font-bold">
                         {msg.isIncoming ? activeThread.name : msg.fromAddress || 'You'}
                       </span>
-                      <span>{new Date(msg.sentAt).toLocaleString()}</span>
+                      <span className="flex items-center gap-1.5">{new Date(msg.sentAt).toLocaleString()}<DeliveryTicks message={msg} /></span>
                     </div>
                     <p className="font-bold text-[11px] pt-1">{msg.subject}</p>
                     <p className="whitespace-pre-wrap leading-relaxed opacity-95">{msg.body}</p>
