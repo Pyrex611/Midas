@@ -1,8 +1,8 @@
 # MIDAS Development Plan (PLANS.md)
 
-Last updated: 25 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history.
+Last updated: 25 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history. Phase 0 is complete; Phase 1.5 (integration workflow and settings IA) is inserted before Phase 1, and the former one-week green-monitor coding pause is superseded so delivery proceeds continuously.
 
-**How to use this file.** Work top to bottom. Phase 0 must be finished before any feature phase starts. Every task has an ID, the files it touches (**new** means the file does not exist yet), tests, and an acceptance check. Update the status column in the same pull request that does the work.
+**How to use this file.** Work top to bottom, starting with the next open task. Every task has an ID, the files it touches (**new** means the file does not exist yet), tests, and an acceptance check. Update the status column in the same pull request that does the work.
 
 Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Priority: `P0` next, `P1` soon, `P2` later. Effort: `S` under 3 days, `M` about a week, `L` two weeks or more.
 
@@ -21,10 +21,12 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 | F7 `midas-web` claim cleanup | `DONE` | Pushed to `midas-web` `main` at `664893b`: removed unsupported `99.4%`, guarantee, and time-bound claims across pages, metadata, OG images, FAQ and components; replaced home/ROI-calculator copy with documented queue thresholds; rewrote `public/llms.txt` for v3.4.0 (34 tools, all supported protocol versions, `Pyrexx-AI` links); deleted the tracked Repomix dump and ignored it; added OAuth/OIDC discovery rewrites and canonical `https://midas.pyrexxai.com` backend fallback in `next.config.js` and sitemap. |
 | F8 Uptime MCP check | `DONE` | `frequent-scheduler.yml` verifies `initialize` on oldest/newest protocol versions and `tools/list` count/names against `server/registry/mcp.json`. |
 | F9–F12 | `DONE` | F9: unified error envelope, GitHub plan generation as a background job, create-action idempotency guards. F10: OAuth refresh expiry/replay, registration limiter, audience binding, server-side pending consent, least-privilege scopes, redirect-host display; dependency upgrades/overrides leave `npm audit --omit=dev` at 0 critical / 1 high (`xlsx`, no fixed npm release) / 0 moderate. F11: `scripts/check-migrations.mjs` snapshot replay, idempotency replay, and empty-database rebuild wired into CI. F12: `midas_list_suppression` split; 35 MCP tools (15 read-only, 20 write/destructive) with split tests. Also landed newsletter dispatch guard, cart-recovery consent/idempotency, reply cold-flag, tenant ownership, personalisation order, 4 MB upload cap, and image charge-on-success fixes. CI now uses Node 22 because Vite 8, Vitest 5, and `@vercel/blob` 3 require it. |
+| I1–I6 Phase 1.5 workflow & settings IA | `DONE` | Scout limited to newsletter signup; Chief/Syndicate unlock blog + custom. Bounded repo reading (≤10 files, 20 KB/file, 60 KB total), existing MIDAS detection, authorized updates with signed 30-minute plan tokens and stale-SHA 409s, required tests when a runner exists, validation panel, isolated preview, and grouped account/settings navigation. Verified: `npm run verify` (55 files / 295 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `test:e2e` (7/7). |
+| Phase 0 monitor pause | `SUPERSEDED` | The one-week green-monitor coding restraint is replaced by continuous delivery with monitor checks live in production. |
 
 ## 1. Principles
 
-1. **Stable foundation before new features.** Nothing in Phase 1 onward starts until Phase 0 exit criteria pass.
+1. **Stable foundation before new features.** Phase 0 is complete. Continue continuously through Phase 1.5 and Phase 1 without a fixed monitoring pause; monitor checks stay active in production.
 2. **One source of truth.** Tools, routes, versions and labels are defined once. Documentation, discovery files and UI copy are generated or checked against that definition, never hand-copied.
 3. **Additive changes only on public contracts.** Public contracts are the MCP tools, REST routes, the embed script, the SDKs and webhook events. Add fields and tools. Never rename or remove without a deprecation window.
 4. **Tests before features.** A feature is not done without unit tests, a boot test, and a browser check of the changed screen.
@@ -139,9 +141,26 @@ Each decision lists the reason, the choice, what to watch for, and when to revis
 
 **Progress note (2026-12-25).** Phase 0 is complete on branch `vercel`: F1–F12 are implemented with tests, including the 283-route/35-tool registry generator, UI jargon scanner with 67 copy replacements, cold-send pre-flight gate, unified error envelope and background GitHub jobs, dependency upgrades/overrides (`npm audit --omit=dev`: 0 critical, 1 high `xlsx` with no fixed npm release, 0 moderate/low/info; CI moved to Node 22), migration snapshot/idempotency/empty-rebuild checks, read/write MCP tool split, Postgres integration tests, and Playwright browser tests. Locally verified: `npm run verify`, `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only`, `npm run changelog:check`, and `npm run test:e2e` (5/5). Database-backed migration replay and integration tests require PostgreSQL and are exercised by the `integration-database` CI job; they skip locally when no database is present. F7 is complete in `midas-web` at `664893b`.
 
-**Exit criteria.** `npm run verify` and CI pass; regenerating docs changes nothing; a recorded old-client handshake succeeds; the monitor is green for a week; no unproven number on the site.
+**Exit criteria.** `npm run verify` and CI pass; regenerating docs changes nothing; a recorded old-client handshake succeeds; monitor checks are live and passing (the former one-week coding pause is superseded); no unproven number on the site.
 
 **Watch out in Phase 0.** Do not change tool names or response shapes while moving them into the registry. Take a snapshot of today's `tools/list` first and assert it is a subset of the new output.
+
+---
+
+## Phase 1.5: Integration workflow and settings IA
+
+**Goal.** Make GitHub integration plan-first, bounded, and safely reviewable; simplify the settings navigation. This workstream sits before Phase 1 A1–A7.
+
+| ID | Task | Files | Acceptance | Status |
+|---|---|---|---|---|
+| I1 | Plan-gate integration presets: Scout gets `newsletter_modal` only; Chief and Syndicate get `newsletter_modal`, `blog_with_newsletter`, and `custom` | `server/services/billing/plans.ts`, `server/services/billing/planGuard.service.ts`, `server/controllers/github.controller.ts`, UI plan selectors | Scout blog/custom returns 403 with the upgrade message; Chief/Syndicate resolve; locked presets are disabled in the UI | `DONE` |
+| I2 | Bounded repository context: inspect the tree, select only integration-relevant files, detect existing MIDAS implementation, and never read secrets | **new** `server/lib/repoContext.ts`, `server/services/githubApp.service.ts` | At most 10 files, 20 KB per file and 60 KB total; ignored build/vendor/lock/dotfiles; `.env.example` key names only; existing references reported in the plan | `DONE` |
+| I3 | Structured create/update plan with safe updates | **new** `server/lib/integrationPlanToken.ts`, `server/lib/prPathPolicy.ts`, `server/services/githubApp.service.ts`, `server/lib/textDiff.ts` | Updates only target read/eligible files (max 4), require a signed 30-minute plan token, reject tampered files and stale base SHAs (409), and keep create-only defaults | `DONE` |
+| I4 | Test generation and validation boundary | `server/services/githubApp.service.ts`, `tests/integrationGeneration.test.ts` | A test file is required when a runner is detected; plans list validation checks; repository code is never executed inside MIDAS and runs via GitHub Actions/PR checks | `DONE` |
+| I5 | Integration review viewer | **new** `src/components/integrations/IntegrationPlanViewer.tsx`, **new** `src/lib/integrationTypes.ts`, `GitHubPrPanel.tsx`, `GitHubIntegrateModal.tsx`, `src/services/api.ts` | Viewer shows file tree, diff/full code, validation panel, inspected context, and a non-executable stylized signup/blog preview; tests cover tree and preview | `DONE` |
+| I6 | Settings information architecture | `src/pages/Profile.tsx`, `src/components/UserSettings.tsx` | Eight flat profile tabs become four categories with secondary tabs; six internal settings sections become four tabs; all fields stay accessible; existing `?tab=` deep links work on desktop and mobile | `DONE` |
+
+**Verified (2026-12-25).** `npm run verify` (55 files / 295 tests passed, 4 PostgreSQL integration tests skipped without a DB), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (29 folders), `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (7/7, including settings IA, integration viewer, and mobile-width checks).
 
 ---
 

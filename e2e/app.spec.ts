@@ -25,9 +25,15 @@ async function mockBackend(page: Page, state?: { challengeRequested?: boolean })
       if (state) state.challengeRequested = true;
       return json({ ok: true });
     }
+    if (pathname === '/api/user/profile') {
+      return json({ user: { id: 'user-e2e', email: 'founder@example.test', name: 'E2E Founder' }, campaigns: [] });
+    }
     if (pathname === '/api/user/settings') {
       return json({ onboardingCompletedAt: '2026-01-01T00:00:00.000Z' });
     }
+    if (pathname === '/api/api-keys') return json([]);
+    if (pathname === '/api/oauth/grants') return json([]);
+    if (pathname === '/api/user/webhooks') return json([]);
     if (pathname === '/api/user/dashboard-summary') {
       return json({ campaigns: 1, leads: 3, emailsSent: 1, replies: 0 });
     }
@@ -145,4 +151,145 @@ test('inbox page renders the unified inbox', async ({ page }) => {
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { name: 'Unified Inbox' })).toBeVisible();
   await expect(page.getByText('No conversations match this domain/mailbox filter.')).toBeVisible();
+});
+
+test('settings groups tabs into categories and preserves deep links', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  await page.goto('/profile?tab=billing');
+  await expect(page.getByRole('heading', { name: 'Account & Workspace' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Plan & Billing' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: 'Workspace', exact: true }).click();
+  await expect(page).toHaveURL(/tab=settings/);
+  await expect(page.getByRole('tab', { name: 'Settings & AI Studio' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'AI Engine' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'AI Engine Studio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Global Delivery Throttling' })).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Voice & Branding' }).click();
+  await expect(page.getByRole('heading', { name: 'Anti-Slop Filter & Voice Persona' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sender Logo & Email Brand Avatar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI Engine Studio' })).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Sending & Compliance' }).click();
+  await expect(page.getByRole('heading', { name: 'Global Delivery Throttling' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'CAN-SPAM & Legal Compliance' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Workspace Preferences' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+  await expect(page).toHaveURL(/tab=apiKeys/);
+  await expect(page.getByRole('tab', { name: 'API Keys & Integrations' })).toHaveAttribute('aria-selected', 'true');
+
+  await page.getByRole('button', { name: 'Sending', exact: true }).click();
+  await expect(page).toHaveURL(/tab=domains/);
+  await expect(page.getByRole('tab', { name: /Sending Infrastructure/ })).toHaveAttribute('aria-selected', 'true');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Sending Infrastructure/ })).toBeVisible();
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(horizontalOverflow).toBeLessThanOrEqual(1);
+});
+
+test('integration viewer shows file tree, diff, validation, preview, and plan locks on Scout', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  const plan = {
+    framework: 'nextjs-app',
+    baseBranch: 'main',
+    preset: 'newsletter_modal',
+    files: [
+      {
+        path: 'components/NewsletterForm.tsx',
+        description: 'Newsletter signup form',
+        code: '"use client";\nexport function NewsletterForm() {\n  return <form>Subscribe</form>;\n}',
+        operation: 'create',
+      },
+      {
+        path: 'components/Footer.tsx',
+        description: 'Mount the signup form in the footer',
+        code: 'export function Footer() {\n  return <footer><NewsletterForm /></footer>;\n}',
+        operation: 'update',
+        baseSha: 'abc123def456',
+        diff: '@@ -1,3 +1,3 @@\n-export function Footer() {\n-  return <footer />;\n+export function Footer() {\n+  return <footer><NewsletterForm /></footer>;\n }',
+      },
+    ],
+    prTitle: 'Add MIDAS newsletter signup',
+    prBody: 'Adds the signup form and API proxy.',
+    repoContext: {
+      framework: 'nextjs-app',
+      packageManager: 'npm',
+      testRunner: 'vitest',
+      existingIntegrationPaths: [],
+      existingImplementation: [{ path: 'package.json', kind: 'config', matches: ['@midas-aem/client'] }],
+      relevantFiles: [
+        { path: 'package.json', sha: 'pkg123', kind: 'config', matches: [], truncated: false },
+        { path: 'components/Footer.tsx', sha: 'abc123def456', kind: 'wiring', matches: [], truncated: false },
+      ],
+      updateEligiblePaths: ['components/Footer.tsx'],
+      envExampleKeys: ['MIDAS_GONG_KEY'],
+      totalPaths: 42,
+      treeTruncated: false,
+    },
+    validation: {
+      checks: [
+        { id: 'repo-context', label: 'Repository context', status: 'pass', detail: 'Read only the files needed for this plan.' },
+        { id: 'execution', label: 'Execution boundary', status: 'pass', detail: 'Repository code runs in GitHub checks, never inside MIDAS.' },
+      ],
+    },
+    planToken: 'signed-plan-token',
+  };
+
+  await page.route('**/api/github/status**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        connected: true,
+        tokenStatus: 'valid',
+        allowedIntegrationPresets: ['newsletter_modal'],
+        connection: { accountLogin: 'founder', selectedRepo: 'founder/site' },
+      }),
+    })
+  );
+  await page.route('**/api/github/repos**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ fullName: 'founder/site', private: false, defaultBranch: 'main' }]),
+    })
+  );
+  await page.route('**/api/github/plan-pr', (route) =>
+    route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ jobId: 'job_plan', status: 'QUEUED' }) })
+  );
+  await page.route('**/api/ai/agent-jobs/job_plan', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'job_plan', status: 'DONE', result: plan }) })
+  );
+
+  await page.goto('/profile?tab=apiKeys');
+  await expect(page.getByRole('heading', { name: 'GitHub 1-Click PR Auto-Integration' })).toBeVisible();
+  await expect(page.getByLabel('Integration Preset')).toBeVisible();
+  await expect(page.getByRole('option', { name: /Full SEO/ })).toBeDisabled();
+  await expect(page.getByRole('option', { name: /Custom Goal/ })).toBeDisabled();
+  await expect(page.getByText(/Scout includes newsletter signup/)).toBeVisible();
+
+  await page.getByRole('button', { name: /1\. Inspect Repo & Plan Integration/ }).click();
+  await expect(page.getByRole('heading', { name: 'Review integration plan' })).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole('button', { name: /NewsletterForm\.tsx/ })).toBeVisible();
+  await expect(page.getByText('Read only the files needed for this plan.')).toBeVisible();
+  await expect(page.getByText('Repository code runs in GitHub checks, never inside MIDAS.')).toBeVisible();
+
+  await page.getByRole('button', { name: /NewsletterForm\.tsx/ }).click();
+  await expect(page.getByText('"use client";')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Signup preview' }).click();
+  await expect(page.getByText('Stylized integration preview')).toBeVisible();
+  await expect(page.getByText('Get the next issue')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText('Get the next issue')).toBeVisible();
 });

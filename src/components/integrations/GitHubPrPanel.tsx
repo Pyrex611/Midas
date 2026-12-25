@@ -1,13 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { githubAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Icons } from '../../lib/icons';
+import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
+import { INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
+import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 
 interface GitHubPrPanelProps {
-  defaultPreset?: 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
+  defaultPreset?: IntegrationPreset;
   defaultGoal?: string;
   gongSlug?: string;
 }
+
+const PRESET_OPTIONS: Array<{ id: IntegrationPreset; paidOnly: boolean; label: string }> = [
+  { id: 'newsletter_modal', paidOnly: false, label: 'Website Signup Modal + Proxy' },
+  { id: 'blog_with_newsletter', paidOnly: true, label: 'Full SEO /blog Section + Newsletter Capture' },
+  { id: 'custom', paidOnly: true, label: 'Custom Goal / Event Instrumentation' },
+];
 
 export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
   defaultPreset = 'newsletter_modal',
@@ -23,18 +32,28 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
   const [selectedRepo, setSelectedRepo] = useState('');
   const [connecting, setConnecting] = useState(false);
 
-  const [preset, setPreset] = useState<'newsletter_modal' | 'blog_with_newsletter' | 'custom'>(defaultPreset);
+  const [preset, setPreset] = useState<IntegrationPreset>(defaultPreset);
   const [goal, setGoal] = useState(defaultGoal);
   const [planning, setPlanning] = useState(false);
-  const [plannedPr, setPlannedPr] = useState<any>(null);
+  const [plannedPr, setPlannedPr] = useState<IntegrationPlan | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [openingPr, setOpeningPr] = useState(false);
   const [createdPrResult, setCreatedPrResult] = useState<any>(null);
+
+  const allowedPresets = useMemo<IntegrationPreset[]>(() => {
+    const raw = status?.allowedIntegrationPresets;
+    return Array.isArray(raw) && raw.length > 0 ? raw : ['newsletter_modal'];
+  }, [status]);
 
   const loadStatus = async () => {
     setLoading(true);
     try {
       const res = await githubAPI.getStatus();
       setStatus(res.data);
+      const allowed: IntegrationPreset[] = Array.isArray(res.data?.allowedIntegrationPresets) && res.data.allowedIntegrationPresets.length > 0
+        ? res.data.allowedIntegrationPresets
+        : ['newsletter_modal'];
+      if (!allowed.includes(preset)) setPreset(allowed[0]);
       if (res.data?.connection?.selectedRepo) {
         setSelectedRepo(res.data.connection.selectedRepo);
       }
@@ -92,6 +111,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
   const handleDisconnect = async () => {
     await githubAPI.disconnect();
     setPlannedPr(null);
+    setViewerOpen(false);
     setCreatedPrResult(null);
     toast.info('GitHub repository connection removed', 'Disconnected');
     await loadStatus();
@@ -99,8 +119,13 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
 
   const handlePlanPr = async () => {
     if (!selectedRepo.trim()) return toast.warning('Enter or select a repository (owner/repo)', 'Repo Required');
+    if (!allowedPresets.includes(preset)) {
+      window.dispatchEvent(new Event('open_plan_selector'));
+      return toast.warning('Blog and custom GitHub integrations require the Chief or Syndicate plan.', 'Upgrade Required');
+    }
     setPlanning(true);
     setPlannedPr(null);
+    setViewerOpen(false);
     setCreatedPrResult(null);
     try {
       const res = await githubAPI.planPr({
@@ -110,6 +135,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
         gongSlug,
       });
       setPlannedPr(res.data);
+      setViewerOpen(true);
       toast.success(`Generated ${res.data.files?.length || 0} integration file(s)`, 'PR Files Ready');
     } catch (err: any) {
       if (err.response?.status === 403) {
@@ -128,11 +154,14 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
       const res = await githubAPI.openPr({
         repoFullName: selectedRepo.trim(),
         baseBranch: plannedPr.baseBranch,
+        preset: plannedPr.preset || preset,
+        planToken: plannedPr.planToken,
         prTitle: plannedPr.prTitle,
         prBody: plannedPr.prBody,
         files: plannedPr.files,
       });
       setCreatedPrResult(res.data);
+      setViewerOpen(false);
       toast.success(`Pull Request #${res.data.prNumber} opened cleanly!`, 'PR Created');
     } catch (err: any) {
       if (err.response?.status === 403) {
@@ -148,18 +177,20 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
     return <div className="py-8 text-center text-xs text-thistle-500">Loading GitHub integration status...</div>;
   }
 
+  const selectedHasUpdates = Boolean(plannedPr?.files?.some((f) => f.operation === 'update'));
+
   return (
     <div className="card-midas rounded-2xl p-6 space-y-5 text-xs">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-royal-700/10">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base font-black text-royal-950 tracking-tight">GitHub 1-Click PR Auto-Integration</h3>
             <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gold-200 text-royal-950 border border-royal-700/12">
-              Chief &amp; Syndicate
+              Newsletter on Scout · Blog &amp; Custom on Chief+
             </span>
           </div>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Automatically inspect your repo via Gemini and open a reviewable Pull Request with website signup modals, Next.js proxies, or a full `/blog` archive.
+            Reads only the repository files needed to plan the integration, detects existing MIDAS code, generates tests, and opens a reviewable Pull Request. You inspect the file tree, changes, checks, and preview before anything is opened.
           </p>
         </div>
 
@@ -217,9 +248,10 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Repository</label>
+              <label htmlFor="gh-target-repo" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Repository</label>
               {repos.length > 0 ? (
                 <select
+                  id="gh-target-repo"
                   value={selectedRepo}
                   onChange={(e) => setSelectedRepo(e.target.value)}
                   className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950"
@@ -232,6 +264,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                 </select>
               ) : (
                 <input
+                  id="gh-target-repo"
                   type="text"
                   value={selectedRepo}
                   onChange={(e) => setSelectedRepo(e.target.value)}
@@ -242,49 +275,91 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Integration Preset</label>
+              <label htmlFor="gh-integration-preset" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Integration Preset</label>
               <select
+                id="gh-integration-preset"
                 value={preset}
-                onChange={(e) => setPreset(e.target.value as any)}
+                onChange={(e) => setPreset(e.target.value as IntegrationPreset)}
                 className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
               >
-                <option value="newsletter_modal">Website Signup Modal + Proxy</option>
-                <option value="blog_with_newsletter">Full SEO /blog Section + Newsletter Capture</option>
-                <option value="custom">Custom Goal / Event Instrumentation</option>
+                {PRESET_OPTIONS.map((option) => {
+                  const locked = !allowedPresets.includes(option.id);
+                  return (
+                    <option key={option.id} value={option.id} disabled={locked}>
+                      {option.label}{locked ? ' (Chief+ plan)' : ''}
+                    </option>
+                  );
+                })}
               </select>
+              <p className="text-[10px] text-thistle-500 mt-1">
+                {allowedPresets.includes('custom')
+                  ? 'All integration presets are available on your plan.'
+                  : 'Scout includes newsletter signup. Blog and custom integrations unlock on Chief ($35/mo) or Syndicate ($99/mo).'}
+              </p>
             </div>
           </div>
 
           <input
             type="text"
+            aria-label="Integration goal"
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
             placeholder="Optional details (e.g. Add /blog and comparative Mailchimp/Beehiiv refugee articles matching Royal Thistle theme)"
             className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
           />
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={planning}
+              disabled={planning || !allowedPresets.includes(preset)}
               onClick={handlePlanPr}
-              className="px-4 py-2 btn-royal rounded-xl font-bold flex items-center gap-1.5"
+              className="px-4 py-2 btn-royal rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
             >
               <Icons.Sparkles className="text-gold-300" />
-              <span>{planning ? 'Analyzing Repo & Generating Code...' : '1. Plan Integration Files'}</span>
+              <span>{planning ? 'Inspecting necessary files & generating tests...' : '1. Inspect Repo & Plan Integration'}</span>
             </button>
 
             {plannedPr && (
-              <button
-                type="button"
-                disabled={openingPr}
-                onClick={handleOpenPr}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
-              >
-                {openingPr ? 'Committing & Opening PR...' : `2. Open Pull Request (${plannedPr.files?.length || 0} files)`}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setViewerOpen(true)}
+                  className="px-4 py-2 bg-white border border-royal-700/12 text-royal-950 rounded-xl font-bold hover:bg-thistle-50"
+                >
+                  Review integration ({plannedPr.files?.length || 0} files)
+                </button>
+                <button
+                  type="button"
+                  disabled={openingPr}
+                  onClick={handleOpenPr}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
+                >
+                  {openingPr ? 'Committing & Opening PR...' : `2. Open Pull Request`}
+                </button>
+              </>
             )}
           </div>
+
+          {plannedPr && (
+            <div className="p-3.5 rounded-xl border border-royal-700/10 bg-thistle-50/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="font-bold text-royal-950">
+                  {plannedPr.files?.length || 0} file(s) planned for {selectedRepo}
+                  {selectedHasUpdates ? ' · includes authorized updates to existing files' : ' · new files only'}
+                </p>
+                <p className="text-[11px] text-thistle-500">
+                  {plannedPr.framework} · test runner: {plannedPr.repoContext?.testRunner || 'not detected'} · review changes before opening the PR.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewerOpen(true)}
+                className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950"
+              >
+                Open viewer
+              </button>
+            </div>
+          )}
 
           {createdPrResult?.prUrl && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
@@ -302,20 +377,55 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
               </a>
             </div>
           )}
+        </div>
+      )}
 
-          {plannedPr?.files && (
-            <div className="space-y-2.5 pt-2">
-              {plannedPr.files.map((f: any, idx: number) => (
-                <div key={idx} className="rounded-xl border border-royal-700/10 bg-royal-950 overflow-hidden">
-                  <div className="px-3.5 py-2 bg-royal-800/70 border-b border-royal-700/10 flex justify-between text-[11px] font-mono text-gold-300">
-                    <span>{f.path}</span>
-                    <span className="text-thistle-300">{f.description}</span>
-                  </div>
-                  <pre className="p-3 text-thistle-100 font-mono text-[11px] overflow-x-auto max-h-44">{f.code}</pre>
-                </div>
-              ))}
+      {viewerOpen && plannedPr && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-royal-950/65 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="integration-viewer-title"
+          onMouseDown={(e) => e.target === e.currentTarget && setViewerOpen(false)}
+        >
+          <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-white rounded-[24px] border border-royal-700/12 shadow-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <h2 id="integration-viewer-title" className="sr-only">Integration plan viewer</h2>
+              <button
+                type="button"
+                onClick={() => setViewerOpen(false)}
+                aria-label="Close integration viewer"
+                className="ml-auto p-2 rounded-lg text-thistle-500 hover:text-royal-950 hover:bg-thistle-100"
+              >
+                <Icons.Close />
+              </button>
             </div>
-          )}
+            <IntegrationPlanViewer plan={plannedPr} repoFullName={selectedRepo} />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-royal-700/10">
+              <p className="text-[11px] text-thistle-500">
+                {plannedPr.planToken
+                  ? 'This plan is signed to the repository, branch, preset, and exact reviewed code. If the repo changes, re-run the plan.'
+                  : 'Review the files before opening the pull request.'}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewerOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-royal-700/12 font-bold text-royal-950 hover:bg-thistle-50"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={openingPr}
+                  onClick={handleOpenPr}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold disabled:opacity-50"
+                >
+                  {openingPr ? 'Committing & Opening PR...' : `Open Pull Request (${plannedPr.files?.length || 0} files)`}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

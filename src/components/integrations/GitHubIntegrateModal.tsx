@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { githubAPI, getErrorMessage } from '../../services/api';
+import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
+import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 
-type Preset = 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
 type Step = 'connect' | 'configure' | 'review' | 'done';
 
-const PRESETS: Array<{ id: Preset; title: string; body: string }> = [
-  { id: 'newsletter_modal', title: 'Newsletter signup', body: 'A signup form and the API route that keeps your key private.' },
-  { id: 'blog_with_newsletter', title: 'Blog with signup', body: 'Blog pages that publish from MIDAS, plus the signup form.' },
-  { id: 'custom', title: 'Something else', body: 'Describe a MIDAS integration in your own words.' },
+const PRESETS: Array<{ id: IntegrationPreset; title: string; body: string; paidOnly: boolean }> = [
+  { id: 'newsletter_modal', title: 'Newsletter signup', body: 'A signup form and the API route that keeps your key private.', paidOnly: false },
+  { id: 'blog_with_newsletter', title: 'Blog with signup', body: 'Blog pages that publish from MIDAS, plus the signup form.', paidOnly: true },
+  { id: 'custom', title: 'Something else', body: 'Describe a MIDAS integration in your own words.', paidOnly: true },
 ];
 
 interface Props {
@@ -26,9 +27,10 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [repo, setRepo] = useState('');
   const [repoOpen, setRepoOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [preset, setPreset] = useState<Preset>('newsletter_modal');
+  const [preset, setPreset] = useState<IntegrationPreset>('newsletter_modal');
+  const [allowedPresets, setAllowedPresets] = useState<IntegrationPreset[]>(['newsletter_modal']);
   const [goal, setGoal] = useState('');
-  const [plan, setPlan] = useState<any>(null);
+  const [plan, setPlan] = useState<IntegrationPlan | null>(null);
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
   const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; authType?: string | null; connected?: boolean }>({});
@@ -46,6 +48,11 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     setNotice(''); setAccount('');
     githubAPI.getStatus(true)
       .then(async (res) => {
+        const allowed: IntegrationPreset[] = Array.isArray(res.data?.allowedIntegrationPresets) && res.data.allowedIntegrationPresets.length > 0
+          ? res.data.allowedIntegrationPresets
+          : ['newsletter_modal'];
+        setAllowedPresets(allowed);
+        setPreset((current) => (allowed.includes(current) ? current : allowed[0]));
         setAppInfo({ installUrl: res.data?.githubAppConfigured ? res.data?.installUrl : null, authType: res.data?.authType, connected: !!res.data?.connected });
         if (res.data?.connected && res.data?.tokenStatus === 'invalid') {
           setNotice((res.data?.tokenError || 'This GitHub connection no longer works.') + ' Reconnect below.');
@@ -98,27 +105,37 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   });
 
   const analyze = () => run(async () => {
-    const res = await githubAPI.planPr({ repoFullName: repo, preset, goal: preset === 'custom' ? goal.trim() : undefined });
+    const res = await githubAPI.planPr({ repoFullName: repo, preset, goal: goal.trim() || undefined });
     setPlan(res.data);
     setStep('review');
   });
 
   const openPr = () => run(async () => {
-    const res = await githubAPI.openPr({ repoFullName: repo, prTitle: plan.prTitle, prBody: plan.prBody, files: plan.files });
+    if (!plan) return;
+    const res = await githubAPI.openPr({
+      repoFullName: repo,
+      baseBranch: plan.baseBranch,
+      preset: plan.preset || preset,
+      planToken: plan.planToken,
+      prTitle: plan.prTitle,
+      prBody: plan.prBody,
+      files: plan.files,
+    });
     setPr(res.data);
     setStep('done');
   });
 
   const field = 'w-full px-3.5 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm text-royal-950';
-  const canAnalyze = repo && (preset !== 'custom' || goal.trim().length > 9);
+  const canAnalyze = repo && allowedPresets.includes(preset) && (preset !== 'custom' || goal.trim().length > 9);
+  const hasPaidLock = allowedPresets.includes('newsletter_modal') && !allowedPresets.includes('custom');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-royal-950/60" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gh-title" className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl outline-none">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gh-title" className={`w-full ${step === 'review' ? 'max-w-5xl' : 'max-w-xl'} max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-2xl outline-none`}>
         <div className="flex items-start justify-between p-5 border-b border-royal-700/10">
           <div>
             <h2 id="gh-title" className="text-base font-black text-royal-950">Add MIDAS to your repository</h2>
-            <p className="text-xs text-thistle-500 mt-1">We open a pull request with new files only. Your existing code is never edited.</p>
+            <p className="text-xs text-thistle-500 mt-1">We inspect only the repository files needed for the plan, detect existing MIDAS code, and open a pull request. Existing files change only when the reviewed plan says so.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-thistle-500 hover:text-royal-950"><i className="lni lni-close" aria-hidden="true" /></button>
         </div>
@@ -184,32 +201,49 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
               <fieldset>
                 <legend className="text-[11px] font-bold uppercase text-thistle-500 mb-1">What should MIDAS add?</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {PRESETS.map((p) => (
-                    <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)} className={`text-left p-3 rounded-xl border text-xs ${preset === p.id ? 'border-royal-800 bg-thistle-100' : 'border-royal-700/10'}`}>
-                      <span className="block font-bold text-royal-950">{p.title}</span><span className="text-thistle-500">{p.body}</span>
-                    </button>
-                  ))}
+                  {PRESETS.map((p) => {
+                    const locked = !allowedPresets.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={locked}
+                        aria-pressed={preset === p.id}
+                        aria-disabled={locked}
+                        onClick={() => !locked && setPreset(p.id)}
+                        className={`text-left p-3 rounded-xl border text-xs transition-colors ${
+                          preset === p.id
+                            ? 'border-royal-800 bg-thistle-100'
+                            : 'border-royal-700/10 hover:bg-thistle-50'
+                        } ${locked ? 'opacity-55 cursor-not-allowed' : ''}`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-royal-950">{p.title}</span>
+                          {locked && <span className="text-[9px] font-black uppercase text-thistle-500">Chief+</span>}
+                        </span>
+                        <span className="text-thistle-500">{locked ? 'Unlocks on Chief ($35/mo) or Syndicate ($99/mo).' : p.body}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+                {hasPaidLock && (
+                  <p className="text-[11px] text-thistle-500 mt-2">
+                    Scout includes the newsletter signup integration. Blog and custom integrations unlock on paid plans.{' '}
+                    <button type="button" onClick={() => window.dispatchEvent(new Event('open_plan_selector'))} className="font-bold text-royal-800 underline">Compare plans</button>
+                  </p>
+                )}
               </fieldset>
               {preset === 'custom' && <textarea rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Example: add a signup form to my pricing page's footer" className={field} aria-label="Describe the integration" />}
-              <div className="flex justify-end"><button type="button" disabled={busy || !canAnalyze} onClick={analyze} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Reading your repository…' : 'Review changes'}</button></div>
+              <div className="flex justify-end"><button type="button" disabled={busy || !canAnalyze} onClick={analyze} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Reading necessary files & planning…' : 'Review changes'}</button></div>
             </>
           )}
 
           {!loading && step === 'review' && plan && (
             <>
-              <p className="text-xs text-royal-800"><b>{plan.files?.length || 0} new file(s)</b> in <b>{repo}</b>. No existing file will be changed.</p>
-              <div className="space-y-2">
-                {(plan.files || []).map((f: any) => (
-                  <details key={f.path} className="border border-royal-700/10 rounded-xl">
-                    <summary className="px-3 py-2 cursor-pointer text-xs font-bold text-royal-950">{f.path}<span className="font-normal text-thistle-500"> · {f.description}</span></summary>
-                    <pre className="p-3 text-[11px] overflow-x-auto bg-thistle-50 rounded-b-xl">{f.code}</pre>
-                  </details>
-                ))}
-              </div>
-              <div className="flex justify-between gap-2">
+              <IntegrationPlanViewer plan={plan} repoFullName={repo} />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-royal-700/10">
                 <button type="button" onClick={() => setStep('configure')} className="text-xs font-bold text-thistle-500">Back</button>
-                <button type="button" disabled={busy} onClick={openPr} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Opening…' : 'Open pull request'}</button>
+                <button type="button" disabled={busy} onClick={openPr} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Opening…' : `Open pull request (${plan.files?.length || 0} files)`}</button>
               </div>
             </>
           )}
@@ -217,7 +251,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
           {step === 'done' && pr && (
             <div className="text-center space-y-3 py-4">
               <p className="font-bold text-royal-950">Pull request #{pr.prNumber} is open</p>
-              <p className="text-xs text-thistle-500">Review it, then merge when you're happy. MIDAS never merges for you.</p>
+              <p className="text-xs text-thistle-500">Review it, let the PR checks run, then merge when you're happy. MIDAS never merges for you.</p>
               <a href={pr.prUrl} target="_blank" rel="noopener noreferrer" className="inline-block px-5 py-2 btn-royal rounded-xl text-xs font-bold">View on GitHub</a>
             </div>
           )}

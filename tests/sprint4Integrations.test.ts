@@ -97,19 +97,23 @@ describe('Sprint 4: Refugee Migrator Suppression Hygiene, Affiliates & GitHub PR
     );
   });
 
-  it('gates GitHub PR auto-integration cleanly on SCOUT while allowing CHIEF', async () => {
+  it('gates integration presets by plan: Scout gets newsletter only, Chief gets blog and custom', async () => {
     const guard = new PlanGuardService();
-    await expect(guard.assertFeatureAccess('u_scout', 'allowGitHubPrIntegration')).rejects.toThrow(
-      /Chief \(\$35\/mo\)/
-    );
+    await expect(guard.assertIntegrationPresetAccess('u_scout', 'newsletter_modal')).resolves.toBeDefined();
 
-    mocks.prismaMock.subscription.upsert.mockResolvedValueOnce({
+    const blocked = await guard.assertIntegrationPresetAccess('u_scout', 'blog_with_newsletter').catch((e) => e);
+    expect(blocked.message).toMatch(/Chief \(\$35\/mo\)/);
+    expect(blocked.status).toBe(403);
+    await expect(guard.assertIntegrationPresetAccess('u_scout', 'custom')).rejects.toMatchObject({ status: 403 });
+
+    mocks.prismaMock.subscription.upsert.mockResolvedValue({
       plan: 'CHIEF',
       status: 'ACTIVE',
       emailsSentThisMonth: 0,
       aiCreditsUsed: 0,
       periodResetAt: new Date(),
     });
-    await expect(guard.assertFeatureAccess('u_chief', 'allowGitHubPrIntegration')).resolves.toBeDefined();
+    await expect(guard.assertIntegrationPresetAccess('u_chief', 'blog_with_newsletter')).resolves.toBeDefined();
+    await expect(guard.assertIntegrationPresetAccess('u_chief', 'custom')).resolves.toBeDefined();
   });
 });

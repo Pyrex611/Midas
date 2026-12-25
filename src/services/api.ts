@@ -1,4 +1,5 @@
 import { friendlyError } from '../lib/friendlyError';
+import type { IntegrationPlanFile, IntegrationPreset } from '../lib/integrationTypes';
 import axios from 'axios';
 
 const api = axios.create({
@@ -50,10 +51,18 @@ export const githubAPI = {
   connectInstallation: (installationId: string) => api.post('/github/connect-installation', { installationId }),
   disconnect: () => api.delete('/github/disconnect'),
   listRepos: () => api.get('/github/repos'),
-  planPr: (data: { repoFullName: string; preset?: 'newsletter_modal' | 'blog_with_newsletter' | 'custom'; goal?: string; gongSlug?: string }) =>
+  planPr: (data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string }) =>
     runBackgroundJob('/github/plan-pr', data),
-  openPr: (data: { repoFullName: string; baseBranch?: string; branchName?: string; prTitle: string; prBody: string; files: any[] }) =>
-    runBackgroundJob('/github/open-pr', data),
+  openPr: (data: {
+    repoFullName: string;
+    baseBranch?: string;
+    branchName?: string;
+    preset?: IntegrationPreset;
+    planToken?: string;
+    prTitle: string;
+    prBody: string;
+    files: IntegrationPlanFile[];
+  }) => runBackgroundJob('/github/open-pr', data),
 };
 
 export const migratorAPI = {

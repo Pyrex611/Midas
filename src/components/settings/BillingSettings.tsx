@@ -207,6 +207,9 @@ export const BillingSettings: React.FC = () => {
                     <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>{t.maxArtifactsPerEntity}</strong> Artifacts per entity (≤{t.maxArtifactSizeMb}MB)</span></li>
                     <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>{t.monthlyAiCredits}</strong> AI Credits/mo (+ BYO Key unlimited)</span></li>
                     <li className="flex items-center gap-2"><Icons.CheckCircle className={t.allowAutoReplyAgent ? 'text-emerald-600' : 'text-thistle-300'} /><span>Autonomous AI SDR Auto-Reply</span></li>
+                    <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span>
+                      GitHub PR integration: {Array.isArray(t.allowedIntegrationPresets) && t.allowedIntegrationPresets.includes('custom') ? 'newsletter, blog & custom' : 'newsletter signup'}
+                    </span></li>
                   </ul>
                 </div>
 

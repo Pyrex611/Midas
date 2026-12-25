@@ -23,6 +23,52 @@ interface CampaignStat {
   replyRate: number;
 }
 
+type ProfileTab = 'profile' | 'billing' | 'partner' | 'knowledge' | 'settings' | 'apiKeys' | 'webhooks' | 'domains';
+
+const PROFILE_TAB_GROUPS: Array<{
+  id: string;
+  label: string;
+  description: string;
+  tabs: Array<{ key: ProfileTab; label: string; description: string }>;
+}> = [
+  {
+    id: 'account',
+    label: 'Account',
+    description: 'Your identity, billing plan, and partner earnings.',
+    tabs: [
+      { key: 'profile', label: 'Operator Profile', description: 'Display name and active sequence performance.' },
+      { key: 'billing', label: 'Plan & Billing', description: 'Subscription tier, usage limits, and invoices.' },
+      { key: 'partner', label: 'Partner Program (30%)', description: 'Referral link and commission ledger.' },
+    ],
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    description: 'AI engines, sending preferences, and reference knowledge.',
+    tabs: [
+      { key: 'settings', label: 'Settings & AI Studio', description: 'AI providers, sender voice, branding, delivery limits, and compliance.' },
+      { key: 'knowledge', label: 'Knowledge Base', description: 'Reference files and context grounding for your AI.' },
+    ],
+  },
+  {
+    id: 'integrations',
+    label: 'Integrations',
+    description: 'Connect repositories, developer keys, and external CRMs.',
+    tabs: [
+      { key: 'apiKeys', label: 'API Keys & Integrations', description: 'GitHub PR integration, API keys, and connected AI agents.' },
+      { key: 'webhooks', label: 'Webhooks (CRM Sync)', description: 'Outbound event destinations and delivery replays.' },
+    ],
+  },
+  {
+    id: 'delivery',
+    label: 'Sending',
+    description: 'Mailbox identity and sending infrastructure.',
+    tabs: [
+      { key: 'domains', label: 'Sending Infrastructure', description: 'Dedicated newsletter sender and active sending domains.' },
+    ],
+  },
+];
+
 export const Profile: React.FC = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -35,8 +81,20 @@ export const Profile: React.FC = () => {
   const [newName, setNewName] = useState(user?.name || '');
   const [saving, setSaving] = useState(false);
 
-  const activeTab = (searchParams.get('tab') as any) || 'profile';
-  const setActiveTab = (tab: string) => setSearchParams({ tab });
+  const rawTab = searchParams.get('tab');
+  const activeTab: ProfileTab = PROFILE_TAB_GROUPS.some((group) => group.tabs.some((tab) => tab.key === rawTab))
+    ? (rawTab as ProfileTab)
+    : 'profile';
+  const activeGroup = PROFILE_TAB_GROUPS.find((group) => group.tabs.some((tab) => tab.key === activeTab)) || PROFILE_TAB_GROUPS[0];
+  const activeTabMeta = activeGroup.tabs.find((tab) => tab.key === activeTab) || activeGroup.tabs[0];
+  const setActiveTab = (tab: ProfileTab) => setSearchParams({ tab });
+  const selectGroup = (groupId: string) => {
+    const group = PROFILE_TAB_GROUPS.find((item) => item.id === groupId);
+    if (!group) return;
+    if (!group.tabs.some((tab) => tab.key === activeTab)) {
+      setActiveTab(group.tabs[0].key);
+    }
+  };
 
   const [domains, setDomains] = useState<any[]>([]);
   const [allSenders, setAllSenders] = useState<any[]>([]);
@@ -167,33 +225,58 @@ export const Profile: React.FC = () => {
         </button>
       </div>
 
-      <div className="border-b border-royal-700/10">
-        <nav className="flex space-x-8 overflow-x-auto">
-          {[
-            ['profile', 'Operator Profile'],
-            ['billing', 'Plan & Billing'],
-            ['partner', 'Partner Program (30%)'],
-            ['knowledge', 'Knowledge Base'],
-            ['settings', 'Settings & AI Studio'],
-            ['apiKeys', 'API Keys & Integrations'],
-            ['webhooks', 'Webhooks (CRM Sync)'],
-            ['domains', `Sending Infrastructure (${domains.length})`],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`py-3 px-1 border-b-2 text-xs font-bold transition-colors whitespace-nowrap ${
-                activeTab === key
-                  ? 'border-royal-700 text-royal-800'
-                  : 'border-transparent text-thistle-500 hover:text-royal-800'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+      <div className="space-y-3">
+        <nav aria-label="Settings categories" className="flex gap-1 overflow-x-auto border-b border-royal-700/10">
+          {PROFILE_TAB_GROUPS.map((group) => {
+            const isActive = activeGroup.id === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() => selectGroup(group.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`py-3 px-4 -mb-px border-b-2 text-xs font-bold transition-colors whitespace-nowrap rounded-t-lg ${
+                  isActive
+                    ? 'border-royal-700 text-royal-900 bg-thistle-50/70'
+                    : 'border-transparent text-thistle-500 hover:text-royal-800 hover:bg-thistle-50/40'
+                }`}
+              >
+                {group.label}
+              </button>
+            );
+          })}
         </nav>
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div role="tablist" aria-label={`${activeGroup.label} sections`} className="flex gap-2 overflow-x-auto">
+            {activeGroup.tabs.map((tab) => {
+              const selected = activeTab === tab.key;
+              const label = tab.key === 'domains' ? `Sending Infrastructure (${domains.length})` : tab.label;
+              return (
+                <button
+                  key={tab.key}
+                  id={`settings-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="settings-tab-panel"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors ${
+                    selected
+                      ? 'bg-royal-700 text-white border-royal-700 shadow-xs'
+                      : 'bg-white text-royal-800 border-royal-700/10 hover:bg-thistle-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-thistle-500 md:text-right md:max-w-md">{activeTabMeta.description}</p>
+        </div>
       </div>
 
+      <div id="settings-tab-panel" role="tabpanel" aria-labelledby={`settings-tab-${activeTab}`}>
       {activeTab === 'profile' && (
         <div className="space-y-6">
           <div className="card-midas rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -409,6 +492,7 @@ export const Profile: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

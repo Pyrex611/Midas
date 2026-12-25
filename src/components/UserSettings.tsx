@@ -16,8 +16,18 @@ const MODEL_PRESETS: Record<string, string[]> = {
   mock: ['mock-default'],
 };
 
+const SETTINGS_SECTIONS = [
+  { key: 'engine', label: 'AI Engine', description: 'Choose the active LLM provider and manage verified models.' },
+  { key: 'audience', label: 'Publication & Digest', description: 'Hosted publication handle and weekly owner summary.' },
+  { key: 'voice', label: 'Voice & Branding', description: 'Anti-Slop guard, cloned writing voice, and email brand avatar.' },
+  { key: 'sending', label: 'Sending & Compliance', description: 'Account send ceilings and required postal address details.' },
+] as const;
+
+type SettingsSection = typeof SETTINGS_SECTIONS[number]['key'];
+
 export const UserSettings: React.FC = () => {
   const { toast } = useToast();
+  const [activeSection, setActiveSection] = useState<SettingsSection>('engine');
 
   const [sendLimit, setSendLimit] = useState(50);
   const [sendPeriod, setSendPeriod] = useState('day');
@@ -226,14 +236,67 @@ export const UserSettings: React.FC = () => {
     }
   };
 
+  const activeSectionMeta = SETTINGS_SECTIONS.find((section) => section.key === activeSection) || SETTINGS_SECTIONS[0];
+
+  const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const nextIndex =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+        ? SETTINGS_SECTIONS.length - 1
+        : e.key === 'ArrowRight'
+        ? (index + 1) % SETTINGS_SECTIONS.length
+        : (index - 1 + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length;
+    const nextKey = SETTINGS_SECTIONS[nextIndex].key;
+    setActiveSection(nextKey);
+    requestAnimationFrame(() => document.getElementById(`user-settings-tab-${nextKey}`)?.focus());
+  };
+
   if (loading) {
     return <div className="py-12 text-center text-xs text-thistle-500">Loading delivery preferences...</div>;
   }
 
   return (
-    <div className="card-midas rounded-2xl p-6 space-y-10">
+    <div className="card-midas rounded-2xl p-6 space-y-8">
+      <div className="space-y-3 pb-4 border-b border-royal-700/10">
+        <div role="tablist" aria-label="Workspace settings sections" className="flex flex-wrap gap-1.5">
+          {SETTINGS_SECTIONS.map((section, index) => {
+            const selected = activeSection === section.key;
+            return (
+              <button
+                key={section.key}
+                id={`user-settings-tab-${section.key}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`user-settings-panel-${section.key}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActiveSection(section.key)}
+                onKeyDown={(e) => handleSectionKeyDown(e, index)}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                  selected
+                    ? 'bg-royal-700 text-white border-royal-700 shadow-xs'
+                    : 'bg-white text-royal-800 border-royal-700/10 hover:bg-thistle-100'
+                }`}
+              >
+                {section.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-thistle-500">{activeSectionMeta.description}</p>
+      </div>
+
       {/* 1. AI ENGINE STUDIO */}
-      <div className="space-y-6">
+      <div
+        id="user-settings-panel-engine"
+        role="tabpanel"
+        aria-labelledby="user-settings-tab-engine"
+        hidden={activeSection !== 'engine'}
+        className="space-y-6"
+      >
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-royal-700/10">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -411,7 +474,13 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 2. HOSTED PUBLIC HANDLE & OWNER WEEKLY DIGEST */}
-      <div className="space-y-4 pt-6 border-t border-royal-700/10">
+      <div
+        id="user-settings-panel-audience"
+        role="tabpanel"
+        aria-labelledby="user-settings-tab-audience"
+        hidden={activeSection !== 'audience'}
+        className="space-y-4"
+      >
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Public Publication Directory &amp; Owner Digest</h3>
           <p className="text-xs text-thistle-500 mt-0.5">
@@ -458,7 +527,14 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 2B. ANTI-SLOP BANNED LEXICON & CREATOR VOICE PERSONA */}
-      <div className="space-y-4 pt-6 border-t border-royal-700/10">
+      <div
+        id="user-settings-panel-voice"
+        role="tabpanel"
+        aria-labelledby="user-settings-tab-voice"
+        hidden={activeSection !== 'voice'}
+        className="space-y-10"
+      >
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 className="text-base font-black text-royal-950 tracking-tight">Anti-Slop Filter &amp; Voice Persona</h3>
@@ -642,9 +718,17 @@ export const UserSettings: React.FC = () => {
           </div>
         )}
       </div>
+      </div>
 
       {/* 4. DELIVERY THROTTLING */}
-      <div className="space-y-4 pt-6 border-t border-royal-700/10">
+      <div
+        id="user-settings-panel-sending"
+        role="tabpanel"
+        aria-labelledby="user-settings-tab-sending"
+        hidden={activeSection !== 'sending'}
+        className="space-y-8"
+      >
+      <div className="space-y-4">
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Global Delivery Throttling</h3>
           <p className="text-xs text-thistle-500 mt-0.5">Configure account-wide sending ceilings across all rotating mailboxes combined.</p>
@@ -725,6 +809,7 @@ export const UserSettings: React.FC = () => {
             />
           </div>
         </div>
+      </div>
       </div>
 
       <div className="flex justify-end pt-4 border-t border-royal-700/10">

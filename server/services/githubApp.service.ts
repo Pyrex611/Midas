@@ -5,11 +5,29 @@ import { planGuardService } from './billing/planGuard.service';
 import { aiService } from './ai.service';
 import { AIProvider } from './ai/types';
 import { logger } from '../config/logger';
-import { assertSafeIntegrationFiles } from '../lib/prPathPolicy';
+import { assertSafeIntegrationFiles, IntegrationFileOperation, isIntegrationTestPath } from '../lib/prPathPolicy';
 import { parseModelJson } from '../lib/safeJson';
+import { IntegrationPreset } from './billing/plans';
+import {
+  buildRepoContext,
+  classifySnapshot,
+  contextPromptSummary,
+  detectFramework,
+  detectPackageManager,
+  detectTestRunner,
+  extractEnvExampleKeys,
+  RepoContext,
+  RepoFileSnapshot,
+  selectRelevantRepoPaths,
+} from '../lib/repoContext';
+import { integrationCodeHash, signIntegrationPlan, verifyIntegrationPlan } from '../lib/integrationPlanToken';
+import { buildLineDiff } from '../lib/textDiff';
 
 const INTEGRATION_MAX_OUTPUT_TOKENS = 4096;
 const INTEGRATION_FILE_CONCURRENCY = 3;
+const MAX_CONTEXT_FILES = 10;
+const MAX_CONTEXT_FILE_BYTES = 20_000;
+const MAX_CONTEXT_TOTAL_BYTES = 60_000;
 
 async function mapWithConcurrency<T, R>(items: T[], limit: number, worker: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
@@ -29,6 +47,30 @@ export interface GeneratedRepoFile {
   path: string;
   description: string;
   code: string;
+  operation?: IntegrationFileOperation;
+  baseSha?: string | null;
+  diff?: string;
+}
+
+export interface IntegrationValidationCheck {
+  id: string;
+  label: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+}
+
+export interface IntegrationPlanResult {
+  framework: string;
+  baseBranch: string;
+  preset: IntegrationPreset;
+  files: GeneratedRepoFile[];
+  prTitle: string;
+  prBody: string;
+  repoContext: Omit<RepoContext, 'relevantFiles'> & {
+    relevantFiles: Array<Omit<RepoFileSnapshot, 'content'>>;
+  };
+  validation: { checks: IntegrationValidationCheck[] };
+  planToken: string;
 }
 
 export class GitHubAppService {
@@ -153,6 +195,13 @@ export class GitHubAppService {
             : String(err?.message || 'GitHub could not be reached.').slice(0, 200);
       }
     }
+    let allowedIntegrationPresets: IntegrationPreset[] = ['newsletter_modal'];
+    let billingPlan: string | null = null;
+    try {
+      const access = await planGuardService.getOrInitSubscription(userId);
+      allowedIntegrationPresets = access.config.allowedIntegrationPresets;
+      billingPlan = access.isAdmin ? 'ADMIN' : access.config.tier;
+    } catch {}
     return {
       connected: Boolean(conn),
       tokenStatus,
@@ -161,11 +210,13 @@ export class GitHubAppService {
       githubAppConfigured: this.isGitHubAppConfigured(),
       installUrl: this.getAppInstallUrl(),
       connection: conn,
+      allowedIntegrationPresets,
+      billingPlan,
     };
   }
 
   public async connectWithPat(userId: string, tokenInput: string, selectedRepo?: string) {
-    await planGuardService.assertFeatureAccess(userId, 'allowGitHubPrIntegration');
+    await planGuardService.assertIntegrationPresetAccess(userId, 'newsletter_modal');
 
     const cleanToken = tokenInput.trim();
     const userInfo = await this.ghFetch(cleanToken, '/user');
@@ -205,7 +256,7 @@ export class GitHubAppService {
   }
 
   public async connectInstallation(userId: string, installationId: string) {
-    await planGuardService.assertFeatureAccess(userId, 'allowGitHubPrIntegration');
+    await planGuardService.assertIntegrationPresetAccess(userId, 'newsletter_modal');
 
     const token = await this.getInstallationToken(installationId.trim());
     const reposData = await this.ghFetch(token, '/installation/repositories?per_page=10');
@@ -283,40 +334,58 @@ export class GitHubAppService {
   private validateIntegrationManifest(
     rawOut: unknown,
     existingPaths: string[],
-    preset: 'newsletter_modal' | 'blog_with_newsletter' | 'custom'
+    preset: IntegrationPreset,
+    context: RepoContext
   ): {
     framework: string;
     prTitle: string;
     prBody: string;
-    files: Array<{ path: string; description: string }>;
+    testPlan: string;
+    files: Array<{ path: string; description: string; operation: IntegrationFileOperation; baseSha?: string | null }>;
   } | null {
     if (!rawOut || typeof rawOut !== 'object') return null;
     const out = rawOut as Record<string, unknown>;
     if (!Array.isArray(out.files) || out.files.length === 0 || out.files.length > 12) return null;
     if (preset === 'blog_with_newsletter' && out.files.length < 3) return null;
 
-    const files: Array<{ path: string; description: string }> = [];
+    const updateEligible = new Map(context.relevantFiles.map((f) => [f.path.toLowerCase(), f]));
+    const allowedUpdates = new Set(context.updateEligiblePaths.map((p) => p.toLowerCase()));
+    const files: Array<{ path: string; description: string; operation: IntegrationFileOperation; baseSha?: string | null }> = [];
     for (const entry of out.files) {
       if (!entry || typeof entry !== 'object') return null;
       const item = entry as Record<string, unknown>;
       const path = typeof item.path === 'string' ? item.path.trim() : '';
       const description = typeof item.description === 'string' ? item.description.trim() : '';
       if (!path || !description) return null;
-      files.push({ path, description: description.slice(0, 240) });
+      const rawAction = String(item.action ?? item.operation ?? 'create').toLowerCase();
+      if (rawAction !== 'create' && rawAction !== 'update') return null;
+      const operation = rawAction as IntegrationFileOperation;
+      let baseSha: string | null = null;
+      if (operation === 'update') {
+        const lower = path.toLowerCase();
+        if (!allowedUpdates.has(lower)) return null;
+        const snapshot = updateEligible.get(lower);
+        if (!snapshot) return null;
+        baseSha = snapshot.sha || null;
+      }
+      files.push({ path, description: description.slice(0, 240), operation, baseSha });
     }
     if (new Set(files.map((f) => f.path.toLowerCase())).size !== files.length) return null;
+    if (files.filter((f) => f.operation === 'update').length > 4) return null;
+    if (context.testRunner && !files.some((f) => isIntegrationTestPath(f.path))) return null;
 
     try {
       assertSafeIntegrationFiles(
-        files.map((f) => ({ path: f.path, code: '// MIDAS integration placeholder' })),
-        existingPaths
+        files.map((f) => ({ path: f.path, code: '// MIDAS integration placeholder', operation: f.operation })),
+        existingPaths,
+        { preset, updatablePaths: context.updateEligiblePaths }
       );
     } catch {
       return null;
     }
 
     return {
-      framework: typeof out.framework === 'string' && out.framework.trim() ? out.framework.trim() : 'nextjs-app',
+      framework: typeof out.framework === 'string' && out.framework.trim() ? out.framework.trim() : context.framework || 'nextjs-app',
       prTitle:
         typeof out.prTitle === 'string' && out.prTitle.trim()
           ? out.prTitle.trim()
@@ -325,7 +394,144 @@ export class GitHubAppService {
         typeof out.prBody === 'string' && out.prBody.trim()
           ? out.prBody.trim()
           : 'Automated Pull Request generated by MIDAS GitHub Integration.',
+      testPlan: typeof out.testPlan === 'string' ? out.testPlan.trim().slice(0, 1200) : '',
       files,
+    };
+  }
+
+  private async readBoundedRepoContext(
+    token: string,
+    repoFullName: string,
+    baseBranch: string,
+    treeData: any,
+    preset: IntegrationPreset
+  ): Promise<{ repoPaths: string[]; context: RepoContext }> {
+    const repoPaths: string[] = (treeData.tree || [])
+      .filter((item: any) => item.type === 'blob')
+      .map((item: any) => String(item.path));
+    const selectedPaths = selectRelevantRepoPaths(repoPaths, preset);
+    const relevantFiles: RepoFileSnapshot[] = [];
+    let totalBytes = 0;
+
+    for (const path of selectedPaths) {
+      if (relevantFiles.length >= MAX_CONTEXT_FILES || totalBytes >= MAX_CONTEXT_TOTAL_BYTES) break;
+      try {
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const data = await this.ghFetch(
+          token,
+          `/repos/${repoFullName}/contents/${encodedPath}?ref=${encodeURIComponent(baseBranch)}`
+        );
+        if (!data || typeof data.content !== 'string' || Array.isArray(data)) continue;
+        const buffer = Buffer.from(data.content, 'base64');
+        const remaining = MAX_CONTEXT_TOTAL_BYTES - totalBytes;
+        const limit = Math.min(MAX_CONTEXT_FILE_BYTES, remaining);
+        const truncated = buffer.length > limit;
+        const slice = truncated ? buffer.subarray(0, limit) : buffer;
+        if (slice.length === 0) continue;
+        totalBytes += slice.length;
+        relevantFiles.push(
+          classifySnapshot(path, slice.toString('utf8'), String(data.sha || ''), truncated)
+        );
+      } catch (err: any) {
+        logger.debug(
+          { repo: repoFullName, path, error: String(err?.message || err).slice(0, 120) },
+          '[GITHUB-INTEGRATION] skipped optional repo file'
+        );
+      }
+    }
+
+    let envExampleKeys: string[] = [];
+    const envExamplePath = repoPaths.find((p) => p === '.env.example' || p === '.env.sample' || p === '.env.template');
+    if (envExamplePath) {
+      try {
+        const data = await this.ghFetch(
+          token,
+          `/repos/${repoFullName}/contents/${encodeURIComponent(envExamplePath)}?ref=${encodeURIComponent(baseBranch)}`
+        );
+        if (data && typeof data.content === 'string') {
+          envExampleKeys = extractEnvExampleKeys(Buffer.from(data.content, 'base64').toString('utf8').slice(0, 4000));
+        }
+      } catch {}
+    }
+
+    const packageJson = relevantFiles.find((f) => f.path.toLowerCase() === 'package.json');
+    const context = buildRepoContext({
+      framework: detectFramework(repoPaths),
+      packageManager: detectPackageManager(repoPaths),
+      testRunner: detectTestRunner(packageJson?.content || '', repoPaths),
+      relevantFiles,
+      envExampleKeys,
+      totalPaths: repoPaths.length,
+      treeTruncated: Boolean(treeData.truncated),
+    });
+    return { repoPaths, context };
+  }
+
+  private buildIntegrationValidation(
+    context: RepoContext,
+    files: GeneratedRepoFile[],
+    preset: IntegrationPreset
+  ): { checks: IntegrationValidationCheck[] } {
+    const updates = files.filter((f) => f.operation === 'update');
+    const creates = files.length - updates.length;
+    const testFiles = files.filter((f) => isIntegrationTestPath(f.path));
+    const existing = context.existingImplementation;
+    const checks: IntegrationValidationCheck[] = [
+      {
+        id: 'repo-context',
+        label: 'Bounded repository context',
+        status: 'pass',
+        detail: `Read ${context.relevantFiles.length} of ${context.totalPaths} indexed files (max ${MAX_CONTEXT_FILES}, ${Math.round(MAX_CONTEXT_TOTAL_BYTES / 1000)} KB). Detected ${context.framework} with ${context.packageManager}.`,
+      },
+      {
+        id: 'existing-implementation',
+        label: 'Existing MIDAS implementation',
+        status: existing.length > 0 ? 'pass' : 'warn',
+        detail:
+          existing.length > 0
+            ? `Reused/extended references found in ${existing.map((e) => e.path).join(', ')}.`
+            : 'No existing MIDAS references found in inspected files; the plan adds a new integration.',
+      },
+      {
+        id: 'write-policy',
+        label: 'Create/update scope',
+        status: 'pass',
+        detail: `${creates} new file(s), ${updates.length} approved update(s). Only files read in the context may be updated; configs, lockfiles and dotfiles stay blocked.`,
+      },
+      {
+        id: 'secret-scan',
+        label: 'Secret and runtime policy',
+        status: 'pass',
+        detail: `No midas_live_ secrets, non-MIDAS env reads, or dynamic execution. Preset: ${preset}.`,
+      },
+      {
+        id: 'tests',
+        label: 'Test coverage',
+        status: context.testRunner ? (testFiles.length > 0 ? 'pass' : 'fail') : 'warn',
+        detail: context.testRunner
+          ? `${testFiles.length} test file(s) planned for ${context.testRunner}; run them via the PR checks.`
+          : 'No test runner detected in this repository; add one or rely on your existing checks.',
+      },
+      {
+        id: 'execution',
+        label: 'Test execution boundary',
+        status: 'warn',
+        detail: 'Repository code is not executed inside MIDAS. Tests run in GitHub Actions/PR checks after the PR is opened.',
+      },
+    ];
+    return { checks };
+  }
+
+  private publicRepoContext(context: RepoContext): IntegrationPlanResult['repoContext'] {
+    return {
+      ...context,
+      relevantFiles: context.relevantFiles.map((f) => ({
+        path: f.path,
+        sha: f.sha,
+        kind: f.kind,
+        matches: f.matches,
+        truncated: f.truncated,
+      })),
     };
   }
 
@@ -400,17 +606,11 @@ export class GitHubAppService {
   public async generateIntegrationFiles(options: {
     userId: string;
     repoFullName: string;
-    preset: 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
+    preset: IntegrationPreset;
     goal?: string;
     gongSlug?: string;
-  }): Promise<{
-    framework: string;
-    baseBranch: string;
-    files: GeneratedRepoFile[];
-    prTitle: string;
-    prBody: string;
-  }> {
-    await planGuardService.assertFeatureAccess(options.userId, 'allowGitHubPrIntegration');
+  }): Promise<IntegrationPlanResult> {
+    await planGuardService.assertIntegrationPresetAccess(options.userId, options.preset);
 
     const { token } = await this.resolveTokenForUser(options.userId);
     const repoMeta = await this.ghFetch(token, `/repos/${options.repoFullName}`);
@@ -420,20 +620,13 @@ export class GitHubAppService {
       token,
       `/repos/${options.repoFullName}/git/trees/${encodeURIComponent(baseBranch)}?recursive=1`
     );
-    const repoPaths: string[] = (treeData.tree || [])
-      .filter((item: any) => item.type === 'blob')
-      .map((item: any) => String(item.path));
-    const samplePaths = repoPaths.slice(0, 80);
-
-    let packageJsonSnippet = '';
-    if (repoPaths.includes('package.json')) {
-      try {
-        const pkgFile = await this.ghFetch(token, `/repos/${options.repoFullName}/contents/package.json?ref=${baseBranch}`);
-        if (pkgFile?.content) {
-          packageJsonSnippet = Buffer.from(pkgFile.content, 'base64').toString('utf8').slice(0, 2000);
-        }
-      } catch {}
-    }
+    const { repoPaths, context } = await this.readBoundedRepoContext(
+      token,
+      options.repoFullName,
+      baseBranch,
+      treeData,
+      options.preset
+    );
 
     const gong = options.gongSlug
       ? await prisma.gong.findFirst({
@@ -458,35 +651,53 @@ export class GitHubAppService {
             '- Create a newsletter signup component using `MidasModal` from `@midas-aem/client/react` with `themeMode="match-host"`.',
             '- For Next.js App Router, also plan the proxy route `app/api/midas/subscribe/route.ts` (or under `src/app/`).',
             '- For non-Next frameworks, plan an equivalent embed component using the publishable key or script include.',
+            '- Scout newsletter mode must not add blog pages, blog links, or blog content.',
           ].join('\n')
-        : '- Follow the user goal using only safe, additive MIDAS integration files.';
+        : '- Follow the user goal using only safe MIDAS integration changes; preserve existing behavior when updating files.';
 
-    const manifestPrompt = `You are a Principal Full-Stack Engineer planning a zero-conflict Pull Request that integrates MIDAS into an existing repository.
-Hard rules: only CREATE new files; never edit existing files, package.json, lockfiles or config files; every path must contain midas, blog, newsletter, subscribe or town-crier; allowed extensions are .tsx, .ts, .jsx, .js, .astro, .mdx, .md, .css; never plan dotfiles, configs, middleware, or paths that already exist; plan 12 files at most (aim for 4-8). Put install and wiring steps in prBody.
+    const updateHints =
+      context.updateEligiblePaths.length > 0
+        ? `Existing files approved for possible update (use action "update" ONLY for these):\n${context.updateEligiblePaths
+            .map((p) => `- ${p}`)
+            .join('\n')}`
+        : 'No existing files are eligible for update in this plan; use action "create" only.';
+    const testRule = context.testRunner
+      ? `- A test runner was detected (${context.testRunner}). You MUST include at least one test file in the plan (for example tests/midas-newsletter.test.tsx or __tests__/midas-integration.test.ts).`
+      : '- No test runner was detected; do not plan test files that would not run.';
+    const contextSummary = contextPromptSummary(context, 1600).slice(0, 14_000);
+
+    const manifestPrompt = `You are a Principal Full-Stack Engineer planning a Pull Request that integrates MIDAS into an existing repository.
+
+Hard rules:
+- Work from the inspected repository context below. Prefer minimal new files and reuse existing MIDAS code when references are found.
+- You may UPDATE at most 4 existing source files, ONLY those listed as approved for update. Use action "update" for them; preserve unrelated code and existing behavior.
+- Never edit package.json, lockfiles, config files, middleware, instrumentation, or dotfiles.
+- Every create path must be safe and contain midas, blog, newsletter, subscribe or town-crier; allowed extensions are .tsx, .ts, .jsx, .js, .astro, .mdx, .md, .css.
+- Plan at most 12 files (aim for 4-8; fewer when extending an existing integration).
+${testRule}
+- Put install, wiring and test-command steps in prBody and testPlan.
+
 Target Repository: ${options.repoFullName} (Branch: ${baseBranch})
 Preset Mode: ${options.preset}
 User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blog archive'}
 Target Gong Slug: ${resolvedGongSlug}
 Gong Publishable Key Hint (never include a midas_live_ secret): ${resolvedPubKey}
 
-Repository Paths (existing — never reuse these):
-${samplePaths.join('\n') || '(empty repository)'}
+${contextSummary}
 
-package.json:
-${packageJsonSnippet || '(not found — assume static HTML)'}
-
-Framework detection: "nextjs-app" when app/ or src/app/ exists; "vite-react" when vite.config.* and src/App.* exist; "astro" when astro.config.* exists; otherwise "html".
+${updateHints}
 
 PRESET REQUIREMENTS:
 ${manifestPresetRules}
 
 Return ONLY strict JSON in this exact shape (file metadata only — do NOT include file contents or code yet):
 {
-  "framework": "nextjs-app|vite-react|astro|html",
+  "framework": "nextjs-app|nextjs-pages|vite-react|astro|html",
   "prTitle": "feat: integrate MIDAS ...",
   "prBody": "Markdown PR summary with setup steps and env var names (only MIDAS_* names)",
+  "testPlan": "exact test command(s) and what they verify",
   "files": [
-    { "path": "exact/file/path.tsx", "description": "short note" }
+    { "path": "exact/file/path.tsx", "action": "create|update", "description": "short note" }
   ]
 }`;
 
@@ -496,7 +707,7 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
       manifestPrompt,
       'Output valid JSON only.',
       { jsonMode: true },
-      (raw) => this.validateIntegrationManifest(parseModelJson(raw), repoPaths, options.preset)
+      (raw) => this.validateIntegrationManifest(parseModelJson(raw), repoPaths, options.preset, context)
     );
     if (!manifest) {
       throw new Error(
@@ -505,7 +716,7 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
     }
 
     const plannedFileList = manifest.files
-      .map((f) => `- ${f.path}: ${f.description}`)
+      .map((f) => `- ${f.operation === 'update' ? 'UPDATE' : 'CREATE'} ${f.path}: ${f.description}`)
       .join('\n');
     const filePresetRules =
       options.preset === 'blog_with_newsletter'
@@ -520,11 +731,23 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
         ? [
             '- If this is the Next.js API proxy route, export exactly: export { GET, POST } from \'@midas-aem/client/next\';',
             '- Newsletter UI must use MidasModal from \'@midas-aem/client/react\' with themeMode="match-host" and endpoint="/api/midas/subscribe".',
+            '- Do not add blog pages, blog copy, or blog routes in newsletter mode.',
           ].join('\n')
         : '- Follow the user goal while keeping all changes additive and safe.';
 
-    const files = await mapWithConcurrency(manifest.files, INTEGRATION_FILE_CONCURRENCY, async (file) => {
-      const filePrompt = `You are writing ONE complete file for a MIDAS integration Pull Request.
+    const files = await mapWithConcurrency(
+      manifest.files,
+      INTEGRATION_FILE_CONCURRENCY,
+      async (file): Promise<GeneratedRepoFile> => {
+        const targetSnapshot = context.relevantFiles.find(
+          (f) => f.path.toLowerCase() === file.path.toLowerCase()
+        );
+        const existingContentBlock =
+          file.operation === 'update'
+            ? `This file already exists. Update it in place and return the COMPLETE updated file (preserve unrelated code).\nBase SHA: ${file.baseSha || targetSnapshot?.sha || 'unknown'}\nCurrent file contents:\n${targetSnapshot?.content || ''}`
+            : 'This file is new. Create it from scratch.';
+
+        const filePrompt = `You are writing ONE complete file for a MIDAS integration Pull Request.
 Target Repository: ${options.repoFullName} (Branch: ${baseBranch})
 Framework: ${manifest.framework}
 Preset Mode: ${options.preset}
@@ -532,76 +755,146 @@ User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blo
 Target Gong Slug: ${resolvedGongSlug}
 Gong Publishable Key Hint (never include a midas_live_ secret): ${resolvedPubKey}
 
+Repository context summary (bounded):
+${contextSummary.slice(0, 6000)}
+
 Planned PR files (use these exact paths when importing sibling files):
 ${plannedFileList}
 
-Existing repository paths sample (never edit or recreate them):
-${samplePaths.slice(0, 40).join('\n') || '(none)'}
+${existingContentBlock}
 
 File to write now:
 Path: ${file.path}
+Action: ${file.operation}
 Purpose: ${file.description}
 
 Requirements:
 - Return ONLY the complete final contents of this file. No markdown code fences, no explanation, no placeholders like "... rest unchanged".
 - Use the exact planned paths for imports and links. Respect the repository folder convention (src/ vs root).
+- ${file.operation === 'update' ? 'Preserve all unrelated code and existing behavior; change only what the integration requires.' : 'Do not recreate or overwrite any existing repository file.'}
 - Hard safety rules: never include a midas_live_ secret; never use child_process, eval, or new Function; any environment variable read must start with MIDAS_; do not read process.env directly except MIDAS_* variables.
 - In Next.js App Router, add "use client" at the top of every component that imports MidasModal/MidasEmbed or uses hooks/browser APIs. Never import server-only modules into client components.
-- Every planned file is created separately; write only this file.
+- Every planned file is written separately; write only this file.
 ${filePresetRules}
+${context.testRunner ? `- This repository uses ${context.testRunner}; if this target is a test file, follow its conventions and mock network calls.` : ''}
 - Keep the file complete and under 100,000 characters.`;
 
-      const code = await this.runIntegrationTask(
-        providers,
-        filePrompt,
-        'Return ONLY the complete file contents. Do not use markdown fences or add commentary.',
-        {},
-        (raw) => {
-          const extracted = this.extractGeneratedFileCode(raw);
-          if (!extracted || extracted.length > 100_000) return null;
-          try {
-            assertSafeIntegrationFiles([{ path: file.path, code: extracted }], repoPaths);
-          } catch {
-            return null;
+        const code = await this.runIntegrationTask(
+          providers,
+          filePrompt,
+          'Return ONLY the complete file contents. Do not use markdown fences or add commentary.',
+          {},
+          (raw) => {
+            const extracted = this.extractGeneratedFileCode(raw);
+            if (!extracted || extracted.length > 100_000) return null;
+            try {
+              assertSafeIntegrationFiles(
+                [{ path: file.path, code: extracted, operation: file.operation }],
+                repoPaths,
+                { preset: options.preset, updatablePaths: context.updateEligiblePaths }
+              );
+            } catch {
+              return null;
+            }
+            if (file.operation === 'update') {
+              const before = targetSnapshot?.content || '';
+              if (extracted.trim() === before.trim()) return null;
+            }
+            return extracted;
           }
-          return extracted;
-        }
-      );
-      if (!code) {
-        throw new Error(
-          `The AI could not finish writing "${file.path}" after retrying. Nothing was changed in your repository. Please try again.`
         );
+        if (!code) {
+          throw new Error(
+            `The AI could not finish writing "${file.path}" after retrying. Nothing was changed in your repository. Please try again.`
+          );
+        }
+        const base: GeneratedRepoFile = {
+          path: file.path,
+          description: file.description,
+          code,
+          operation: file.operation,
+        };
+        if (file.operation === 'update' && targetSnapshot) {
+          base.baseSha = file.baseSha || targetSnapshot.sha || null;
+          base.diff = buildLineDiff(targetSnapshot.content, code);
+        }
+        return base;
       }
-      return { path: file.path, description: file.description, code };
+    );
+
+    const prBody = manifest.testPlan
+      ? `${manifest.prBody}\n\n### Test plan\n${manifest.testPlan}`
+      : manifest.prBody;
+    const planToken = signIntegrationPlan({
+      userId: options.userId,
+      repoFullName: options.repoFullName,
+      baseBranch,
+      preset: options.preset,
+      files: files.map((f) => ({
+        path: f.path,
+        operation: f.operation || 'create',
+        baseSha: f.operation === 'update' ? f.baseSha || null : null,
+        codeHash: integrationCodeHash(f.code),
+      })),
     });
 
     return {
       framework: manifest.framework,
       baseBranch,
-      prTitle: manifest.prTitle,
-      prBody: manifest.prBody,
+      preset: options.preset,
       files,
+      prTitle: manifest.prTitle,
+      prBody,
+      repoContext: this.publicRepoContext(context),
+      validation: this.buildIntegrationValidation(context, files, options.preset),
+      planToken,
     };
   }
 
   public async openIntegrationPullRequest(options: {
     userId: string;
     repoFullName: string;
+    preset?: IntegrationPreset;
+    planToken?: string;
     baseBranch?: string;
     branchName?: string;
     prTitle: string;
     prBody: string;
     files: GeneratedRepoFile[];
   }) {
-    await planGuardService.assertFeatureAccess(options.userId, 'allowGitHubPrIntegration');
+    const preset: IntegrationPreset = options.preset || 'newsletter_modal';
+    await planGuardService.assertIntegrationPresetAccess(options.userId, preset);
 
     if (!options.files || options.files.length === 0) {
       throw new Error('At least one generated file is required to open a Pull Request');
     }
+    const files = options.files.map((f) => ({
+      ...f,
+      operation: (f.operation === 'update' ? 'update' : 'create') as IntegrationFileOperation,
+      baseSha: f.operation === 'update' ? f.baseSha || null : null,
+    }));
 
     const { token } = await this.resolveTokenForUser(options.userId);
     const repoMeta = await this.ghFetch(token, `/repos/${options.repoFullName}`);
     const baseBranch = repoMeta.default_branch || 'main'; // never trust a client-supplied base
+    const hasUpdates = files.some((f) => f.operation === 'update');
+    let updatablePaths: string[] = [];
+    if (hasUpdates || options.planToken) {
+      const verified = verifyIntegrationPlan(options.planToken || '', {
+        userId: options.userId,
+        repoFullName: options.repoFullName,
+        baseBranch,
+        preset,
+        files: files.map((f) => ({
+          path: f.path,
+          operation: f.operation,
+          baseSha: f.baseSha,
+          code: f.code,
+        })),
+      });
+      updatablePaths = verified.files.filter((f) => f.operation === 'update').map((f) => f.path);
+    }
+
     const newBranch = `midas/auto-integrate-${Date.now()}`;
 
     const baseRef = await this.ghFetch(token, `/repos/${options.repoFullName}/git/ref/heads/${encodeURIComponent(baseBranch)}`);
@@ -611,10 +904,26 @@ ${filePresetRules}
 
     const baseTree = await this.ghFetch(token, `/repos/${options.repoFullName}/git/trees/${baseTreeSha}?recursive=1`);
     if (baseTree.truncated) throw new Error('Repository is too large to verify safely; no changes were made');
-    assertSafeIntegrationFiles(options.files, (baseTree.tree || []).filter((t: any) => t.type !== 'tree').map((t: any) => String(t.path)));
+    const blobEntries = (baseTree.tree || []).filter((t: any) => t.type === 'blob');
+    const existingPaths = blobEntries.map((t: any) => String(t.path));
+    const currentShas = new Map<string, string>(
+      blobEntries.map((t: any) => [String(t.path).toLowerCase(), String(t.sha)])
+    );
+    assertSafeIntegrationFiles(files, existingPaths, { preset, updatablePaths });
+    for (const f of files) {
+      if (f.operation !== 'update') continue;
+      const currentSha = currentShas.get(f.path.toLowerCase());
+      if (!currentSha || !f.baseSha || currentSha !== f.baseSha) {
+        const err = new Error(
+          `File "${f.path}" changed in the repository after the plan was generated. Re-run the plan before opening a Pull Request.`
+        ) as Error & { status?: number };
+        err.status = 409;
+        throw err;
+      }
+    }
 
     const treeEntries: Array<{ path: string; mode: string; type: string; sha: string }> = [];
-    for (const f of options.files) {
+    for (const f of files) {
       const cleanPath = f.path;
       const blob = await this.ghFetch(token, `/repos/${options.repoFullName}/git/blobs`, {
         method: 'POST',
@@ -668,6 +977,7 @@ ${filePresetRules}
       prUrl: pr.html_url,
       branchName: newBranch,
       filesCommitted: treeEntries.map((t) => t.path),
+      operations: files.map((f) => ({ path: f.path, operation: f.operation })),
     };
   }
 }

@@ -1,4 +1,9 @@
 export type PlanTier = 'SCOUT' | 'CHIEF' | 'SYNDICATE';
+export type IntegrationPreset = 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
+export const INTEGRATION_PRESETS: IntegrationPreset[] = ['newsletter_modal', 'blog_with_newsletter', 'custom'];
+export function isIntegrationPreset(value: unknown): value is IntegrationPreset {
+  return typeof value === 'string' && (INTEGRATION_PRESETS as string[]).includes(value);
+}
 
 export interface PlanQuotaConfig {
   tier: PlanTier;
@@ -19,7 +24,7 @@ export interface PlanQuotaConfig {
   allowAutoReplyAgent: boolean;
   allowTeamInvites: boolean;
   allowCustomTrackingDomain: boolean;
-  allowGitHubPrIntegration: boolean;
+  allowedIntegrationPresets: IntegrationPreset[];
 }
 
 export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
@@ -42,7 +47,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: false,
     allowTeamInvites: false,
     allowCustomTrackingDomain: false,
-    allowGitHubPrIntegration: false,
+    allowedIntegrationPresets: ['newsletter_modal'],
   },
   CHIEF: {
     tier: 'CHIEF',
@@ -63,7 +68,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
-    allowGitHubPrIntegration: true,
+    allowedIntegrationPresets: ['newsletter_modal', 'blog_with_newsletter', 'custom'],
   },
   SYNDICATE: {
     tier: 'SYNDICATE',
@@ -84,7 +89,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
-    allowGitHubPrIntegration: true,
+    allowedIntegrationPresets: ['newsletter_modal', 'blog_with_newsletter', 'custom'],
   },
 };
 

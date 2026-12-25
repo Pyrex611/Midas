@@ -680,7 +680,7 @@ ${broadcasts
         <section class="card">
           <h1>MIDAS Infrastructure Pricing</h1>
           <div class="answer">
-            MIDAS offers three self-serve infrastructure tiers: Scout ($0 forever for 2,000 emails/month, 1,000 newsletter subscribers, 500 cold leads, 1 domain, 2 mailboxes, and 2 Gongs), Chief ($35/month founding rate for 15,000 emails/month, 10,000 subs/leads, 10 domains, autonomous AI replies, and GitHub PR integration), and Syndicate ($99/month for 100,000 emails/month across 100 domains).
+            MIDAS offers three self-serve infrastructure tiers: Scout ($0 forever for 2,000 emails/month, 1,000 newsletter subscribers, 500 cold leads, 1 domain, 2 mailboxes, 2 Gongs, and the newsletter signup GitHub integration), Chief ($35/month founding rate for 15,000 emails/month, 10,000 subs/leads, 10 domains, autonomous AI replies, and GitHub PR integration for newsletter, blog, and custom workflows), and Syndicate ($99/month for 100,000 emails/month across 100 domains).
           </div>
           <table>
             <thead><tr><th>Plan Tier</th><th>Monthly Price</th><th>Monthly Emails</th><th>Leads / Subscribers</th><th>Domains / Senders / Gongs</th><th>AI Credits / mo</th></tr></thead>

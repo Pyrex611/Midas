@@ -66,11 +66,35 @@ describe('GitHub integration jobs', () => {
     m.open.mockResolvedValue({ prNumber: 12, url: 'https://github.com/acme/site/pull/12' });
     const files = [{ path: 'MidasSignup.tsx', content: 'export default () => null;' }];
     const r = res();
-    await startGithubOpenPr(req({ repoFullName: 'acme/site', prTitle: 'feat: integrate', files }), r);
+    await startGithubOpenPr(
+      req({ repoFullName: 'acme/site', preset: 'blog_with_newsletter', planToken: 'signed-plan', prTitle: 'feat: integrate', files }),
+      r
+    );
     await Promise.all(m.waits);
 
     expect(r.statusCode).toBe(202);
-    expect(m.open).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', repoFullName: 'acme/site', files }));
+    expect(m.open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        repoFullName: 'acme/site',
+        preset: 'blog_with_newsletter',
+        planToken: 'signed-plan',
+        files,
+      })
+    );
+  });
+
+  it('rejects unknown integration presets before queuing', async () => {
+    const badPlan = res();
+    await startGithubPlanPr(req({ repoFullName: 'acme/site', preset: 'everything' }), badPlan);
+    expect(badPlan.statusCode).toBe(400);
+    expect(badPlan.body.error).toMatch(/preset/i);
+
+    const badOpen = res();
+    await startGithubOpenPr(req({ repoFullName: 'acme/site', preset: 'everything', files: [] }), badOpen);
+    expect(badOpen.statusCode).toBe(400);
+    expect(badOpen.body.error).toMatch(/preset/i);
+    expect(m.create).not.toHaveBeenCalled();
   });
 
   it('validates required input before creating a job', async () => {
@@ -83,6 +107,16 @@ describe('GitHub integration jobs', () => {
     await startGithubOpenPr(req({ repoFullName: 'acme/site' }), badOpen);
     expect(badOpen.statusCode).toBe(400);
     expect(badOpen.body.error).toMatch(/files/);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed repository names before calling GitHub', async () => {
+    for (const repoFullName of ['acme', 'acme/site/contents', 'acme/..', 'acme/site?x=1', '../acme/site']) {
+      const r = res();
+      await startGithubPlanPr(req({ repoFullName }), r);
+      expect(r.statusCode).toBe(400);
+      expect(r.body.error).toMatch(/owner\/repo/);
+    }
     expect(m.create).not.toHaveBeenCalled();
   });
 });

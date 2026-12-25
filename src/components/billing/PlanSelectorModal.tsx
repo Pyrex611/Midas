@@ -157,6 +157,8 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>500</strong> leads · <strong>1,000</strong> subscribers</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>1</strong> domain · <strong>2</strong> senders · <strong>2</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>25</strong> AI credits / mo (+ BYO key)</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>Newsletter</strong> GitHub integration</span></li>
+                  <li className="flex items-center gap-2 text-thistle-500"><Icons.Close className="text-thistle-400" /><span>Blog / custom GitHub integration</span></li>
                   <li className="flex items-center gap-2 text-thistle-500"><Icons.Close className="text-thistle-400" /><span>Autonomous AI Auto-Reply</span></li>
                 </ul>
               </div>
@@ -193,6 +195,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10</strong> domains · <strong>25</strong> senders · <strong>25</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>500</strong> AI credits / mo + <strong>5</strong> KBs</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>Auto-Reply</strong> + Invites + Custom CNAME</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>GitHub PR integration</strong>: newsletter, blog &amp; custom</span></li>
                 </ul>
               </div>
 
@@ -244,7 +247,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>50,000</strong> leads · <strong>50,000</strong> subscribers</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100</strong> domains · <strong>250</strong> senders · <strong>100</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>2,500</strong> AI credits / mo + <strong>50</strong> KBs</span></li>
-                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span>All Pro Features &amp; High-Volume Scale</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span>All Pro Features &amp; High-Volume Scale (incl. blog &amp; custom GitHub PR integration)</span></li>
                 </ul>
               </div>
 

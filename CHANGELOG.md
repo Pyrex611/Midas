@@ -4,6 +4,24 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Phase 1.5 — GitHub integration workflow and settings IA
+
+#### Added
+- **Plan-gated integration presets.** Scout includes the newsletter signup GitHub integration only (`newsletter_modal`); Chief and Syndicate also unlock `blog_with_newsletter` and `custom`. Locked presets are disabled in the UI with an upgrade note, and server-side calls reject them with HTTP 403 (`assertIntegrationPresetAccess`).
+- **Bounded repository review pipeline.** The planner indexes the repository tree and reads at most 10 relevant files (20 KB per file, 60 KB total), ignoring build output, vendor code, lockfiles and dotfiles. It extracts only `MIDAS_*` key names from `.env.example`/`.env.sample`/`.env.template`, detects existing MIDAS implementation markers, and reports the inspected context in the plan.
+- **Reviewable create/update plans.** Plans can create new files or propose up to 4 updates to files that were read and eligible. Updates carry a base SHA and line diff, and opening a PR with updates requires an HMAC-signed 30-minute plan token binding the user, repository, branch, preset, file paths, operations, base SHAs and code hashes. Tampered files are rejected and stale repository SHAs return HTTP 409.
+- **Test planning and validation checks.** When a test runner is detected, the plan must include at least one test file. Plans expose validation checks covering bounded context, existing implementation reuse, write scope, secret/runtime policy, test coverage and the execution boundary (repository code runs in GitHub Actions/PR checks, never inside MIDAS or Vercel serverless).
+- **Integration plan viewer.** A new viewer shows the planned file tree with new/modified markers, line diff or full file code, validation results, inspected repository context, PR summary, and a stylized non-executable newsletter/blog preview. It opens from both the GitHub integration panel and modal.
+- **Settings IA cleanup.** `/profile` now groups its eight tabs into Account, Workspace, Integrations and Sending with secondary tabs, preserving all existing `?tab=` deep links. Workspace settings groups six sections into AI Engine, Publication & Digest, Voice & Branding, and Sending & Compliance tabs with keyboard navigation; every field remains editable and saved together.
+- **Browser coverage.** Added Playwright tests for settings grouping/deep links/mobile width and the integration viewer including Scout preset locks, file tree, validation panel and preview.
+
+#### Security
+- Integration file policy blocks `midas_live_` secrets, non-MIDAS `process.env` reads, dynamic runtime capabilities (`child_process`, `eval`, `new Function`), config/lockfile/dotfile edits, and blog files on Scout plans.
+- GitHub plan/open endpoints validate repository names as `owner/repo` before calling GitHub.
+
+#### Verified
+- `npm run verify` (55 test files / 295 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (29 folders), `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (7/7).
+
 ### Runtime Google OAuth toggle, sync workflow hardening, and sidebar grouping
 
 #### Fixed

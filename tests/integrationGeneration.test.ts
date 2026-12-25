@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vites
 const mocks = vi.hoisted(() => ({
   prismaMock: {
     gong: { findFirst: vi.fn().mockResolvedValue(null) },
+    gitHubConnection: { update: vi.fn().mockResolvedValue({}) },
   },
 }));
 
@@ -12,6 +13,7 @@ import { GeminiProvider } from '../server/services/ai/providers/gemini.provider'
 import { githubAppService } from '../server/services/githubApp.service';
 import { aiService } from '../server/services/ai.service';
 import { planGuardService } from '../server/services/billing/planGuard.service';
+import { integrationCodeHash, signIntegrationPlan } from '../server/lib/integrationPlanToken';
 
 const ENV_KEYS = ['OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY', 'AI_GATEWAY_API_KEY', 'AI_GATEWAY_KEY', 'VERCEL_OIDC_TOKEN'];
 const savedEnv: Record<string, string | undefined> = {};
@@ -82,7 +84,7 @@ describe('GitHub integration plan generation', () => {
       if (!(key in savedEnv)) savedEnv[key] = process.env[key];
       delete process.env[key];
     }
-    vi.spyOn(planGuardService, 'assertFeatureAccess').mockResolvedValue(undefined as any);
+    vi.spyOn(planGuardService, 'assertIntegrationPresetAccess').mockResolvedValue(undefined as any);
     vi.spyOn(githubAppService as any, 'resolveTokenForUser').mockResolvedValue({
       token: 'ghp_test',
       connection: { authType: 'PERSONAL_TOKEN' },
@@ -228,5 +230,294 @@ describe('GitHub integration plan generation', () => {
         preset: 'blog_with_newsletter',
       })
     ).rejects.toThrow(/could not produce a valid integration plan after retrying/i);
+  });
+
+  it('reads bounded context, detects an existing implementation, and supports authorized updates with diffs', async () => {
+    const REPO_FILES: Record<string, { content: string; sha: string }> = {
+      '.env.example': { content: 'MIDAS_PUBLISHABLE_KEY=midas_pk_demo\nDATABASE_URL=secret\n', sha: 'envsha' },
+      'package.json': {
+        content: JSON.stringify({ scripts: { test: 'vitest run' }, devDependencies: { vitest: '2.0.0' } }),
+        sha: 'pkgsha',
+      },
+      'components/MidasNewsletter.tsx': {
+        content: `"use client";\nimport { MidasModal } from '@midas-aem/client/react';\nexport function MidasNewsletter() { return <MidasModal />; }`,
+        sha: 'compsha',
+      },
+      'app/layout.tsx': {
+        content: `export default function RootLayout({ children }: { children: React.ReactNode }) {\n  return <html><body>{children}</body></html>;\n}`,
+        sha: 'layoutsha',
+      },
+      'tests/midas-newsletter.test.tsx': {
+        content: `import { it, expect } from 'vitest';\nit('renders', () => expect(true).toBe(true));`,
+        sha: 'testsha',
+      },
+      'app/page.tsx': { content: 'export default function Page() { return null; }', sha: 'pagesha' },
+    };
+    const fetchedContents: string[] = [];
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      if (path.includes('/git/trees/')) {
+        return {
+          tree: Object.entries(REPO_FILES).map(([filePath, meta]) => ({
+            type: 'blob',
+            path: filePath,
+            sha: meta.sha,
+          })),
+        };
+      }
+      const contentMatch = path.match(/^\/repos\/Pyrex611\/midas-web\/contents\/([^?]+)\?ref=/);
+      if (contentMatch) {
+        const filePath = decodeURIComponent(contentMatch[1]);
+        fetchedContents.push(filePath);
+        const file = REPO_FILES[filePath];
+        if (!file) throw new Error(`Unexpected GitHub path ${path}`);
+        return { content: Buffer.from(file.content).toString('base64'), sha: file.sha };
+      }
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+
+    const UPDATE_MANIFEST = {
+      framework: 'nextjs-app',
+      prTitle: 'feat: wire existing MIDAS newsletter',
+      prBody: 'Reuses the existing newsletter component and adds tests.',
+      testPlan: 'npx vitest run tests/midas-newsletter.test.tsx',
+      files: [
+        { path: 'app/layout.tsx', action: 'update', description: 'Mount existing newsletter component' },
+        { path: 'components/MidasNewsletter.tsx', action: 'update', description: 'Add endpoint and theme mode' },
+        { path: 'tests/midas-newsletter.test.tsx', action: 'update', description: 'Assert modal wiring' },
+      ],
+    };
+    const updatedLayout = `import { MidasNewsletter } from '../components/MidasNewsletter';\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return <html><body>{children}<MidasNewsletter /></body></html>;\n}`;
+    const updatedComponent = `"use client";\nimport { MidasModal } from '@midas-aem/client/react';\nexport function MidasNewsletter() { return <MidasModal endpoint="/api/midas/subscribe" themeMode="match-host" />; }`;
+    const updatedTest = `import { it, expect } from 'vitest';\nit('renders', () => expect(true).toBe(true));\nit('mounts', () => expect(true).toBe(true));`;
+    const prompts: string[] = [];
+    const provider = {
+      name: 'gemini',
+      isAvailable: async () => true,
+      complete: vi.fn(async (prompt: string) => {
+        prompts.push(prompt);
+        if (prompt.includes('Return ONLY strict JSON in this exact shape')) return JSON.stringify(UPDATE_MANIFEST);
+        const target = extractPlannedPath(prompt);
+        if (target === 'app/layout.tsx') return updatedLayout;
+        if (target === 'components/MidasNewsletter.tsx') return updatedComponent;
+        if (target === 'tests/midas-newsletter.test.tsx') return updatedTest;
+        throw new Error(`Unexpected target ${target}`);
+      }),
+    };
+    vi.spyOn(aiService, 'resolveGeminiKey').mockResolvedValue('gem-key');
+    vi.spyOn(aiService, 'createProviderInstance').mockReturnValue(provider as any);
+    vi.spyOn(aiService, 'resolveUserProvider').mockResolvedValue(null as any);
+
+    const plan = await githubAppService.generateIntegrationFiles({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      preset: 'newsletter_modal',
+    });
+
+    expect(planGuardService.assertIntegrationPresetAccess).toHaveBeenCalledWith('u_1', 'newsletter_modal');
+    expect(plan.repoContext.framework).toBe('nextjs-app');
+    expect(plan.repoContext.testRunner).toBe('vitest');
+    expect(plan.repoContext.existingImplementation.map((e) => e.path)).toContain('components/MidasNewsletter.tsx');
+    expect(plan.repoContext.envExampleKeys).toEqual(['MIDAS_PUBLISHABLE_KEY']);
+    expect(plan.repoContext.relevantFiles.every((f) => !('content' in f))).toBe(true);
+    expect(fetchedContents).not.toContain('app/page.tsx');
+    expect(fetchedContents).toEqual(
+      expect.arrayContaining(['package.json', 'components/MidasNewsletter.tsx', 'app/layout.tsx', 'tests/midas-newsletter.test.tsx'])
+    );
+
+    expect(plan.files).toHaveLength(3);
+    expect(plan.files.every((f) => f.operation === 'update')).toBe(true);
+    const layout = plan.files.find((f) => f.path === 'app/layout.tsx');
+    expect(layout?.baseSha).toBe('layoutsha');
+    expect(layout?.diff).toContain('+import { MidasNewsletter }');
+    expect(layout?.diff).toContain('+');
+    expect(plan.planToken).toBeTruthy();
+    expect(plan.prBody).toContain('### Test plan');
+    expect(plan.validation.checks.find((c) => c.id === 'tests')?.status).toBe('pass');
+    expect(plan.validation.checks.find((c) => c.id === 'existing-implementation')?.detail).toContain(
+      'components/MidasNewsletter.tsx'
+    );
+
+    const manifestPrompt = prompts.find((p) => p.includes('Return ONLY strict JSON in this exact shape')) || '';
+    expect(manifestPrompt).toContain('Existing MIDAS references detected');
+    expect(manifestPrompt).toContain('at most 4 existing source files');
+    const layoutPrompt = prompts.find((p) => p.includes('File to write now:\nPath: app/layout.tsx')) || '';
+    expect(layoutPrompt).toContain('Action: update');
+    expect(layoutPrompt).toContain('Current file contents:');
+    expect(layoutPrompt).toContain('RootLayout');
+  });
+
+  it('requires a planned test file when the repository has a test runner', async () => {
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      if (path.includes('/git/trees/')) {
+        return {
+          tree: [
+            { type: 'blob', path: 'package.json' },
+            { type: 'blob', path: 'app/page.tsx' },
+          ],
+        };
+      }
+      if (path.includes('/contents/package.json')) {
+        return {
+          content: Buffer.from(JSON.stringify({ scripts: { test: 'vitest run' }, devDependencies: { vitest: '2.0.0' } })).toString('base64'),
+          sha: 'pkgsha',
+        };
+      }
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+    const noTests = {
+      ...BLOG_MANIFEST,
+      files: BLOG_MANIFEST.files.filter((f) => !f.path.includes('test')),
+    };
+    const provider = {
+      name: 'gemini',
+      isAvailable: async () => true,
+      complete: vi.fn(async () => JSON.stringify(noTests)),
+    };
+    vi.spyOn(aiService, 'resolveGeminiKey').mockResolvedValue('gem-key');
+    vi.spyOn(aiService, 'createProviderInstance').mockReturnValue(provider as any);
+    vi.spyOn(aiService, 'resolveUserProvider').mockResolvedValue(null as any);
+
+    await expect(
+      githubAppService.generateIntegrationFiles({
+        userId: 'u_1',
+        repoFullName: 'Pyrex611/midas-web',
+        preset: 'blog_with_newsletter',
+      })
+    ).rejects.toThrow(/could not produce a valid integration plan/i);
+    expect(provider.complete).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a PR for an authorized update when the plan token matches and base SHA is unchanged', async () => {
+    const code = `import { MidasNewsletter } from '../components/MidasNewsletter';\nexport default function RootLayout() { return <main><MidasNewsletter /></main>; }`;
+    const files = [
+      { path: 'app/layout.tsx', description: 'Mount newsletter', operation: 'update' as const, baseSha: 'layoutsha', code },
+    ];
+    const planToken = signIntegrationPlan({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      baseBranch: 'main',
+      preset: 'newsletter_modal',
+      files: [{ path: 'app/layout.tsx', operation: 'update', baseSha: 'layoutsha', codeHash: integrationCodeHash(code) }],
+    });
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      if (path === '/repos/Pyrex611/midas-web/git/ref/heads/main') return { object: { sha: 'basecommit' } };
+      if (path === '/repos/Pyrex611/midas-web/git/commits/basecommit') return { tree: { sha: 'basetree' } };
+      if (path === '/repos/Pyrex611/midas-web/git/trees/basetree?recursive=1') {
+        return {
+          tree: [
+            { type: 'blob', path: 'app/layout.tsx', sha: 'layoutsha' },
+            { type: 'blob', path: 'package.json', sha: 'pkgsha' },
+          ],
+        };
+      }
+      if (path === '/repos/Pyrex611/midas-web/git/blobs') return { sha: 'newblobsha' };
+      if (path === '/repos/Pyrex611/midas-web/git/trees') return { sha: 'newtreesha' };
+      if (path === '/repos/Pyrex611/midas-web/git/commits') return { sha: 'newcommitsha' };
+      if (path === '/repos/Pyrex611/midas-web/git/refs') return {};
+      if (path === '/repos/Pyrex611/midas-web/pulls') return { number: 42, html_url: 'https://github.com/Pyrex611/midas-web/pull/42' };
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+
+    const result = await githubAppService.openIntegrationPullRequest({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      preset: 'newsletter_modal',
+      planToken,
+      prTitle: 'feat: wire newsletter',
+      prBody: 'Tested in PR checks.',
+      files,
+    });
+
+    expect(result).toMatchObject({
+      success: true,
+      prNumber: 42,
+      filesCommitted: ['app/layout.tsx'],
+      operations: [{ path: 'app/layout.tsx', operation: 'update' }],
+    });
+    const gh = (githubAppService as any).ghFetch;
+    const blobCall = gh.mock.calls.find((c: any[]) => String(c[1]).endsWith('/git/blobs'));
+    expect(blobCall).toBeTruthy();
+    expect(JSON.parse(blobCall[2].body).content).toBe(code);
+  });
+
+  it('rejects an update when the repository file changed after planning', async () => {
+    const code = 'export default function RootLayout() { return <main />; }';
+    const planToken = signIntegrationPlan({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      baseBranch: 'main',
+      preset: 'newsletter_modal',
+      files: [{ path: 'app/layout.tsx', operation: 'update', baseSha: 'layoutsha', codeHash: integrationCodeHash(code) }],
+    });
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      if (path === '/repos/Pyrex611/midas-web/git/ref/heads/main') return { object: { sha: 'basecommit' } };
+      if (path === '/repos/Pyrex611/midas-web/git/commits/basecommit') return { tree: { sha: 'basetree' } };
+      if (path === '/repos/Pyrex611/midas-web/git/trees/basetree?recursive=1') {
+        return { tree: [{ type: 'blob', path: 'app/layout.tsx', sha: 'updatedsha' }] };
+      }
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+
+    await expect(
+      githubAppService.openIntegrationPullRequest({
+        userId: 'u_1',
+        repoFullName: 'Pyrex611/midas-web',
+        preset: 'newsletter_modal',
+        planToken,
+        prTitle: 'feat: wire newsletter',
+        prBody: '',
+        files: [{ path: 'app/layout.tsx', description: 'Mount', operation: 'update', baseSha: 'layoutsha', code }],
+      })
+    ).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/changed in the repository/) });
+  });
+
+  it('rejects modified update code or missing plan tokens', async () => {
+    const plannedCode = 'export default function RootLayout() { return <main />; }';
+    const planToken = signIntegrationPlan({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      baseBranch: 'main',
+      preset: 'newsletter_modal',
+      files: [{ path: 'app/layout.tsx', operation: 'update', baseSha: 'layoutsha', codeHash: integrationCodeHash(plannedCode) }],
+    });
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+
+    await expect(
+      githubAppService.openIntegrationPullRequest({
+        userId: 'u_1',
+        repoFullName: 'Pyrex611/midas-web',
+        preset: 'newsletter_modal',
+        planToken,
+        prTitle: 'feat: wire',
+        prBody: '',
+        files: [
+          {
+            path: 'app/layout.tsx',
+            description: 'Mount',
+            operation: 'update',
+            baseSha: 'layoutsha',
+            code: `${plannedCode}\n// tampered`,
+          },
+        ],
+      })
+    ).rejects.toThrow(/differ from the reviewed integration plan/);
+
+    await expect(
+      githubAppService.openIntegrationPullRequest({
+        userId: 'u_1',
+        repoFullName: 'Pyrex611/midas-web',
+        preset: 'newsletter_modal',
+        prTitle: 'feat: wire',
+        prBody: '',
+        files: [{ path: 'app/layout.tsx', description: 'Mount', operation: 'update', baseSha: 'layoutsha', code: plannedCode }],
+      })
+    ).rejects.toThrow(/plan token is required/);
   });
 });

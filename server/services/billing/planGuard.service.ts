@@ -1,5 +1,5 @@
 import prisma from '../../lib/prisma';
-import { getPlanConfig, PLAN_TIERS, PlanQuotaConfig, PlanTier } from './plans';
+import { getPlanConfig, INTEGRATION_PRESETS, IntegrationPreset, PLAN_TIERS, PlanQuotaConfig, PlanTier } from './plans';
 
 const ADMIN_UNLIMITED_CONFIG: PlanQuotaConfig = {
   ...PLAN_TIERS.SYNDICATE,
@@ -18,7 +18,7 @@ const ADMIN_UNLIMITED_CONFIG: PlanQuotaConfig = {
   allowAutoReplyAgent: true,
   allowTeamInvites: true,
   allowCustomTrackingDomain: true,
-  allowGitHubPrIntegration: true,
+  allowedIntegrationPresets: INTEGRATION_PRESETS,
 };
 
 export class PlanGuardService {
@@ -161,7 +161,7 @@ export class PlanGuardService {
 
   async assertFeatureAccess(
     userId: string,
-    feature: 'allowAutoReplyAgent' | 'allowTeamInvites' | 'allowCustomTrackingDomain' | 'allowGitHubPrIntegration'
+    feature: 'allowAutoReplyAgent' | 'allowTeamInvites' | 'allowCustomTrackingDomain'
   ): Promise<PlanQuotaConfig> {
     const { config, isAdmin } = await this.getOrInitSubscription(userId);
     if (isAdmin) return config;
@@ -171,13 +171,34 @@ export class PlanGuardService {
         allowAutoReplyAgent: 'Autonomous AI Auto-Reply Agent',
         allowTeamInvites: 'Team Collaboration Invites',
         allowCustomTrackingDomain: 'Custom Branded Tracking CNAMEs',
-        allowGitHubPrIntegration: 'GitHub 1-Click PR Integration',
       };
-      throw new Error(
+      const err = new Error(
         `${labels[feature]} requires the Chief ($35/mo) or Syndicate ($99/mo) plan. Upgrade in Plan Settings.`
       );
+      (err as Error & { status?: number }).status = 403;
+      throw err;
     }
     return config;
+  }
+
+  async assertIntegrationPresetAccess(userId: string, preset: IntegrationPreset): Promise<PlanQuotaConfig> {
+    if (!INTEGRATION_PRESETS.includes(preset)) {
+      const err = new Error('Unknown GitHub integration preset');
+      (err as Error & { status?: number }).status = 400;
+      throw err;
+    }
+    const { config, isAdmin } = await this.getOrInitSubscription(userId);
+    if (isAdmin || config.allowedIntegrationPresets.includes(preset)) return config;
+
+    const name =
+      preset === 'blog_with_newsletter'
+        ? 'Blog + newsletter GitHub integration'
+        : 'Custom GitHub integration';
+    const err = new Error(
+      `${name} requires the Chief ($35/mo) or Syndicate ($99/mo) plan. The newsletter signup integration is available on Scout. Upgrade in Plan Settings.`
+    );
+    (err as Error & { status?: number }).status = 403;
+    throw err;
   }
 
   async assertKnowledgeBaseCapacity(userId: string): Promise<PlanQuotaConfig> {

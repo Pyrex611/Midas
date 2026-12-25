@@ -23,7 +23,7 @@ router.post('/connect-pat', async (req: AuthRequest, res: Response) => {
     const result = await githubAppService.connectWithPat(req.user!.id, token, selectedRepo);
     res.json(result);
   } catch (err: any) {
-    res.status(err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
+    res.status(Number(err?.status) === 403 || err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
   }
 });
 
@@ -34,7 +34,7 @@ router.post('/connect-installation', async (req: AuthRequest, res: Response) => 
     const result = await githubAppService.connectInstallation(req.user!.id, String(installationId));
     res.json(result);
   } catch (err: any) {
-    res.status(err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
+    res.status(Number(err?.status) === 403 || err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
   }
 });
 
