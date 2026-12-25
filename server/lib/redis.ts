@@ -1,8 +1,14 @@
-function getUpstashConfig(): { baseUrl: string; token: string } | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-  return { baseUrl: url.replace(/\/$/, ''), token };
+export function getUpstashConfig(): { baseUrl: string; token: string } | null {
+  const pairs: Array<[string | undefined, string | undefined]> = [
+    [process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN],
+    [process.env.KV_REST_API_URL, process.env.KV_REST_API_TOKEN],
+  ];
+  for (const [rawUrl, rawToken] of pairs) {
+    const url = rawUrl?.trim();
+    const token = rawToken?.trim();
+    if (url && token) return { baseUrl: url.replace(/\/$/, ''), token };
+  }
+  return null;
 }
 
 export function isRedisConfigured(): boolean {
