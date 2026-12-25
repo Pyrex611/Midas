@@ -21,6 +21,8 @@ export interface EspSendPayload {
   disableTracking?: boolean;
   /** Optional direct Mailgun key override for platform transactional dispatches. */
   rawApiKey?: string;
+  /** Stable per-message key so provider-side retries cannot deliver the same email twice. */
+  idempotencyKey?: string;
 }
 
 export interface EspSendResult {

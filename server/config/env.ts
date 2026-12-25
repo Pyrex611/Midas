@@ -124,7 +124,12 @@ const envSchema = z.object({
   AI_REQUEST_DELAY_MS: z.string().default('500').transform(Number),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const isTestRuntime = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+const rawEnv = isTestRuntime && !process.env.DATABASE_URL
+  ? { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/midas' }
+  : process.env;
+
+const parsed = envSchema.safeParse(rawEnv);
 if (!parsed.success) {
   console.error('Invalid environment variables:', parsed.error.format());
   process.exit(1);

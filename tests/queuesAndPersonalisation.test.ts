@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     pendingEmail: {
       findMany: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       delete: vi.fn().mockResolvedValue({}),
     },
     userSettings: { findUnique: vi.fn() },
@@ -102,6 +103,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.prismaMock.pendingEmail.update.mockResolvedValue({});
+    mocks.prismaMock.pendingEmail.updateMany.mockResolvedValue({ count: 1 });
     mocks.prismaMock.pendingEmail.delete.mockResolvedValue({});
     mocks.prismaMock.outboundEmail.update.mockResolvedValue({});
     mocks.prismaMock.campaign.update.mockResolvedValue({});

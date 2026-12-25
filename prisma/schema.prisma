@@ -427,12 +427,14 @@ model OutboundEmail {
   sentiment     String?
   intent        String?
   analysis      String?
+  idempotencyKey String?        @map("idempotency_key")
 
   @@index([userId])
   @@index([campaignId])
   @@index([leadId])
   @@index([messageId])
   @@index([senderId])
+  @@index([idempotencyKey])
 }
 
 model PendingEmail {
@@ -452,6 +454,7 @@ model PendingEmail {
   inReplyTo          String?  @map("in_reply_to")
   scheduledAt        DateTime? @map("scheduled_at")
   status             String   @default("PENDING")
+  idempotencyKey     String?  @map("idempotency_key")
   error              String?
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
@@ -462,6 +465,7 @@ model PendingEmail {
   @@index([userId])
   @@index([campaignId])
   @@index([leadId])
+  @@index([idempotencyKey])
 }
 
 model UserSettings {

@@ -98,7 +98,7 @@ export class EmailService {
     senderName?: string | null,
     inReplyTo?: string | null,
     unsubscribeUrl?: string | null,
-    trackingContext?: { leadId: string; campaignId?: string | null },
+    trackingContext?: { leadId: string; campaignId?: string | null; idempotencyKey?: string },
     brandOptions?: BrandEnvelopeOptions,
     attachments?: EspAttachment[]
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
@@ -137,6 +137,7 @@ export class EmailService {
         unsubscribeUrl,
         isColdOutreach,
         attachments,
+        idempotencyKey: trackingContext?.idempotencyKey,
       });
 
       if (result.success) {

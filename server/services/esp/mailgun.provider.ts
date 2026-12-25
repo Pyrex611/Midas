@@ -20,6 +20,7 @@ export class MailgunProvider implements ESPProvider {
       attachments,
       disableTracking,
       rawApiKey,
+      idempotencyKey,
     } = payload;
 
     let authHeader: string;
@@ -47,6 +48,10 @@ export class MailgunProvider implements ESPProvider {
       form.append('text', text);
       form.append('html', html);
       form.append('v:outbound_email_id', outboundEmailId);
+      if (idempotencyKey) {
+        form.append('v:idempotency_key', idempotencyKey);
+        form.append('h:Message-ID', `<${idempotencyKey}@${domain.domainName}>`);
+      }
       if (domain.id) form.append('v:domain_id', domain.id);
       form.append('o:tracking', trackingFlag);
       form.append('o:tracking-clicks', trackingFlag);
@@ -82,6 +87,10 @@ export class MailgunProvider implements ESPProvider {
       formData.append('text', text);
       formData.append('html', html);
       formData.append('v:outbound_email_id', outboundEmailId);
+      if (idempotencyKey) {
+        formData.append('v:idempotency_key', idempotencyKey);
+        formData.append('h:Message-ID', `<${idempotencyKey}@${domain.domainName}>`);
+      }
       if (domain.id) formData.append('v:domain_id', domain.id);
       formData.append('o:tracking', trackingFlag);
       formData.append('o:tracking-clicks', trackingFlag);
@@ -106,7 +115,7 @@ export class MailgunProvider implements ESPProvider {
       method: 'POST',
       headers,
       body: bodyPayload,
-      signal: AbortSignal.timeout(disableTracking ? 4_000 : 12_000),
+      signal: AbortSignal.timeout(disableTracking ? 4_000 : 8_000),
     });
 
     const rawText = await res.text();
