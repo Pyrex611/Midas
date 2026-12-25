@@ -4,6 +4,17 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Runtime Google OAuth toggle, sync workflow hardening, and sidebar grouping
+
+#### Fixed
+- **Standalone mirror sync no longer fails with `denied to github-actions[bot]`.** `actions/checkout` runs with `persist-credentials: false`, so the checkout `GITHUB_TOKEN` cannot override `PYREXXAI_SYNC_TOKEN`. A preflight step verifies push permission on all three `Pyrexx-AI` mirrors and fails fast with an actionable message; mirror pushes authenticate through a per-command `http.https://github.com/.extraheader` header instead of a token embedded in remote URLs.
+- **Google sign-in activates from runtime configuration.** The login button is no longer permanently blurred: `/api/config` exposes `auth.googleOAuthEnabled`, and the login screen enables the Google button only when the backend reports it available. GitHub and Google both preserve the `/oauth/consent` redirect across login.
+
+#### Added
+- `GOOGLE_OAUTH_ENABLED=auto|true|false` (default `auto`). `auto` reads Supabase's public `/auth/v1/settings` for `external.google` with a 60-second in-memory cache; `true`/`false` force the button on or off without probing.
+- `server/services/authProviders.service.ts` and tests `tests/authProviders.test.ts`, `tests/configRoute.test.ts`, `tests/syncWorkflow.test.ts`.
+- Grouped sidebar navigation (`Workspace` and `Infrastructure`) in the existing light theme on desktop and in the mobile drawer.
+
 ### Sprint 1 — Correctness & repo hygiene
 
 #### Fixed

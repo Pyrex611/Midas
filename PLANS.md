@@ -112,6 +112,10 @@ Each decision lists the reason, the choice, what to watch for, and when to revis
 
 - **Decision.** One command `npm run verify` runs typecheck, unit tests, docs check, dependency guard, server build, boot test and front-end build. CI runs the same plus database integration tests and browser tests. Migrations are additive, idempotent and tested by running them twice. Risky features sit behind a flag.
 
+### ADR-13: The current dashboard is the UI baseline
+
+- **Decision.** The current dashboard design (light royal/thistle/gold palette, white sidebar, `#F3EBF6` canvas) is the source of truth for future UI work. Static mockups are reference material only; do not port their dark sidebar or alternate visual language. Small UX upgrades that fit the current theme are allowed; sidebar grouping (`Workspace` / `Infrastructure`) was adopted as such an upgrade.
+
 ---
 
 ## 3. Phase 0: Foundation lock (finish first)

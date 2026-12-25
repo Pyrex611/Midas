@@ -62,6 +62,17 @@ function getAppBasePath(): string {
 }
 
 export const supabaseAuth = {
+  async getAuthCapabilities(): Promise<{ googleOAuthEnabled: boolean }> {
+    try {
+      const res = await fetch('/api/config', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return { googleOAuthEnabled: false };
+      const data = await res.json().catch(() => ({}));
+      return { googleOAuthEnabled: data?.auth?.googleOAuthEnabled === true };
+    } catch {
+      return { googleOAuthEnabled: false };
+    }
+  },
+
   getStoredSession(): StoredSession | null {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);

@@ -1,26 +1,38 @@
 import { Router } from 'express';
 import { verificationService } from '../services/verification';
 import { dodoService } from '../services/billing/dodo.service';
+import { resolveGoogleOAuth } from '../services/authProviders.service';
 import { env } from '../config/env';
 
 const router = Router();
 
-router.get('/', (_req, res) => {
-  res.json({
-    verification: {
-      available: verificationService.isAvailable(),
-      provider: verificationService.providerName,
-    },
-    auth: {
-      provider: env.AUTH_PROVIDER,
-      supabaseUrl: env.SUPABASE_URL || null,
-      supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
-    },
-    billing: {
-      provider: 'dodo',
-      configured: dodoService.isConfigured(),
-    },
-  });
+router.get('/', async (_req, res, next) => {
+  try {
+    const googleOAuth = await resolveGoogleOAuth({
+      mode: env.GOOGLE_OAUTH_ENABLED,
+      supabaseUrl: env.SUPABASE_URL,
+      supabaseAnonKey: env.SUPABASE_ANON_KEY,
+    });
+
+    res.json({
+      verification: {
+        available: verificationService.isAvailable(),
+        provider: verificationService.providerName,
+      },
+      auth: {
+        provider: env.AUTH_PROVIDER,
+        supabaseUrl: env.SUPABASE_URL || null,
+        supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
+        googleOAuthEnabled: googleOAuth.enabled,
+      },
+      billing: {
+        provider: 'dodo',
+        configured: dodoService.isConfigured(),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 export default router;

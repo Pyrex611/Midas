@@ -30,6 +30,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     completePasswordSetup,
     dismissPasswordSetup,
     signInWithGitHub,
+    signInWithGoogle,
   } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -53,6 +54,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [sendingAction, setSendingAction] = useState<'signin_mail' | 'reset' | 'password' | 'signup' | null>(null);
   const [githubLoading, setGithubLoading] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const otpInputRef = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -68,6 +71,19 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
       toast.error(urlError, 'Authentication Redirect Error');
     }
   }, [toast]);
+
+  useEffect(() => {
+    let active = true;
+    supabaseAuth
+      .getAuthCapabilities()
+      .then((capabilities) => {
+        if (active) setGoogleOAuthEnabled(capabilities.googleOAuthEnabled);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (magicLinkError) {
@@ -94,20 +110,35 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     }
   }, [user, loading, needsPasswordSetup, redirectOnAuth, navigate]);
 
+  const rememberConsentRedirect = () => {
+    if (typeof window === 'undefined' || !window.location.pathname.includes('/oauth/consent')) return;
+    const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+    const relPath = basePrefix && window.location.pathname.startsWith(basePrefix)
+      ? window.location.pathname.slice(basePrefix.length) || '/'
+      : window.location.pathname;
+    sessionStorage.setItem('midas_post_login_redirect', `${relPath}${window.location.search}`);
+  };
+
   const handleGitHubSignIn = async () => {
     setGithubLoading(true);
     try {
-      if (typeof window !== 'undefined' && window.location.pathname.includes('/oauth/consent')) {
-        const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-        const relPath = basePrefix && window.location.pathname.startsWith(basePrefix)
-          ? window.location.pathname.slice(basePrefix.length) || '/'
-          : window.location.pathname;
-        sessionStorage.setItem('midas_post_login_redirect', `${relPath}${window.location.search}`);
-      }
+      rememberConsentRedirect();
       await signInWithGitHub();
     } catch (err: any) {
       toast.error(err?.message || 'GitHub Sign-In failed to start', 'GitHub OAuth Error');
       setGithubLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!googleOAuthEnabled || googleLoading) return;
+    setGoogleLoading(true);
+    try {
+      rememberConsentRedirect();
+      await signInWithGoogle();
+    } catch (err: any) {
+      toast.error(err?.message || 'Google Sign-In failed to start', 'Google OAuth Error');
+      setGoogleLoading(false);
     }
   };
 
@@ -577,7 +608,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     </div>
                   </div>
 
-                  {/* OAuth Row: GitHub Active; Google & Apple Blurred Without Tags */}
+                  {/* OAuth Row: GitHub Active; Google activates from runtime auth config; Apple Blurred */}
                   <div className="space-y-2.5">
                     <button
                       type="button"
@@ -594,9 +625,15 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
-                        disabled
-                        aria-disabled="true"
-                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950/60 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
+                        disabled={!googleOAuthEnabled || googleLoading}
+                        aria-disabled={!googleOAuthEnabled || googleLoading}
+                        onClick={handleGoogleSignIn}
+                        title={googleOAuthEnabled ? 'Continue with Google' : 'Google sign-in is not enabled yet'}
+                        className={`flex items-center justify-center gap-2 py-2.5 px-3 bg-white border border-royal-700/10 rounded-xl text-xs font-bold transition-all ${
+                          googleOAuthEnabled
+                            ? 'text-royal-950 hover:bg-thistle-50 cursor-pointer shadow-sm disabled:opacity-60'
+                            : 'text-royal-950/60 opacity-45 blur-[1.2px] cursor-not-allowed select-none'
+                        }`}
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24">
                           <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z" />
@@ -604,7 +641,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                           <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
                           <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
                         </svg>
-                        <span>Google</span>
+                        <span>{googleLoading ? 'Connecting...' : 'Google'}</span>
                       </button>
 
                       <button

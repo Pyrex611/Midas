@@ -281,17 +281,30 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const navItems = [
-    { label: 'Overview', path: '/', icon: <Icons.Home /> },
-    { label: 'Campaigns', path: '/campaigns', icon: <Icons.Campaigns /> },
-    { label: 'Town Crier', path: '/town-crier', icon: <Icons.TownCrier /> },
-    { label: 'Unified Inbox', path: '/inbox', icon: <Icons.Inbox /> },
-    { label: 'All Leads', path: '/leads', icon: <Icons.Leads /> },
-    { label: 'Sending Domains', path: '/domains', icon: <Icons.Domains /> },
-    ...(canAccessAdmin
-      ? [{ label: isBootstrapMode && !isAdminUser ? 'Claim Admin' : 'Admin Command', path: '/admin', icon: <Icons.Admin /> }]
-      : []),
+  const navGroups = [
+    {
+      label: 'Workspace',
+      items: [
+        { label: 'Overview', path: '/', icon: <Icons.Home /> },
+        { label: 'Campaigns', path: '/campaigns', icon: <Icons.Campaigns /> },
+        { label: 'Town Crier', path: '/town-crier', icon: <Icons.TownCrier /> },
+        { label: 'Unified Inbox', path: '/inbox', icon: <Icons.Inbox /> },
+        { label: 'All Leads', path: '/leads', icon: <Icons.Leads /> },
+      ],
+    },
+    {
+      label: 'Infrastructure',
+      items: [
+        { label: 'Sending Domains', path: '/domains', icon: <Icons.Domains /> },
+        ...(canAccessAdmin
+          ? [{ label: isBootstrapMode && !isAdminUser ? 'Claim Admin' : 'Admin Command', path: '/admin', icon: <Icons.Admin /> }]
+          : []),
+      ],
+    },
   ];
+
+  const isNavActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
   const getBreadcrumbs = () => {
     const p = location.pathname;
@@ -343,28 +356,41 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {navItems.map((item) => {
-            const isActive =
-              item.path === '/'
-                ? location.pathname === '/'
-                : location.pathname.startsWith(item.path);
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all border ${
-                  isActive
-                    ? 'bg-royal-700 text-white border-gold-400/60 font-bold shadow-sm'
-                    : 'border-transparent text-royal-950/75 hover:bg-thistle-100/80 hover:text-royal-800 hover:border-royal-700/10'
-                }`}
-                title={collapsed ? item.label : undefined}
-              >
-                <span className={isActive ? 'text-gold-300' : 'text-thistle-500'}>{item.icon}</span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </Link>
-            );
-          })}
+        <nav className={`flex-1 overflow-y-auto ${collapsed ? 'p-3 space-y-2' : 'p-3 space-y-3'}`}>
+          {navGroups.map((group, groupIndex) => (
+            <div
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+              className={groupIndex > 0 ? (collapsed ? 'pt-2 border-t border-royal-700/10' : 'pt-1') : ''}
+            >
+              {!collapsed && (
+                <p className="px-3.5 pb-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-thistle-500">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const isActive = isNavActive(item.path);
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all border ${
+                        isActive
+                          ? 'bg-royal-700 text-white border-gold-400/60 font-bold shadow-sm'
+                          : 'border-transparent text-royal-950/75 hover:bg-thistle-100/80 hover:text-royal-800 hover:border-royal-700/10'
+                      }`}
+                      title={collapsed ? item.label : undefined}
+                    >
+                      <span className={isActive ? 'text-gold-300' : 'text-thistle-500'}>{item.icon}</span>
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         <div className="flex-shrink-0 p-3 border-t border-royal-700/10 bg-white space-y-2">
@@ -428,28 +454,34 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 </button>
               </div>
 
-              <nav className="p-3 space-y-1">
-                {navItems.map((item) => {
-                  const isActive =
-                    item.path === '/'
-                      ? location.pathname === '/'
-                      : location.pathname.startsWith(item.path);
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all ${
-                        isActive
-                          ? 'bg-royal-700 text-white font-bold border border-royal-700/12'
-                          : 'text-royal-950/75 hover:bg-thistle-100 hover:text-royal-800'
-                      }`}
-                    >
-                      <span className={isActive ? 'text-gold-300' : 'text-thistle-500'}>{item.icon}</span>
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
+              <nav className="p-3 space-y-3">
+                {navGroups.map((group) => (
+                  <div key={group.label} role="group" aria-label={group.label}>
+                    <p className="px-3.5 pb-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-thistle-500">
+                      {group.label}
+                    </p>
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const isActive = isNavActive(item.path);
+                        return (
+                          <Link
+                            key={item.path}
+                            to={item.path}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all ${
+                              isActive
+                                ? 'bg-royal-700 text-white font-bold border border-royal-700/12'
+                                : 'text-royal-950/75 hover:bg-thistle-100 hover:text-royal-800'
+                            }`}
+                          >
+                            <span className={isActive ? 'text-gold-300' : 'text-thistle-500'}>{item.icon}</span>
+                            <span>{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </nav>
             </div>
 

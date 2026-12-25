@@ -88,6 +88,24 @@ npm run typecheck
 npm run build
 ```
 
+### Google OAuth activation
+
+`GOOGLE_OAUTH_ENABLED` controls the Google button on the login screen:
+
+| Value | Behavior |
+| :--- | :--- |
+| `auto` (default) | Backend checks Supabase `GET /auth/v1/settings` for `external.google` and enables the button automatically. Result is cached in memory for 60 seconds. |
+| `true` | Always show an active Google button (use when Supabase Google is configured). |
+| `false` | Always keep the Google button disabled. |
+
+Setup order when enabling Google sign-in:
+
+1. In Supabase: **Authentication → Providers → Google**, enable it and save the Google OAuth Client ID and Secret.
+2. In Google Cloud: add the authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. In Supabase: **Authentication → URL Configuration**, set the Site URL and add the app login URL (for example `https://midas.pyrexxai.com/login`) to the redirect allow-list.
+
+With the default `auto` mode, the button appears on the next login page load after Supabase reports Google enabled (within the 60-second cache window) without a redeploy. Set `GOOGLE_OAUTH_ENABLED=false` if you want to hold the button back even after Supabase is configured.
+
 ---
 
 ## License

@@ -33,6 +33,8 @@ const envSchema = z.object({
 
   // Authentication Mode ('clerk' | 'supabase' | 'dual')
   AUTH_PROVIDER: z.enum(['clerk', 'supabase', 'dual']).default('dual'),
+  // Google login button switch: 'auto' follows Supabase's enabled providers, or force 'true' / 'false'.
+  GOOGLE_OAUTH_ENABLED: z.enum(['auto', 'true', 'false']).default('auto'),
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_PUBLISHABLE_KEY: z.string().optional(),
   VITE_CLERK_PUBLISHABLE_KEY: z.string().optional(),

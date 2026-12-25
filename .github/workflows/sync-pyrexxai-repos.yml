@@ -34,30 +34,58 @@ jobs:
         if: steps.token_check.outputs.enabled == 'true'
         with:
           fetch-depth: 0
+          # Never persist GITHUB_TOKEN; it overrides PYREXXAI_SYNC_TOKEN on pushes to another org.
+          persist-credentials: false
+
+      - name: Verify sync token can push to all mirror repos
+        if: steps.token_check.outputs.enabled == 'true'
+        env:
+          SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          for repo in midas-client midas-python midas-mcp; do
+            response="$(curl -fsS \
+              -H "Authorization: Bearer ${SYNC_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/Pyrexx-AI/${repo}")"
+            if ! printf '%s' "$response" | jq -e '.permissions.push == true' >/dev/null; then
+              echo "::error::PYREXXAI_SYNC_TOKEN does not have push access to Pyrexx-AI/${repo}. Grant Contents: Read and write (or repo scope) and approve the token for the Pyrexx-AI organization."
+              exit 1
+            fi
+          done
 
       - name: Mirror packages/client to Pyrexx-AI/midas-client
         if: steps.token_check.outputs.enabled == 'true'
         env:
           SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
+          set -euo pipefail
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w0)"
           git subtree split --prefix=packages/client -b sync-midas-client
-          git push "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-client.git" sync-midas-client:main --force
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+            push https://github.com/Pyrexx-AI/midas-client.git sync-midas-client:main --force
 
       - name: Mirror packages/python to Pyrexx-AI/midas-python
         if: steps.token_check.outputs.enabled == 'true'
         env:
           SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
+          set -euo pipefail
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w0)"
           git subtree split --prefix=packages/python -b sync-midas-python
-          git push "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-python.git" sync-midas-python:main --force
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+            push https://github.com/Pyrexx-AI/midas-python.git sync-midas-python:main --force
 
       - name: Sync server.json and MCP docs to Pyrexx-AI/midas-mcp
         if: steps.token_check.outputs.enabled == 'true'
         env:
           SYNC_TOKEN: ${{ secrets.PYREXXAI_SYNC_TOKEN }}
         run: |
-          mkdir -p /tmp/midas-mcp-sync
-          git clone "https://x-access-token:${SYNC_TOKEN}@github.com/Pyrexx-AI/midas-mcp.git" /tmp/midas-mcp-sync
+          set -euo pipefail
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w0)"
+          rm -rf /tmp/midas-mcp-sync
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+            clone https://github.com/Pyrexx-AI/midas-mcp.git /tmp/midas-mcp-sync
           cp server.json /tmp/midas-mcp-sync/server.json
           cp LICENSE /tmp/midas-mcp-sync/LICENSE
           cp packages/client/README.md /tmp/midas-mcp-sync/README.md
@@ -68,5 +96,6 @@ jobs:
           git add .
           if ! git diff --cached --quiet; then
             git commit -m "chore(sync): mirror MCP server.json and docs from Pyrex611/Midas"
-            git push origin HEAD:main
+            git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+              push origin HEAD:main
           fi
