@@ -122,13 +122,14 @@ export async function redisRateLimitIncr(
 
   const safeWindowMs = Math.max(1, Math.floor(windowMs));
   try {
-    const res = await fetch(`${cfg.baseUrl}/eval`, {
+    const res = await fetch(cfg.baseUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${cfg.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify([RATE_LIMIT_INCR_SCRIPT, '1', key, String(safeWindowMs)]),
+      // Upstash REST EVAL is sent to the database root as ["EVAL", script, numkeys, ...].
+      body: JSON.stringify(['EVAL', RATE_LIMIT_INCR_SCRIPT, '1', key, String(safeWindowMs)]),
       signal: AbortSignal.timeout(1_500),
     });
     if (!res.ok) {

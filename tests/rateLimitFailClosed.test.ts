@@ -101,7 +101,7 @@ describe('rate limiter fail-closed and IP extraction', () => {
     expect(next).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://kv.example.upstash.io/eval');
+    expect(url).toBe('https://kv.example.upstash.io');
     expect(init.headers.Authorization).toBe('Bearer kvtok');
     expect(init.body).toContain('PEXPIRE');
   });
@@ -123,13 +123,14 @@ describe('rate limiter fail-closed and IP extraction', () => {
     expect(next).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toMatch(/\/eval$/);
+    expect(url).toBe('https://example.upstash.io');
     const body = JSON.parse(init.body);
-    expect(body[0]).toContain("redis.call('INCR'");
-    expect(body[0]).toContain("redis.call('PEXPIRE'");
-    expect(body[1]).toBe('1');
-    expect(body[2]).toBe('midas:atomic_test:203.0.113.20');
-    expect(body[3]).toBe('60000');
+    expect(body[0]).toBe('EVAL');
+    expect(body[1]).toContain("redis.call('INCR'");
+    expect(body[1]).toContain("redis.call('PEXPIRE'");
+    expect(body[2]).toBe('1');
+    expect(body[3]).toBe('midas:atomic_test:203.0.113.20');
+    expect(body[4]).toBe('60000');
     expect(res.headers['x-ratelimit-remaining']).toBe('3');
   });
 
