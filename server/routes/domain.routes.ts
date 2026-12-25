@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { domainService } from '../services/domain.service';
 import { senderService } from '../services/sender.service';
 import { dnsService } from '../services/dns.service';
+import { dnsProvisioningService } from '../services/dnsProvisioning.service';
 import { snapshotService } from '../services/snapshot.service';
 import prisma from '../lib/prisma';
 import { encrypt } from '../lib/encryption';
@@ -17,6 +18,30 @@ const ConnectMailgunSchema = z.object({
   mailgunWebhookKey: z.string().trim().optional().nullable(),
   region: z.enum(['us', 'eu']).optional().nullable(),
   testRecipientEmail: z.string().email().optional(),
+});
+
+const ProvisionDnsSchema = z.object({
+  trackingDomain: z.string().trim().min(3).max(255).optional(),
+  dkimSelector: z.string().trim().regex(/^[a-z0-9_-]{1,63}$/i).optional(),
+  customRecords: z
+    .array(
+      z.object({
+        type: z.enum(['TXT', 'CNAME', 'MX']),
+        name: z.string().trim().min(1).max(255),
+        value: z.string().trim().min(1).max(4096),
+        priority: z.number().int().min(0).max(65535).optional(),
+        purpose: z.enum(['SPF', 'DKIM', 'DMARC', 'MX', 'TRACKING', 'CUSTOM']).optional(),
+      })
+    )
+    .max(30)
+    .optional(),
+  provider: z.enum(['auto', 'cloudflare', 'vercel', 'manual']).optional(),
+  attachHostname: z.boolean().optional(),
+  createEspDomain: z.boolean().optional(),
+});
+
+const VerifyDomainSchema = z.object({
+  dkimSelector: z.string().trim().regex(/^[a-z0-9_-]{1,63}$/i).optional(),
 });
 
 const ConnectEspSchema = z.object({
@@ -178,6 +203,32 @@ router.get('/:id/dns-inspect', requireScopeIfApiKey('domains:read'), async (req:
     res.json(report);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/:id/dns/provision', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
+  try {
+    const parsed = ProvisionDnsSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid DNS provisioning payload' });
+    }
+    const result = await dnsProvisioningService.provisionDomain(req.user.id, req.params.id, parsed.data);
+    res.json(result);
+  } catch (error: any) {
+    res.status(error?.message === 'Domain not found' ? 404 : 400).json({ error: error.message });
+  }
+});
+
+router.post('/:id/verify', requireScopeIfApiKey('domains:write'), async (req: any, res) => {
+  try {
+    const parsed = VerifyDomainSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid verification payload' });
+    }
+    const result = await dnsProvisioningService.verifyDomain(req.user.id, req.params.id, parsed.data);
+    res.json(result);
+  } catch (error: any) {
+    res.status(error?.message === 'Domain not found' ? 404 : 400).json({ error: error.message });
   }
 });
 

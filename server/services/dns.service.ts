@@ -34,7 +34,7 @@ const COMMON_DKIM_SELECTORS = [
 ];
 
 export class DnsService {
-  private expectedTrackingTarget(): string {
+  getExpectedTrackingTarget(): string {
     if (env.CLOUDFLARE_SAAS_FALLBACK_ORIGIN) {
       return env.CLOUDFLARE_SAAS_FALLBACK_ORIGIN.trim().toLowerCase();
     }
@@ -45,7 +45,7 @@ export class DnsService {
     }
   }
 
-  private async verifyTrackingEndpointTls(cleanHost: string): Promise<boolean> {
+  async verifyTrackingEndpointTls(cleanHost: string): Promise<boolean> {
     try {
       const res = await safePublicFetch(`https://${cleanHost}/api/health`, {
         method: 'GET',
@@ -58,6 +58,128 @@ export class DnsService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Attaches a tracking hostname to the MIDAS edge so TLS + /api/health routing exist:
+   * - Cloudflare for SaaS custom hostname (when CLOUDFLARE_API_TOKEN + CLOUDFLARE_ZONE_ID are set)
+   * - Vercel project domain (when VERCEL_TOKEN + VERCEL_PROJECT_ID are set)
+   * Both are best-effort and idempotent; callers still verify the DNS CNAME and TLS probe.
+   */
+  async attachTrackingHostname(cleanHost: string): Promise<{
+    cloudflareStatus: string | null;
+    cloudflareWarning: string | null;
+    vercelStatus: string | null;
+    vercelWarning: string | null;
+    attached: boolean;
+  }> {
+    let cloudflareStatus: string | null = null;
+    let cloudflareWarning: string | null = null;
+    let vercelStatus: string | null = null;
+    let vercelWarning: string | null = null;
+
+    if (env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ZONE_ID) {
+      const cfHeaders = {
+        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+        'Content-Type': 'application/json',
+      };
+      const zoneBase = `https://api.cloudflare.com/client/v4/zones/${env.CLOUDFLARE_ZONE_ID}/custom_hostnames`;
+      try {
+        const listRes = await fetch(`${zoneBase}?hostname=${encodeURIComponent(cleanHost)}`, {
+          headers: { Authorization: cfHeaders.Authorization },
+          signal: AbortSignal.timeout(10_000),
+        });
+        const listData: any = await listRes.json().catch(() => ({}));
+        const existing = Array.isArray(listData?.result)
+          ? listData.result.find((h: any) => String(h?.hostname || '').toLowerCase() === cleanHost)
+          : null;
+
+        if (existing) {
+          cloudflareStatus = existing.status === 'active' ? 'active' : 'pending';
+        } else {
+          const cfRes = await fetch(zoneBase, {
+            method: 'POST',
+            headers: cfHeaders,
+            body: JSON.stringify({
+              hostname: cleanHost,
+              ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } },
+            }),
+            signal: AbortSignal.timeout(10_000),
+          });
+          const cfData: any = await cfRes.json().catch(() => ({}));
+          if (cfRes.ok && cfData.success) {
+            cloudflareStatus = cfData.result?.status === 'active' ? 'active' : 'pending';
+          } else {
+            const message = cfData.errors?.[0]?.message || `Cloudflare custom hostname request failed (${cfRes.status})`;
+            const duplicate = cfRes.status === 409 || /already exists|duplicate/i.test(message);
+            cloudflareStatus = duplicate ? 'pending' : null;
+            cloudflareWarning = message;
+          }
+        }
+      } catch (err: any) {
+        logger.warn({ err: err?.message, cleanHost }, 'Cloudflare SaaS custom hostname API call failed');
+        cloudflareWarning = err?.message || 'Cloudflare custom hostname request failed';
+      }
+    }
+
+    const vercelToken = env.VERCEL_TOKEN?.trim();
+    const vercelProject = env.VERCEL_PROJECT_ID?.trim();
+    if (vercelToken && vercelProject) {
+      const qs = env.VERCEL_TEAM_ID ? `?teamId=${encodeURIComponent(env.VERCEL_TEAM_ID)}` : '';
+      const headers = { Authorization: `Bearer ${vercelToken}`, 'Content-Type': 'application/json' };
+      const projectBase = `https://api.vercel.com/v10/projects/${encodeURIComponent(vercelProject)}/domains`;
+      try {
+        const addRes = await fetch(`${projectBase}${qs}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ name: cleanHost }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        const addData: any = await addRes.json().catch(() => ({}));
+        if (addRes.ok) {
+          let verified = Boolean(addData?.verified);
+          if (!verified) {
+            const verifyRes = await fetch(
+              `https://api.vercel.com/v9/projects/${encodeURIComponent(vercelProject)}/domains/${encodeURIComponent(cleanHost)}/verify${qs}`,
+              { method: 'POST', headers, signal: AbortSignal.timeout(10_000) }
+            );
+            const verifyData: any = await verifyRes.json().catch(() => ({}));
+            if (verifyRes.ok && verifyData?.verified) verified = true;
+            else {
+              vercelWarning =
+                addData?.verification?.[0]?.reason ||
+                verifyData?.error?.message ||
+                'Vercel attached the hostname, but ownership verification is still pending.';
+            }
+          }
+          vercelStatus = verified ? 'attached' : 'pending_verification';
+        } else {
+          const message = addData?.error?.message || `Vercel project domain attach failed (${addRes.status})`;
+          const code = String(addData?.error?.code || '');
+          const alreadyOnProject =
+            addRes.status === 409 && !/another|assigned|in use|not allowed/i.test(message) && /already/i.test(message);
+          if (alreadyOnProject || code === 'domain_already_exists') {
+            vercelStatus = 'attached';
+          } else if (/already exists on this project/i.test(message)) {
+            vercelStatus = 'attached';
+          } else {
+            vercelStatus = null;
+            vercelWarning = message;
+          }
+        }
+      } catch (err: any) {
+        logger.warn({ err: err?.message, cleanHost }, 'Vercel project domain attach failed');
+        vercelWarning = err?.message || 'Vercel project domain attach failed';
+      }
+    }
+
+    return {
+      cloudflareStatus,
+      cloudflareWarning,
+      vercelStatus,
+      vercelWarning,
+      attached: cloudflareStatus !== null || vercelStatus === 'attached' || vercelStatus === 'pending_verification',
+    };
   }
 
   async inspectDomainDns(userId: string, domainId: string, customDkimSelector?: string): Promise<DnsInspectionReport> {
@@ -146,7 +268,7 @@ export class DnsService {
       const cnames = await dns.promises.resolveCname(configuredHostname);
       if (cnames.length > 0) {
         cnameTarget = cnames[0].toLowerCase();
-        const expected = this.expectedTrackingTarget();
+        const expected = this.getExpectedTrackingTarget();
         trackingVerified =
           cnameTarget === expected ||
           cnameTarget.endsWith('.mailgun.org') ||
@@ -206,36 +328,14 @@ export class DnsService {
     let cfStatus: string = 'pending';
     let cfWarning: string | null = null;
 
-    if (env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ZONE_ID) {
-      try {
-        const cfRes = await fetch(
-          `https://api.cloudflare.com/client/v4/zones/${env.CLOUDFLARE_ZONE_ID}/custom_hostnames`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              hostname: cleanHost,
-              ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } },
-            }),
-            signal: AbortSignal.timeout(10_000),
-          }
-        );
-        const cfData: any = await cfRes.json().catch(() => ({}));
-        if (cfRes.ok && cfData.success) {
-          cfStatus = cfData.result?.status === 'active' ? 'active' : 'pending';
-        } else {
-          cfWarning = cfData.errors?.[0]?.message || 'Cloudflare custom hostname queued manually';
-        }
-      } catch (err: any) {
-        logger.warn({ err: err?.message, cleanHost }, 'Cloudflare SaaS custom hostname API call failed');
-        cfWarning = err?.message;
-      }
+    const attachment = await this.attachTrackingHostname(cleanHost);
+    const attachmentWarnings = [attachment.cloudflareWarning, attachment.vercelWarning].filter(Boolean);
+    if (attachment.cloudflareStatus === 'active') {
+      cfStatus = 'active';
     }
+    if (attachmentWarnings.length > 0) cfWarning = attachmentWarnings.join(' ');
 
-    const expectedTarget = this.expectedTrackingTarget();
+    const expectedTarget = this.getExpectedTrackingTarget();
     let cnameResolved = false;
     try {
       const cnames = await dns.promises.resolveCname(cleanHost);
