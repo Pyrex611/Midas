@@ -161,6 +161,17 @@ describe('Cart recovery completion (F10)', () => {
     expect(mocks.sendEmailNow).not.toHaveBeenCalled();
   });
 
+  it('does not re-run side effects while another request is completing the session', async () => {
+    mocks.prisma.captureSession.findUnique.mockResolvedValue(session({ status: 'COMPLETING' }));
+
+    const outcome: any = await new CaptureRecoveryService().completeRecoveryByToken('tok_1');
+
+    expect(outcome).toMatchObject({ completed: true, alreadyCompleted: true });
+    expect(mocks.prisma.captureSession.updateMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.newsletterRecipient.upsert).not.toHaveBeenCalled();
+    expect(mocks.sendEmailNow).not.toHaveBeenCalled();
+  });
+
   it('stops when a concurrent request wins the completion claim', async () => {
     mocks.prisma.captureSession.findUnique.mockResolvedValue(
       session({ gong: { doubleOptInEnabled: true } })

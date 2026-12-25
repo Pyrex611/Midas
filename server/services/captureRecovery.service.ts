@@ -200,7 +200,11 @@ export class CaptureRecoveryService {
 
     if (!session) return null;
 
-    if (session.status === 'RECOVERED' || session.status === 'COMPLETED') {
+    if (
+      session.status === 'RECOVERED' ||
+      session.status === 'COMPLETED' ||
+      session.status === 'COMPLETING'
+    ) {
       return { completed: true, alreadyCompleted: true, session, gong: session.gong };
     }
 
