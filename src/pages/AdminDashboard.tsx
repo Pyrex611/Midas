@@ -34,6 +34,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
   const [stats, setStats] = useState<any>(null);
+  const [funnel, setFunnel] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [domains, setDomains] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,12 +72,14 @@ export const AdminDashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [statsRes, usersRes, domainsRes] = await Promise.all([
+      const [statsRes, usersRes, domainsRes, funnelRes] = await Promise.all([
         adminAPI.getStats(),
         adminAPI.listUsers(),
         adminAPI.listDomains(),
+        adminAPI.getFunnel(30),
       ]);
       setStats(statsRes.data);
+      setFunnel(funnelRes.data && Array.isArray(funnelRes.data.steps) ? funnelRes.data : null);
       setUsers(usersRes.data || []);
       setDomains(domainsRes.data || []);
       await fetchServicesHealth();
@@ -535,6 +538,44 @@ export const AdminDashboard: React.FC = () => {
               <p className="text-[10px] font-bold uppercase tracking-wider text-thistle-500 mt-1">{label}</p>
             </div>
           ))}
+        </div>
+      )}
+
+      {funnel && (
+        <div className="card-midas rounded-2xl p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-royal-700/10">
+            <div>
+              <h2 className="text-base font-black text-royal-950 tracking-tight">Activation funnel — last {funnel.days} days</h2>
+              <p className="text-xs text-thistle-500 mt-0.5">
+                Real accounts that reached each milestone. Signup base: {funnel.signupUsers || funnel.newUsers || 0} new account{(funnel.signupUsers || funnel.newUsers) === 1 ? '' : 's'}.
+              </p>
+            </div>
+            <div className="text-left sm:text-right">
+              <p className="text-2xl font-black text-royal-950">{funnel.activationRate}%</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-thistle-500">Sent their first email</p>
+            </div>
+          </div>
+          <ol className="space-y-2.5">
+            {(funnel.steps || []).map((step: any) => (
+              <li key={step.event} className="space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-bold text-royal-950">{step.label}</span>
+                    <span className="text-thistle-500 ml-2 hidden sm:inline">{step.description}</span>
+                  </div>
+                  <div className="font-mono font-bold text-royal-950">
+                    {step.users} <span className="text-thistle-500 font-sans font-semibold">({step.percentOfSignups}% of signups)</span>
+                  </div>
+                </div>
+                <div className="w-full h-2.5 bg-thistle-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-royal-700 rounded-full transition-all duration-300"
+                    style={{ width: `${Math.max(0, Math.min(100, Number(step.percentOfSignups) || 0))}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 

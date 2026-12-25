@@ -52,6 +52,7 @@ model User {
   mcpOAuthConsents     McpOAuthConsentRequest[]
   githubConnection     GitHubConnection?
   referralProfile      ReferralProfile?
+  productEvents        ProductEvent[]
 
   @@map("users")
 }
@@ -491,6 +492,7 @@ model UserSettings {
 
   onboardingPersona     String?   @map("onboarding_persona")
   onboardingCompletedAt DateTime? @map("onboarding_completed_at")
+  firstEmailChecklistDismissedAt DateTime? @map("first_email_checklist_dismissed_at")
 
   aiProvider        String?   @map("ai_provider")
   aiModel           String?   @map("ai_model")
@@ -1109,4 +1111,20 @@ model CronLock {
   name      String    @id
   lockedAt  DateTime? @map("locked_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
+}
+
+// --- PRODUCT FUNNEL EVENTS (ADR-11) ---
+
+model ProductEvent {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event      String
+  source     String?
+  properties Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([event, createdAt])
+  @@index([userId, event])
+  @@index([createdAt])
 }

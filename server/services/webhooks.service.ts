@@ -526,6 +526,7 @@ export class WebhooksService {
       });
 
       await prisma.outboundEmail.update({ where: { id: originalEmail.id }, data: { repliedAt: new Date() } });
+      void import('../lib/track').then(({ trackFirstEvent }) => trackFirstEvent({ userId: originalEmail.userId, event: 'first_reply_received', source: 'inbound' })).catch(() => {});
 
       let detectedIntent: string | null = null;
       if (originalEmail.campaignId) {

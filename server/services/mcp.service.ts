@@ -541,6 +541,7 @@ export class McpService {
             saveToDb: true,
           });
 
+          void import('../lib/track').then(({ trackEvent }) => trackEvent({ userId: actor.userId, event: 'campaign_created', source: 'agent_chat', properties: { campaignId: campaign.id } })).catch(() => {});
           result = { success: true, campaign, portfolio, draftsCreated: portfolio?.drafts?.length ?? 0 };
           break;
         }

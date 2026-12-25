@@ -495,6 +495,7 @@ export class EmailQueueService {
               claimedSenderId = null;
 
               await planGuardService.recordEmailSent(pending.userId, 1);
+              void import('../lib/track').then(({ trackFirstEvent }) => trackFirstEvent({ userId: pending.userId, event: 'first_email_sent', source: 'campaign_queue' })).catch(() => {});
 
               userRemainingLimitCache.set(
                 pending.userId,

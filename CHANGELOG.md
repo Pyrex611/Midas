@@ -4,6 +4,28 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Phase 1 — first-hour activation (A1–A7)
+
+#### Added
+- **First-email checklist (A1).** Home reads a real five-step checklist (campaign, leads, knowledge base with a resource, connected mailbox, test or real send) from `GET /api/onboarding/checklist`, refreshed every 5 seconds and after chat commands so steps tick without a reload. Dismissal persists through `POST /api/onboarding/checklist/dismiss` on `UserSettings.first_email_checklist_dismissed_at`.
+- **Connect-a-mailbox wizard (A2).** `/domains` opens a guided wizard for Gmail/Google Workspace (explains 2-Step Verification and 16-character App Passwords, strips spaces) or any SMTP/IMAP account. It verifies SMTP and IMAP before saving, sends a test email (optional recipient), encrypts credentials, and reports failures in plain language. `POST /api/domains/mailbox` returns a sanitized summary only.
+- **DNS Doctor (A3).** Domain inspection reports per-record pass/fix checks with plain reasons, exact name/type/value to add, a "How to fix" line for every failure, and per-record copy buttons.
+- **Lead intake review (A5).** The Leads upload studio now supports pasted or uploaded lists, previews cleanup before import (cleaned names, in-file and workspace duplicates, invalid and blocked rows, role addresses, MX checks, missing mail servers), imports trimmed rows, and shows a completion summary. `POST /api/leads/intake/preview` and `/api/leads/intake/import` accept multipart files or JSON.
+- **Agent chat tool loop (A6).** Chat grounds replies in real tool results for up to three tool steps, then synthesizes without further tools. A bare "Create a campaign" creates a default-named campaign and returns real campaign details plus next steps (leads, knowledge base, mailbox, open campaign). Confirmation-required tools remain gated.
+- **Activation funnel (A7).** `ProductEvent` table and `server/lib/track.ts` (`trackEvent`, `trackFirstEvent`) record signup, campaign created, leads added, mailbox connected, first email sent, first reply and plan upgrade. `GET /api/admin/funnel` computes distinct users, drop-off versus the previous step, and activation rate; the admin dashboard shows the funnel for the last 30 days.
+
+#### Changed
+- `UploadArea` review/import flow replaces the previous verification-checkbox upload step for pasted and uploaded lists; `DomainCard` renders DNS Doctor results above the raw SPF/DKIM/DMARC fallback.
+- Added idempotent migration `prisma/migrations/20261231000000_phase1_activation` (`ProductEvent` + checklist dismissal column).
+- Browser coverage expanded with checklist live-tick/dismiss, mailbox wizard success/failure, lead intake review/import, DNS Doctor, and admin funnel flows (12 Playwright tests total).
+
+#### Security
+- Mailbox SMTP/IMAP/App Password payloads are encrypted at rest (`v1:` envelope); API responses never echo credentials.
+- Lead intake rejects malformed or empty lists before any insert and scopes previews/imports to the signed-in user's workspace, blocklist and optional campaign.
+
+#### Verified
+- `npm run verify` (60 files / 324 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (30 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (12/12).
+
 ### Phase 1.5 — GitHub integration workflow and settings IA
 
 #### Added

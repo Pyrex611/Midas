@@ -5,6 +5,7 @@ import { BimiGuideBanner } from '../components/domains/BimiGuideBanner';
 import { SandboxCard } from '../components/domains/SandboxCard';
 import { DomainCard, DomainCardData } from '../components/domains/DomainCard';
 import { ConnectDomainDrawer } from '../components/domains/drawers/ConnectDomainDrawer';
+import { MailboxWizard } from '../components/domains/MailboxWizard';
 import { BimiAvatarDrawer } from '../components/domains/drawers/BimiAvatarDrawer';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
@@ -23,6 +24,7 @@ export const Domains: React.FC = () => {
   const [togglingSenderId, setTogglingSenderId] = useState<string | null>(null);
 
   const [isConnectDrawerOpen, setIsConnectDrawerOpen] = useState(false);
+  const [isMailboxWizardOpen, setIsMailboxWizardOpen] = useState(false);
   const [bimiDrawerDomain, setBimiDrawerDomain] = useState<DomainCardData | null>(null);
 
   const fetchDomains = async () => {
@@ -98,6 +100,7 @@ export const Domains: React.FC = () => {
       <DomainsHeader
         domainsCount={domains.length}
         onOpenConnectDrawer={() => setIsConnectDrawerOpen(true)}
+        onOpenMailboxWizard={() => setIsMailboxWizardOpen(true)}
       />
 
       <SandboxCard />
@@ -195,13 +198,21 @@ export const Domains: React.FC = () => {
           <p className="text-xs text-thistle-500 max-w-sm mx-auto">
             Connect an authenticated domain to enable autonomous sending, mailbox rotation, and custom inbox avatars.
           </p>
-          <button
-            onClick={() => setIsConnectDrawerOpen(true)}
-            className="mt-2 px-4 py-2 btn-royal rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <Icons.Plus className="text-gold-300" />
-            <span>Connect First Domain</span>
-          </button>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <button
+              onClick={() => setIsConnectDrawerOpen(true)}
+              className="px-4 py-2 btn-royal rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <Icons.Plus className="text-gold-300" />
+              <span>Connect First Domain</span>
+            </button>
+            <button
+              onClick={() => setIsMailboxWizardOpen(true)}
+              className="px-4 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 hover:bg-thistle-50 inline-flex items-center gap-1.5"
+            >
+              <span>Connect a Mailbox</span>
+            </button>
+          </div>
         </div>
       ) : viewMode === 'mailboxes' ? (
         <div className="bg-white rounded-2xl border border-royal-700/10 overflow-hidden shadow-xs">
@@ -283,6 +294,12 @@ export const Domains: React.FC = () => {
         onClose={() => setIsConnectDrawerOpen(false)}
         onSuccess={fetchDomains}
         onErrorBanner={setErrorBanner}
+      />
+
+      <MailboxWizard
+        isOpen={isMailboxWizardOpen}
+        onClose={() => setIsMailboxWizardOpen(false)}
+        onSuccess={fetchDomains}
       />
 
       <BimiAvatarDrawer

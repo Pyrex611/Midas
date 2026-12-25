@@ -5,6 +5,7 @@ import { senderService } from '../services/sender.service';
 import { dnsService } from '../services/dns.service';
 import { dnsProvisioningService } from '../services/dnsProvisioning.service';
 import { snapshotService } from '../services/snapshot.service';
+import { mailboxService, ConnectMailboxInput } from '../services/mailbox.service';
 import prisma from '../lib/prisma';
 import { encrypt } from '../lib/encryption';
 import { idempotencyGuard } from '../middleware/idempotency.middleware';
@@ -42,6 +43,28 @@ const ProvisionDnsSchema = z.object({
 
 const VerifyDomainSchema = z.object({
   dkimSelector: z.string().trim().regex(/^[a-z0-9_-]{1,63}$/i).optional(),
+});
+
+const ConnectMailboxSchema = z.object({
+  email: z.string().trim().email(),
+  mode: z.enum(['gmail', 'custom']),
+  appPassword: z.string().optional(),
+  smtp: z.object({
+    host: z.string().trim().optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    secure: z.boolean().optional(),
+    user: z.string().trim().optional(),
+    pass: z.string().optional(),
+  }).optional(),
+  imap: z.object({
+    host: z.string().trim().optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    secure: z.boolean().optional(),
+    user: z.string().trim().optional(),
+    pass: z.string().optional(),
+  }).optional(),
+  testRecipientEmail: z.string().trim().email().optional(),
+  displayName: z.string().trim().max(150).optional(),
 });
 
 const ConnectEspSchema = z.object({
@@ -141,6 +164,19 @@ router.patch('/:id/webhook-key', requireScopeIfApiKey('domains:write'), async (r
     res.json(updated);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/mailbox', requireScopeIfApiKey('domains:write'), idempotencyGuard(), async (req: any, res) => {
+  try {
+    const parsed = ConnectMailboxSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid mailbox details' });
+    }
+    const result = await mailboxService.connectMailbox(req.user.id, parsed.data as ConnectMailboxInput);
+    res.status(201).json(result);
+  } catch (error: any) {
+    res.status(error?.code === 'P2002' ? 409 : 400).json({ error: error.message || 'Mailbox could not be connected' });
   }
 });
 

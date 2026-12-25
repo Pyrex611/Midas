@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 283,
+  "routeCount": 289,
   "routes": [
     {
       "method": "GET",
@@ -170,6 +170,21 @@
       "description": "Unpause domain",
       "source": "server/routes/admin.routes.ts",
       "handler": "unpauseDomain"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/funnel",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get activation funnel",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "getActivationFunnel"
     },
     {
       "method": "POST",
@@ -1999,6 +2014,23 @@
       "handler": "[inline]"
     },
     {
+      "method": "POST",
+      "path": "/api/domains/mailbox",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/mailbox",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
       "method": "PATCH",
       "path": "/api/domains/senders/:senderId",
       "auth": "user_or_api_key",
@@ -2669,6 +2701,40 @@
       "handler": "deleteBlocklist"
     },
     {
+      "method": "POST",
+      "path": "/api/leads/intake/import",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Import lead intake",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "importLeadIntake"
+    },
+    {
+      "method": "POST",
+      "path": "/api/leads/intake/preview",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Preview lead intake",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "previewLeadIntake"
+    },
+    {
       "method": "GET",
       "path": "/api/leads/jobs",
       "auth": "user_or_api_key",
@@ -2926,6 +2992,36 @@
       "description": "POST /api/oauth/token",
       "source": "server/routes/oauth.routes.ts",
       "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/onboarding/checklist",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get first email checklist",
+      "source": "server/routes/onboarding.routes.ts",
+      "handler": "getFirstEmailChecklist"
+    },
+    {
+      "method": "POST",
+      "path": "/api/onboarding/checklist/dismiss",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Dismiss first email checklist",
+      "source": "server/routes/onboarding.routes.ts",
+      "handler": "dismissFirstEmailChecklist"
     },
     {
       "method": "POST",

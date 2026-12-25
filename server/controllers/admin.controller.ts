@@ -264,3 +264,68 @@ export const getPlatformStats = async (_req: AuthRequest, res: Response, next: N
     res.json({ userCount, campaignCount, leadCount, domainCount, sentToday, pendingCount });
   } catch (error) { next(error); }
 };
+const FUNNEL_STEPS: Array<{ event: string; label: string; description: string }> = [
+  { event: 'signup_completed', label: 'Signed up', description: 'Created a MIDAS account.' },
+  { event: 'campaign_created', label: 'Created a campaign', description: 'Created their first campaign from the dashboard or chat.' },
+  { event: 'leads_added', label: 'Added leads', description: 'Imported at least one lead through upload or review.' },
+  { event: 'mailbox_connected', label: 'Connected a mailbox', description: 'Connected Gmail or another mailbox and passed the test send.' },
+  { event: 'first_email_sent', label: 'Sent first email', description: 'Sent their first email through MIDAS.' },
+  { event: 'first_reply_received', label: 'Received first reply', description: 'Received their first reply in the unified inbox.' },
+  { event: 'plan_upgraded', label: 'Upgraded plan', description: 'Upgraded from Scout to a paid plan.' },
+];
+
+/**
+ * GET /api/admin/funnel?days=30
+ * Activation funnel computed from ProductEvent (ADR-11): distinct users per event in the window.
+ */
+export const getActivationFunnel = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const daysRaw = Number(req.query.days);
+    const days = Number.isFinite(daysRaw) ? Math.min(365, Math.max(1, Math.floor(daysRaw))) : 30;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const events = FUNNEL_STEPS.map((s) => s.event);
+
+    const [rows, newUsers] = await Promise.all([
+      prisma.productEvent.findMany({
+        where: { createdAt: { gte: since }, event: { in: events } },
+        select: { userId: true, event: true },
+      }),
+      prisma.user.count({ where: { createdAt: { gte: since } } }),
+    ]);
+
+    const usersByEvent = new Map<string, Set<string>>(events.map((e) => [e, new Set<string>()]));
+    const activeUsers = new Set<string>();
+    for (const row of rows) {
+      usersByEvent.get(row.event)?.add(row.userId);
+      activeUsers.add(row.userId);
+    }
+
+    const signupUsers = usersByEvent.get('signup_completed')?.size || 0;
+    const denominator = signupUsers > 0 ? signupUsers : newUsers;
+    const firstEmailUsers = usersByEvent.get('first_email_sent')?.size || 0;
+
+    const steps = FUNNEL_STEPS.map((step, index) => {
+      const users = usersByEvent.get(step.event)?.size || 0;
+      const previousUsers = index > 0 ? (usersByEvent.get(FUNNEL_STEPS[index - 1].event)?.size || 0) : users;
+      return {
+        event: step.event,
+        label: step.label,
+        description: step.description,
+        users,
+        percentOfSignups: denominator > 0 ? Math.round((users / denominator) * 1000) / 10 : 0,
+        percentOfPrevious: previousUsers > 0 ? Math.round((users / previousUsers) * 1000) / 10 : 0,
+      };
+    });
+
+    res.json({
+      days,
+      since: since.toISOString(),
+      signupUsers,
+      newUsers,
+      trackedUsers: activeUsers.size,
+      firstEmailUsers,
+      activationRate: denominator > 0 ? Math.round((firstEmailUsers / denominator) * 1000) / 10 : 0,
+      steps,
+    });
+  } catch (error) { next(error); }
+};

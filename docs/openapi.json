@@ -302,6 +302,33 @@
         "x-midas-auth": "admin"
       }
     },
+    "/api/admin/funnel": {
+      "get": {
+        "operationId": "getApiAdminFunnel",
+        "summary": "Get activation funnel",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "admin"
+      }
+    },
     "/api/admin/locks/{name}/clear": {
       "post": {
         "operationId": "postApiAdminLocksNameClear",
@@ -4066,6 +4093,46 @@
         ]
       }
     },
+    "/api/domains/mailbox": {
+      "post": {
+        "operationId": "postApiDomainsMailbox",
+        "summary": "POST /api/domains/mailbox",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "domains:write"
+        ]
+      }
+    },
     "/api/domains/senders/{senderId}": {
       "patch": {
         "operationId": "patchApiDomainsSendersSenderId",
@@ -5423,6 +5490,86 @@
         ]
       }
     },
+    "/api/leads/intake/import": {
+      "post": {
+        "operationId": "postApiLeadsIntakeImport",
+        "summary": "Import lead intake",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "leads:write"
+        ]
+      }
+    },
+    "/api/leads/intake/preview": {
+      "post": {
+        "operationId": "postApiLeadsIntakePreview",
+        "summary": "Preview lead intake",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "leads:write"
+        ]
+      }
+    },
     "/api/leads/jobs": {
       "get": {
         "operationId": "getApiLeadsJobs",
@@ -5925,6 +6072,64 @@
           }
         },
         "x-midas-auth": "public"
+      }
+    },
+    "/api/onboarding/checklist": {
+      "get": {
+        "operationId": "getApiOnboardingChecklist",
+        "summary": "Get first email checklist",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
+    "/api/onboarding/checklist/dismiss": {
+      "post": {
+        "operationId": "postApiOnboardingChecklistDismiss",
+        "summary": "Dismiss first email checklist",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
       }
     },
     "/api/public/town-crier/capture-partial": {

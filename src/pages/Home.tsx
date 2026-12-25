@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, getErrorMessage } from '../services/api';
+import { leadAPI, domainAPI, diagnosticsAPI, aiAPI, userAPI, onboardingAPI, getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Sheet } from '../components/common/Sheet';
 import { AgentConnectPill, GitHubConnectPill } from '../components/chat/ConnectPills';
@@ -54,6 +54,9 @@ export const Home: React.FC = () => {
   const [blocklist, setBlocklist] = useState<any[]>([]);
   const [newBlock, setNewBlock] = useState('');
   const [systemAlerts, setSystemAlerts] = useState<SystemAlert[]>([]);
+  const [checklist, setChecklist] = useState<any | null>(null);
+  const [dismissingChecklist, setDismissingChecklist] = useState(false);
+  const checklistPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const mcpOAuthUrl = 'https://midas.pyrexxai.com/mcp';
 
@@ -144,6 +147,13 @@ export const Home: React.FC = () => {
     } catch {}
   };
 
+  const fetchChecklist = async () => {
+    try {
+      const res = await onboardingAPI.getChecklist();
+      setChecklist(res.data);
+    } catch {}
+  };
+
   const fetchBlocklist = async () => {
     try {
       const res = await leadAPI.getBlocklist();
@@ -154,14 +164,29 @@ export const Home: React.FC = () => {
   useEffect(() => {
     fetchDashboardSummary();
     fetchBlocklist();
+    fetchChecklist();
     runSystemHealthChecks();
+    checklistPollRef.current = setInterval(fetchChecklist, 5000);
 
     return () => {
+      if (checklistPollRef.current) clearInterval(checklistPollRef.current);
       if (recordIntervalRef.current) clearInterval(recordIntervalRef.current);
       if (autoSubmitTimerRef.current) clearTimeout(autoSubmitTimerRef.current);
       if (progressRafRef.current) clearInterval(progressRafRef.current);
     };
   }, []);
+
+  const handleDismissChecklist = async () => {
+    setDismissingChecklist(true);
+    try {
+      const res = await onboardingAPI.dismissChecklist();
+      setChecklist((c: any) => (c ? { ...c, dismissedAt: res.data?.dismissedAt || new Date().toISOString() } : c));
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not hide the checklist'), 'Checklist Error');
+    } finally {
+      setDismissingChecklist(false);
+    }
+  };
 
   const clearVoiceTimers = () => {
     if (autoSubmitTimerRef.current) clearTimeout(autoSubmitTimerRef.current);
@@ -184,6 +209,7 @@ export const Home: React.FC = () => {
       setAgentResponse(res.data);
       setChatHistory((h) => [...h, { role: 'user' as const, text: query }, { role: 'assistant' as const, text: String(res.data?.reply || '') }].slice(-12));
       fetchDashboardSummary();
+      fetchChecklist();
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not process agent command'), 'Agent Error');
     } finally {
@@ -423,6 +449,61 @@ export const Home: React.FC = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {/* FIRST-EMAIL CHECKLIST (A1) */}
+      {checklist && !checklist.dismissedAt && (
+        <section className="pt-4">
+          <div className="card-midas rounded-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">
+                  {checklist.allDone ? 'You are ready to send' : 'First-email checklist'}
+                </span>
+                <h2 className="text-lg font-black text-royal-950 tracking-tight">
+                  {checklist.allDone ? 'Everything is set up — your first email can go out.' : 'Get your first email out the door'}
+                </h2>
+                <p className="text-xs text-thistle-500 mt-0.5">
+                  {checklist.completed} of {checklist.total} done · {checklist.progressPercent}% complete. Steps tick off automatically as you finish them.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleDismissChecklist}
+                disabled={dismissingChecklist}
+                className="text-[11px] font-bold text-thistle-500 hover:text-royal-950 whitespace-nowrap"
+              >
+                {checklist.allDone ? 'Hide checklist' : 'Hide for now'}
+              </button>
+            </div>
+            <div className="w-full h-2 bg-thistle-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={checklist.progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="First-email checklist progress">
+              <div className="h-full bg-royal-700 transition-all duration-300" style={{ width: `${checklist.progressPercent}%` }} />
+            </div>
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {(checklist.steps || []).map((step: any) => (
+                <li key={step.id}>
+                  <button
+                    type="button"
+                    onClick={() => !step.done && navigate(step.path || step.href)}
+                    aria-pressed={step.done}
+                    className={`w-full text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 ${step.done ? 'bg-emerald-50/70 border-emerald-200' : 'bg-thistle-50/60 border-royal-700/10 hover:border-gold-500 hover:bg-white'}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${step.done ? 'bg-emerald-600 text-white' : 'bg-white border border-royal-700/20 text-thistle-500'}`}
+                    >
+                      {step.done ? '✓' : step.number}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block text-xs font-bold ${step.done ? 'text-emerald-900' : 'text-royal-950'}`}>{step.title}</span>
+                      <span className="block text-[11px] text-thistle-500 mt-0.5 leading-snug">{step.description}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
       )}
 
       {/* ABOVE THE FOLD: CENTERED HERO AI WORKSPACE PANEL */}

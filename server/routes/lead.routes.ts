@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   uploadLeads,
+  previewLeadIntake,
+  importLeadIntake,
   getLeads,
   getLead,
   updateLead,
@@ -17,6 +19,8 @@ import { idempotencyGuard } from '../middleware/idempotency.middleware';
 const router = Router();
 
 router.post('/upload', requireScopeIfApiKey('leads:write'), idempotencyGuard(), ...uploadLeads);
+router.post('/intake/preview', requireScopeIfApiKey('leads:write'), ...previewLeadIntake);
+router.post('/intake/import', requireScopeIfApiKey('leads:write'), idempotencyGuard(), ...importLeadIntake);
 router.get('/jobs', requireScopeIfApiKey('leads:read'), getUploadJobs);
 
 router.get('/blocklist', requireScopeIfApiKey('leads:read'), getBlocklist);

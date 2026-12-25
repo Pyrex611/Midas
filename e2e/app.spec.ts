@@ -9,7 +9,18 @@ const CAMPAIGN = {
   _count: { leads: 3, emails: 1, drafts: 2 },
 };
 
-async function mockBackend(page: Page, state?: { challengeRequested?: boolean }) {
+interface MockState {
+  challengeRequested?: boolean;
+  checklistDismissed?: boolean;
+  checklistLeadsDone?: boolean;
+  tickChecklistOnReply?: boolean;
+  mailboxError?: string | null;
+  mailboxRequests?: any[];
+  intakePreviewRequests?: any[];
+  intakeImportRequests?: any[];
+}
+
+async function mockBackend(page: Page, state?: MockState) {
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -17,6 +28,8 @@ async function mockBackend(page: Page, state?: { challengeRequested?: boolean })
 
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    let body: any = {};
+    try { body = request.postDataJSON() || {}; } catch { body = {}; }
 
     if (pathname === '/api/config') {
       return json({ auth: { googleOAuthEnabled: false } });
@@ -59,6 +72,7 @@ async function mockBackend(page: Page, state?: { challengeRequested?: boolean })
       return json({ jobId: 'job_e2e', status: 'QUEUED' }, 202);
     }
     if (pathname === '/api/ai/agent-jobs/job_e2e') {
+      if (state?.tickChecklistOnReply) state.checklistLeadsDone = true;
       return json({
         id: 'job_e2e',
         status: 'DONE',
@@ -68,11 +82,99 @@ async function mockBackend(page: Page, state?: { challengeRequested?: boolean })
         },
       });
     }
+    if (pathname === '/api/onboarding/checklist' && method === 'GET') {
+      const steps = [
+        { id: 'campaign', title: 'Create your first campaign', description: 'Name the outreach you want to send so leads and drafts have a home.', href: '/campaigns', done: true },
+        { id: 'leads', title: 'Add leads', description: 'Paste a list or upload a CSV or spreadsheet. MIDAS cleans names and removes duplicates.', href: '/leads', done: Boolean(state?.checklistLeadsDone) },
+        { id: 'knowledge', title: 'Share your knowledge base', description: 'Add your website, a short description or a file so drafts use real details about your business.', href: '/profile?tab=knowledge', done: false },
+        { id: 'mailbox', title: 'Connect a mailbox', description: 'Connect Gmail with an app password or any SMTP/IMAP mailbox to send and receive replies.', href: '/domains', done: false },
+        { id: 'test', title: 'Send a test email', description: 'Send a test to your own inbox so you know delivery works before contacting prospects.', href: '/domains', done: false },
+      ];
+      const completed = steps.filter((step) => step.done).length;
+      return json({
+        steps,
+        completed,
+        total: steps.length,
+        progressPercent: Math.round((completed / steps.length) * 100),
+        allDone: completed === steps.length,
+        nextStep: steps.find((step) => !step.done)?.id || null,
+        dismissedAt: state?.checklistDismissed ? '2026-12-25T00:00:00.000Z' : null,
+        onboardingCompletedAt: '2026-01-01T00:00:00.000Z',
+      });
+    }
+    if (pathname === '/api/onboarding/checklist/dismiss' && method === 'POST') {
+      if (state) state.checklistDismissed = true;
+      return json({ success: true, dismissedAt: '2026-12-25T00:00:00.000Z' });
+    }
     if (pathname === '/api/domains') return json([]);
     if (pathname === '/api/domains/senders/all') return json([]);
+    if (pathname === '/api/domains/mailbox' && method === 'POST') {
+      state?.mailboxRequests?.push(body);
+      if (state?.mailboxError) return json({ error: state.mailboxError }, 400);
+      return json({
+        success: true,
+        message: `Mailbox ${body.email} is connected and the test email was sent.`,
+        testRecipientEmail: body.testRecipientEmail || body.email,
+        senderWarning: null,
+      });
+    }
     if (pathname === '/api/campaigns/invites/my') return json([]);
     if (pathname === '/api/campaigns' && method === 'GET') return json([CAMPAIGN]);
-    if (pathname === '/api/leads' && method === 'GET') return json({ data: [], total: 0, page: 1, limit: 100 });
+    if (pathname === '/api/leads' && method === 'GET') return json({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } });
+    if (pathname === '/api/leads/jobs') return json([]);
+    if (pathname === '/api/leads/intake/preview' && method === 'POST') {
+      state?.intakePreviewRequests?.push(body);
+      return json({
+        sourceName: 'Pasted list',
+        columns: ['email', 'name', 'company'],
+        mapping: { email: 'email', nameMode: 'single', nameCol: 'name', firstNameCol: '', lastNameCol: '', companyCol: 'company', positionCol: '' },
+        summary: {
+          totalRows: 5,
+          validRows: 2,
+          importableRows: 2,
+          invalidRows: 0,
+          duplicatesInFile: 1,
+          alreadyInWorkspace: 1,
+          blocked: 0,
+          roleAddresses: 1,
+          noMailServer: 1,
+          namesCleaned: 1,
+        },
+        rows: [
+          { email: 'jane@acme.com', name: 'Jane Doe', company: 'Acme Corp', position: null, roleAddress: false, hasMailServer: true },
+          { email: 'info@nomx.test', name: 'Info', company: 'NoMail', position: null, roleAddress: true, hasMailServer: false },
+        ],
+        roleAddressSamples: [{ email: 'info@nomx.test', name: 'Info' }],
+        mailServers: {
+          checked: 2,
+          withMx: 1,
+          withoutMx: 1,
+          domains: [
+            { domain: 'acme.com', hasMx: true },
+            { domain: 'nomx.test', hasMx: false },
+          ],
+        },
+      });
+    }
+    if (pathname === '/api/leads/intake/import' && method === 'POST') {
+      state?.intakeImportRequests?.push(body);
+      return json({
+        imported: 2,
+        batchId: 'batch_e2e',
+        summary: {
+          totalRows: 5,
+          validRows: 2,
+          importableRows: 2,
+          invalidRows: 0,
+          duplicatesInFile: 1,
+          alreadyInWorkspace: 1,
+          blocked: 0,
+          roleAddresses: 1,
+          noMailServer: 1,
+          namesCleaned: 1,
+        },
+      }, 201);
+    }
     if (pathname === '/api/leads/blocklist') return json([]);
     if (pathname === '/api/inbox') return json([]);
     if (pathname === '/api/sandbox/status') return json({ status: 'idle' });
@@ -192,6 +294,211 @@ test('settings groups tabs into categories and preserves deep links', async ({ p
   await expect(page.getByRole('tab', { name: /Sending Infrastructure/ })).toBeVisible();
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(horizontalOverflow).toBeLessThanOrEqual(1);
+});
+
+test('first-email checklist reflects live steps, ticks without reload, and can be dismissed', async ({ page }) => {
+  const state: MockState = { tickChecklistOnReply: true };
+  await mockBackend(page, state);
+  await seedSession(page);
+
+  await page.goto('/');
+  await expect(page.getByText('First-email checklist')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Get your first email out the door' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'First-email checklist progress' })).toHaveAttribute('aria-valuenow', '20');
+  await expect(page.getByRole('button', { name: /Add leads/ })).toHaveAttribute('aria-pressed', 'false');
+
+  const input = page.getByPlaceholder(/Ask MIDAS/);
+  await input.fill('Check my campaign health');
+  await page.getByRole('button', { name: 'Run Command' }).click();
+  await expect(page.getByText('Campaign health looks good. No deliverability issues found.')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole('progressbar', { name: 'First-email checklist progress' })).toHaveAttribute('aria-valuenow', '40');
+  await expect(page.getByRole('button', { name: /Add leads/ })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Hide for now' }).click();
+  await expect(page.getByText('First-email checklist')).toBeHidden();
+  expect(state.checklistDismissed).toBe(true);
+});
+
+test('mailbox wizard connects Gmail with an app password and explains failures plainly', async ({ page }) => {
+  const state: MockState = { mailboxRequests: [] };
+  await mockBackend(page, state);
+  await seedSession(page);
+
+  await page.goto('/domains');
+  await page.getByRole('button', { name: 'Connect Mailbox' }).click();
+  await expect(page.getByText('Before you start: Gmail needs an App Password')).toBeVisible();
+  await expect(page.getByText(/2-Step Verification/)).toBeVisible();
+
+  await page.getByLabel('Mailbox email address *').fill('founder@gmail.com');
+  await page.getByLabel('16-character App Password *').fill('abcd efgh ijkl mnop');
+  await page.getByLabel('Send the test email to (optional)').fill('owner@example.test');
+  await page.getByRole('button', { name: 'Connect & Send Test Email' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Your mailbox is connected' })).toBeVisible();
+  await expect(page.getByText(/Test sent to/)).toContainText('owner@example.test');
+  expect(state.mailboxRequests?.[0]).toMatchObject({
+    email: 'founder@gmail.com',
+    mode: 'gmail',
+    appPassword: 'abcdefghijklmnop',
+    testRecipientEmail: 'owner@example.test',
+  });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Your mailbox is connected' })).toBeHidden();
+
+  state.mailboxError = 'Gmail rejected that App Password. Create a new one in your Google Account and try again.';
+  await page.getByRole('button', { name: 'Connect Mailbox' }).click();
+  await page.getByLabel('Mailbox email address *').fill('founder@gmail.com');
+  await page.getByLabel('16-character App Password *').fill('wrong');
+  await page.getByRole('button', { name: 'Connect & Send Test Email' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Gmail rejected that App Password. Create a new one in your Google Account and try again.');
+});
+
+test('lead intake checks a pasted list before import and shows a summary', async ({ page }) => {
+  const state: MockState = { intakePreviewRequests: [], intakeImportRequests: [] };
+  await mockBackend(page, state);
+  await seedSession(page);
+
+  await page.goto('/leads');
+  await expect(page.getByRole('heading', { name: 'Lead Ingestion Studio' })).toBeVisible();
+  await page.getByLabel(/Or paste a list/).fill('email,name,company\njane@acme.com, jane doe ,Acme Corp\ninfo@nomx.test,,NoMail');
+  await page.getByRole('button', { name: 'Check Pasted List' }).click();
+
+  await expect(page.getByText('Step 3: Review Before Import')).toBeVisible();
+  await expect(page.getByText('Ready to import')).toBeVisible();
+  await expect(page.getByText('Shared inbox examples:').locator('..')).toContainText('info@nomx.test');
+  await expect(page.getByText('No mail server found for:').locator('..')).toContainText('nomx.test');
+  expect(state.intakePreviewRequests?.[0]?.csvText).toContain('jane@acme.com');
+
+  await page.getByRole('button', { name: 'Import 2 Leads' }).click();
+  await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible();
+  await expect(page.getByText('Imported', { exact: true })).toBeVisible();
+  await expect(page.getByText('Duplicates skipped', { exact: true })).toBeVisible();
+  expect(state.intakeImportRequests?.[0]?.mapping).toMatchObject({ email: 'email', nameCol: 'name' });
+  expect(state.intakeImportRequests?.[0]?.csvText).toContain('info@nomx.test');
+});
+
+test('DNS Doctor lists each record with a pass or fix and exact record to add', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  const domain = {
+    id: 'dom_e2e',
+    domainName: 'acme.test',
+    status: 'pending',
+    espProvider: 'mailgun',
+    bounceRate: 0,
+    complaintRate: 0,
+    sendTestPassedAt: null,
+    receivingConfirmedAt: null,
+    receivingTestAddress: null,
+    bimiEnabled: false,
+    bimiSvgUrl: null,
+    bimiVmcUrl: null,
+    dmarcPolicy: null,
+    senders: [],
+  };
+  const report = {
+    spf: { record: 'v=spf1 include:mailgun.org ~all' },
+    dkim: { verified: false },
+    dmarc: { record: null },
+    doctor: {
+      passed: 1,
+      failed: 1,
+      checks: [
+        {
+          id: 'spf',
+          label: 'SPF record',
+          status: 'pass',
+          name: 'acme.test',
+          type: 'TXT',
+          value: 'v=spf1 include:mailgun.org ~all',
+          reason: 'SPF authorizes your sending provider.',
+        },
+        {
+          id: 'dkim',
+          label: 'DKIM record',
+          status: 'fail',
+          name: 'k1._domainkey.acme.test',
+          type: 'TXT',
+          value: 'k=rsa; p=ABC123',
+          reason: 'We could not find this DKIM record.',
+          howToFix: 'Add a TXT record named k1._domainkey.acme.test with the value above in your DNS provider.',
+        },
+      ],
+    },
+  };
+  await page.route('**/api/domains', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([domain]) })
+  );
+  await page.route('**/api/domains/dom_e2e/dns-inspect**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(report) })
+  );
+
+  await page.goto('/domains');
+  await expect(page.getByRole('heading', { name: 'acme.test' })).toBeVisible();
+  await page.getByRole('button', { name: 'Verify DNS' }).click();
+
+  await expect(page.getByText('DNS Doctor — acme.test')).toBeVisible();
+  await expect(page.getByText('1 of 2 records look good · 1 needs fixing.')).toBeVisible();
+  await expect(page.getByText('Needs fixing', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy DKIM record to clipboard' })).toBeVisible();
+  await expect(page.getByText(/Add a TXT record named k1\._domainkey\.acme\.test/)).toBeVisible();
+});
+
+test('admin dashboard shows activation funnel from recorded product events', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  await page.route('**/api/admin/access-status', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ hasAccess: true, isAdmin: true, isBootstrapMode: false, passphraseConfigured: false, currentUserId: 'user-e2e' }),
+    })
+  );
+  await page.route('**/api/admin/stats', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ userCount: 10, campaignCount: 4, leadCount: 100, domainCount: 2, sentToday: 5, pendingCount: 1 }),
+    })
+  );
+  await page.route('**/api/admin/users', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+  );
+  await page.route('**/api/admin/domains', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+  );
+  await page.route('**/api/admin/services-health', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ database: 'ok' }) })
+  );
+  await page.route('**/api/admin/funnel**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        days: 30,
+        since: '2026-11-26T00:00:00.000Z',
+        signupUsers: 10,
+        newUsers: 8,
+        trackedUsers: 10,
+        firstEmailUsers: 4,
+        activationRate: 40,
+        steps: [
+          { event: 'signup_completed', label: 'Signed up', description: 'Created an account', users: 10, percentOfSignups: 100, percentOfPrevious: 100 },
+          { event: 'campaign_created', label: 'Created a campaign', description: 'Made their first campaign', users: 8, percentOfSignups: 80, percentOfPrevious: 80 },
+          { event: 'first_email_sent', label: 'Sent first email', description: 'Delivered their first campaign email', users: 4, percentOfSignups: 40, percentOfPrevious: 50 },
+        ],
+      }),
+    })
+  );
+
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Activation funnel — last 30 days' })).toBeVisible();
+  await expect(page.getByText('40%', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sent their first email')).toBeVisible();
+  await expect(page.getByText('4 (40% of signups)')).toBeVisible();
+  await expect(page.getByText(/Signup base: 10 new accounts/)).toBeVisible();
 });
 
 test('integration viewer shows file tree, diff, validation, preview, and plan locks on Scout', async ({ page }) => {

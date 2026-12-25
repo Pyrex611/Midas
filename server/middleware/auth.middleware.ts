@@ -5,6 +5,7 @@ import { ClerkExpressRequireAuth, clerkClient } from '@clerk/clerk-sdk-node';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+import { trackEvent } from '../lib/track';
 import { notificationService } from '../services/notification.service';
 import { sendAuthInfrastructureError, setMcpAuthChallenge } from '../lib/mcpAuthChallenge';
 
@@ -126,7 +127,10 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
         },
         select: { id: true, email: true, isAdmin: true },
       });
-      if (!alreadyExisted) void notificationService.notifyAdminsOfSignup(email, displayName);
+      if (!alreadyExisted) {
+        void notificationService.notifyAdminsOfSignup(email, displayName);
+        void trackEvent({ userId: user.id, event: 'signup_completed', source: 'supabase_auth' });
+      }
     }
 
     const resolved: CachedUser = { id: user.id, email: user.email, isAdmin: user.isAdmin };

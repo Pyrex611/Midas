@@ -4,11 +4,13 @@ import { Icons } from '../../lib/icons';
 interface DomainsHeaderProps {
   domainsCount: number;
   onOpenConnectDrawer: () => void;
+  onOpenMailboxWizard?: () => void;
 }
 
 export const DomainsHeader: React.FC<DomainsHeaderProps> = ({
   domainsCount,
   onOpenConnectDrawer,
+  onOpenMailboxWizard,
 }) => {
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
@@ -22,6 +24,14 @@ export const DomainsHeader: React.FC<DomainsHeaderProps> = ({
             <Icons.Plus className="text-gold-300" />
             <span>Connect New Domain</span>
           </button>
+          {onOpenMailboxWizard && (
+            <button
+              onClick={onOpenMailboxWizard}
+              className="px-3.5 py-1.5 bg-white border border-royal-700/10 text-royal-950 text-xs font-bold rounded-xl flex items-center gap-1.5 hover:bg-thistle-50"
+            >
+              <span>Connect Mailbox</span>
+            </button>
+          )}
         </div>
         <p className="text-xs text-thistle-500 mt-1">
           Manage authenticated sending domains, Mailgun keys, sender avatars (BIMI), and mailbox quotas.

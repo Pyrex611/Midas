@@ -5,6 +5,7 @@ import { logger } from '../config/logger';
 import { encrypt, tryDecrypt } from '../lib/encryption';
 import { getInfraOrigin } from '../lib/urls';
 import { planGuardService } from './billing/planGuard.service';
+import { explainMailError } from './mailbox.service';
 
 function generateCode(): string {
   return String(crypto.randomInt(100000, 999999));
@@ -753,6 +754,40 @@ export class DomainService {
   async runSendTest(userId: string, domainId: string, testRecipientEmail: string) {
     const domain = await prisma.domain.findFirst({ where: { id: domainId, userId } });
     if (!domain) throw new Error('Domain not found');
+    const isSmtp = String(domain.espProvider || '').toLowerCase() === 'smtp' || (!domain.mailgunApiKeyEncrypted && Boolean(domain.smtpConfigEncrypted));
+    if (isSmtp) {
+      const rawSmtp = tryDecrypt(domain.smtpConfigEncrypted);
+      if (!rawSmtp) throw new Error('SMTP credentials are missing or could not be decrypted — reconnect this mailbox.');
+      const creds = JSON.parse(rawSmtp);
+      const nodemailer = require('nodemailer');
+      const transporter = nodemailer.createTransport({
+        host: creds.host,
+        port: Number(creds.port) || 587,
+        secure: Boolean(creds.secure),
+        auth: { user: creds.user, pass: creds.pass },
+        connectionTimeout: 8_000,
+        greetingTimeout: 8_000,
+        socketTimeout: 8_000,
+      });
+      const safeUser = String(creds.user).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
+      try {
+        await transporter.sendMail({
+          from: creds.user,
+          to: testRecipientEmail,
+          subject: 'MIDAS test email — your mailbox is connected',
+          text: `Your mailbox ${creds.user} is connected to MIDAS. This test confirms outgoing mail works.`,
+          html: `<p>Your mailbox <strong>${safeUser}</strong> is connected to MIDAS.</p><p>This test confirms outgoing mail works.</p>`,
+        });
+      } catch (err: any) {
+        throw new Error(explainMailError(err, 'send'));
+      }
+      const updatedSmtpDomain = await prisma.domain.update({
+        where: { id: domain.id },
+        data: { status: 'active', sendTestPassedAt: new Date() },
+      });
+      return this.sanitize(updatedSmtpDomain);
+    }
+
     if (!domain.mailgunApiKeyEncrypted) throw new Error('No Mailgun API key is set for this domain');
 
     const key = tryDecrypt(domain.mailgunApiKeyEncrypted);

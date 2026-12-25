@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 283
+- Routes: 289
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -16,6 +16,7 @@
 | GET | `/api/admin/domains` | admin | — | List all domains | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/domains/:id/pause` | admin | — | Pause domain | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/domains/:id/unpause` | admin | — | Unpause domain | `server/routes/admin.routes.ts` |
+| GET | `/api/admin/funnel` | admin | — | Get activation funnel | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/locks/:name/clear` | admin | — | Clear cron lock | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/migration/neon-to-supabase` | admin | — | POST /api/admin/migration/neon-to-supabase | `server/routes/migration.routes.ts` |
 | GET | `/api/admin/migration/tables` | admin | — | GET /api/admin/migration/tables | `server/routes/migration.routes.ts` |
@@ -129,6 +130,7 @@
 | POST | `/api/domains/:id/verify` | user_or_api_key | `domains:write` | POST /api/domains/:id/verify | `server/routes/domain.routes.ts` |
 | PATCH | `/api/domains/:id/webhook-key` | user_or_api_key | `domains:write` | PATCH /api/domains/:id/webhook-key | `server/routes/domain.routes.ts` |
 | POST | `/api/domains/esp` | user_or_api_key | `domains:write` | POST /api/domains/esp | `server/routes/domain.routes.ts` |
+| POST | `/api/domains/mailbox` | user_or_api_key | `domains:write` | POST /api/domains/mailbox | `server/routes/domain.routes.ts` |
 | PATCH | `/api/domains/senders/:senderId` | user_or_api_key | `domains:write` | PATCH /api/domains/senders/:senderId | `server/routes/domain.routes.ts` |
 | DELETE | `/api/domains/senders/:senderId` | user_or_api_key | `domains:write` | DELETE /api/domains/senders/:senderId | `server/routes/domain.routes.ts` |
 | GET | `/api/domains/senders/all` | user_or_api_key | `domains:read` | GET /api/domains/senders/all | `server/routes/domain.routes.ts` |
@@ -169,6 +171,8 @@
 | GET | `/api/leads/blocklist` | user_or_api_key | `leads:read` | Get blocklist | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/blocklist` | user_or_api_key | `leads:write` | Add blocklist | `server/routes/lead.routes.ts` |
 | DELETE | `/api/leads/blocklist/:id` | user_or_api_key | `leads:write` | Delete blocklist | `server/routes/lead.routes.ts` |
+| POST | `/api/leads/intake/import` | user_or_api_key | `leads:write` | Import lead intake | `server/routes/lead.routes.ts` |
+| POST | `/api/leads/intake/preview` | user_or_api_key | `leads:write` | Preview lead intake | `server/routes/lead.routes.ts` |
 | GET | `/api/leads/jobs` | user_or_api_key | `leads:read` | Get upload jobs | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/upload` | user_or_api_key | `leads:write` | Upload leads | `server/routes/lead.routes.ts` |
 | GET | `/api/mcp` | oauth_or_bearer | — | GET /api/mcp | `server/routes/mcp.routes.ts` |
@@ -186,6 +190,8 @@
 | POST | `/api/oauth/register` | public | — | POST /api/oauth/register | `server/routes/oauth.routes.ts` |
 | POST | `/api/oauth/revoke` | public | — | POST /api/oauth/revoke | `server/routes/oauth.routes.ts` |
 | POST | `/api/oauth/token` | public | — | POST /api/oauth/token | `server/routes/oauth.routes.ts` |
+| GET | `/api/onboarding/checklist` | user | — | Get first email checklist | `server/routes/onboarding.routes.ts` |
+| POST | `/api/onboarding/checklist/dismiss` | user | — | Dismiss first email checklist | `server/routes/onboarding.routes.ts` |
 | POST | `/api/public/town-crier/capture-partial` | publishable_or_api_key | — | POST /api/public/town-crier/capture-partial | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/confirm/:token` | public | — | GET /api/public/town-crier/confirm/:token | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/gongs` | api_key | `town_crier:read` | GET /api/public/town-crier/gongs | `server/routes/public/townCrier.public.routes.ts` |

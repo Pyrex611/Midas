@@ -8,6 +8,7 @@ import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
 import { withCronLock } from '../../lib/cronLock';
 import { checkColdSendPreflight } from '../../services/compliance.service';
+import { trackEvent } from '../../lib/track';
 
 const CAMPAIGN_UPDATABLE_FIELDS = ['name', 'description', 'context', 'reference', 'senderName'] as const;
 
@@ -102,6 +103,8 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
 
       return camp;
     });
+
+    void trackEvent({ userId, event: 'campaign_created', source: 'dashboard', properties: { campaignId: campaign.id } });
 
     let initialDraftData = {
       subject: `Quick question regarding {{company}}`,

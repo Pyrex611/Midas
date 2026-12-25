@@ -6,6 +6,8 @@ import * as XLSX from 'xlsx';
 import { verificationService } from './verification';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { planGuardService } from './billing/planGuard.service';
+import { cleanPersonName } from '../lib/nameClean';
+import { trackEvent } from '../lib/track';
 
 interface ParsedLeadRow {
   name: string;
@@ -25,7 +27,7 @@ interface ColumnMappingConfig {
 }
 
 export class LeadQueueService {
-  private parseRowWithMapping(row: any, mapping?: ColumnMappingConfig | null): ParsedLeadRow | null {
+  parseRowWithMapping(row: any, mapping?: ColumnMappingConfig | null): ParsedLeadRow | null {
     if (!row || typeof row !== 'object') return null;
 
     const normalizedRow: Record<string, string> = {};
@@ -74,7 +76,8 @@ export class LeadQueueService {
       }
     }
 
-    if (!name) name = email.split('@')[0];
+    const cleanedName = cleanPersonName(name) || cleanPersonName(email.split('@')[0]) || email.split('@')[0];
+    name = cleanedName;
 
     if (mapping?.companyCol && normalizedRow[mapping.companyCol]) {
       company = normalizedRow[mapping.companyCol];
@@ -307,6 +310,10 @@ export class LeadQueueService {
       const insertResult = await prisma.lead.createMany({ data: chunk, skipDuplicates: true });
       insertedCount += insertResult.count;
       duplicatesCount += (chunk.length - insertResult.count);
+    }
+
+    if (insertedCount > 0) {
+      void trackEvent({ userId, event: 'leads_added', source: 'lead_upload', properties: { insertedCount, jobId } });
     }
 
     await prisma.uploadJob.update({

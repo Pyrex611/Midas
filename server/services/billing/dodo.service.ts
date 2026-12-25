@@ -305,6 +305,9 @@ export class DodoService {
           grossAmountCents: grossCents,
         });
       }
+      if (eventType !== 'subscription.renewed') {
+        void import('../../lib/track').then(({ trackEvent }) => trackEvent({ userId, event: 'plan_upgraded', source: 'dodo', properties: { plan: resolvedPlan, eventType } })).catch(() => {});
+      }
       logger.info({ userId, plan: resolvedPlan, eventType }, '[DODO] Subscription activated/renewed');
     } else if (eventType === 'subscription.on_hold' || eventType === 'payment.failed') {
       await prisma.subscription.updateMany({

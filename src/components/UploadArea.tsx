@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Papa from 'papaparse';
-import { leadAPI, configAPI, campaignAPI } from '../services/api';
+import { leadAPI, campaignAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
 
@@ -27,6 +27,39 @@ interface ColumnMapping {
   positionCol: string;
 }
 
+interface IntakePreview {
+  sourceName: string;
+  columns: string[];
+  mapping: ColumnMapping;
+  summary: {
+    totalRows: number;
+    validRows: number;
+    importableRows: number;
+    invalidRows: number;
+    duplicatesInFile: number;
+    alreadyInWorkspace: number;
+    blocked: number;
+    roleAddresses: number;
+    noMailServer: number;
+    namesCleaned: number;
+  };
+  rows: Array<{
+    email: string;
+    name: string;
+    company: string | null;
+    position: string | null;
+    roleAddress: boolean;
+    hasMailServer: boolean;
+  }>;
+  roleAddressSamples: Array<{ email: string; name: string }>;
+  mailServers: {
+    checked: number;
+    withMx: number;
+    withoutMx: number;
+    domains: Array<{ domain: string; hasMx: boolean }>;
+  };
+}
+
 interface UploadAreaProps {
   onJobComplete: () => void;
   campaignId?: string;
@@ -45,9 +78,6 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
   const [jobs, setJobs] = useState<Job[]>([]);
   const [uploading, setUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
-  const [verifyEmails, setVerifyEmails] = useState(false);
-  const [verificationAvailable, setVerificationAvailable] = useState(false);
-  const [verificationProvider, setVerificationProvider] = useState<string>('mock');
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -57,8 +87,12 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(campaignId || '');
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
+  const [pasteText, setPasteText] = useState('');
   const [detectedHeaders, setDetectedHeaders] = useState<string[]>([]);
   const [sampleRows, setSampleRows] = useState<Record<string, string>[]>([]);
+  const [preview, setPreview] = useState<IntakePreview | null>(null);
+  const [previewSource, setPreviewSource] = useState<'file' | 'paste' | null>(null);
+  const [importSummary, setImportSummary] = useState<IntakePreview['summary'] | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({
     email: '',
     nameMode: 'single',
@@ -88,12 +122,6 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
 
   useEffect(() => {
     fetchJobs();
-    configAPI.get()
-      .then(res => {
-        setVerificationAvailable(!!res.data?.verification?.available);
-        setVerificationProvider(res.data?.verification?.provider || 'mock');
-      })
-      .catch(() => setVerificationAvailable(false));
 
     if (allowCampaignSelection && !campaignId) {
       campaignAPI.getAll()
@@ -147,6 +175,9 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
 
   const setupMappingStage = (file: File, headers: string[], samples: Record<string, string>[]) => {
     setStagedFile(file);
+    setPreview(null);
+    setImportSummary(null);
+    setPreviewSource(null);
     setDetectedHeaders(headers);
     setSampleRows(samples);
 
@@ -234,32 +265,89 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
     }
   };
 
-  const handleConfirmAndUpload = async () => {
+  const buildFileForm = (file: File, activeMapping: ColumnMapping) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mapping', JSON.stringify(activeMapping));
+    const targetCampaign = campaignId || selectedCampaignId || undefined;
+    if (targetCampaign) form.append('campaignId', targetCampaign);
+    return form;
+  };
+
+  const handlePreviewFile = async () => {
     if (!stagedFile) return;
     if (!mapping.email) {
       return toast.warning('Please select a column for the Email field', 'Validation Error');
     }
-
     setUploading(true);
-    const targetCampaign = campaignId || selectedCampaignId || undefined;
-
     try {
-      await leadAPI.upload(
-        stagedFile,
-        verificationAvailable && verifyEmails,
-        JSON.stringify(mapping),
-        targetCampaign
-      );
-      toast.success(`Staged ${stagedFile.name} for ingestion${targetCampaign ? ' into campaign' : ''}`, 'Ingestion Queued');
-      setStagedFile(null);
-      setDetectedHeaders([]);
-      setSampleRows([]);
-      await fetchJobs();
-    } catch {
-      toast.error('File upload failed. Check CSV formatting.', 'Upload Error');
+      const res = await leadAPI.previewIntake(buildFileForm(stagedFile, mapping));
+      setPreview(res.data as IntakePreview);
+      setPreviewSource('file');
+      setImportSummary(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Could not check this list. Review the file and try again.', 'Check Failed');
     } finally {
       setUploading(false);
     }
+  };
+
+  const handlePreviewPaste = async () => {
+    if (!pasteText.trim()) {
+      return toast.warning('Paste your list first — include a first row such as email,name,company.', 'Nothing to Check');
+    }
+    setUploading(true);
+    try {
+      const res = await leadAPI.previewIntake({
+        csvText: pasteText,
+        campaignId: campaignId || selectedCampaignId || undefined,
+      });
+      setPreview(res.data as IntakePreview);
+      setPreviewSource('paste');
+      setImportSummary(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Could not read the pasted list. Check the headings and try again.', 'Check Failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!preview) return;
+    setUploading(true);
+    try {
+      let res;
+      if (previewSource === 'file' && stagedFile) {
+        res = await leadAPI.importIntake(buildFileForm(stagedFile, preview.mapping));
+      } else {
+        res = await leadAPI.importIntake({
+          csvText: pasteText,
+          mapping: preview.mapping,
+          campaignId: campaignId || selectedCampaignId || undefined,
+        });
+      }
+      setImportSummary(res.data?.summary || preview.summary);
+      toast.success(`Imported ${res.data?.imported ?? preview.summary.importableRows} leads`, 'Import Complete');
+      setPreview(null);
+      setPreviewSource(null);
+      setStagedFile(null);
+      setPasteText('');
+      setDetectedHeaders([]);
+      setSampleRows([]);
+      await fetchJobs();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Import failed. Nothing was changed — try again.', 'Import Error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const resetInput = () => {
+    setStagedFile(null);
+    setDetectedHeaders([]);
+    setSampleRows([]);
+    setPreview(null);
+    setPreviewSource(null);
   };
 
   const getStatusBadge = (status: string) => {
@@ -277,6 +365,8 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
     }
   };
 
+  const summary = preview?.summary || null;
+
   return (
     <div className="card-midas rounded-2xl p-6 space-y-6">
       <div className="pb-3 border-b border-royal-700/10">
@@ -285,54 +375,95 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
         </h2>
         <p className="text-xs text-thistle-500 mt-0.5">
           {campaignId
-            ? 'Import prospect lists directly into this campaign. Uploaded leads are automatically queued for outreach.'
-            : 'Upload prospect lists with visual field matching. Deduplication and suppression rules apply automatically.'}
+            ? 'Import prospect lists directly into this campaign. Every list is checked before anything is added.'
+            : 'Upload or paste a prospect list. We clean names, remove duplicates, flag shared inboxes and check mail servers before you import.'}
         </p>
       </div>
 
-      {!stagedFile && (
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label="Upload prospect CSV or Excel file"
-          onClick={() => !uploading && fileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
-              e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragEnter={handleDragEnter}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
-            isDragActive
-              ? 'border-gold-500 bg-thistle-100/80 scale-[0.99]'
-              : 'border-royal-700/10 hover:border-gold-500 bg-thistle-50/60 hover:bg-thistle-100/40'
-          }`}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-            onChange={handleFileInputChange}
-            disabled={uploading}
-            className="hidden"
-          />
-          <div className="w-10 h-10 rounded-2xl bg-white border border-royal-700/10 shadow-xs text-royal-700 mx-auto flex items-center justify-center mb-3">
-            <Icons.Upload className="text-gold-600" />
+      {importSummary && (
+        <div className="p-5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-emerald-900">Import complete</h3>
+            <button onClick={() => setImportSummary(null)} className="text-xs font-bold text-emerald-700 hover:text-emerald-900">Dismiss</button>
           </div>
-          <p className="text-xs font-bold text-royal-950">
-            {uploading ? 'Processing file...' : isDragActive ? 'Drop file to analyze headers' : 'Drag & drop prospect CSV/XLSX, or click to browse'}
-          </p>
-          <p className="text-[11px] text-thistle-500 mt-1">
-            Headers will be auto-detected for interactive mapping before final insertion.
-          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div><span className="block text-[10px] font-bold uppercase text-emerald-700">Imported</span><span className="text-lg font-black text-emerald-900">{importSummary.importableRows}</span></div>
+            <div><span className="block text-[10px] font-bold uppercase text-emerald-700">Duplicates skipped</span><span className="text-lg font-black text-emerald-900">{importSummary.duplicatesInFile + importSummary.alreadyInWorkspace}</span></div>
+            <div><span className="block text-[10px] font-bold uppercase text-emerald-700">Flagged shared inboxes</span><span className="text-lg font-black text-emerald-900">{importSummary.roleAddresses}</span></div>
+            <div><span className="block text-[10px] font-bold uppercase text-emerald-700">No mail server</span><span className="text-lg font-black text-emerald-900">{importSummary.noMailServer}</span></div>
+          </div>
         </div>
       )}
 
-      {stagedFile && (
+      {!stagedFile && !preview && (
+        <>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Upload prospect CSV or Excel file"
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
+              isDragActive
+                ? 'border-gold-500 bg-thistle-100/80 scale-[0.99]'
+                : 'border-royal-700/10 hover:border-gold-500 bg-thistle-50/60 hover:bg-thistle-100/40'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+              onChange={handleFileInputChange}
+              disabled={uploading}
+              className="hidden"
+            />
+            <div className="w-10 h-10 rounded-2xl bg-white border border-royal-700/10 shadow-xs text-royal-700 mx-auto flex items-center justify-center mb-3">
+              <Icons.Upload className="text-gold-600" />
+            </div>
+            <p className="text-xs font-bold text-royal-950">
+              {uploading ? 'Checking list...' : isDragActive ? 'Drop file to analyze headers' : 'Drag & drop prospect CSV/XLSX, or click to browse'}
+            </p>
+            <p className="text-[11px] text-thistle-500 mt-1">
+              Headers are matched for you, then you review a cleanup summary before anything is imported.
+            </p>
+          </div>
+
+          <div className="p-4 bg-thistle-50/60 border border-royal-700/10 rounded-2xl space-y-2">
+            <label htmlFor="paste-leads" className="block text-[10px] font-bold uppercase tracking-wider text-thistle-500">
+              Or paste a list (CSV or tab-separated, first row = headings)
+            </label>
+            <textarea
+              id="paste-leads"
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              rows={4}
+              placeholder={'email,name,company\njane@acme.com,  jane   doe ,Acme Corp\ninfo@acme.com,,Acme Corp'}
+              className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handlePreviewPaste}
+                disabled={uploading || !pasteText.trim()}
+                className="px-4 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50"
+              >
+                {uploading ? 'Checking list...' : 'Check Pasted List'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {stagedFile && !preview && (
         <div className="p-5 bg-thistle-50/70 border border-royal-700/12 rounded-2xl space-y-5 animate-in fade-in duration-150">
           <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
             <div>
@@ -341,7 +472,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
               <p className="text-xs text-thistle-500 font-mono">{stagedFile.name} ({(stagedFile.size / 1024).toFixed(1)} KB)</p>
             </div>
             <button
-              onClick={() => { setStagedFile(null); setDetectedHeaders([]); setSampleRows([]); }}
+              onClick={resetInput}
               className="text-xs font-bold text-thistle-500 hover:text-rose-600 transition-colors flex items-center gap-1"
             >
               <Icons.Close />
@@ -503,38 +634,129 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
             </div>
           )}
 
-          <div className="pt-3 border-t border-royal-700/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <input
-                id="verify-leads-checkbox"
-                type="checkbox"
-                checked={verifyEmails}
-                disabled={!verificationAvailable || uploading}
-                onChange={(e) => setVerifyEmails(e.target.checked)}
-                className="h-4 w-4 rounded border-thistle-400 text-royal-700 focus:ring-0 disabled:opacity-40"
-              />
-              <label htmlFor="verify-leads-checkbox" className="text-xs font-bold text-royal-950 cursor-pointer">
-                Verify Deliverability via {verificationProvider.toUpperCase()}
-              </label>
-            </div>
-
+          <div className="pt-3 border-t border-royal-700/10 flex flex-col sm:flex-row items-start sm:items-center justify-end gap-3">
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
               <button
                 type="button"
-                onClick={() => { setStagedFile(null); setDetectedHeaders([]); setSampleRows([]); }}
+                onClick={resetInput}
                 className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={handleConfirmAndUpload}
+                onClick={handlePreviewFile}
                 disabled={uploading || !mapping.email}
-                className="px-5 py-2 btn-royal rounded-xl text-xs font-bold"
+                className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50"
               >
-                {uploading ? 'Staging & Ingesting...' : 'Confirm Mapping & Ingest'}
+                {uploading ? 'Checking List...' : 'Review & Clean List'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {preview && summary && (
+        <div className="p-5 bg-thistle-50/70 border border-royal-700/12 rounded-2xl space-y-5 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">Step 3: Review Before Import</span>
+              <h3 className="text-sm font-bold text-royal-950 mt-0.5">{preview.sourceName}</h3>
+            </div>
+            <button
+              onClick={() => { setPreview(null); setPreviewSource(null); }}
+              className="text-xs font-bold text-thistle-500 hover:text-rose-600 transition-colors flex items-center gap-1"
+            >
+              <Icons.Close />
+              <span>Back</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl">
+              <span className="block text-[10px] font-bold uppercase text-thistle-500">Ready to import</span>
+              <span className="text-xl font-black text-royal-950">{summary.importableRows}</span>
+            </div>
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl">
+              <span className="block text-[10px] font-bold uppercase text-thistle-500">Duplicates skipped</span>
+              <span className="text-xl font-black text-royal-950">{summary.duplicatesInFile + summary.alreadyInWorkspace}</span>
+            </div>
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl">
+              <span className="block text-[10px] font-bold uppercase text-thistle-500">Names cleaned</span>
+              <span className="text-xl font-black text-royal-950">{summary.namesCleaned}</span>
+            </div>
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl">
+              <span className="block text-[10px] font-bold uppercase text-thistle-500">Invalid rows</span>
+              <span className="text-xl font-black text-royal-950">{summary.invalidRows + summary.blocked}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-thistle-600">
+            <p><span className="font-bold text-royal-950">{summary.roleAddresses}</span> shared inbox{summary.roleAddresses === 1 ? '' : 'es'} flagged (kept, but marked for you)</p>
+            <p><span className="font-bold text-royal-950">{summary.noMailServer}</span> row{summary.noMailServer === 1 ? '' : 's'} at domains with no mail server</p>
+            <p>Mail servers checked: <span className="font-bold text-royal-950">{preview.mailServers.checked}</span> domain{preview.mailServers.checked === 1 ? '' : 's'}</p>
+          </div>
+
+          {preview.roleAddressSamples.length > 0 && (
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-amber-900">
+              <span className="font-bold">Shared inbox examples:</span>{' '}
+              {preview.roleAddressSamples.map(r => r.email).join(', ')}
+            </div>
+          )}
+
+          {preview.mailServers.withoutMx > 0 && (
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-amber-900">
+              <span className="font-bold">No mail server found for:</span>{' '}
+              {preview.mailServers.domains.filter(d => !d.hasMx).map(d => d.domain).join(', ')}
+            </div>
+          )}
+
+          {preview.rows.length > 0 && (
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold uppercase text-thistle-500">Preview (first {preview.rows.length} of {summary.importableRows})</span>
+              <div className="overflow-x-auto bg-white border border-royal-700/10 rounded-xl max-h-72 overflow-y-auto">
+                <table className="min-w-full divide-y divide-royal-700/10 text-left text-[11px]">
+                  <thead className="bg-thistle-100/75 font-bold text-royal-800 border-b border-royal-700/10 sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3">Email</th>
+                      <th className="py-2 px-3">Name</th>
+                      <th className="py-2 px-3">Flags</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
+                    {preview.rows.map((row) => (
+                      <tr key={row.email}>
+                        <td className="py-2 px-3 font-mono">{row.email}</td>
+                        <td className="py-2 px-3">{row.name || '—'}</td>
+                        <td className="py-2 px-3 space-x-1">
+                          {row.roleAddress && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Shared inbox</span>}
+                          {!row.hasMailServer && <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">No mail server</span>}
+                          {!row.roleAddress && row.hasMailServer && <span className="text-thistle-400">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-royal-700/10 flex flex-col sm:flex-row items-start sm:items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => { setPreview(null); setPreviewSource(null); }}
+              className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleImport}
+              disabled={uploading || summary.importableRows === 0}
+              className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50"
+            >
+              {uploading ? 'Importing...' : `Import ${summary.importableRows} Lead${summary.importableRows === 1 ? '' : 's'}`}
+            </button>
           </div>
         </div>
       )}

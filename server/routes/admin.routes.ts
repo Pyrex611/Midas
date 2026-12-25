@@ -10,6 +10,7 @@ import {
   clearCronLock,
   getAdminAccessStatus,
   toggleUserAdmin,
+  getActivationFunnel,
 } from '../controllers/admin.controller';
 import { requireAdmin } from '../middleware/requireAdmin.middleware';
 
@@ -23,6 +24,7 @@ router.post('/unlock', unlockAdminAccess);
 
 // Protected Operator / Bootstrap Endpoints
 router.get('/stats', requireAdmin, getPlatformStats);
+router.get('/funnel', requireAdmin, getActivationFunnel);
 router.get('/services-health', requireAdmin, getSystemServicesHealth);
 router.post('/locks/:name/clear', requireAdmin, clearCronLock);
 router.get('/users', requireAdmin, listUsers);

@@ -221,3 +221,60 @@ export const deleteLead = async (req: AuthRequest, res: Response, next: NextFunc
     next(error);
   }
 };
+function parseIntakeMapping(raw: any) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  return null;
+}
+
+function buildIntakeInput(req: AuthRequest) {
+  const body = req.body || {};
+  const file = (req as any).file as { buffer: Buffer; originalname?: string } | undefined;
+  return {
+    buffer: file?.buffer,
+    filename: file?.originalname || body.filename,
+    csvText: typeof body.csvText === 'string' ? body.csvText : undefined,
+    rows: Array.isArray(body.rows) ? body.rows : undefined,
+    mapping: parseIntakeMapping(body.mapping),
+    campaignId: body.campaignId || null,
+  };
+}
+
+export const previewLeadIntake = [
+  upload.single('file'),
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const input = buildIntakeInput(req);
+      if (!input.buffer && !input.csvText && !input.rows) {
+        return res.status(400).json({ error: 'Provide a file, pasted list, or rows to review.' });
+      }
+      const { leadIntakeService } = await import('../services/leadIntake.service');
+      const preview = await leadIntakeService.preview(req.user!.id, input);
+      res.json(preview);
+    } catch (error: any) {
+      if (error?.message && !error?.status) return res.status(400).json({ error: error.message });
+      next(error);
+    }
+  },
+];
+
+export const importLeadIntake = [
+  upload.single('file'),
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const input = buildIntakeInput(req);
+      if (!input.buffer && !input.csvText && !input.rows) {
+        return res.status(400).json({ error: 'Provide a file, pasted list, or rows to import.' });
+      }
+      const { leadIntakeService } = await import('../services/leadIntake.service');
+      const result = await leadIntakeService.import(req.user!.id, input);
+      res.status(201).json(result);
+    } catch (error: any) {
+      if (error?.message && !error?.status) return res.status(400).json({ error: error.message });
+      next(error);
+    }
+  },
+];

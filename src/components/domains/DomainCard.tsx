@@ -414,15 +414,99 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {dnsReport && (
-        <div className="p-3.5 bg-white border border-royal-700/10 rounded-xl text-[11px] space-y-1.5">
-          <p className="font-bold text-royal-950">Live Authoritative DNS Lookup Results</p>
-          <p className="font-mono text-thistle-500 truncate">SPF: {dnsReport.spf.record || 'Not published'}</p>
-          <p className="font-mono text-thistle-500 truncate">
-            DKIM: {dnsReport.dkim.verified ? `Selector "${dnsReport.dkim.matchedSelector}" verified` : 'No standard selector found'}
-          </p>
-          <p className="font-mono text-thistle-500 truncate">
-            DMARC: {dnsReport.dmarc.record || 'Missing _dmarc TXT record'}
-          </p>
+        <div className="p-4 bg-white border border-royal-700/10 rounded-xl text-[11px] space-y-3" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-royal-950 text-xs">DNS Doctor — {domain.domainName}</p>
+              <p className="text-thistle-500 mt-0.5">
+                {dnsReport.doctor
+                  ? `${dnsReport.doctor.passed} of ${dnsReport.doctor.checks?.length || 0} records look good${dnsReport.doctor.failed > 0 ? ` · ${dnsReport.doctor.failed} need${dnsReport.doctor.failed === 1 ? 's' : ''} fixing` : ''}.`
+                  : 'Here is what we found for this domain.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDnsReport(null)}
+              className="text-[11px] font-bold text-thistle-500 hover:text-royal-950"
+            >
+              Hide results
+            </button>
+          </div>
+
+          {Array.isArray(dnsReport.doctor?.checks) && dnsReport.doctor.checks.length > 0 ? (
+            <ul className="space-y-2.5">
+              {dnsReport.doctor.checks.map((check: any) => {
+                const recordText = [
+                  check.name,
+                  `Type: ${check.type}`,
+                  typeof check.priority === 'number' ? `Priority: ${check.priority}` : null,
+                  `Value: ${check.value}`,
+                ].filter(Boolean).join('\n');
+                const passed = check.status === 'pass';
+                return (
+                  <li
+                    key={check.id}
+                    className={`p-3 rounded-xl border ${passed ? 'bg-emerald-50/60 border-emerald-200' : 'bg-rose-50/60 border-rose-200'}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border shrink-0 ${
+                            passed ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'
+                          }`}
+                        >
+                          {passed ? 'Pass' : 'Needs fixing'}
+                        </span>
+                        <span className="font-bold text-royal-950 truncate">{check.label}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await copyText(recordText);
+                          if (ok) toast.success(`${check.label} record copied`, 'Copied');
+                          else toast.error('Could not copy. Select the record and copy it by hand.', 'Copy failed');
+                        }}
+                        className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg font-bold text-royal-950 hover:bg-thistle-50 shrink-0"
+                        aria-label={`Copy ${check.label} to clipboard`}
+                      >
+                        Copy record
+                      </button>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-1 sm:grid-cols-4 gap-x-3 gap-y-1 font-mono text-[11px] text-royal-900">
+                      <div className="sm:col-span-2 min-w-0">
+                        <dt className="font-sans text-[10px] font-bold uppercase text-thistle-500">Name</dt>
+                        <dd className="break-all">{check.name}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-sans text-[10px] font-bold uppercase text-thistle-500">Type</dt>
+                        <dd>{check.type}{typeof check.priority === 'number' ? ` · priority ${check.priority}` : ''}</dd>
+                      </div>
+                      <div className="sm:col-span-4 min-w-0">
+                        <dt className="font-sans text-[10px] font-bold uppercase text-thistle-500">Value</dt>
+                        <dd className="break-all">{check.value}</dd>
+                      </div>
+                    </dl>
+                    <p className={`mt-2 ${passed ? 'text-emerald-800' : 'text-rose-900 font-semibold'}`}>{check.reason}</p>
+                    {!passed && check.howToFix && (
+                      <p className="mt-1 text-royal-900">
+                        <span className="font-bold">How to fix: </span>{check.howToFix}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <>
+              <p className="font-mono text-thistle-500 truncate">SPF: {dnsReport.spf?.record || 'Not published'}</p>
+              <p className="font-mono text-thistle-500 truncate">
+                DKIM: {dnsReport.dkim?.verified ? `Selector "${dnsReport.dkim.matchedSelector}" verified` : 'No standard selector found'}
+              </p>
+              <p className="font-mono text-thistle-500 truncate">
+                DMARC: {dnsReport.dmarc?.record || 'Missing _dmarc TXT record'}
+              </p>
+            </>
+          )}
         </div>
       )}
 

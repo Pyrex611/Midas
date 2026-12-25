@@ -1,6 +1,6 @@
 # MIDAS Development Plan (PLANS.md)
 
-Last updated: 25 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history. Phase 0 is complete; Phase 1.5 (integration workflow and settings IA) is inserted before Phase 1, and the former one-week green-monitor coding pause is superseded so delivery proceeds continuously.
+Last updated: 26 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history. Phase 0, Phase 1.5 (integration workflow and settings IA), and Phase 1 (first-hour activation, A1–A7) are complete; the former one-week green-monitor coding pause is superseded so delivery proceeds continuously.
 
 **How to use this file.** Work top to bottom, starting with the next open task. Every task has an ID, the files it touches (**new** means the file does not exist yet), tests, and an acceptance check. Update the status column in the same pull request that does the work.
 
@@ -22,6 +22,7 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 | F8 Uptime MCP check | `DONE` | `frequent-scheduler.yml` verifies `initialize` on oldest/newest protocol versions and `tools/list` count/names against `server/registry/mcp.json`. |
 | F9–F12 | `DONE` | F9: unified error envelope, GitHub plan generation as a background job, create-action idempotency guards. F10: OAuth refresh expiry/replay, registration limiter, audience binding, server-side pending consent, least-privilege scopes, redirect-host display; dependency upgrades/overrides leave `npm audit --omit=dev` at 0 critical / 1 high (`xlsx`, no fixed npm release) / 0 moderate. F11: `scripts/check-migrations.mjs` snapshot replay, idempotency replay, and empty-database rebuild wired into CI. F12: `midas_list_suppression` split; 35 MCP tools (15 read-only, 20 write/destructive) with split tests. Also landed newsletter dispatch guard, cart-recovery consent/idempotency, reply cold-flag, tenant ownership, personalisation order, 4 MB upload cap, and image charge-on-success fixes. CI now uses Node 22 because Vite 8, Vitest 5, and `@vercel/blob` 3 require it. |
 | I1–I6 Phase 1.5 workflow & settings IA | `DONE` | Scout limited to newsletter signup; Chief/Syndicate unlock blog + custom. Bounded repo reading (≤10 files, 20 KB/file, 60 KB total), existing MIDAS detection, authorized updates with signed 30-minute plan tokens and stale-SHA 409s, required tests when a runner exists, validation panel, isolated preview, and grouped account/settings navigation. Verified: `npm run verify` (55 files / 295 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `test:e2e` (7/7). |
+| A1–A7 Phase 1 first-hour activation | `DONE` | Live first-email checklist; Gmail App Password / SMTP+IMAP mailbox wizard with encrypted storage and test send; per-record DNS Doctor with copy/fix text; paste/upload lead intake preview and import summary; agent chat loop grounded in tool results (≤3 steps) with create-campaign outcomes and next steps; `ProductEvent` tracking and admin activation funnel. Verified: `npm run verify` (60 files / 324 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `migrations:check -- --static-only` (30 folders), `scan-ui-jargon` (0 hits), `test:e2e` (12/12). |
 | Phase 0 monitor pause | `SUPERSEDED` | The one-week green-monitor coding restraint is replaced by continuous delivery with monitor checks live in production. |
 
 ## 1. Principles
@@ -168,17 +169,19 @@ Each decision lists the reason, the choice, what to watch for, and when to revis
 
 Goal: shorten time from signup to a first real email.
 
-| ID | Task | Files | Acceptance | Eff | Pri |
-|---|---|---|---|---|---|
-| A1 | First-email checklist on the home page driven by real data (campaign, leads, knowledge base, mailbox, test sent) | **new** `server/routes/onboarding.routes.ts`, `src/pages/Home.tsx` | Each step ticks without reload; progress persists | S | P0 |
-| A2 | Connect-a-mailbox wizard (Gmail app password or any SMTP and IMAP) with a test send | **new** `src/components/domains/MailboxWizard.tsx`, mailbox services | New user connects and receives a test in under 3 minutes | M | P0 |
-| A3 | DNS Doctor: per-record pass or fail, copy buttons, plain reason | `src/components/domains/*`, domain services | Every failure shows the exact record to add | M | P0 |
-| A4 | Plain labels everywhere (ADR-10) | `src/lib/labels.ts` and screens | Jargon test passes | S | P1 |
-| A5 | Lead intake: paste or upload, clean names, remove duplicates, flag role addresses, check mail servers, review before import | `src/components/UploadArea.tsx`, lead services | A messy 500-row file imports with a summary | M | P1 |
-| A6 | Chat reads tool results, up to three steps, asks for knowledge base details, offers lead import | `agentChat.service.ts`, `Home.tsx` | "Create a campaign" ends with the real result and next steps | M | P1 |
-| A7 | Funnel events and admin funnel page (ADR-11) | **new** `ProductEvent` migration, `server/lib/track.ts` | Activation rate readable from our data | S | P1 |
+| ID | Task | Files | Acceptance | Eff | Pri | Status |
+|---|---|---|---|---|---|---|
+| A1 | First-email checklist on the home page driven by real data (campaign, leads, knowledge base, mailbox, test sent) | **new** `server/routes/onboarding.routes.ts`, `src/pages/Home.tsx` | Each step ticks without reload; progress persists | S | P0 | `DONE` |
+| A2 | Connect-a-mailbox wizard (Gmail app password or any SMTP and IMAP) with a test send | **new** `src/components/domains/MailboxWizard.tsx`, mailbox services | New user connects and receives a test in under 3 minutes | M | P0 | `DONE` |
+| A3 | DNS Doctor: per-record pass or fail, copy buttons, plain reason | `src/components/domains/*`, domain services | Every failure shows the exact record to add | M | P0 | `DONE` |
+| A4 | Plain labels everywhere (ADR-10) | `src/lib/labels.ts` and screens | Jargon test passes | S | P1 | `DONE` |
+| A5 | Lead intake: paste or upload, clean names, remove duplicates, flag role addresses, check mail servers, review before import | `src/components/UploadArea.tsx`, lead services | A messy 500-row file imports with a summary | M | P1 | `DONE` |
+| A6 | Chat reads tool results, up to three steps, asks for knowledge base details, offers lead import | `agentChat.service.ts`, `Home.tsx` | "Create a campaign" ends with the real result and next steps | M | P1 | `DONE` |
+| A7 | Funnel events and admin funnel page (ADR-11) | **new** `ProductEvent` migration, `server/lib/track.ts` | Activation rate readable from our data | S | P1 | `DONE` |
 
 **Watch out.** Gmail app passwords need two-step verification on the account; explain this in the wizard. Do not store mailbox passwords unencrypted. Show every error in plain words.
+
+**Progress note (2026-12-26).** Phase 1 is complete: A1–A7 implemented and covered by unit tests (`phase1OnboardingMailbox`, `phase1DnsDoctor`, `phase1LeadIntake` including a messy 500-row import, `agentChatLoop`, `phase1Funnel`) and Playwright flows (checklist tick/dismiss, mailbox wizard, intake review/import, DNS Doctor, admin funnel). Verified on branch `vercel`: `npm run verify` (60 files / 324 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (30 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (12/12).
 
 ---
 

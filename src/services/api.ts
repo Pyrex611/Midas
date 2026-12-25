@@ -252,6 +252,14 @@ export const leadAPI = {
     });
   },
   getJobs: () => api.get('/leads/jobs'),
+  previewIntake: (data: FormData | Record<string, any>) =>
+    data instanceof FormData
+      ? api.post('/leads/intake/preview', data, { headers: { 'Content-Type': 'multipart/form-data' } })
+      : api.post('/leads/intake/preview', data),
+  importIntake: (data: FormData | Record<string, any>) =>
+    data instanceof FormData
+      ? api.post('/leads/intake/import', data, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
+      : api.post('/leads/intake/import', data, { timeout: 120000 }),
   getBlocklist: () => api.get('/leads/blocklist'),
   addBlocklist: (pattern: string) => api.post('/leads/blocklist', { pattern }),
   deleteBlocklist: (id: string) => api.delete(`/leads/blocklist/${id}`),
@@ -391,6 +399,15 @@ export const domainAPI = {
     apiKey?: string;
     smtpConfig?: { host: string; port: number; secure: boolean; user: string; pass: string };
   }) => api.post('/domains/esp', data),
+  connectMailbox: (data: {
+    email: string;
+    mode: 'gmail' | 'custom';
+    appPassword?: string;
+    smtp?: { host: string; port: number; secure: boolean; user: string; pass: string };
+    imap?: { host: string; port: number; secure: boolean; user: string; pass: string };
+    testRecipientEmail?: string;
+    displayName?: string;
+  }) => api.post('/domains/mailbox', data, { timeout: 120000 }),
   retrySendTest: (id: string, testRecipientEmail?: string) => api.post(`/domains/${id}/send-test`, { testRecipientEmail }),
   resetReceivingTest: (id: string) => api.post(`/domains/${id}/receiving-test/reset`),
   checkReceivingTest: (id: string) => api.get(`/domains/${id}/receiving-test`),
@@ -488,6 +505,7 @@ export const adminAPI = {
   getAccessStatus: () => api.get('/admin/access-status'),
   unlock: (passphrase: string) => api.post('/admin/unlock', { passphrase }),
   getStats: () => api.get('/admin/stats'),
+  getFunnel: (days = 30) => api.get('/admin/funnel', { params: { days } }),
   getServicesHealth: () => api.get('/admin/services-health'),
   clearLock: (lockName: string) => api.post(`/admin/locks/${lockName}/clear`),
   listUsers: () => api.get('/admin/users'),
@@ -559,6 +577,11 @@ export const aiAPI = {
     api.delete(`/ai/integrations/${providerId}`),
   deleteModel: (providerId: string, model: string) =>
     api.delete(`/ai/integrations/${providerId}/models`, { params: { model } }),
+};
+
+export const onboardingAPI = {
+  getChecklist: () => api.get('/onboarding/checklist'),
+  dismissChecklist: () => api.post('/onboarding/checklist/dismiss'),
 };
 
 export const diagnosticsAPI = {

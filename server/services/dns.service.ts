@@ -17,6 +17,23 @@ export interface DnsInspectionReport {
     verified: boolean;
     cnameTarget: string | null;
   };
+  doctor: {
+    checks: DnsDoctorCheck[];
+    passed: number;
+    failed: number;
+  };
+}
+
+export interface DnsDoctorCheck {
+  id: string;
+  label: string;
+  type: 'TXT' | 'CNAME' | 'MX';
+  name: string;
+  value: string;
+  priority?: number;
+  status: 'pass' | 'fail';
+  reason: string;
+  howToFix: string;
 }
 
 const COMMON_DKIM_SELECTORS = [
@@ -296,6 +313,135 @@ export class DnsService {
       },
     });
 
+    const fq = (rawName: string) => {
+      const raw = String(rawName || '@').trim().toLowerCase().replace(/\.$/, '');
+      if (!raw || raw === '@' || raw === cleanDomain) return cleanDomain;
+      if (raw === cleanDomain || raw.endsWith('.' + cleanDomain)) return raw;
+      return `${raw}.${cleanDomain}`;
+    };
+    let storedRecords: Array<{ type: string; name: string; value: string; purpose?: string; priority?: number }> = [];
+    try {
+      const parsedStored = JSON.parse(domain.dnsRecords || '{}');
+      const rows = Array.isArray(parsedStored) ? parsedStored : parsedStored?.records;
+      if (Array.isArray(rows)) {
+        storedRecords = rows
+          .map((r: any) => ({
+            type: String(r.type || r.record_type || '').toUpperCase(),
+            name: fq(r.name || '@'),
+            value: String(r.value || '').trim(),
+            purpose: r.purpose ? String(r.purpose).toUpperCase() : undefined,
+            priority: r.priority !== undefined && r.priority !== null ? Number(r.priority) : undefined,
+          }))
+          .filter((r: any) => ['TXT', 'CNAME', 'MX'].includes(r.type) && r.value);
+      }
+    } catch {}
+    const provider = String(domain.espProvider || 'mailgun').toLowerCase();
+    const storedBy = (predicate: (r: any) => boolean) => storedRecords.find(predicate);
+
+    const spfStored = storedBy((r) => r.type === 'TXT' && (/^v=spf1/i.test(r.value) || r.purpose === 'SPF'));
+    const spfName = spfStored?.name || (provider === 'resend' ? `send.${cleanDomain}` : cleanDomain);
+    const spfValue = spfStored?.value || (provider === 'resend' ? 'v=spf1 include:amazonses.com ~all' : provider === 'smtp' ? 'v=spf1 mx ~all' : 'v=spf1 include:mailgun.org ~all');
+
+    const dkimStored = storedBy((r) => r.type === 'TXT' && (r.purpose === 'DKIM' || r.name.includes('._domainkey.') || /p=/i.test(r.value)));
+    const dkimSelector = matchedSelector || (dkimStored?.name.match(/^([^.]+)\._domainkey\./) || [])[1] || (provider === 'resend' ? 'resend' : provider === 'smtp' ? 'google' : 'pic');
+    const dkimName = dkimStored?.name || `${dkimSelector}._domainkey.${cleanDomain}`;
+    const dkimValue = dkimStored?.value || dkimRecord || 'v=DKIM1; k=rsa; p=<public key from your email provider>';
+
+    const dmarcStored = storedBy((r) => r.type === 'TXT' && (r.purpose === 'DMARC' || r.name === `_dmarc.${cleanDomain}` || /^v=dmarc1/i.test(r.value)));
+    const dmarcName = `_dmarc.${cleanDomain}`;
+    const dmarcValue = dmarcStored?.value || `v=DMARC1; p=none; rua=mailto:dmarc@${cleanDomain}; fo=1`;
+
+    const checks: DnsDoctorCheck[] = [];
+    checks.push({
+      id: 'spf',
+      label: 'SPF record',
+      type: 'TXT',
+      name: spfName,
+      value: spfValue,
+      status: spfVerified ? 'pass' : 'fail',
+      reason: spfVerified
+        ? 'SPF is published. Receiving servers can confirm which servers may send mail for this domain.'
+        : 'SPF is missing or does not match. Without it, receiving servers cannot confirm that your mail server may send for this domain, so mail is more likely to land in spam.',
+      howToFix: spfVerified
+        ? 'No action needed.'
+        : 'Add this TXT record at your DNS provider, then run Verify DNS again. If you already have an SPF record, merge this include into it instead of adding a second SPF record.',
+    });
+
+    checks.push({
+      id: 'dkim',
+      label: 'DKIM record',
+      type: 'TXT',
+      name: dkimName,
+      value: dkimValue,
+      status: dkimVerified ? 'pass' : 'fail',
+      reason: dkimVerified
+        ? `DKIM is published (selector "${dkimSelector}"). Receiving servers can verify that messages were signed by you and not altered in transit.`
+        : 'No DKIM signature record was found. Without it, receiving servers cannot verify that your messages are authentic, and they are more likely to be filtered.',
+      howToFix: dkimVerified
+        ? 'No action needed.'
+        : dkimStored
+          ? 'Add this TXT record at your DNS provider, then run Verify DNS again.'
+          : 'Copy the DKIM record from your email provider (for Gmail: Admin console > Apps > Google Workspace > Gmail > Authenticate email), add it at your DNS provider, then run Verify DNS again.',
+    });
+
+    checks.push({
+      id: 'dmarc',
+      label: 'DMARC record',
+      type: 'TXT',
+      name: dmarcName,
+      value: dmarcValue,
+      status: dmarcPolicy !== 'missing' || Boolean(dmarcRecord) ? 'pass' : 'fail',
+      reason: dmarcPolicy !== 'missing' || dmarcRecord
+        ? `DMARC is published with policy "${dmarcPolicy === 'missing' ? 'none' : dmarcPolicy}". It tells receiving servers what to do when mail fails SPF or DKIM.`
+        : 'DMARC is missing. Without it, receiving servers have no instructions for mail that fails SPF or DKIM, and major inbox providers are more likely to reject or filter it.',
+      howToFix: dmarcPolicy !== 'missing' || dmarcRecord
+        ? 'No action needed. When you are ready, move the policy from none to quarantine or reject.'
+        : 'Add this TXT record at your DNS provider, then run Verify DNS again.',
+    });
+
+    const mxExpected: Array<{ name: string; value: string; priority: number }> = [];
+    const storedMx = storedRecords.filter((r) => r.type === 'MX');
+    if (storedMx.length > 0) {
+      for (const r of storedMx) mxExpected.push({ name: r.name, value: r.value, priority: r.priority ?? 10 });
+    } else if (provider === 'mailgun') {
+      mxExpected.push({ name: cleanDomain, value: 'mxa.mailgun.org', priority: 10 });
+      mxExpected.push({ name: cleanDomain, value: 'mxb.mailgun.org', priority: 10 });
+    }
+    mxExpected.forEach((mx, idx) => {
+      const found = mxRecords.some((r) => String(r.exchange || '').toLowerCase().replace(/\.$/, '') === String(mx.value).toLowerCase().replace(/\.$/, ''));
+      checks.push({
+        id: `mx-${idx + 1}`,
+        label: 'MX record',
+        type: 'MX',
+        name: mx.name,
+        value: mx.value,
+        priority: mx.priority,
+        status: found ? 'pass' : 'fail',
+        reason: found
+          ? 'Mail can be delivered to this domain, so replies reach your inbox.'
+          : 'This MX record is missing, so replies to this domain may bounce or fail to arrive.',
+        howToFix: found ? 'No action needed.' : 'Add this MX record at your DNS provider, then run Verify DNS again.',
+      });
+    });
+
+    if (domain.trackingDomain) {
+      const expectedTracking = this.getExpectedTrackingTarget();
+      checks.push({
+        id: 'tracking',
+        label: 'Tracking redirect record',
+        type: 'CNAME',
+        name: domain.trackingDomain,
+        value: expectedTracking,
+        status: trackingVerified ? 'pass' : 'fail',
+        reason: trackingVerified
+          ? 'The redirect hostname points to MIDAS, so click tracking links work on your own domain.'
+          : 'This redirect hostname does not point to MIDAS yet, so tracked links may not open.',
+        howToFix: trackingVerified ? 'No action needed.' : 'Add this CNAME record at your DNS provider, then run Verify DNS again.',
+      });
+    }
+
+    const passedCount = checks.filter((c) => c.status === 'pass').length;
+
     return {
       domainName: cleanDomain,
       spf: { verified: spfVerified, record: spfRecord },
@@ -306,6 +452,11 @@ export class DnsService {
         configuredHostname: domain.trackingDomain || null,
         verified: trackingVerified,
         cnameTarget,
+      },
+      doctor: {
+        checks,
+        passed: passedCount,
+        failed: checks.length - passedCount,
       },
     };
   }
