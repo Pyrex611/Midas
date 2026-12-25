@@ -8,6 +8,20 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 
 ---
 
+## 0. Status snapshot (2026-12-25, branch `qoder`)
+
+| Item | Status | Notes |
+|---|---|---|
+| F1 Registry + generator | `DONE` (core) | `server/registry/mcp.json` + `index.ts`; `docs:generate`/`docs:check`; `docs/REGISTRY.md` and `src/generated/registry.ts`; MCP routes, `.well-known/mcp.json`, OpenAPI, `/docs.md`, `/llms.txt`, `/llms-full.txt`, and DeveloperDocs read from it. Route manifest generator still pending. |
+| F2 MCP contract hardening | `WIP` | Protocol list adds `2024-11-05`; negotiation echoes supported, clamps newer→newest and older→oldest; `/mcp` requires OAuth/Bearer on `initialize`. Missing: contract fixtures/tests for revoked token 401 header and DB-failure 503. |
+| F3 Single version source | `DONE` | Root `package.json` `3.4.0`; `version:sync`/`version:check` over `server.json`, `packages/client`, `packages/python`. |
+| F4 Docs/UI drift guards | `WIP` | `CHANGELOG.md` and CI `version:check && docs:check` added. Missing: PR template, changelog guard, `labels.ts`. |
+| F5 CI completion | `OPEN` | No DB-backed integration or browser tests yet. |
+| F6 Cold-send gate | `DEFERRED` | ADR-08 conflicts with the existing Mailgun-for-cold flow; needs a product decision before enforcing. |
+| F7 `midas-web` claim cleanup | `OPEN` | Not started. |
+| F8 Uptime MCP check | `DONE` | `frequent-scheduler.yml` verifies `initialize` on oldest/newest protocol versions and `tools/list` count/names against `server/registry/mcp.json`. |
+| F9–F12 | `OPEN` | Not started. |
+
 ## 1. Principles
 
 1. **Stable foundation before new features.** Nothing in Phase 1 onward starts until Phase 0 exit criteria pass.
