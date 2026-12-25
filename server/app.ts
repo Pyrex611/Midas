@@ -38,6 +38,8 @@ import apiKeyRoutes from './routes/apiKey.routes';
 import sandboxRoutes from './routes/sandbox.routes';
 import knowledgeRoutes from './routes/knowledge.routes';
 import artifactRoutes from './routes/artifact.routes';
+import artifactLinkRoutes from './routes/artifactLink.routes';
+import imageRoutes from './routes/image.routes';
 import billingRoutes from './routes/billing.routes';
 import authChallengeRoutes from './routes/authChallenge.routes';
 import seoRoutes from './routes/seo.routes';
@@ -133,6 +135,7 @@ app.use((req, res, next) => {
     req.path.startsWith('/.well-known/') ||
     req.path.startsWith('/g/') ||
     req.path.startsWith('/p/') ||
+    req.path.startsWith('/r/') ||
     req.path.startsWith('/docs') ||
     req.path.startsWith('/developers') ||
     req.path.startsWith('/vs/') ||
@@ -187,6 +190,14 @@ const publicTelemetryLimiter = createRateLimiter({
   keyPrefix: 'pub_tel',
 });
 
+// Shared-office NATs can burst many recipient clicks at once, so redirects get a wider ceiling.
+const publicArtifactLinkLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 1200,
+  keyPrefix: 'pub_art_link',
+});
+
+app.use('/r', publicArtifactLinkLimiter, artifactLinkRoutes);
 app.use('/', seoRoutes);
 
 app.use('/api/auth', authChallengeRoutes);
@@ -228,6 +239,7 @@ app.use('/api/migrator', requireAuth, migratorRoutes);
 app.use('/api/referrals', requireAuth, referralRoutes);
 
 app.use('/api/ai', requireAuth, aiRoutes);
+app.use('/api/images', requireAuthOrApiKey, imageRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);

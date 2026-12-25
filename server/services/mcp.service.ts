@@ -19,6 +19,7 @@ import { emailService } from './email.service';
 import { senderService } from './sender.service';
 import { approvalService } from './approval.service';
 import { articleService } from './article.service';
+import { imageGenerationService } from './imageGeneration.service';
 import { MCP_TOOLS, McpToolDef } from '../registry';
 
 export interface McpActor {
@@ -356,7 +357,15 @@ export class McpService {
           const broadcast = await prisma.newsletterBroadcast.create({
             data: { userId: actor.userId, gongId: gong?.id || null, subject: article.subject, slug: taken ? `${article.slug}-${Date.now().toString(36)}` : article.slug, excerpt: article.excerpt, seoDescription: article.seoDescription, body: article.body, status: 'DRAFT', deliveryMode: 'WEB_ONLY', templateStyle: gong?.templateStyle || 'editorial', isPublicArchive: true },
           });
-          const images = await articleService.suggestImages(article.imageQueries);
+          const images = await articleService.suggestImages(article.imageQueries, {
+            userId: actor.userId,
+            context: {
+              title: article.subject,
+              summary: article.excerpt,
+              audience: args.audience ? String(args.audience) : undefined,
+              keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : undefined,
+            },
+          });
           result = { success: true, broadcast: { id: broadcast.id, subject: broadcast.subject, slug: broadcast.slug }, claimsToVerify: article.claimsToVerify, internalLinkSuggestions: article.internalLinkSuggestions, imageSuggestions: images, imageQueries: article.imageQueries, note: 'Saved as a draft. Review the flagged claims before publishing.' };
           break;
         }
@@ -807,6 +816,23 @@ export class McpService {
             gongId: args.gongId ? String(args.gongId) : null,
           });
           result = { success: true, token: `{{artifact:${artifact.slug}}}`, artifact };
+          break;
+        }
+
+        case 'midas_generate_image': {
+          const image = await imageGenerationService.generate(actor.userId, {
+            title: args.title ? String(args.title) : undefined,
+            summary: args.summary ? String(args.summary) : undefined,
+            sectionHeading: args.sectionHeading ? String(args.sectionHeading) : undefined,
+            audience: args.audience ? String(args.audience) : undefined,
+            niche: args.niche ? String(args.niche) : undefined,
+            keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : undefined,
+            brandColors: Array.isArray(args.brandColors) ? args.brandColors.map(String).slice(0, 4) : undefined,
+            style: args.style,
+            aspectRatio: args.aspectRatio,
+            variant: Number(args.variant) || 0,
+          });
+          result = { success: true, image };
           break;
         }
 

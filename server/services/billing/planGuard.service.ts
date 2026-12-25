@@ -13,7 +13,7 @@ const ADMIN_UNLIMITED_CONFIG: PlanQuotaConfig = {
   maxKnowledgeBases: 9_999,
   maxResourcesPerKnowledgeBase: 9_999,
   maxArtifactsPerEntity: 9_999,
-  maxArtifactSizeMb: 50,
+  maxArtifactSizeMb: 100,
   monthlyAiCredits: 999_999,
   allowAutoReplyAgent: true,
   allowTeamInvites: true,
@@ -228,12 +228,18 @@ export class PlanGuardService {
 
     const count = await prisma.artifact.count({ where });
     if (count >= config.maxArtifactsPerEntity) {
-      throw new Error(
-        `Your ${config.displayName} plan allows ${config.maxArtifactsPerEntity} artifact(s) per Campaign/Gong/Broadcast. Upgrade to Chief ($35/mo) for 5 per entity.`
-      );
+      throw new Error(this.artifactLimitMessage(config));
     }
 
     return config;
+  }
+
+  public artifactLimitMessage(config: PlanQuotaConfig): string {
+    const nextTier = config.tier === 'SCOUT' ? PLAN_TIERS.CHIEF : config.tier === 'CHIEF' ? PLAN_TIERS.SYNDICATE : null;
+    const upgradeHint = nextTier
+      ? ` Upgrade to ${nextTier.displayName.split(' (')[0]} ($${nextTier.priceUsdMonthly}/mo) for ${nextTier.maxArtifactsPerEntity} per entity.`
+      : '';
+    return `Your ${config.displayName} plan allows ${config.maxArtifactsPerEntity} artifact(s) per Campaign/Gong/Broadcast.${upgradeHint}`;
   }
 
   async consumeAiCredits(userId: string, cost: number = 1, bypassWithByoKey: boolean = false): Promise<void> {

@@ -567,13 +567,36 @@ model Artifact {
   url            String               @db.Text
   mimeType       String?              @map("mime_type")
   sizeBytes      Int?                 @map("size_bytes")
+  kind           String               @default("LINK")
+  storagePath    String?              @map("storage_path") @db.Text
+  mode           String               @default("STATIC")
+  templateBody   String?              @map("template_body") @db.Text
+  defaults       Json?
+  format         String               @default("WEB")
+  scanStatus     String               @default("CLEAN") @map("scan_status")
+  version        Int                  @default(1)
   createdAt      DateTime             @default(now()) @map("created_at")
+  events         ArtifactEvent[]
 
   @@unique([userId, slug])
   @@index([userId])
   @@index([campaignId])
   @@index([gongId])
   @@index([broadcastId])
+}
+
+model ArtifactEvent {
+  id          String   @id @default(cuid())
+  artifactId  String   @map("artifact_id")
+  artifact    Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  leadId      String?  @map("lead_id")
+  recipientId String?  @map("recipient_id")
+  type        String
+  ipHash      String?  @map("ip_hash")
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([artifactId, createdAt])
 }
 
 // --- DEVELOPER API KEYS ---

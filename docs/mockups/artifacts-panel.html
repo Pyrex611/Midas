@@ -1,0 +1,124 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Artifacts Panel</title><link rel="stylesheet" href="_shell.css">
+<style>
+.typeIco{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:9.5px;letter-spacing:.04em;flex-shrink:0}
+.typeIco.pdf{background:#FDECEC;color:#A33A3A}.typeIco.link{background:var(--g200);color:var(--warn)}.typeIco.img{background:#E8F1FB;color:#2C5C9E}.typeIco.doc{background:#EAF4EE;color:#1F7A55}
+.drop{border:1.5px dashed var(--hair2);border-radius:14px;padding:16px;background:rgba(247,241,247,.6);text-align:center}
+.drop b{font-size:12.5px;color:var(--r800)}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tier{padding:12px 14px;border-radius:14px;border:1px solid var(--hair);background:#fff}
+.tier.current{border-color:var(--r600);box-shadow:0 0 0 3px rgba(109,59,130,.08)}
+.tier .nm{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--r700)}
+.tier .big{font-size:18px;font-weight:800;margin-top:4px;color:var(--r950)}
+.tier .small{font-size:10.5px;color:var(--t500)}
+.art{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:1px solid var(--hair);border-radius:14px;background:#fff}
+.art .body{flex:1;min-width:0}
+.art .title{font-weight:800;font-size:13px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.art .meta{font-size:10.5px;color:var(--t500);margin-top:3px}
+.art .tok{font-size:10.5px;color:var(--r700);margin-top:6px;display:inline-block;background:var(--t100);padding:2px 7px;border-radius:6px;border:1px solid var(--hair)}
+.art .actions{display:flex;gap:6px;flex-shrink:0}
+.stat{font-size:11px;color:var(--t500);display:flex;align-items:center;gap:4px}
+.stat b{color:var(--r800);font-size:12px}
+</style></head><body><div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark">M</div><b>MIDAS</b></div>
+  <div class="navlabel">Workspace</div>
+  <div class="nav"><span class="dot"></span>Home</div>
+  <div class="nav"><span class="dot"></span>Campaigns</div>
+  <div class="nav"><span class="dot"></span>Town Crier</div>
+  <div class="nav"><span class="dot"></span>Leads</div>
+  <div class="navlabel">Content</div>
+  <div class="nav"><span class="dot"></span>Content Studio</div>
+  <div class="nav active"><span class="dot"></span>Artifacts</div>
+  <div class="nav"><span class="dot"></span>Knowledge Base</div>
+  <div class="navlabel">Infrastructure</div>
+  <div class="nav"><span class="dot"></span>Domains</div>
+  <div class="nav"><span class="dot"></span>Inbox</div>
+</aside>
+<main class="main">
+  <div class="top"><div class="crumb">Campaigns <span class="muted">/</span> Q1 Founder Outbound <span class="muted">/</span> <b>Artifacts</b></div><div class="topright"><span class="pill">Chief plan</span><div class="avatar">AM</div></div></div>
+  <div class="content">
+    <div class="between" style="margin-bottom:18px">
+      <div><h1>Artifacts &amp; Smart Links</h1><div class="sub">Hosted assets with AI usage rules. MIDAS inserts <span class="mono">{{artifact:slug}}</span> and swaps it for a tracked <span class="mono">/r/&lt;token&gt;</span> link per recipient.</div></div>
+      <div class="row" style="gap:8px"><button class="btn">View click log</button><button class="btn primary">+ New artifact</button></div>
+    </div>
+
+    <div class="row" style="margin-bottom:16px">
+      <div class="card soft" style="flex:1">
+        <div class="between"><div><h3>Usage this campaign</h3><div class="hint">Chief plan allows 10 artifacts per Campaign / Gong / Broadcast.</div></div><span class="pill gold">3 of 10 used</span></div>
+        <div class="meter" style="margin-top:12px"><i style="width:30%"></i></div>
+        <div class="footnote" style="margin-top:8px">Upgrade to Syndicate ($99/mo) for 50 per entity and 100 MB uploads.</div>
+      </div>
+      <div class="card soft" style="flex:1">
+        <div class="between"><div><h3>Delivery rules</h3><div class="hint">Enforced server-side on upload and at send time.</div></div></div>
+        <div class="row" style="margin-top:11px;flex-wrap:wrap;gap:8px">
+          <span class="pill ok">Cold campaigns: link-only</span><span class="pill">Attachments: newsletters &amp; Gongs, ≤ 5 MB</span><span class="pill">No video attachments</span><span class="pill">Magic-byte scan</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1.55;display:flex;flex-direction:column;gap:10px">
+        <div class="art">
+          <div class="typeIco pdf">PDF</div>
+          <div class="body">
+            <div class="title">Series A Pricing Guide <span class="pill solid">Smart link</span><span class="pill ok">Scan clean</span></div>
+            <div class="meta">Hosted file · 2.4 MB · uploaded 2 days ago · <b style="color:var(--r800)">41 clicks</b> · 17 unique leads</div>
+            <code class="tok mono">{{artifact:pricing-guide}}</code>
+            <div class="meta mono" style="margin-top:3px">https://midas.pyrexxai.com/r/eyJ2IjoxLCJhIjoi…Qx</div>
+          </div>
+          <div class="actions"><button class="btn sm">Copy token</button><button class="btn sm primary">Copy link</button></div>
+        </div>
+        <div class="art">
+          <div class="typeIco link">LINK</div>
+          <div class="body">
+            <div class="title">Book a 20-min walkthrough <span class="pill">Smart link</span></div>
+            <div class="meta">https://cal.com/acme/teardown · created 5 days ago · <b style="color:var(--r800)">128 clicks</b> · 54 unique leads</div>
+            <code class="tok mono">{{artifact:cal-link}}</code>
+            <div class="meta" style="margin-top:3px">AI rule: offer when a prospect asks for a demo or mentions timing</div>
+          </div>
+          <div class="actions"><button class="btn sm">Copy token</button><button class="btn sm primary">Copy link</button></div>
+        </div>
+        <div class="art">
+          <div class="typeIco img">PNG</div>
+          <div class="body">
+            <div class="title">Onboarding checklist <span class="pill solid">MIME attachment</span><span class="pill ok">Scan clean</span></div>
+            <div class="meta">Newsletter · Weekly Signal #14 · 640 KB · EXIF stripped · one-time delivery</div>
+            <code class="tok mono">{{artifact:onboarding-checklist}}</code>
+          </div>
+          <div class="actions"><button class="btn sm">Copy token</button><button class="btn sm primary">Copy link</button></div>
+        </div>
+      </div>
+
+      <div style="flex:1;display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <h3>Add an artifact</h3>
+          <div class="hint">Links get SSRF-checked; files are type-sniffed and metadata-stripped.</div>
+          <div class="row" style="margin-top:12px;gap:6px">
+            <span class="chip active">Smart link</span><span class="chip">Upload file</span>
+          </div>
+          <div style="margin-top:12px"><label class="lbl">Title</label><div class="input">Implementation checklist</div></div>
+          <div class="grid2" style="margin-top:10px">
+            <div><label class="lbl">Slug</label><div class="input mono">implementation-checklist</div></div>
+            <div><label class="lbl">Insert token</label><div class="input mono muted">{{artifact:implementation-checklist}}</div></div>
+          </div>
+          <div style="margin-top:10px"><label class="lbl">URL</label><div class="input mono">https://acme.com/onboarding/checklist</div></div>
+          <div style="margin-top:10px"><label class="lbl">AI usage rule</label><div class="input ph">e.g. Attach when a prospect books a kickoff call</div></div>
+          <div class="divider"></div>
+          <div class="drop">
+            <b>Drop a file or click to browse</b>
+            <div class="footnote" style="margin-top:4px">PDF, DOCX, XLSX, PPTX, PNG, JPG, WebP, GIF, MP4 · SVG/HTML/ZIP rejected · Chief max 50 MB</div>
+          </div>
+          <button class="btn primary" style="width:100%;justify-content:center;margin-top:12px">Save artifact</button>
+        </div>
+        <div class="card soft">
+          <h3>Plan limits</h3>
+          <div class="ladder" style="margin-top:10px">
+            <div class="tier"><div class="nm">Scout</div><div class="big">1</div><div class="small">per entity · 10 MB</div></div>
+            <div class="tier current"><div class="nm">Chief · current</div><div class="big">10</div><div class="small">per entity · 50 MB</div></div>
+            <div class="tier"><div class="nm">Syndicate</div><div class="big">50</div><div class="small">per entity · 100 MB</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main></div></body></html>

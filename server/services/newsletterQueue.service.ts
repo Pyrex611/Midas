@@ -41,7 +41,7 @@ export class NewsletterQueueService {
     const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
     const planLimitCache = new Map<string, boolean>();
-    const artifactMapCache = new Map<string, Record<string, { url: string; type: string; title: string }>>();
+    const artifactMapCache = new Map<string, Record<string, { id?: string; url: string; type: string; title: string }>>();
     const attachmentsCache = new Map<string, EspAttachment[]>();
 
     try {
@@ -243,7 +243,10 @@ export class NewsletterQueueService {
               );
             }
 
-            const artifacts = artifactMapCache.get(item.userId);
+            const rawArtifacts = artifactMapCache.get(item.userId) || {};
+            const artifacts = typeof artifactService.trackArtifactMap === 'function'
+              ? artifactService.trackArtifactMap(rawArtifacts, { recipientId: recipient.id })
+              : rawArtifacts;
             const mimeAttachments = attachmentsCache.get(scopeKey);
 
             const token = await this.ensureRecipientUnsubscribeToken(recipient.id, recipient.unsubscribeToken);

@@ -36,6 +36,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const [saving, setSaving] = useState(false);
 
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -119,6 +120,14 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
     setCopiedSlug(targetSlug);
     toast.success(`Copied ${token}`, 'Token Ready');
     setTimeout(() => setCopiedSlug(null), 2000);
+  };
+
+  const copySmartLink = (id: string, link?: string) => {
+    if (!link) return;
+    navigator.clipboard.writeText(link);
+    setCopiedLinkId(id);
+    toast.success('Copied tracked smart link', 'Link Ready');
+    setTimeout(() => setCopiedLinkId(null), 2000);
   };
 
   const handleConfirmDelete = async () => {
@@ -245,7 +254,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               <input
                 ref={fileRef}
                 type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.svg,.docx,.md"
+                accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif,.mp4"
                 onChange={handleFileUpload}
                 className="hidden"
               />
@@ -258,6 +267,9 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <Icons.Upload className="text-gold-300" />
                 <span>{saving ? 'Uploading...' : 'Select & Attach File'}</span>
               </button>
+              <p className="text-[10px] text-thistle-500 mt-1.5">
+                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Attachments are capped at 5MB and only available on newsletters and Gongs; campaigns send tracked links.
+              </p>
             </div>
           )}
         </div>
@@ -289,9 +301,22 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 </div>
                 <code className="text-[10px] font-mono text-royal-700 block truncate">{`{{artifact:${a.slug}}}`}</code>
                 {a.usagePrompt && <p className="text-[10px] text-thistle-500 line-clamp-1">AI Rule: {a.usagePrompt}</p>}
+                {a.smartLink && (
+                  <code className="text-[10px] font-mono text-thistle-500 block truncate">{a.smartLink}</code>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {a.smartLink && (
+                  <button
+                    type="button"
+                    onClick={() => copySmartLink(a.id, a.smartLink)}
+                    className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                  >
+                    {copiedLinkId === a.id ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
+                    <span>Link</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => copyToken(a.slug)}

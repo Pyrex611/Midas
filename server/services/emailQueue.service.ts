@@ -66,7 +66,7 @@ export class EmailQueueService {
     const userRemainingLimitCache = new Map<string, number>();
     const planLimitCache = new Map<string, boolean>();
     const userSettingsCache = new Map<string, any>();
-    const artifactMapCache = new Map<string, Record<string, { url: string; type: string; title: string }>>();
+    const artifactMapCache = new Map<string, Record<string, { id?: string; url: string; type: string; title: string }>>();
     const campaignIndexMap = new Map<string, number>();
     const senderResetCache = new Map<string, any>();
 
@@ -331,7 +331,10 @@ export class EmailQueueService {
             }
 
             const userSettings = userSettingsCache.get(pending.userId);
-            const artifacts = artifactMapCache.get(pending.userId);
+            const rawArtifacts = artifactMapCache.get(pending.userId) || {};
+            const artifacts = typeof artifactService.trackArtifactMap === 'function'
+              ? artifactService.trackArtifactMap(rawArtifacts, { leadId: lead.id })
+              : rawArtifacts;
 
             const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
             const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);

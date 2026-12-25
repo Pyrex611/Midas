@@ -5,7 +5,7 @@
 - Client SDK version: `3.4.0`
 - Default MCP protocol version: `2026-07-28`
 - Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
-- MCP tools: 33 (read-only: 14, write/destructive: 19)
+- MCP tools: 34 (read-only: 14, write/destructive: 20)
 
 ## MCP tools
 
@@ -44,3 +44,4 @@
 | `midas_get_campaign_health` | read | `campaigns:read` | Read cold outreach campaigns, pending queue depth, sent totals, and active sender counts. |
 | `midas_get_campaign_analytics` | read | `analytics:read` | Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health. |
 | `midas_get_town_crier_analytics` | read | `analytics:read` | Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources. |
+| `midas_generate_image` | write | `campaigns:write` | Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits. |

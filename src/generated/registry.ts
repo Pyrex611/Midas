@@ -5,9 +5,9 @@ export const MIDAS_REGISTRY = {
   clientVersion: "3.4.0",
   protocolVersions: ["2026-07-28","2025-06-18","2025-03-26","2024-11-05"],
   defaultProtocolVersion: "2026-07-28",
-  toolCount: 33,
+  toolCount: 34,
   readOnlyToolCount: 14,
-  writeToolCount: 19,
+  writeToolCount: 20,
   tools: [
     { name: "midas_list_gongs", title: "List Town Crier Gong Channels", description: "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.", scope: "town_crier:read", readOnly: true },
     { name: "midas_list_broadcasts", title: "List Newsletter Broadcasts & Essays", description: "List draft, scheduled, queued, and published newsletter issues or web essays across Gongs.", scope: "town_crier:read", readOnly: true },
@@ -42,5 +42,6 @@ export const MIDAS_REGISTRY = {
     { name: "midas_get_campaign_health", title: "Inspect Cold Campaign Queue & Sender Health", description: "Read cold outreach campaigns, pending queue depth, sent totals, and active sender counts.", scope: "campaigns:read", readOnly: true },
     { name: "midas_get_campaign_analytics", title: "Get Detailed Cold Campaign Analytics", description: "Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health.", scope: "analytics:read", readOnly: true },
     { name: "midas_get_town_crier_analytics", title: "Get Town Crier Audience & Embed ECR Analytics", description: "Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources.", scope: "analytics:read", readOnly: true },
+    { name: "midas_generate_image", title: "Generate Context-Aware AI Image", description: "Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits.", scope: "campaigns:write", readOnly: false },
   ],
 } as const;
