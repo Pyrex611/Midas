@@ -164,7 +164,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
               className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
             >
               <option value="SEND_TRANSACTIONAL">Send Transactional Email</option>
-              <option value="SUBSCRIBE_GONG">Subscribe to Gong Channel</option>
+              <option value="SUBSCRIBE_GONG">Subscribe to newsletter channel</option>
               <option value="ENROLL_CAMPAIGN">Enroll in Cold Campaign</option>
             </select>
             <input
@@ -202,7 +202,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
               onChange={(e) => setTargetGongId(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-bold"
             >
-              <option value="">-- Select Target Gong Channel --</option>
+              <option value="">-- Select target newsletter channel --</option>
               {gongs.map((g) => (
                 <option key={g.id} value={g.id}>{g.name} (/{g.slug})</option>
               ))}

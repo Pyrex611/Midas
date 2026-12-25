@@ -880,6 +880,23 @@
       }
     },
     {
+      "name": "midas_list_suppression",
+      "title": "List Workspace Blocklist / Suppression Rules",
+      "description": "List email and domain suppression rules enforced across CSV imports, public signups and campaign sends. Read-only.",
+      "requiredScope": "leads:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "midas_manage_suppression",
       "title": "Manage Workspace Blocklist / Suppression Rules",
       "description": "List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups.",

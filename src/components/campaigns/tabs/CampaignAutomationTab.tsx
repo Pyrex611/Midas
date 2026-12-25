@@ -192,7 +192,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
             />
             <div>
               <span className="font-bold text-royal-950 block">Cross-Engine Collision Protection</span>
-              <span className="text-[11px] text-thistle-500">Auto-pause cold outreach for a lead if they voluntarily subscribe to a Town Crier Gong.</span>
+              <span className="text-[11px] text-thistle-500">Auto-pause cold outreach for a lead if they voluntarily subscribe to a Town Crier newsletter channel.</span>
             </div>
           </label>
         </div>

@@ -30,18 +30,18 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
     setDeleting(true);
     try {
       await townCrierAPI.deleteGong(deleteTargetGong.id);
-      toast.info(`Gong channel "${deleteTargetGong.name}" deleted`, 'Deleted');
+      toast.info(`newsletter channel "${deleteTargetGong.name}" deleted`, 'Deleted');
       setDeleteTargetGong(null);
       if (onRefresh) onRefresh();
     } catch {
-      toast.error('Could not delete Gong channel', 'Error');
+      toast.error('Could not delete newsletter channel', 'Error');
     } finally {
       setDeleting(false);
     }
   };
 
   if (loading) {
-    return <div className="py-24 text-center text-xs text-thistle-500">Loading Gong channels...</div>;
+    return <div className="py-24 text-center text-xs text-thistle-500">Loading newsletter channels...</div>;
   }
 
   if (gongs.length === 0) {
@@ -50,7 +50,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
         <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-royal-700/10 mx-auto flex items-center justify-center">
           <Icons.TownCrier className="text-xl text-gold-600" />
         </div>
-        <h3 className="text-base font-bold text-royal-950">No Gong Channels Created Yet</h3>
+        <h3 className="text-base font-bold text-royal-950">No Newsletter Channels Created Yet</h3>
         <p className="text-xs text-thistle-500 max-w-sm mx-auto">
           Create publication channels (e.g. &quot;Weekly Alpha&quot;, &quot;Deal Alerts&quot;) with publishable keys, automated welcome magnets, and Cart Recovery.
         </p>
@@ -59,7 +59,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
           className="px-4 py-2 btn-royal rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
         >
           <Icons.Plus className="text-gold-300" />
-          <span>Create First Gong Channel</span>
+          <span>Create First Newsletter Channel</span>
         </button>
       </div>
     );
@@ -74,7 +74,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
           className="px-3.5 py-1.5 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
         >
           <Icons.Plus className="text-gold-300" />
-          <span>New Gong Channel</span>
+          <span>New Newsletter Channel</span>
         </button>
       </div>
 
@@ -110,7 +110,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
                 <button
                   onClick={() => setDeleteTargetGong({ id: gong.id, name: gong.name })}
                   className="text-thistle-500 hover:text-rose-600 p-1"
-                  title="Delete Gong channel"
+                  title="Delete newsletter channel"
                 >
                   <Icons.Trash />
                 </button>
@@ -160,7 +160,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
         isOpen={Boolean(deleteTargetGong)}
         onClose={() => setDeleteTargetGong(null)}
         onConfirm={handleConfirmDelete}
-        title={`Delete Gong Channel "${deleteTargetGong?.name}"`}
+        title={`Delete Newsletter Channel "${deleteTargetGong?.name}"`}
         description="All associated subscriber memberships and broadcast links will be unlinked."
         confirmLabel="Delete Channel"
         loading={deleting}

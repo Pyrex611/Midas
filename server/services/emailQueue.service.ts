@@ -10,6 +10,7 @@ import { inferTimezoneFromEmailOrMeta } from '../utils/timezone';
 import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../lib/unsubscribe';
 import { contextResolverService } from './contextResolver.service';
 import { env } from '../config/env';
+import { checkColdSendPreflight, checkColdSendProvider } from './compliance.service';
 
 export class EmailQueueService {
   private checkTimezone(timezone: string | null, startHour: number | null, endHour: number | null): boolean {
@@ -227,11 +228,36 @@ export class EmailQueueService {
               continue;
             }
 
+            if (!userSettingsCache.has(pending.userId)) {
+              userSettingsCache.set(
+                pending.userId,
+                await prisma.userSettings.findUnique({ where: { userId: pending.userId } })
+              );
+            }
+            const userSettings = userSettingsCache.get(pending.userId);
+
             const activeSenders = campaign.senderLinks
               .map(l => l.sender)
               .filter(s => s.status === 'active' && s.domain.status === 'active');
 
             if (activeSenders.length === 0) throw new Error('No active senders linked to this campaign');
+
+            const providerGate = checkColdSendPreflight({
+              providers: [
+                ...activeSenders.map((s: any) => s.domain?.espProvider),
+                ...(pending.preferredSender?.domain ? [pending.preferredSender.domain.espProvider] : []),
+              ],
+              physicalAddress: userSettings?.physicalAddress,
+              hasOptOut: true,
+            });
+            if (providerGate.ok === false) throw new Error(providerGate.error);
+
+            const allowedSenders = activeSenders.filter((s: any) => checkColdSendProvider(s.domain?.espProvider).ok);
+            if (allowedSenders.length === 0) {
+              const check = checkColdSendProvider(activeSenders[0]?.domain?.espProvider);
+              throw new Error(check.ok === false ? check.error : 'No cold-eligible senders are linked to this campaign');
+            }
+            activeSenders.splice(0, activeSenders.length, ...allowedSenders);
 
             if (!campaignIndexMap.has(campaign.id)) {
               campaignIndexMap.set(campaign.id, campaign.lastDomainIndex);
@@ -326,12 +352,6 @@ export class EmailQueueService {
             claimedSenderId = selectedSender.id;
             campaignIndexMap.set(campaign.id, (campaignIndexMap.get(campaign.id) || 0) + selectedOffset + 1);
 
-            if (!userSettingsCache.has(pending.userId)) {
-              userSettingsCache.set(
-                pending.userId,
-                await prisma.userSettings.findUnique({ where: { userId: pending.userId } })
-              );
-            }
             if (!artifactMapCache.has(pending.userId)) {
               artifactMapCache.set(
                 pending.userId,
@@ -339,7 +359,6 @@ export class EmailQueueService {
               );
             }
 
-            const userSettings = userSettingsCache.get(pending.userId);
             const rawArtifacts = artifactMapCache.get(pending.userId) || {};
             const artifacts = typeof artifactService.trackArtifactMap === 'function'
               ? artifactService.trackArtifactMap(rawArtifacts, { leadId: lead.id })

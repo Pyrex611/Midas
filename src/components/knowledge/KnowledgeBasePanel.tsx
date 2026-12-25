@@ -89,7 +89,8 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
 
     try {
       await knowledgeAPI.attachToEntity(targetType, targetId, baseId || null);
-      toast.success(`Attached Knowledge Base to this ${targetType}`, 'Linked');
+      const targetLabel = targetType === 'campaign' ? 'campaign' : targetType === 'broadcast' ? 'broadcast' : 'newsletter channel';
+      toast.success(`Attached Knowledge Base to this ${targetLabel}`, 'Linked');
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not attach Knowledge Base'), 'Error');
     }

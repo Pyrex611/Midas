@@ -11,8 +11,8 @@ const SCOPE_LABELS: Record<string, string> = {
   'campaigns:write': 'Manage Campaigns, Drafts & Sandbox Testing',
   'leads:read': 'View Leads & Suppression Rules',
   'leads:write': 'Manage & Enrich Leads',
-  'town_crier:read': 'Read Gong Newsletter Channels & Embed Snippets',
-  'town_crier:write': 'Create Gongs & Subscribe Contacts',
+  'town_crier:read': 'Read newsletter channels & embed snippets',
+  'town_crier:write': 'Create newsletter channels & subscribe contacts',
   'town_crier:send': 'Queue & Publish Newsletter Broadcasts',
   'events:read': 'Read Behavioral Product Events',
   'events:write': 'Track Behavioral Events & Triggers',
@@ -144,7 +144,7 @@ export const OAuthConsent: React.FC = () => {
             {clientInfo.cimdUrl && (
               <div className="p-3 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px] flex items-center gap-2">
                 <Icons.CheckCircle className="text-emerald-600" />
-                <span className="truncate font-mono text-royal-800">Verified CIMD: {clientInfo.cimdUrl}</span>
+                <span className="truncate font-mono text-royal-800">Verified app details: {clientInfo.cimdUrl}</span>
               </div>
             )}
 

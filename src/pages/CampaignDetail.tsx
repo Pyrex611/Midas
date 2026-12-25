@@ -762,7 +762,7 @@ export const CampaignDetail: React.FC = () => {
         isOpen={isDraftDrawerOpen}
         onClose={() => setIsDraftDrawerOpen(false)}
         title={editingDraft ? 'Edit Copywriting Draft' : 'Create Custom Draft'}
-        description="Include Spintax {Option A|Option B}, {{name}}, {{company}}, or {{artifact:slug}} tokens."
+        description="Include message variations {Option A|Option B}, {{name}}, {{company}}, or {{artifact:slug}} tokens."
       >
         <div className="space-y-4">
           <div>

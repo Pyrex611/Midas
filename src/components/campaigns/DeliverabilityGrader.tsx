@@ -70,7 +70,7 @@ export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
             )}
           </div>
           <p className="text-[11px] text-thistle-500 mt-0.5">
-            Audit subject line length, spam trigger lexicon, Spintax diversity, and CAN-SPAM postal compliance.
+            Audit subject line length, spam trigger lexicon, message variation diversity, and CAN-SPAM postal compliance.
           </p>
         </div>
 

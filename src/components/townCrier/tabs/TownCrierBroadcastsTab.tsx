@@ -109,7 +109,7 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
                   </span>
                   {b.gong && (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-700 border border-royal-700/10">
-                      Gong: /{b.gong.slug}
+                      Channel: /{b.gong.slug}
                     </span>
                   )}
                   {b.tagFilter && (

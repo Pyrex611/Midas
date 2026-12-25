@@ -5,7 +5,7 @@
 - Client SDK version: `3.4.0`
 - Default MCP protocol version: `2026-07-28`
 - Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
-- MCP tools: 34 (read-only: 14, write/destructive: 20)
+- MCP tools: 35 (read-only: 15, write/destructive: 20)
 
 ## MCP tools
 
@@ -36,6 +36,7 @@
 | `midas_control_campaign` | write | `campaigns:write` | Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true). |
 | `midas_reply_inbox_thread` | write | `inbox:write` | Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval. |
 | `midas_bulk_import_subscribers` | write | `town_crier:write` | Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment. |
+| `midas_list_suppression` | read | `leads:read` | List email and domain suppression rules enforced across CSV imports, public signups and campaign sends. Read-only. |
 | `midas_manage_suppression` | destructive | `leads:write` | List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups. |
 | `midas_track_event` | write | `events:write` | Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns. |
 | `midas_ingest_signal` | write | `events:write` | Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers. |

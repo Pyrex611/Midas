@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install root dependencies
@@ -27,6 +27,9 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate
+
+      - name: Check migration SQL statically
+        run: npm run migrations:check -- --static-only
 
       - name: Run automated unit tests
         run: npm test
@@ -54,3 +57,74 @@ jobs:
 
       - name: Build @midas-aem/client package
         run: cd packages/client && npm install --no-audit --no-fund && npm run build
+
+  integration-database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: midas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d midas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/midas
+      POSTGRES_URL_NON_POOLING: postgresql://postgres:postgres@localhost:5432/midas
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/midas
+      DATABASE_URL_POOLED: postgresql://postgres:postgres@localhost:5432/midas
+      INTEGRATION_DB_REQUIRED: '1'
+      CI: 'true'
+      ENCRYPTION_KEY: ci-only-encryption-key-not-a-secret-0123456789abcdef
+      CRON_SECRET: ci-only-cron-secret-not-a-secret-0123456789abcdef
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Replay migrations from snapshot and rebuild an empty database
+        run: npm run migrations:check
+
+      - name: Initialize integration database through production baseline path
+        run: node scripts/baseline-migrations.js --auto && npx prisma migrate deploy
+
+      - name: Run database-backed integration tests
+        run: npm run test:integration
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm run test:e2e

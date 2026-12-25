@@ -16,6 +16,21 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 - `server/services/authProviders.service.ts` and tests `tests/authProviders.test.ts`, `tests/configRoute.test.ts`, `tests/syncWorkflow.test.ts`.
 - Grouped sidebar navigation (`Workspace` and `Infrastructure`) in the existing light theme on desktop and in the mobile drawer.
 
+### Phase 0 completion — registry, gates, integrations, and dependency safety
+
+#### Added
+- **Route manifest and generator (F1):** `server/registry/routes.json` documents all 283 mounted API routes (path, method, auth, scopes, summary); `npm run docs:generate` refreshes the manifest/OpenAPI/docs artifacts, and `tests/routeManifest.test.ts` fails when a mounted route is missing.
+- **UI jargon drift guard (F4):** `scripts/scan-ui-jargon.mjs` scans source copy, `docs/ui-inventory.md` lists screens, and 67 legacy terms were replaced with canonical labels from `src/lib/labels.ts`.
+- **Database and browser CI (F5):** `integration-database` runs Postgres 16, replays/rebuilds migrations, and executes `tests/integration/*` (campaign tenancy, inbound webhooks, approvals, concurrent queue claiming); `browser-e2e` runs Playwright against the Vite app (sign in, home chat, campaigns, domains, inbox).
+- **Migration safety checks (F11):** `scripts/check-migrations.mjs` statically validates post-legacy-cutoff idempotency guards, replays `tests/fixtures/migrations/schema-snapshot.sql`, verifies a second replay is idempotent, rebuilds an empty database via `baseline-migrations.js --auto` + `prisma migrate deploy`, and asserts every migration folder is recorded; loopback Postgres URLs omit SSL for local/CI runs.
+- **Cold-send pre-flight gate (F6):** cold campaign sends require an SMTP/connected mailbox sender, postal address, and opt-out; Resend/Mailgun cold sends are refused with an actionable fix.
+- **Unified error envelope, background GitHub jobs, and create idempotency (F9):** API routes return one error shape, GitHub plan generation runs as a background job, and create actions guard against duplicate submissions.
+- **Read/write MCP tool split (F12):** added `midas_list_suppression` to separate read access from write/suppression operations; the registry now exposes 35 tools (15 read-only, 20 write/destructive) with `tests/mcpToolSplit.test.ts`.
+
+#### Changed
+- **Dependency remediation (F10):** upgraded to Vite 8.4.6, Vitest 5.1.2, Prisma 7.10.1, React Router 7.18.8, Zod 4.6.7, Nodemailer 11.2.0, `@vercel/blob` 3.0.1, Express 4.22.3, Tailwind 4.3.5, Axios 1.23.0, and `@vitejs/plugin-react` 6.4.0, with npm overrides for patched transitives (including `body-parser`, `proxy-addr`, `qs`, `cross-spawn`, `fast-uri`, `js-cookie`, `effect`, `mysql2`). Adapted Zod v4 error-record handling and `z.record` calls. `npm audit --omit=dev` is now 0 critical / 1 high (`xlsx`, no fixed npm release) / 0 moderate/low/info.
+- **CI runtime:** GitHub Actions now uses Node 22, required by Vite 8, Vitest 5, and `@vercel/blob` 3; Playwright artifacts are gitignored.
+
 ### Sprint 1 — Correctness & repo hygiene
 
 #### Fixed

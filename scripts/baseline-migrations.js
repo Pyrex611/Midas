@@ -92,9 +92,15 @@ async function run() {
     return;
   }
 
+  let isLoopback = false;
+  try {
+    const hostname = new URL(directUrl).hostname;
+    isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {}
+
   const pool = new Pool({
     connectionString: directUrl,
-    ssl: { rejectUnauthorized: false },
+    ...(isLoopback ? {} : { ssl: { rejectUnauthorized: false } }),
     connectionTimeoutMillis: 8_000,
     max: 1,
   });

@@ -5,6 +5,7 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { reconcileCampaignQueue } from './campaign.queue.controller';
 import { planGuardService } from '../../services/billing/planGuard.service';
+import { checkColdSendPreflight, checkColdSendProvider } from '../../services/compliance.service';
 
 export const addLeadsToCampaign = async (req: CampaignRequest, res: Response, next: NextFunction) => {
   try {
@@ -15,10 +16,24 @@ export const addLeadsToCampaign = async (req: CampaignRequest, res: Response, ne
       return res.status(400).json({ error: 'leadIds must be a non-empty array' });
     }
 
-    const campaign = await prisma.campaign.findUnique({ where: { id } });
+    const campaign = await prisma.campaign.findUnique({
+      where: { id },
+      include: { senderLinks: { include: { sender: { include: { domain: true } } } } },
+    });
     if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
     const ownerId = campaign.userId;
     const allowedLeadOwners = Array.from(new Set([ownerId, userId]));
+
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: ownerId },
+      select: { physicalAddress: true },
+    });
+    const gate = checkColdSendPreflight({
+      providers: campaign.senderLinks.map((l) => l.sender?.domain?.espProvider),
+      physicalAddress: settings?.physicalAddress,
+      hasOptOut: true,
+    });
+    if (gate.ok === false) return res.status(400).json({ error: gate.error });
 
     // SECURITY: Only leads belonging to the campaign owner or acting collaborator may be attached.
     const claimResult = await prisma.lead.updateMany({
@@ -166,8 +181,14 @@ export const addSenderToCampaign = async (req: CampaignRequest, res: Response, n
     const ownerId = req.campaign?.userId || req.user!.id;
     const { senderId } = req.body;
 
-    const sender = await prisma.sender.findFirst({ where: { id: senderId, userId: ownerId } });
+    const sender = await prisma.sender.findFirst({
+      where: { id: senderId, userId: ownerId },
+      include: { domain: true },
+    });
     if (!sender) return res.status(404).json({ error: 'Sender not found on the campaign owner workspace' });
+
+    const providerCheck = checkColdSendProvider(sender.domain?.espProvider);
+    if (providerCheck.ok === false) return res.status(400).json({ error: providerCheck.error });
 
     const link = await prisma.campaignSender.upsert({
       where: {

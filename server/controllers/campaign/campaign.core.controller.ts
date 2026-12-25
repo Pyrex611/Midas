@@ -7,6 +7,7 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
 import { withCronLock } from '../../lib/cronLock';
+import { checkColdSendPreflight } from '../../services/compliance.service';
 
 const CAMPAIGN_UPDATABLE_FIELDS = ['name', 'description', 'context', 'reference', 'senderName'] as const;
 
@@ -29,7 +30,7 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     const userId = req.user!.id;
     const parsed = CreateCampaignSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid campaign payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid campaign payload' });
     }
 
     const {
@@ -58,6 +59,19 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
         select: { id: true },
       });
       ownedEligibleLeadIds = owned.map((l) => l.id);
+    }
+
+    if (ownedEligibleLeadIds.length > 0) {
+      const settings = await prisma.userSettings.findUnique({
+        where: { userId },
+        select: { physicalAddress: true },
+      });
+      const gate = checkColdSendPreflight({
+        providers: [],
+        physicalAddress: settings?.physicalAddress,
+        hasOptOut: true,
+      });
+      if (gate.ok === false) return res.status(400).json({ error: gate.error });
     }
 
     const campaign = await prisma.$transaction(async (tx) => {

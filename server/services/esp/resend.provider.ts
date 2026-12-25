@@ -8,8 +8,8 @@ export class ResendProvider implements ESPProvider {
   async send(payload: EspSendPayload): Promise<EspSendResult> {
     if (payload.isColdOutreach) {
       throw new Error(
-        'Resend Acceptable Use Policy prohibits unsolicited cold outreach. ' +
-        'Assign Mailgun or Custom SMTP to cold sequences, and reserve Resend domains for Town Crier newsletters.'
+        'Resend does not allow unscheduled cold outreach. ' +
+        'Cold campaigns can only send through a mailbox connected by Custom SMTP. Assign an SMTP mailbox to this campaign, then try again.'
       );
     }
 

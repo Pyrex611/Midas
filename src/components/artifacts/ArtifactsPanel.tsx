@@ -195,7 +195,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-[11px] font-bold text-royal-800"
                 >
                   <option value="LINK">Tracked Link (Cold-Safe)</option>
-                  <option value="MIME_ATTACHMENT">Direct Email File Attachment (Broadcasts/Gongs)</option>
+                  <option value="MIME_ATTACHMENT">Direct Email File Attachment (Issues & channels)</option>
                 </select>
                 <label className="flex items-center gap-1.5 text-[11px] font-semibold text-royal-950 cursor-pointer">
                   <input type="checkbox" checked={isOneTime} onChange={(e) => setIsOneTime(e.target.checked)} className="rounded text-royal-700" />
@@ -273,7 +273,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <span>{saving ? 'Uploading...' : 'Select & Attach File'}</span>
               </button>
               <p className="text-[10px] text-thistle-500 mt-1.5">
-                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Files must be 4MB or smaller; MIME attachments are only available on newsletters and Gongs, campaigns send tracked links.
+                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Files must be 4MB or smaller; MIME attachments are only available on newsletters and newsletter channels, campaigns send tracked links.
               </p>
             </div>
           )}

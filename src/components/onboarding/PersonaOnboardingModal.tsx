@@ -84,13 +84,13 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
                 {
                   id: 'TOWN_CRIER' as const,
                   title: 'Newsletters, Waitlists & Lead Magnets (Town Crier)',
-                  desc: 'Capture subscribers via 1-line Shadow-DOM modals, auto-send welcome guides, and publish branded issues.',
+                  desc: 'Capture subscribers via 1-line website signup modals, auto-send welcome guides, and publish branded issues.',
                   icon: <Icons.TownCrier className="text-gold-600 text-lg" />,
                 },
                 {
                   id: 'OUTBOUND' as const,
                   title: 'Cold B2B Sales Outbound (Campaigns)',
-                  desc: 'Rotate across warmed mailboxes with Spintax, Knowledge Base grounding, and AI State-Graph reply agents.',
+                  desc: 'Rotate across warmed mailboxes with message variations, Knowledge Base grounding, and AI State-Graph reply agents.',
                   icon: <Icons.Campaigns className="text-gold-600 text-lg" />,
                 },
                 {
@@ -129,7 +129,7 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
                 {
                   id: 'STARTER' as const,
                   title: 'Under 2,000 emails / month',
-                  desc: 'Exploring Zero-Setup Sandbox, launching my first Gong, or validating an initial lead list.',
+                  desc: 'Exploring Zero-Setup Sandbox, launching my first newsletter channel, or validating an initial lead list.',
                   badge: 'Scout Free Fit',
                 },
                 {

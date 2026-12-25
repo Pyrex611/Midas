@@ -161,7 +161,7 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
         <p className="text-sm text-royal-950 whitespace-pre-wrap font-sans leading-relaxed">{viewing ? normalizeEmailBody(viewing.body) : ''}</p>
       </Dialog>
 
-      <Dialog open={!!tool} onClose={() => setTool(null)} title={tool?.kind === 'audit' ? 'Deliverability audit' : 'Spintax permutations'} wide>
+      <Dialog open={!!tool} onClose={() => setTool(null)} title={tool?.kind === 'audit' ? 'Deliverability audit' : 'Message variations'} wide>
         {tool?.kind === 'audit' && <DeliverabilityGrader autoRun campaignId={campaignId} subject={tool.draft.subject} body={tool.draft.body} />}
         {tool?.kind === 'spin' && <SpintaxSimulator autoRun subject={tool.draft.subject} body={tool.draft.body} />}
       </Dialog>

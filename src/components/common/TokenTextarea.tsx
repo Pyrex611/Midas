@@ -24,14 +24,14 @@ const BASE_TOKENS: TokenOption[] = [
   { token: '{{name|there}}', label: 'Full Name (fallback)', category: 'Personalization' },
   { token: '{{company|your company}}', label: 'Company Name', category: 'Personalization' },
   { token: '{{senderName}}', label: 'Sender Name', category: 'Personalization' },
-  { token: '{Hi|Hey|Hello}', label: 'Greeting Spintax', category: 'Spintax' },
-  { token: '{Quick question|Wanted to share}', label: 'Opener Spintax', category: 'Spintax' },
+  { token: '{Hi|Hey|Hello}', label: 'Greeting variations', category: 'Message variations' },
+  { token: '{Quick question|Wanted to share}', label: 'Opener variations', category: 'Message variations' },
 ];
 
 const RECOVERY_TOKENS: TokenOption[] = [
   { token: '{{complete_url}}', label: '1-Click Finish & Subscribe Link', category: 'Cart Recovery' },
   { token: '{{resume_url}}', label: 'Resume Partial Form Link', category: 'Cart Recovery' },
-  { token: '{{gongName}}', label: 'Gong Channel Name', category: 'Cart Recovery' },
+  { token: '{{gongName}}', label: 'Newsletter channel name', category: 'Cart Recovery' },
 ];
 
 export const TokenTextarea: React.FC<TokenTextareaProps> = ({

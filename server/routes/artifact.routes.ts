@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import multer from 'multer';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
+import { idempotencyGuard } from '../middleware/idempotency.middleware';
 import { artifactService, MAX_ARTIFACT_UPLOAD_BYTES } from '../services/artifact.service';
 
 const router = Router();
@@ -19,7 +20,7 @@ router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest,
   }
 });
 
-router.post('/link', requireScopeIfApiKey('campaigns:write'), async (req: AuthRequest, res: Response) => {
+router.post('/link', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), async (req: AuthRequest, res: Response) => {
   try {
     const {
       title,
@@ -57,7 +58,7 @@ router.post('/link', requireScopeIfApiKey('campaigns:write'), async (req: AuthRe
   }
 });
 
-router.post('/upload', requireScopeIfApiKey('campaigns:write'), upload.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/upload', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), upload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     const {

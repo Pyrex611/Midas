@@ -83,7 +83,7 @@ export const TownCrierAudienceTab: React.FC<TownCrierAudienceTabProps> = ({
               onChange={(e) => onFilterChange({ gongId: e.target.value })}
               className="px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-xl font-semibold text-royal-950 focus:outline-none focus:border-gold-500"
             >
-              <option value="all">All Gong Channels</option>
+              <option value="all">All newsletter channels</option>
               {gongs.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name} (/{g.slug})
@@ -125,7 +125,7 @@ export const TownCrierAudienceTab: React.FC<TownCrierAudienceTabProps> = ({
         <div className="bg-white rounded-2xl border border-royal-700/10 overflow-hidden shadow-xs">
           {captureSessions.length === 0 ? (
             <div className="py-16 text-center text-xs text-thistle-500">
-              No partial capture sessions recorded yet. Enable Cart Recovery inside any Gong channel to track drop-offs.
+              No partial capture sessions recorded yet. Enable Cart Recovery inside any newsletter channel to track drop-offs.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -133,7 +133,7 @@ export const TownCrierAudienceTab: React.FC<TownCrierAudienceTabProps> = ({
                 <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10 text-[10px]">
                   <tr>
                     <th className="py-3 px-4">Prospect Email</th>
-                    <th className="py-3 px-4">Gong Channel</th>
+                    <th className="py-3 px-4">Newsletter channel</th>
                     <th className="py-3 px-4">Recovery State</th>
                     <th className="py-3 px-4">Last Activity</th>
                     <th className="py-3 px-4">Recovery Sent</th>

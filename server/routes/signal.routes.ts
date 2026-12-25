@@ -11,7 +11,7 @@ const SignalSchema = z.object({
   source: z.string().max(80).optional(),
   eventName: z.string().trim().min(1).max(120),
   summary: z.string().max(500).optional(),
-  properties: z.record(z.any()).optional(),
+  properties: z.record(z.string(), z.any()).optional(),
   idempotencyKey: z.string().max(160).optional(),
   campaignId: z.string().optional(),
   upsertsLead: z.boolean().optional(),
@@ -37,7 +37,7 @@ router.post('/ingest', checkSignalScope, async (req: AuthRequest, res: Response)
   try {
     const parsed = SignalSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid signal payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid signal payload' });
     }
     const result = await signalService.ingestSignal(req.user!.id, {
       email: parsed.data.email,

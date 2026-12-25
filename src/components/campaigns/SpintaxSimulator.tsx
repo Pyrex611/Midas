@@ -42,7 +42,7 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, sub
     <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h4 className="text-xs font-bold text-royal-950 uppercase tracking-wider">Spintax Diversity Tester</h4>
+          <h4 className="text-xs font-bold text-royal-950 uppercase tracking-wider">Message Variation Tester</h4>
           <p className="text-[11px] text-thistle-500">Test how permutations resolve with sample data (Sarah Chen @ Acme Robotics).</p>
         </div>
         <button
@@ -50,7 +50,7 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, sub
           className="px-3 py-1.5 bg-royal-950 hover:bg-royal-800 text-gold-300 border border-royal-700/10 rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5"
         >
           <Icons.Refresh />
-          <span>Spin 3 Permutations</span>
+          <span>Generate 3 Variations</span>
         </button>
       </div>
 

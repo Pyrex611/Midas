@@ -285,7 +285,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title={editingGong ? `Edit Newsletter Channel: ${editingGong.name}` : 'Create Newsletter Channel (Gong)'}
+      title={editingGong ? `Edit Newsletter Channel: ${editingGong.name}` : 'Create Newsletter Channel'}
       description="Isolated subscriber channels with publishable keys, color-matched embeds, welcome autoresponders, and Cart Recovery."
       width="xl"
     >
@@ -369,10 +369,10 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700 flex items-center gap-1.5">
                 <Icons.Key className="text-gold-600" />
-                <span>Gong Publishable Key (Safe for Client HTML/React)</span>
+                <span>Channel Publishable Key (Safe for Client HTML/React)</span>
               </span>
               <p className="text-[11px] text-thistle-500 mt-0.5">
-                Write-only ingestion key pinned strictly to this Gong. Never exposes subscribers or secret <code className="font-mono">midas_live_</code> scopes.
+                Write-only ingestion key pinned strictly to this channel. Never exposes subscribers or secret <code className="font-mono">midas_live_</code> scopes.
               </p>
             </div>
             {editingGong?.id && publishableKey && (

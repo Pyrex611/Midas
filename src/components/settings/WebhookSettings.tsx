@@ -144,7 +144,7 @@ export const WebhookSettings: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Receive real-time signed HTTPS events whenever prospects reply, subscribe to Gongs, click CTAs, or trip deliverability alerts.
+            Receive real-time signed HTTPS events whenever prospects reply, subscribe to newsletter channels, click CTAs, or trip deliverability alerts.
           </p>
         </div>
 
@@ -167,7 +167,7 @@ export const WebhookSettings: React.FC = () => {
               {[
                 ['*', 'All Events (*)'],
                 ['lead.replied', 'Prospect Replied'],
-                ['gong.subscribed', 'Gong Subscribed'],
+                ['gong.subscribed', 'Newsletter channel subscribed'],
                 ['deliverability.circuit_tripped', 'Circuit Breaker Alert'],
                 ['deal.booked', 'Deal Booked / CTA Clicked'],
               ].map(([ev, label]) => {

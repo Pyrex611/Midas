@@ -418,7 +418,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     <span className="text-gold-300 italic">Capture leads effortlessly.</span>
                   </h1>
                   <p className="text-sm text-thistle-300/90 max-w-xl leading-relaxed">
-                    Launch dedicated newsletter and lead-magnet channels (Gongs) with 1-line website modals, progressive profiling, Cart Recovery, and instant welcome emails on isolated brand mailboxes.
+                    Launch dedicated newsletter and lead-magnet channels with 1-line website modals, progressive profiling, Cart Recovery, and instant welcome emails on isolated brand mailboxes.
                   </p>
                 </div>
 
@@ -426,7 +426,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                   <div className="flex items-center justify-between border-b border-royal-700/10 pb-3 text-xs">
                     <span className="font-bold text-white flex items-center gap-2">
                       <Icons.TownCrier className="text-gold-300" />
-                      <span>Gong Channel · /weekly-alpha</span>
+                      <span>Newsletter channel · /weekly-alpha</span>
                     </span>
                     <span className="font-mono text-[10px] text-emerald-300">community@brand.io</span>
                   </div>
@@ -435,7 +435,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] uppercase font-bold text-thistle-300">Embed</span>
                       <p className="font-mono font-bold text-gold-300 text-[11px]">&lt;MidasModal /&gt;</p>
-                      <p className="text-[11px] text-thistle-300/80">Zero-CSS Shadow DOM</p>
+                      <p className="text-[11px] text-thistle-300/80">Isolated styles</p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] uppercase font-bold text-thistle-300">Autoresponder</span>
@@ -920,15 +920,15 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           <div className="max-w-2xl space-y-2">
             <span className="text-[11px] font-black uppercase tracking-widest text-royal-700">Why Engineering &amp; Growth Teams Choose MIDAS</span>
             <h2 className="text-3xl font-serif text-royal-950 tracking-tight">Built around deliverability invariants, not blast volume.</h2>
-            <p className="text-sm text-thistle-500">Every outbound dispatch passes through strict domain isolation, Spintax entropy, and CAN-SPAM compliance checks.</p>
+            <p className="text-sm text-thistle-500">Every outbound dispatch passes through strict domain isolation, message variation diversity, and CAN-SPAM compliance checks.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-2xl bg-thistle-50 border border-royal-700/10 space-y-3">
               <div className="w-10 h-10 rounded-xl bg-royal-700 text-gold-300 flex items-center justify-center font-black">01</div>
-              <h3 className="text-base font-bold text-royal-950">Town Crier &amp; Gong Channels</h3>
+              <h3 className="text-base font-bold text-royal-950">Town Crier &amp; Newsletter Channels</h3>
               <p className="text-xs text-royal-950/75 leading-relaxed">
-                Embed 1-line Shadow-DOM modals with progressive profiling and sub-60s lead-magnet autoresponders isolated onto dedicated brand senders.
+                Embed 1-line website signup modals with progressive profiling and sub-60s lead-magnet autoresponders isolated onto dedicated brand senders.
               </p>
             </div>
 
@@ -955,7 +955,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               <h3 className="text-2xl font-serif">
                 Start free on <span className="text-gold-300">Scout</span>, or lock in Chief at <span className="line-through text-thistle-300/70">$50</span> <span className="text-gold-300">$35/mo</span>.
               </h3>
-              <p className="text-xs text-thistle-300/85">Scout includes 2,000 emails/mo forever, Zero-Setup Sandbox, 1 Domain, 2 Mailboxes, 2 Gongs, and 1 Knowledge Base.</p>
+              <p className="text-xs text-thistle-300/85">Scout includes 2,000 emails/mo forever, Zero-Setup Sandbox, 1 Domain, 2 Mailboxes, 2 newsletter channels, and 1 Knowledge Base.</p>
             </div>
             <button
               type="button"

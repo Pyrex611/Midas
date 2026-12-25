@@ -2,6 +2,59 @@ import prisma from '../lib/prisma';
 import { artifactService } from './artifact.service';
 import { safePublicFetch } from '../lib/ssrfGuard';
 
+export type ColdSendCheck = { ok: true } | { ok: false; error: string };
+
+const COLD_BLOCKED_PROVIDERS: Record<string, string> = {
+  mailgun: 'Mailgun',
+  resend: 'Resend',
+};
+
+export function checkColdSendProvider(espProvider?: string | null): ColdSendCheck {
+  const provider = String(espProvider || 'mailgun').trim().toLowerCase();
+  if (provider === 'smtp') return { ok: true };
+  const blockedName = COLD_BLOCKED_PROVIDERS[provider];
+  if (blockedName) {
+    return {
+      ok: false,
+      error:
+        `${blockedName} does not allow unscheduled cold outreach. Cold campaigns can only send through a mailbox connected by Custom SMTP. ` +
+        'Connect your mailbox in Domains with Custom SMTP, assign it to this campaign, then try again. MIDAS will not switch providers for you.',
+    };
+  }
+  return {
+    ok: false,
+    error:
+      'This sending mailbox does not use Custom SMTP. Cold campaigns can only send through a mailbox connected by Custom SMTP. ' +
+      'Connect your mailbox in Domains with Custom SMTP, assign it to this campaign, then try again.',
+  };
+}
+
+export function checkColdSendPreflight(input: {
+  providers?: Array<string | null | undefined>;
+  physicalAddress?: string | null;
+  hasOptOut: boolean;
+}): ColdSendCheck {
+  if (input.hasOptOut !== true) {
+    return {
+      ok: false,
+      error: 'Every cold email needs a working opt-out link. Restore the unsubscribe footer before launching this campaign.',
+    };
+  }
+  for (const provider of input.providers || []) {
+    const providerCheck = checkColdSendProvider(provider);
+    if (providerCheck.ok === false) return providerCheck;
+  }
+  if (!input.physicalAddress || input.physicalAddress.trim().length < 5) {
+    return {
+      ok: false,
+      error:
+        'Add your registered business postal address in Profile → Workspace Settings before launching a cold campaign. ' +
+        'CAN-SPAM requires it on every commercial email.',
+    };
+  }
+  return { ok: true };
+}
+
 export interface ComplianceGrade {
   score: number;
   rating: 'OPTIMAL' | 'ACCEPTABLE' | 'AT_RISK' | 'CRITICAL';
@@ -43,6 +96,18 @@ const HIGH_RISK_TRIGGERS = [
 ];
 
 export class ComplianceService {
+  checkColdSendPreflight(input: {
+    providers?: Array<string | null | undefined>;
+    physicalAddress?: string | null;
+    hasOptOut: boolean;
+  }): ColdSendCheck {
+    return checkColdSendPreflight(input);
+  }
+
+  checkColdSendProvider(espProvider?: string | null): ColdSendCheck {
+    return checkColdSendProvider(espProvider);
+  }
+
   calculateSpintaxPermutations(text: string): number {
     const spintaxRegex = /\{([^{}]+)\}/g;
     let match;

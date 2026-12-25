@@ -759,6 +759,12 @@ export class McpService {
           break;
         }
 
+        case 'midas_list_suppression': {
+          const entries = await prisma.blocklist.findMany({ where: { userId: actor.userId } });
+          result = { blocklist: entries };
+          break;
+        }
+
         case 'midas_manage_suppression': {
           if (args.action === 'list') {
             const entries = await prisma.blocklist.findMany({ where: { userId: actor.userId } });

@@ -222,7 +222,7 @@ await client.subscribe({
       isOpen={isOpen}
       onClose={onClose}
       title="Universal Town Crier Integration Suite"
-      description="Pre-filled with safe Gong Publishable Keys (midas_pk_), live color palette matching, and stack recipes."
+      description="Pre-filled with safe channel Publishable Keys (midas_pk_), live color palette matching, and stack recipes."
       width="2xl"
     >
       <div className="space-y-5 text-xs">
@@ -230,7 +230,7 @@ await client.subscribe({
         <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Gong Channel</label>
+              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target newsletter channel</label>
               <select
                 value={selectedGongId}
                 onChange={(e) => setSelectedGongId(e.target.value)}

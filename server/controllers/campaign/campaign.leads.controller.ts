@@ -8,6 +8,7 @@ import { planGuardService } from '../../services/billing/planGuard.service';
 import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../../lib/unsubscribe';
+import { checkColdSendPreflight } from '../../services/compliance.service';
 
 export const getLeadEmailThread = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -142,6 +143,14 @@ export const sendScheduledEmailNow = async (req: CampaignRequest, res: Response)
     }
 
     let sender = activeSenders[0];
+    const userSettings = await prisma.userSettings.findUnique({ where: { userId } });
+    const gate = checkColdSendPreflight({
+      providers: [sender?.domain?.espProvider],
+      physicalAddress: userSettings?.physicalAddress,
+      hasOptOut: true,
+    });
+    if (gate.ok === false) return res.status(400).json({ error: gate.error });
+
     sender = await senderService.ensureSenderDailyReset(sender.id);
 
     const claimResult = await prisma.$queryRaw<{ id: string }[]>`
@@ -157,10 +166,7 @@ export const sendScheduledEmailNow = async (req: CampaignRequest, res: Response)
 
     const unsubscribeToken = await ensureUnsubscribeToken(pending.lead.id, pending.lead.unsubscribeToken);
     const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
-    const [userSettings, artifacts] = await Promise.all([
-      prisma.userSettings.findUnique({ where: { userId } }),
-      artifactService.getArtifactMapForUser(userId),
-    ]);
+    const artifacts = await artifactService.getArtifactMapForUser(userId);
 
     const { subject, body } = personalisationService.personalise(
       pending.lead,
@@ -334,6 +340,14 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
     const candidateSender = campaign.senderLinks.map(l => l.sender).find(s => s.status === 'active' && s.domain.status === 'active');
     if (!candidateSender) return res.status(400).json({ error: 'No active sender attached to this campaign' });
 
+    const userSettings = await prisma.userSettings.findUnique({ where: { userId } });
+    const gate = checkColdSendPreflight({
+      providers: [candidateSender.domain?.espProvider],
+      physicalAddress: userSettings?.physicalAddress,
+      hasOptOut: true,
+    });
+    if (gate.ok === false) return res.status(400).json({ error: gate.error });
+
     const activeSender = await senderService.ensureSenderDailyReset(candidateSender.id);
 
     const claimResult = await prisma.$queryRaw<{ id: string }[]>`
@@ -349,10 +363,7 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
 
     const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
     const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
-    const [userSettings, artifacts] = await Promise.all([
-      prisma.userSettings.findUnique({ where: { userId } }),
-      artifactService.getArtifactMapForUser(userId),
-    ]);
+    const artifacts = await artifactService.getArtifactMapForUser(userId);
 
     const { subject, body } = personalisationService.personalise(
       lead,

@@ -1,0 +1,4481 @@
+{
+  "version": 1,
+  "generatedFrom": [
+    "server/app.ts",
+    "server/routes/**/*.ts"
+  ],
+  "routeCount": 283,
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/.well-known/mcp-registry-auth",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/mcp-registry-auth",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/mcp.json",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/mcp.json",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/oauth-authorization-server",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/oauth-authorization-server",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/oauth-protected-resource",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/oauth-protected-resource",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/oauth-protected-resource/api/mcp",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/oauth-protected-resource/api/mcp",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/oauth-protected-resource/mcp",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/oauth-protected-resource/mcp",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/openid-configuration",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /.well-known/openid-configuration",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/access-status",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get admin access status",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "getAdminAccessStatus"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/domains",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List all domains",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "listAllDomains"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/domains/:id/pause",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Pause domain",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "pauseDomain"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/domains/:id/unpause",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Unpause domain",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "unpauseDomain"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/locks/:name/clear",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Clear cron lock",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "clearCronLock"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/migration/neon-to-supabase",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/admin/migration/neon-to-supabase",
+      "source": "server/routes/migration.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/migration/tables",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/admin/migration/tables",
+      "source": "server/routes/migration.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/services-health",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get system services health",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "getSystemServicesHealth"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/stats",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get platform stats",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "getPlatformStats"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/unlock",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Unlock admin access",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "unlockAdminAccess"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List users",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "listUsers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/:id/admin",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Toggle user admin",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "toggleUserAdmin"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/add-model",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add model to provider",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "addModelToProvider"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/agent-command",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Run homepage agent command",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "runHomepageAgentCommand"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/agent-jobs",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Start agent job",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "startAgentJob"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/agent-jobs/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get agent job",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "getAgentJob"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/confirm",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Confirm provider",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "confirmProvider"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/diagnostics",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get aidiagnostics",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "getAIDiagnostics"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/extract-voice-persona",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Extract voice persona endpoint",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "extractVoicePersonaEndpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/integrations",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get confirmed integrations",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "getConfirmedIntegrations"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ai/integrations/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete integration",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "deleteIntegration"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ai/integrations/:id/models",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete model",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "deleteModel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/optimize-context",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Optimize context",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "optimizeContext"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/switch-active",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Switch active provider and model",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "switchActiveProviderAndModel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/test",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Test aiconfiguration",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "testAIConfiguration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/transcribe",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Transcribe voice command",
+      "source": "server/routes/ai.routes.ts",
+      "handler": "transcribeVoiceCommand"
+    },
+    {
+      "method": "GET",
+      "path": "/api/api-keys",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List workspace api keys",
+      "source": "server/routes/apiKey.routes.ts",
+      "handler": "listWorkspaceApiKeys"
+    },
+    {
+      "method": "POST",
+      "path": "/api/api-keys",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create workspace api key",
+      "source": "server/routes/apiKey.routes.ts",
+      "handler": "createWorkspaceApiKey"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/api-keys/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Revoke workspace api key",
+      "source": "server/routes/apiKey.routes.ts",
+      "handler": "revokeWorkspaceApiKey"
+    },
+    {
+      "method": "GET",
+      "path": "/api/approvals",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/approvals",
+      "source": "server/routes/approval.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/approvals/:id/decision",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/approvals/:id/decision",
+      "source": "server/routes/approval.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/artifacts",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/artifacts",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/artifacts/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/artifacts/:id",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/artifacts/:id/events",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/artifacts/:id/events",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/link",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/artifacts/link",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/upload",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/artifacts/upload",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register-password",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/auth/register-password",
+      "source": "server/routes/authChallenge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/send-challenge",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/auth/send-challenge",
+      "source": "server/routes/authChallenge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/cancel",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/billing/cancel",
+      "source": "server/routes/billing.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/checkout",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/billing/checkout",
+      "source": "server/routes/billing.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/status",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/billing/status",
+      "source": "server/routes/billing.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get campaigns",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getCampaigns"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "createCampaign"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:campaignId/drafts",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get campaign drafts",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getCampaignDrafts"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:campaignId/drafts/:draftId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateDraft"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/campaigns/:campaignId/drafts/:draftId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "deleteDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/drafts/adaptive-portfolio",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate adaptive draft portfolio",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "generateAdaptiveDraftPortfolio"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/drafts/custom",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create custom draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "createCustomDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/drafts/generate",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate campaign draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "generateCampaignDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/drafts/test-preview",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send campaign draft preview to self",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "sendCampaignDraftPreviewToSelf"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/generate-reply-draft",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate reply draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "generateReplyDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/preview/:draftId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Preview lead with draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "previewLeadWithDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/reply-draft",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get reply draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getReplyDraft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/send",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send lead email",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "sendLeadEmail"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/send-reply-draft",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send reply draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "sendReplyDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:campaignId/leads/:leadId/thread",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get lead email thread",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getLeadEmailThread"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:campaignId/scheduled/:pendingId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update scheduled email",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateScheduledEmail"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/scheduled/:pendingId/send-now",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send scheduled email now",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "sendScheduledEmailNow"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:campaignId/steps/:stepNumber/generate-draft",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate step draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "generateStepDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get campaign details",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getCampaignDetails"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateCampaign"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/campaigns/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "deleteCampaign"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:id/active-hours",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update active hours",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateActiveHours"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:id/auto-reply",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update auto reply",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateAutoReply"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/dispatch-now",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Dispatch campaign now",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "dispatchCampaignNow"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/drafts/grade",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Grade campaign draft",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "gradeCampaignDraft"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:id/followup-steps",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get follow up steps",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getFollowUpSteps"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/followup-steps",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Set follow up steps",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "setFollowUpSteps"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/campaigns/:id/followup-steps/:stepId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete follow up step",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "deleteFollowUpStep"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:id/health",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get campaign health",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getCampaignHealth"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/invites",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create invite",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "createInvite"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/leads",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add leads to campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "addLeadsToCampaign"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/pause",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Pause campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "pauseCampaign"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/reconcile-queue",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Reconcile queue endpoint",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "reconcileQueueEndpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/repersonalize-queue",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Repersonalize campaign queue",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "repersonalizeCampaignQueue"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/resume",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Resume campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "resumeCampaign"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:id/send-hour",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update send hour",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateSendHour"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:id/senders",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get campaign senders",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getCampaignSenders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/:id/senders",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add sender to campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "addSenderToCampaign"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/campaigns/:id/senders/:senderId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Remove sender from campaign",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "removeSenderFromCampaign"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/campaigns/:id/strategy",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update campaign strategy",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "updateCampaignStrategy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/campaigns/invites/:token/accept",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Accept invite",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "acceptInvite"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/invites/my",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get my invites",
+      "source": "server/routes/campaign.routes.ts",
+      "handler": "getMyInvites"
+    },
+    {
+      "method": "GET",
+      "path": "/api/config",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/config",
+      "source": "server/routes/config.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/followups",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Followups",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.followups"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/followups",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Followups",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.followups"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/imap",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Imap",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.imap"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/imap",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Imap",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.imap"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/leads",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Leads",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.leads"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/leads",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Leads",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.leads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/newsletter",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Newsletter",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.newsletter"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/newsletter",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Newsletter",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.newsletter"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/queue",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Queue",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.queue"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/queue",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Queue",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.queue"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/snapshots",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Snapshots",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.snapshots"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/snapshots",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Snapshots",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.snapshots"
+    },
+    {
+      "method": "GET",
+      "path": "/api/diagnostics/health/db",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/diagnostics/health/db",
+      "source": "server/routes/diagnostic.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/diagnostics/test/lead",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/diagnostics/test/lead",
+      "source": "server/routes/diagnostic.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/domains/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/domains/:id",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/bimi",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/bimi",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/:id/dmarc-bimi",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/:id/dmarc-bimi",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/:id/dns-inspect",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/:id/dns-inspect",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/dns/provision",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/dns/provision",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/domains/:id/imap-config",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/domains/:id/imap-config",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/:id/receiving-test",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/:id/receiving-test",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/receiving-test/reset",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/receiving-test/reset",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/domains/:id/resend-webhook",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/domains/:id/resend-webhook",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/send-test",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/send-test",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/:id/senders",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/:id/senders",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/senders",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/senders",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/:id/snapshots",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/:id/snapshots",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/tracking-domain",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/tracking-domain",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/:id/verify",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/:id/verify",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/domains/:id/webhook-key",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/domains/:id/webhook-key",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/domains/esp",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/domains/esp",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/domains/senders/:senderId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/domains/senders/:senderId",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/domains/senders/:senderId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/domains/senders/:senderId",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/domains/senders/all",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/domains/senders/all",
+      "source": "server/routes/domain.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/logs",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:read",
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/events/logs",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/rules",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:read",
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/events/rules",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/rules",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write",
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/events/rules",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/events/rules/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write",
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/events/rules/:id",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/events/rules/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write",
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/events/rules/:id",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/track",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write",
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/events/track",
+      "source": "server/routes/event.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/github/connect-installation",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/github/connect-installation",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/github/connect-pat",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/github/connect-pat",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/github/disconnect",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/github/disconnect",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/github/open-pr",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Start github open pr",
+      "source": "server/routes/github.routes.ts",
+      "handler": "startGithubOpenPr"
+    },
+    {
+      "method": "POST",
+      "path": "/api/github/plan-pr",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Start github plan pr",
+      "source": "server/routes/github.routes.ts",
+      "handler": "startGithubPlanPr"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/repos",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/github/repos",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/status",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/github/status",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/health",
+      "source": "server/app.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/generate",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/images/generate",
+      "source": "server/routes/image.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/inbox",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "inbox:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get unified inbox",
+      "source": "server/routes/inbox.routes.ts",
+      "handler": "getUnifiedInbox"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inbox/:leadId/reply",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "inbox:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send manual reply",
+      "source": "server/routes/inbox.routes.ts",
+      "handler": "sendManualReply"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inbox/start",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "inbox:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Start conversation",
+      "source": "server/routes/inbox.routes.ts",
+      "handler": "startConversation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/knowledge",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/attach",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/attach",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/bases",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/bases",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/knowledge/bases/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PUT /api/knowledge/bases/:id",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/knowledge/bases/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/knowledge/bases/:id",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/bases/:id/resources/crawl",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/bases/:id/resources/crawl",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/bases/:id/resources/file",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/bases/:id/resources/file",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/bases/:id/resources/text",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/bases/:id/resources/text",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/bases/:id/resources/url",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/knowledge/bases/:id/resources/url",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/knowledge/resources/:resourceId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PUT /api/knowledge/resources/:resourceId",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/knowledge/resources/:resourceId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "knowledge:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/knowledge/resources/:resourceId",
+      "source": "server/routes/knowledge.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/leads",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get leads",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "getLeads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/leads/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get lead",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "getLead"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/leads/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update lead",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "updateLead"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/leads/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete lead",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "deleteLead"
+    },
+    {
+      "method": "POST",
+      "path": "/api/leads/:id/enrich",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Enrich lead",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "enrichLead"
+    },
+    {
+      "method": "GET",
+      "path": "/api/leads/blocklist",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get blocklist",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "getBlocklist"
+    },
+    {
+      "method": "POST",
+      "path": "/api/leads/blocklist",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add blocklist",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "addBlocklist"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/leads/blocklist/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete blocklist",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "deleteBlocklist"
+    },
+    {
+      "method": "GET",
+      "path": "/api/leads/jobs",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get upload jobs",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "getUploadJobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/leads/upload",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Upload leads",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "uploadLeads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp",
+      "auth": "oauth_or_bearer",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/mcp",
+      "source": "server/routes/mcp.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp",
+      "auth": "oauth_or_bearer",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/mcp",
+      "source": "server/routes/mcp.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/migrator/beehiiv-api",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/migrator/beehiiv-api",
+      "source": "server/routes/migrator.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/migrator/csv",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/migrator/csv",
+      "source": "server/routes/migrator.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get notifications",
+      "source": "server/routes/notification.routes.ts",
+      "handler": "getNotifications"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/notifications/:id/read",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Mark notification read",
+      "source": "server/routes/notification.routes.ts",
+      "handler": "markNotificationRead"
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Mark all notifications read",
+      "source": "server/routes/notification.routes.ts",
+      "handler": "markAllNotificationsRead"
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/approve",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/oauth/approve",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/authorize",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/oauth/authorize",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/client-info",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/oauth/client-info",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/grants",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/oauth/grants",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/oauth/grants/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/oauth/grants/:id",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/register",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/oauth/register",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/revoke",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/oauth/revoke",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/oauth/token",
+      "source": "server/routes/oauth.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/capture-partial",
+      "auth": "publishable_or_api_key",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/capture-partial",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/confirm/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/confirm/:token",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/gongs",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/gongs",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/gongs",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/gongs",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/gongs/:id/broadcast",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/gongs/:id/broadcast",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/gongs/:identifier/beacon",
+      "auth": "publishable_key_optional",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/gongs/:identifier/beacon",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/gongs/:identifier/config",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/gongs/:identifier/config",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/gongs/:identifier/count",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/gongs/:identifier/count",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/recipients",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/recipients",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/recipients/:id/unsubscribe",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/recipients/:id/unsubscribe",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/recipients/unsubscribe/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/recipients/unsubscribe/:token",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/recipients/unsubscribe/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/recipients/unsubscribe/:token",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/recover/:resumeToken",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/recover/:resumeToken",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/recover/:resumeToken/complete",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/recover/:resumeToken/complete",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/stats",
+      "auth": "api_key",
+      "scopes": [
+        "analytics:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/stats",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/town-crier/subscribe",
+      "auth": "publishable_or_api_key",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/subscribe",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/public/town-crier/subscribers/preferences",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/public/town-crier/subscribers/preferences",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/subscribers/status",
+      "auth": "api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/subscribers/status",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/widget.js",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/widget.js",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/push/public-key",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/push/public-key",
+      "source": "server/routes/push.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/push/subscribe",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/push/subscribe",
+      "source": "server/routes/push.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/push/subscribe",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "DELETE /api/push/subscribe",
+      "source": "server/routes/push.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/referrals/attribute",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/referrals/attribute",
+      "source": "server/routes/referral.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/referrals/me",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/referrals/me",
+      "source": "server/routes/referral.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/referrals/settings",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PATCH /api/referrals/settings",
+      "source": "server/routes/referral.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sandbox/status",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/sandbox/status",
+      "source": "server/routes/sandbox.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sandbox/test-send",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/sandbox/test-send",
+      "source": "server/routes/sandbox.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/signals/ingest",
+      "auth": "user_or_api_key",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/signals/ingest",
+      "source": "server/routes/signal.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support/chat",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/support/chat",
+      "source": "server/routes/support.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support/ticket",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/support/ticket",
+      "source": "server/routes/support.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/analytics",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get town crier analytics",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "getTownCrierAnalytics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/broadcasts",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List broadcasts",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listBroadcasts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/broadcasts",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create broadcast",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "createBroadcast"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/town-crier/broadcasts/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete broadcast",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "deleteBroadcast"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/town-crier/broadcasts/:id/favorite",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Toggle favorite broadcast",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "toggleFavoriteBroadcast"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/broadcasts/:id/queue",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Queue broadcast",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "queueBroadcast"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/broadcasts/generate-variants",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate broadcast variants",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "generateBroadcastVariants"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/capture-sessions",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List capture sessions",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listCaptureSessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/gongs",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List gongs",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listGongs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/gongs",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create gong",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "createGong"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/town-crier/gongs/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update gong",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "updateGong"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/town-crier/gongs/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete gong",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "deleteGong"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/gongs/:id/rotate-key",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Rotate gong publishable key",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "rotateGongPublishableKey"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/recipients",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List recipients",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listRecipients"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/recipients",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add recipient",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "addRecipient"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/town-crier/recipients/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete recipient",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "deleteRecipient"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/recipients/export",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Export recipients",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "exportRecipients"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/recipients/import",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Import recipients",
+      "source": "server/app.ts",
+      "handler": "importRecipients"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/sweep",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Trigger newsletter sweep",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "triggerNewsletterSweep"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/test-preview",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send preview to self",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "sendPreviewToSelf"
+    },
+    {
+      "method": "GET",
+      "path": "/api/track/click/:token",
+      "auth": "public_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Track click",
+      "source": "server/routes/track.routes.ts",
+      "handler": "trackClick"
+    },
+    {
+      "method": "GET",
+      "path": "/api/track/open/:token",
+      "auth": "public_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Track open",
+      "source": "server/routes/track.routes.ts",
+      "handler": "trackOpen"
+    },
+    {
+      "method": "GET",
+      "path": "/api/unsubscribe/:token",
+      "auth": "public_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Unsubscribe page",
+      "source": "server/routes/unsubscribe.routes.ts",
+      "handler": "unsubscribePage"
+    },
+    {
+      "method": "POST",
+      "path": "/api/unsubscribe/:token",
+      "auth": "public_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Unsubscribe one click",
+      "source": "server/routes/unsubscribe.routes.ts",
+      "handler": "unsubscribeOneClick"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/dashboard-summary",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get dashboard summary",
+      "source": "server/routes/user.routes.ts",
+      "handler": "getDashboardSummary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/profile",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get profile",
+      "source": "server/routes/user.routes.ts",
+      "handler": "getProfile"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/profile",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update profile",
+      "source": "server/routes/user.routes.ts",
+      "handler": "updateProfile"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/settings",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get settings",
+      "source": "server/routes/userSettings.routes.ts",
+      "handler": "getSettings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/settings",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update settings",
+      "source": "server/routes/userSettings.routes.ts",
+      "handler": "updateSettings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/webhooks",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List subscriptions",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "listSubscriptions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user/webhooks",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create subscription",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "createSubscription"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user/webhooks/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete subscription",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "deleteSubscription"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/webhooks/:id/deliveries",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List deliveries",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "listDeliveries"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user/webhooks/:id/test",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Test subscription",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "testSubscription"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user/webhooks/deliveries/:deliveryId/replay",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Replay delivery",
+      "source": "server/routes/webhookSubscription.routes.ts",
+      "handler": "replayDelivery"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/clerk",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/clerk",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/dodo",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/dodo",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/inbound/custom/:domainId",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/inbound/custom/:domainId",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/mailgun",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/mailgun",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/mailgun/inbound",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/mailgun/inbound",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/resend",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/resend",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/resend/:domainId",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/resend/:domainId",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/supabase/auth-email",
+      "auth": "webhook_signature",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/webhooks/supabase/auth-email",
+      "source": "server/routes/webhooks.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/architecture",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /architecture",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/blog/:handle/:gongSlug/:issueSlug",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /blog/:handle/:gongSlug/:issueSlug",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/deliverability-benchmarks",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /deliverability-benchmarks",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/developers",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /developers",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs.md",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs.md",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/events-and-webhooks",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs/events-and-webhooks",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/mcp-server",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs/mcp-server",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/outbound-api",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs/outbound-api",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/shadow-dom-embeds",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /docs/shadow-dom-embeds",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handle/:gongSlug",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handle/:gongSlug",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handle/:gongSlug/issues/:broadcastId",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handle/:gongSlug/issues/:broadcastId",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handle/:gongSlug/rss.xml",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handle/:gongSlug/rss.xml",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handleOrId",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handleOrId",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handleOrId/issues/:broadcastId",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handleOrId/issues/:broadcastId",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/g/:handleOrId/rss.xml",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /g/:handleOrId/rss.xml",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/llms-full.txt",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /llms-full.txt",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/llms.txt",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /llms.txt",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/mcp",
+      "auth": "oauth_or_bearer",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /mcp",
+      "source": "server/routes/mcp.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/mcp",
+      "auth": "oauth_or_bearer",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /mcp",
+      "source": "server/routes/mcp.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/openapi.json",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /openapi.json",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/overview",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /overview",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/p/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /p/:token",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/p/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /p/:token",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/pricing",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /pricing",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/r/:token",
+      "auth": "signed_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /r/:token",
+      "source": "server/routes/artifactLink.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/robots.txt",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /robots.txt",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/sitemap.xml",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /sitemap.xml",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/vs/:competitor",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /vs/:competitor",
+      "source": "server/routes/seo.routes.ts",
+      "handler": "[inline]"
+    }
+  ]
+}

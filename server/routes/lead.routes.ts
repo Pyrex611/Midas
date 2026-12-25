@@ -12,14 +12,15 @@ import {
   deleteBlocklist,
 } from '../controllers/lead.controller';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
+import { idempotencyGuard } from '../middleware/idempotency.middleware';
 
 const router = Router();
 
-router.post('/upload', requireScopeIfApiKey('leads:write'), ...uploadLeads);
+router.post('/upload', requireScopeIfApiKey('leads:write'), idempotencyGuard(), ...uploadLeads);
 router.get('/jobs', requireScopeIfApiKey('leads:read'), getUploadJobs);
 
 router.get('/blocklist', requireScopeIfApiKey('leads:read'), getBlocklist);
-router.post('/blocklist', requireScopeIfApiKey('leads:write'), addBlocklist);
+router.post('/blocklist', requireScopeIfApiKey('leads:write'), idempotencyGuard(), addBlocklist);
 router.delete('/blocklist/:id', requireScopeIfApiKey('leads:write'), deleteBlocklist);
 
 router.get('/', requireScopeIfApiKey('leads:read'), getLeads);

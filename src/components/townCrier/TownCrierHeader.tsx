@@ -93,7 +93,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
           </span>
         </div>
         <p className="text-xs text-thistle-500 mt-1">
-          Universal list marketing &amp; newsletter channels. Gongs, welcome autoresponders, and isolated mailboxes.
+          Universal list marketing &amp; newsletter channels. Newsletter channels, welcome autoresponders, and isolated mailboxes.
         </p>
       </div>
 
@@ -162,7 +162,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
             className="px-4 py-2 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
           >
             <Icons.TownCrier className="text-gold-300" />
-            <span>New Gong Channel</span>
+            <span>New Newsletter Channel</span>
           </button>
         )}
 

@@ -416,7 +416,7 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
     const userId = req.user!.id;
     const parsed = BroadcastInputSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid broadcast payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid broadcast payload' });
     }
 
     const {
@@ -694,7 +694,7 @@ export const createGong = async (req: AuthRequest, res: Response, next: NextFunc
     const userId = req.user!.id;
     const parsed = GongInputSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid Gong channel payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid Gong channel payload' });
     }
 
     const { name, slug, dedicatedSenderId, knowledgeBaseId, allowedOrigins, tags, showMidasBranding } = parsed.data;
@@ -753,7 +753,7 @@ export const updateGong = async (req: AuthRequest, res: Response, next: NextFunc
     const { id } = req.params;
     const parsed = GongInputSchema.partial().safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid Gong update fields' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid Gong update fields' });
     }
 
     const data: Record<string, any> = {};

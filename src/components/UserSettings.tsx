@@ -415,7 +415,7 @@ export const UserSettings: React.FC = () => {
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Public Publication Directory &amp; Owner Digest</h3>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Claim a clean workspace URL (<code className="font-mono">/g/your-handle/gong-slug</code>) for hosted Gong pages and RSS 2.0 feeds.
+            Claim a clean workspace URL (<code className="font-mono">/g/your-handle/weekly-notes</code>) for hosted newsletter pages and RSS 2.0 feeds.
           </p>
         </div>
 

@@ -13,3 +13,7 @@ backend/node_modules/
 .env.local
 .env.fresh
 repomix-output.xml
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/

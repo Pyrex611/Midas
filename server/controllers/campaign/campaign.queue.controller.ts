@@ -5,6 +5,7 @@ import { reconcileCampaignQueue } from '../../services/queueReconciliation.servi
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
 import { withCronLock } from '../../lib/cronLock';
+import { checkColdSendPreflight } from '../../services/compliance.service';
 
 export { reconcileCampaignQueue };
 
@@ -24,6 +25,22 @@ export const resumeCampaign = async (req: CampaignRequest, res: Response, next: 
   try {
     const id = req.params.id as string;
     const ownerId = req.campaign?.userId || req.user!.id;
+
+    const existing = await prisma.campaign.findUnique({
+      where: { id },
+      include: { senderLinks: { include: { sender: { include: { domain: true } } } } },
+    });
+    if (!existing) return res.status(404).json({ error: 'Campaign not found' });
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: ownerId },
+      select: { physicalAddress: true },
+    });
+    const gate = checkColdSendPreflight({
+      providers: existing.senderLinks.map((l) => l.sender?.domain?.espProvider),
+      physicalAddress: settings?.physicalAddress,
+      hasOptOut: true,
+    });
+    if (gate.ok === false) return res.status(400).json({ error: gate.error });
 
     const updated = await prisma.campaign.update({
       where: { id },
@@ -252,6 +269,22 @@ export const dispatchCampaignNow = async (req: CampaignRequest, res: Response, n
   try {
     const id = req.params.id as string;
     const ownerId = req.campaign?.userId || req.user!.id;
+    const campaign = await prisma.campaign.findUnique({
+      where: { id },
+      include: { senderLinks: { include: { sender: { include: { domain: true } } } } },
+    });
+    if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: ownerId },
+      select: { physicalAddress: true },
+    });
+    const gate = checkColdSendPreflight({
+      providers: campaign.senderLinks.map((l) => l.sender?.domain?.espProvider),
+      physicalAddress: settings?.physicalAddress,
+      hasOptOut: true,
+    });
+    if (gate.ok === false) return res.status(400).json({ error: gate.error });
+
     await reconcileCampaignQueue(id, ownerId);
     const summary = await withCronLock('queue', () => emailQueueService.processQueue());
     res.json({ success: true, summary });

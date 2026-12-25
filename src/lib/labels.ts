@@ -16,6 +16,6 @@ export const UI_LABELS = {
   redirectHost: 'Redirect destination',
 } as const;
 
-export const BANNED_UI_JARGON = ['CIMD', 'Shadow-DOM', 'Spintax', 'PKCE', 'DCR'] as const;
+export const BANNED_UI_JARGON = ['CIMD', 'Shadow-DOM', 'Shadow DOM', 'Spintax', 'PKCE', 'DCR', 'Gong'] as const;
 
 export type UiLabelKey = keyof typeof UI_LABELS;

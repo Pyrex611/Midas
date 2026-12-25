@@ -51,9 +51,9 @@ export const githubAPI = {
   disconnect: () => api.delete('/github/disconnect'),
   listRepos: () => api.get('/github/repos'),
   planPr: (data: { repoFullName: string; preset?: 'newsletter_modal' | 'blog_with_newsletter' | 'custom'; goal?: string; gongSlug?: string }) =>
-    api.post('/github/plan-pr', data),
+    runBackgroundJob('/github/plan-pr', data),
   openPr: (data: { repoFullName: string; baseBranch?: string; branchName?: string; prTitle: string; prBody: string; files: any[] }) =>
-    api.post('/github/open-pr', data),
+    runBackgroundJob('/github/open-pr', data),
 };
 
 export const migratorAPI = {
@@ -502,8 +502,8 @@ export const adminAPI = {
  * Runs a chat command as a background job and polls until it finishes (up to 10 minutes).
  * Resolves with an axios-shaped `{ data }` so callers are unchanged.
  */
-async function runAgentJob(data: object): Promise<{ data: any }> {
-  const { data: started } = await api.post('/ai/agent-jobs', data);
+async function runBackgroundJob(path: string, data: object): Promise<{ data: any }> {
+  const { data: started } = await api.post(path, data);
   const deadline = Date.now() + 10 * 60 * 1000;
   let delay = 1500;
   while (Date.now() < deadline) {
@@ -511,9 +511,17 @@ async function runAgentJob(data: object): Promise<{ data: any }> {
     delay = Math.min(delay + 500, 4000);
     const { data: job } = await api.get(`/ai/agent-jobs/${started.jobId}`);
     if (job.status === 'DONE') return { data: job.result };
-    if (job.status === 'FAILED') throw new Error(job.error || 'The command failed');
+    if (job.status === 'FAILED') {
+      const error: any = new Error(job.error || 'The command failed');
+      error.response = { status: job.result?.errorStatus || 500, data: { error: job.error } };
+      throw error;
+    }
   }
   throw new Error('This is taking longer than expected. Check the app in a minute to see whether it finished.');
+}
+
+async function runAgentJob(data: object): Promise<{ data: any }> {
+  return runBackgroundJob('/ai/agent-jobs', data);
 }
 
 export const aiAPI = {

@@ -124,7 +124,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
       dailyLimit: 30,
       sentCountToday: 0,
       lastDispatchedAt: null,
-      domain: { id: 'dom_1', domainName: 'a.io', status: 'active' },
+      domain: { id: 'dom_1', domainName: 'a.io', status: 'active', espProvider: 'smtp' },
     };
     const s2 = {
       id: 'sender_2',
@@ -135,7 +135,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
       dailyLimit: 30,
       sentCountToday: 0,
       lastDispatchedAt: null,
-      domain: { id: 'dom_2', domainName: 'b.io', status: 'active' },
+      domain: { id: 'dom_2', domainName: 'b.io', status: 'active', espProvider: 'smtp' },
     };
 
     const campaignObj = {
@@ -189,7 +189,7 @@ describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => 
       aiCreditsUsed: 0,
       periodResetAt: new Date(),
     });
-    mocks.prismaMock.userSettings.findUnique.mockResolvedValue({ sendLimit: null, sendPeriod: null });
+    mocks.prismaMock.userSettings.findUnique.mockResolvedValue({ sendLimit: null, sendPeriod: null, physicalAddress: '100 Market St, San Francisco, CA' });
     mocks.prismaMock.outboundEmail.count.mockResolvedValue(0);
     mocks.prismaMock.$queryRaw.mockResolvedValue([{ id: 'claimed' }]);
     mocks.getArtifactMapMock.mockResolvedValue({});

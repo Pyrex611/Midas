@@ -159,7 +159,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
             </span>
           </div>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Automatically inspect your repo via Gemini and open a reviewable Pull Request with Shadow-DOM modals, Next.js proxies, or a full `/blog` archive.
+            Automatically inspect your repo via Gemini and open a reviewable Pull Request with website signup modals, Next.js proxies, or a full `/blog` archive.
           </p>
         </div>
 
@@ -248,7 +248,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                 onChange={(e) => setPreset(e.target.value as any)}
                 className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
               >
-                <option value="newsletter_modal">Shadow-DOM Newsletter Modal + Proxy</option>
+                <option value="newsletter_modal">Website Signup Modal + Proxy</option>
                 <option value="blog_with_newsletter">Full SEO /blog Section + Newsletter Capture</option>
                 <option value="custom">Custom Goal / Event Instrumentation</option>
               </select>

@@ -11,7 +11,7 @@ const router = Router();
 const TrackEventSchema = z.object({
   email: z.string().email().max(255),
   eventName: z.string().trim().min(1).max(120),
-  properties: z.record(z.any()).optional(),
+  properties: z.record(z.string(), z.any()).optional(),
   idempotencyKey: z.string().max(160).optional(),
 });
 
@@ -26,7 +26,7 @@ const CreateRuleSchema = z.object({
   senderId: z.string().optional().nullable(),
   targetCampaignId: z.string().optional().nullable(),
   targetGongId: z.string().optional().nullable(),
-  conditionsJson: z.record(z.any()).optional().nullable(),
+  conditionsJson: z.record(z.string(), z.any()).optional().nullable(),
 });
 
 function checkEventScope(scope: 'events:read' | 'events:write', fallbackScope: 'campaigns:read' | 'campaigns:write') {
@@ -51,7 +51,7 @@ router.post('/track', checkEventScope('events:write', 'campaigns:write'), async 
   try {
     const parsed = TrackEventSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid event payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid event payload' });
     }
     const outcome = await eventTriggerService.trackEvent(req.user!.id, {
       email: parsed.data.email,
@@ -87,7 +87,7 @@ router.post('/rules', checkEventScope('events:write', 'campaigns:write'), async 
     const userId = req.user!.id;
     const parsed = CreateRuleSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid trigger rule payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid trigger rule payload' });
     }
 
     const d = parsed.data;

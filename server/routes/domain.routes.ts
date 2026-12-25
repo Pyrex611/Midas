@@ -72,7 +72,7 @@ router.post('/', requireScopeIfApiKey('domains:write'), idempotencyGuard(), asyn
   try {
     const parsed = ConnectMailgunSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid domain payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid domain payload' });
     }
     const { domainName, mailgunApiKey, mailgunWebhookKey, region, testRecipientEmail } = parsed.data;
     const domain = await domainService.connectWithKey(
@@ -148,7 +148,7 @@ router.post('/esp', requireScopeIfApiKey('domains:write'), idempotencyGuard(), a
   try {
     const parsed = ConnectEspSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid ESP domain payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid ESP domain payload' });
     }
     const domain = await domainService.connectEspDomain(req.user.id, {
       domainName: parsed.data.domainName,
@@ -210,7 +210,7 @@ router.post('/:id/dns/provision', requireScopeIfApiKey('domains:write'), async (
   try {
     const parsed = ProvisionDnsSchema.safeParse(req.body || {});
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid DNS provisioning payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid DNS provisioning payload' });
     }
     const result = await dnsProvisioningService.provisionDomain(req.user.id, req.params.id, parsed.data);
     res.json(result);
@@ -223,7 +223,7 @@ router.post('/:id/verify', requireScopeIfApiKey('domains:write'), async (req: an
   try {
     const parsed = VerifyDomainSchema.safeParse(req.body || {});
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid verification payload' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid verification payload' });
     }
     const result = await dnsProvisioningService.verifyDomain(req.user.id, req.params.id, parsed.data);
     res.json(result);

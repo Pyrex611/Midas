@@ -757,7 +757,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 { title: '2. Send a Zero-Setup Sandbox Email to Yourself', desc: 'Verify live delivery to your inbox before configuring custom DNS.', path: '/domains' },
                 activePersona === 'OUTBOUND'
                   ? { title: '3. Import Leads & Launch Sequence', desc: 'Upload CSV/XLSX in Leads and configure a 3-step sequence.', path: '/leads' }
-                  : { title: '3. Create a Town Crier Newsletter Channel', desc: 'Generate a Shadow-DOM signup modal with Cart Recovery.', path: '/town-crier' },
+                  : { title: '3. Create a Town Crier Newsletter Channel', desc: 'Generate a website signup modal with Cart Recovery.', path: '/town-crier' },
               ].map((step) => (
                 <button
                   key={step.title}

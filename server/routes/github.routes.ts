@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { githubAppService } from '../services/githubApp.service';
+import { startGithubOpenPr, startGithubPlanPr } from '../controllers/github.controller';
 
 const router = Router();
 
@@ -51,42 +52,8 @@ router.get('/repos', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/plan-pr', async (req: AuthRequest, res: Response) => {
-  try {
-    const { repoFullName, preset = 'newsletter_modal', goal, gongSlug } = req.body || {};
-    if (!repoFullName) return res.status(400).json({ error: 'repoFullName (owner/repo) is required' });
-    const plan = await githubAppService.generateIntegrationFiles({
-      userId: req.user!.id,
-      repoFullName: String(repoFullName).trim(),
-      preset,
-      goal,
-      gongSlug,
-    });
-    res.json(plan);
-  } catch (err: any) {
-    res.status(err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
-  }
-});
+router.post('/plan-pr', startGithubPlanPr);
 
-router.post('/open-pr', async (req: AuthRequest, res: Response) => {
-  try {
-    const { repoFullName, baseBranch, branchName, prTitle, prBody, files } = req.body || {};
-    if (!repoFullName || !Array.isArray(files)) {
-      return res.status(400).json({ error: 'repoFullName and files[] are required' });
-    }
-    const pr = await githubAppService.openIntegrationPullRequest({
-      userId: req.user!.id,
-      repoFullName: String(repoFullName).trim(),
-      baseBranch,
-      branchName,
-      prTitle: String(prTitle || 'feat: integrate MIDAS'),
-      prBody: String(prBody || ''),
-      files,
-    });
-    res.status(201).json(pr);
-  } catch (err: any) {
-    res.status(err?.message?.includes('Chief') ? 403 : 400).json({ error: err?.message });
-  }
-});
+router.post('/open-pr', startGithubOpenPr);
 
 export default router;

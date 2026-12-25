@@ -75,7 +75,7 @@ export const TownCrier: React.FC = () => {
       const res = await townCrierAPI.getGongs();
       setGongs(res.data?.gongs || []);
     } catch (err: any) {
-      toast.error(getErrorMessage(err, 'Failed to load Gong channels'), 'Error');
+      toast.error(getErrorMessage(err, 'Failed to load newsletter channels'), 'Error');
     } finally {
       setLoadingGongs(false);
     }
@@ -146,7 +146,7 @@ export const TownCrier: React.FC = () => {
         <nav className="flex space-x-8">
           {[
             ['broadcasts', 'Broadcasts & Essays'],
-            ['gongs', `Channels / Gongs (${gongs.length})`],
+            ['gongs', `Channels (${gongs.length})`],
             ['triggers', 'Triggers & Signals'],
             ['audience', `Audience (${pagination.total || analytics.totalSubscribers || 0})`],
           ].map(([key, label]) => (

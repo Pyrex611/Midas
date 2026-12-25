@@ -1,6 +1,7 @@
 import { PLAN_TIERS } from './billing/plans';
 import { emailTemplateService } from './emailTemplate.service';
 import { APP_VERSION, MCP_PROTOCOL_VERSIONS, MCP_TOOLS } from '../registry';
+import routeManifest from '../registry/routes.json';
 
 function esc(str: string): string {
   return String(str)
@@ -1183,6 +1184,47 @@ ${toolLines}
     return `${this.buildLlmsTxt(baseUrl)}\n\n---\n\n${this.buildDocsMarkdown(baseUrl)}`;
   }
 
+  private buildManifestOpenApiPaths(): Record<string, any> {
+    const securityFor = (auth: string): any[] => {
+      switch (auth) {
+        case 'user_or_api_key':
+        case 'oauth_or_bearer':
+        case 'admin':
+          return [{ OAuth2: [] }, { SecretBearerAuth: [] }];
+        case 'user':
+          return [{ OAuth2: [] }];
+        case 'api_key':
+          return [{ SecretBearerAuth: [] }];
+        case 'publishable_or_api_key':
+          return [{ PublishableBearerAuth: [] }, { SecretBearerAuth: [] }];
+        case 'publishable_key_optional':
+          return [{ PublishableBearerAuth: [] }];
+        default:
+          return [];
+      }
+    };
+    const paths: Record<string, any> = {};
+    for (const route of routeManifest.routes) {
+      const oaPath = route.path.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+      const method = route.method.toLowerCase();
+      const security = securityFor(route.auth);
+      const operation: Record<string, any> = {
+        summary: route.description,
+        ...(security.length ? { security } : {}),
+        ...(['post', 'put', 'patch'].includes(method)
+          ? { requestBody: { required: false, content: { 'application/json': { schema: route.requestSchema } } } }
+          : {}),
+        responses: {
+          '200': { description: 'Successful response', content: { 'application/json': { schema: route.responseSchema } } },
+        },
+        'x-midas-auth': route.auth,
+        ...(route.scopes.length ? { 'x-midas-scopes': route.scopes } : {}),
+      };
+      paths[oaPath] = { ...(paths[oaPath] || {}), [method]: operation };
+    }
+    return paths;
+  }
+
   public buildOpenApiSpec(baseUrl: string): object {
     return {
       openapi: '3.1.0',
@@ -1220,6 +1262,12 @@ ${toolLines}
             scheme: 'bearer',
             description: 'Write-only Gong Publishable Key (midas_pk_...).',
           },
+          CronSecretAuth: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'Authorization',
+            description: 'Cron secret as a Bearer token.',
+          },
         },
         schemas: {
           SubscribeRequest: {
@@ -1250,6 +1298,7 @@ ${toolLines}
       },
       security: [{ OAuth2: [] }, { SecretBearerAuth: [] }],
       paths: {
+        ...this.buildManifestOpenApiPaths(),
         '/api/public/town-crier/subscribe': {
           post: {
             summary: 'Subscribe contact to a Town Crier Gong channel',
@@ -1297,9 +1346,11 @@ ${toolLines}
           },
         },
         '/mcp': {
+          get: { summary: 'MCP capability discovery entrypoint; POST carries JSON-RPC 2.0 requests', responses: { '405': { description: 'Use POST for MCP requests' }, '401': { description: 'OAuth discovery challenge' } } },
           post: { summary: 'OAuth 2.1 Streamable HTTP MCP endpoint', responses: { '200': { description: 'JSON-RPC 2.0 response' } } },
         },
         '/api/mcp': {
+          get: { summary: 'MCP capability discovery entrypoint (alternate mount); POST carries JSON-RPC 2.0 requests', responses: { '405': { description: 'Use POST for MCP requests' } } },
           post: { summary: 'Streamable HTTP MCP endpoint (alternate mount)', responses: { '200': { description: 'JSON-RPC 2.0 response' } } },
         },
         '/.well-known/mcp.json': {

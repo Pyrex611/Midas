@@ -6,6 +6,8 @@ import { requireAdmin } from './middleware/requireAdmin.middleware';
 import { requireAuthOrApiKey, requireScopeIfApiKey } from './middleware/dualAuth.middleware';
 import { requestTimeoutGuard } from './middleware/requestTimeoutGuard.middleware';
 import { requestContext } from './middleware/requestContext.middleware';
+import { errorEnvelope } from './middleware/errorEnvelope.middleware';
+import { idempotencyGuard } from './middleware/idempotency.middleware';
 import { createRateLimiter, limitMetadataSize } from './middleware/rateLimit.middleware';
 import { importRecipients } from './controllers/townCrier.controller';
 import cronRoutes from './routes/cron.routes';
@@ -156,6 +158,7 @@ app.use((req, res, next) => {
 });
 
 app.use(requestContext);
+app.use(errorEnvelope);
 
 app.get('/api/health', async (req, res) => {
   if (req.query.deep !== '1') return res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -216,6 +219,7 @@ app.post(
   '/api/town-crier/recipients/import',
   requireAuthOrApiKey,
   requireScopeIfApiKey('town_crier:write'),
+  idempotencyGuard(),
   ...importRecipients
 );
 

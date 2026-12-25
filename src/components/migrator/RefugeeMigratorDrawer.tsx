@@ -131,7 +131,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
 
           {targetMode === 'TOWN_CRIER' ? (
             <div>
-              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Attach to Gong Channel</label>
+              <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Attach to newsletter channel</label>
               <select
                 value={gongId}
                 onChange={(e) => setGongId(e.target.value)}

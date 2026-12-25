@@ -83,7 +83,7 @@ router.delete('/:id', requireScopeIfApiKey('campaigns:write'), requireCampaignRo
 router.get('/:id', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignDetails);
 
 router.post('/:id/leads', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), addLeadsToCampaign);
-router.post('/:id/invites', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), createInvite);
+router.post('/:id/invites', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), createInvite);
 
 router.get('/:campaignId/leads/:leadId/thread', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getLeadEmailThread);
 router.get('/:campaignId/leads/:leadId/preview/:draftId', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), previewLeadWithDraft);
@@ -93,15 +93,15 @@ router.put('/:campaignId/scheduled/:pendingId', requireScopeIfApiKey('campaigns:
 router.post('/:campaignId/scheduled/:pendingId/send-now', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendScheduledEmailNow);
 
 router.get('/:campaignId/leads/:leadId/reply-draft', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getReplyDraft);
-router.post('/:campaignId/leads/:leadId/generate-reply-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateReplyDraft);
+router.post('/:campaignId/leads/:leadId/generate-reply-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), generateReplyDraft);
 router.post('/:campaignId/leads/:leadId/send-reply-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), sendReplyDraft);
 
 router.get('/:campaignId/drafts', requireScopeIfApiKey('campaigns:read'), requireCampaignRole('VIEWER'), getCampaignDrafts);
 router.put('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), updateDraft);
 router.delete('/:campaignId/drafts/:draftId', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), deleteDraft);
-router.post('/:campaignId/drafts/custom', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), createCustomDraft);
-router.post('/:campaignId/drafts/generate', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateCampaignDraft);
-router.post('/:campaignId/drafts/adaptive-portfolio', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateAdaptiveDraftPortfolio);
-router.post('/:campaignId/steps/:stepNumber/generate-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), generateStepDraft);
+router.post('/:campaignId/drafts/custom', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), createCustomDraft);
+router.post('/:campaignId/drafts/generate', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), generateCampaignDraft);
+router.post('/:campaignId/drafts/adaptive-portfolio', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), generateAdaptiveDraftPortfolio);
+router.post('/:campaignId/steps/:stepNumber/generate-draft', requireScopeIfApiKey('campaigns:write'), requireCampaignRole('EDITOR'), idempotencyGuard(), generateStepDraft);
 
 export default router;

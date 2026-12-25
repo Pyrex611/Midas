@@ -114,7 +114,7 @@ export const ApiKeySettings: React.FC = () => {
               </button>
             </div>
             <p className="text-amber-900 text-[11px]">
-              Copy this key immediately. For security, it will <strong>never be displayed again</strong>. For public HTML embeds, use per-Gong <code className="font-mono">midas_pk_</code> keys instead.
+              Copy this key immediately. For security, it will <strong>never be displayed again</strong>. For public HTML embeds, use per-channel <code className="font-mono">midas_pk_</code> keys instead.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -218,7 +218,7 @@ export const ApiKeySettings: React.FC = () => {
                 ['*', 'Super Admin (* - Full Workspace API Access)'],
                 ['campaigns:*', 'Outreach Campaigns, Artifacts & Sandbox'],
                 ['leads:*', 'Leads Management (Read/Upload/Enrich/Delete)'],
-                ['town_crier:*', 'Town Crier Newsletters, Gongs & Preferences'],
+                ['town_crier:*', 'Town Crier newsletters, channels & preferences'],
                 ['events:*', 'Behavioral Events Tracking & Trigger Rules'],
                 ['domains:*', 'Sending Domains, DNS, BIMI & Senders'],
                 ['knowledge:*', 'Knowledge Bases & Document Resources'],

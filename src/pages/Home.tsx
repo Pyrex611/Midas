@@ -47,7 +47,7 @@ export const Home: React.FC = () => {
   const [connectorModalAgent, setConnectorModalAgent] = useState<AgentConnectorType | null>(null);
   const [githubDrawerOpen, setGithubDrawerOpen] = useState(false);
   const [githubFramework, setGithubFramework] = useState<'nextjs-app' | 'vite-react' | 'astro'>('nextjs-app');
-  const [githubGoal, setGithubGoal] = useState('Add a Shadow-DOM newsletter signup modal and /blog archive');
+  const [githubGoal, setGithubGoal] = useState('Add a website signup modal and /blog archive');
 
   // Below-the-fold Telemetry & Blocklist State
   const [summary, setSummary] = useState<any>(null);
@@ -367,7 +367,7 @@ export const Home: React.FC = () => {
       path: '/town-crier',
     },
     {
-      label: 'Newsletters & Gongs',
+      label: 'Newsletters & channels',
       value: summary?.townCrier?.gongsCount ?? '—',
       sub: `${summary?.townCrier?.broadcastsCount ?? 0} issues · ${summary?.townCrier?.newsletterEmailsSent ?? 0} sent`,
       path: '/town-crier',

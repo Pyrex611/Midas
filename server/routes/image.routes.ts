@@ -1,11 +1,12 @@
 import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
+import { idempotencyGuard } from '../middleware/idempotency.middleware';
 import { imageGenerationService, ImageGenerationContext } from '../services/imageGeneration.service';
 
 const router = Router();
 
-router.post('/generate', requireScopeIfApiKey('campaigns:write'), async (req: AuthRequest, res: Response) => {
+router.post('/generate', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), async (req: AuthRequest, res: Response) => {
   try {
     const body = req.body || {};
     const context: ImageGenerationContext = {

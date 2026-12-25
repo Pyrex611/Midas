@@ -44,7 +44,7 @@ const sender = {
   dailyLimit: 30,
   sentCountToday: 0,
   lastDispatchedAt: null,
-  domain: { id: 'dom_1', domainName: 'a.io', status: 'active' },
+  domain: { id: 'dom_1', domainName: 'a.io', status: 'active', espProvider: 'smtp' },
 };
 
 function pendingRow() {
@@ -90,7 +90,7 @@ function primeHappyPath() {
     plan: 'SCOUT', status: 'ACTIVE', emailsSentThisMonth: 0, aiCreditsUsed: 0, periodResetAt: new Date(),
   });
   mocks.prismaMock.subscription.update.mockResolvedValue({});
-  mocks.prismaMock.userSettings.findUnique.mockResolvedValue({ sendLimit: null, sendPeriod: null });
+  mocks.prismaMock.userSettings.findUnique.mockResolvedValue({ sendLimit: null, sendPeriod: null, physicalAddress: '100 Market St, San Francisco, CA' });
   mocks.prismaMock.outboundEmail.count.mockResolvedValue(0);
   mocks.prismaMock.outboundEmail.create.mockResolvedValue({ id: 'oe_1' });
   mocks.prismaMock.outboundEmail.update.mockResolvedValue({});

@@ -85,11 +85,10 @@ const prismaClientSingleton = () => {
     `[PRISMA] Initializing pooled Postgres connection (${resolvedDb.provider} @ ${resolvedDb.host}) via pg.Pool + @prisma/adapter-pg`
   );
 
+  const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(resolvedDb.host.toLowerCase());
   const pool = new Pool({
     connectionString: resolvedDb.connectionString,
-    ssl: {
-      rejectUnauthorized: false,
-    },
+    ...(isLoopback ? {} : { ssl: { rejectUnauthorized: false } }),
     connectionTimeoutMillis: 6_000,
     idleTimeoutMillis: 10_000,
     max: 2,

@@ -150,12 +150,12 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                   <span className="text-3xl font-black text-royal-950">$0</span>
                   <span className="text-xs text-thistle-500">/month</span>
                 </div>
-                <p className="text-[11px] text-royal-950/70">Test deliverability, embed your first Gong channel, and run Sandbox sends.</p>
+                <p className="text-[11px] text-royal-950/70">Test deliverability, embed your first newsletter channel, and run Sandbox sends.</p>
 
                 <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/85">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>2,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>500</strong> leads · <strong>1,000</strong> subscribers</span></li>
-                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>1</strong> domain · <strong>2</strong> senders · <strong>2</strong> Gongs</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>1</strong> domain · <strong>2</strong> senders · <strong>2</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>25</strong> AI credits / mo (+ BYO key)</span></li>
                   <li className="flex items-center gap-2 text-thistle-500"><Icons.Close className="text-thistle-400" /><span>Autonomous AI Auto-Reply</span></li>
                 </ul>
@@ -190,7 +190,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/90">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>15,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10,000</strong> leads · <strong>10,000</strong> subscribers</span></li>
-                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10</strong> domains · <strong>25</strong> senders · <strong>25</strong> Gongs</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10</strong> domains · <strong>25</strong> senders · <strong>25</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>500</strong> AI credits / mo + <strong>5</strong> KBs</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>Auto-Reply</strong> + Invites + Custom CNAME</span></li>
                 </ul>
@@ -242,7 +242,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/85">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>50,000</strong> leads · <strong>50,000</strong> subscribers</span></li>
-                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100</strong> domains · <strong>250</strong> senders · <strong>100</strong> Gongs</span></li>
+                  <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100</strong> domains · <strong>250</strong> senders · <strong>100</strong> newsletter channels</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>2,500</strong> AI credits / mo + <strong>50</strong> KBs</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span>All Pro Features &amp; High-Volume Scale</span></li>
                 </ul>

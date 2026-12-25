@@ -131,7 +131,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
       });
       toast.success(
         deliveryMode === 'WEB_ONLY'
-          ? 'Web essay published live to Gong archive & RSS!'
+          ? 'Web essay published live to newsletter archive & RSS!'
           : scheduledFor
           ? 'Broadcast scheduled!'
           : 'Broadcast created as Draft',
@@ -216,7 +216,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
                   type="text"
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
-                  placeholder="Topic * (e.g. Why we replaced legacy forms with Shadow DOM)"
+                  placeholder="Topic * (e.g. Why we replaced legacy forms with website signup modals)"
                   className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
                 />
                 <input
@@ -327,7 +327,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               type="text"
               value={broadcastSubject}
               onChange={(e) => setBroadcastSubject(e.target.value)}
-              placeholder="e.g. Issue #42: Why We Built Shadow-DOM Newsletter Modals"
+              placeholder="e.g. Issue #42: Why We Built Website Signup Modals"
               required
               className="flex-1 px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-medium focus:outline-none focus:border-gold-500"
             />
@@ -350,7 +350,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               type="text"
               value={broadcastSlug}
               onChange={(e) => setBroadcastSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
-              placeholder="why-we-built-shadow-dom"
+              placeholder="why-we-built-signup-modals"
               className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-[11px]"
             />
           </div>
@@ -415,7 +415,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">
-            Issue Body (Variables, Conditional {'{{#if}}'}, Spintax &amp; {'{{artifact:slug}}'} Enabled)
+            Issue Body (Variables, Conditional {'{{#if}}'}, Message variations &amp; {'{{artifact:slug}}'} Enabled)
           </label>
           <TokenTextarea
             rows={9}

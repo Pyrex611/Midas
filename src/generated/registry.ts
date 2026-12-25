@@ -5,8 +5,8 @@ export const MIDAS_REGISTRY = {
   clientVersion: "3.4.0",
   protocolVersions: ["2026-07-28","2025-06-18","2025-03-26","2024-11-05"],
   defaultProtocolVersion: "2026-07-28",
-  toolCount: 34,
-  readOnlyToolCount: 14,
+  toolCount: 35,
+  readOnlyToolCount: 15,
   writeToolCount: 20,
   tools: [
     { name: "midas_list_gongs", title: "List Town Crier Gong Channels", description: "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.", scope: "town_crier:read", readOnly: true },
@@ -34,6 +34,7 @@ export const MIDAS_REGISTRY = {
     { name: "midas_control_campaign", title: "Pause, Resume or Dispatch Campaign (Safety Gated)", description: "Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true).", scope: "campaigns:write", readOnly: false },
     { name: "midas_reply_inbox_thread", title: "Reply to Prospect in Unified Inbox (Safety Gated)", description: "Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval.", scope: "inbox:write", readOnly: false },
     { name: "midas_bulk_import_subscribers", title: "Bulk Import Subscribers to Gong", description: "Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment.", scope: "town_crier:write", readOnly: false },
+    { name: "midas_list_suppression", title: "List Workspace Blocklist / Suppression Rules", description: "List email and domain suppression rules enforced across CSV imports, public signups and campaign sends. Read-only.", scope: "leads:read", readOnly: true },
     { name: "midas_manage_suppression", title: "Manage Workspace Blocklist / Suppression Rules", description: "List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups.", scope: "leads:write", readOnly: false },
     { name: "midas_track_event", title: "Track Behavioral Product Event", description: "Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns.", scope: "events:write", readOnly: false },
     { name: "midas_ingest_signal", title: "Ingest 3rd-Party Buying Signal onto Lead", description: "Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers.", scope: "events:write", readOnly: false },

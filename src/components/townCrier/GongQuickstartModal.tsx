@@ -121,7 +121,7 @@ export function SubscribeCTA() {
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col gap-1.5 text-emerald-950">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <p className="font-bold">Gong Ready to Ingest: /{gong.slug}</p>
+            <p className="font-bold">Channel Ready to Ingest: /{gong.slug}</p>
           </div>
           <p className="text-[11px] opacity-90">
             Publishable Key: <code className="font-mono bg-white/80 px-1.5 py-0.5 rounded font-bold">{pubKey}</code>
