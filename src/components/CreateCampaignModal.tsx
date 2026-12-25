@@ -97,8 +97,8 @@ export const CreateCampaignModal: React.FC<Props> = ({
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-2xl bg-white border border-gold-500/45 rounded-3xl shadow-2xl p-6 z-10 animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-3 mb-5 border-b border-gold-500/35">
+      <div className="relative w-full max-w-2xl bg-white border border-royal-700/12 rounded-3xl shadow-2xl p-6 z-10 animate-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between pb-3 mb-5 border-b border-royal-700/10">
           <h3 className="text-lg font-black text-royal-950 tracking-tight">Create New Campaign</h3>
           <button onClick={onClose} className="text-thistle-500 hover:text-royal-950 p-1">
             <Icons.Close />
@@ -114,7 +114,7 @@ export const CreateCampaignModal: React.FC<Props> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500 font-semibold text-royal-950"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500 font-semibold text-royal-950"
               placeholder="e.g., Q1 Outreach – Software Engineers"
               required
             />
@@ -128,7 +128,7 @@ export const CreateCampaignModal: React.FC<Props> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
               placeholder="Brief description of this campaign"
             />
           </div>
@@ -141,7 +141,7 @@ export const CreateCampaignModal: React.FC<Props> = ({
               type="text"
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
               placeholder="e.g. Book a 15-minute discovery call"
               required
             />
@@ -158,7 +158,7 @@ export const CreateCampaignModal: React.FC<Props> = ({
                 if (isOptimized) setIsOptimized(false);
               }}
               rows={3}
-              className="w-full px-3.5 py-2 pr-24 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 pr-24 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
               placeholder="e.g., Propose my services as a senior software engineer, emphasize value I can add to their team."
               required
             />
@@ -195,7 +195,7 @@ export const CreateCampaignModal: React.FC<Props> = ({
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               rows={2}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
               placeholder="e.g., I helped ACME Corp increase pipeline conversion by 30%..."
             />
             <p className="mt-1 text-[10px] text-thistle-500">
@@ -211,18 +211,18 @@ export const CreateCampaignModal: React.FC<Props> = ({
               type="text"
               value={senderName}
               onChange={(e) => setSenderName(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
               placeholder="e.g., Alex Mercer"
             />
           </div>
 
           {initialLeadIds && initialLeadIds.length > 0 && (
-            <div className="p-3 bg-thistle-100 border border-gold-500/35 text-royal-800 rounded-xl font-bold">
+            <div className="p-3 bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl font-bold">
               This campaign will launch immediately with {initialLeadIds.length} lead(s) queued.
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-gold-500/35">
+          <div className="flex justify-end gap-3 pt-4 border-t border-royal-700/10">
             <button
               type="button"
               onClick={onClose}

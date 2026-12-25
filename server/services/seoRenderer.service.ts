@@ -1,6 +1,6 @@
 import { PLAN_TIERS } from './billing/plans';
 import { emailTemplateService } from './emailTemplate.service';
-import { APP_VERSION } from '../registry';
+import { APP_VERSION, MCP_PROTOCOL_VERSIONS, MCP_TOOLS } from '../registry';
 
 function esc(str: string): string {
   return String(str)
@@ -330,7 +330,7 @@ export class SeoRendererService {
       ],
       bodyHtml: `
         <section class="card">
-          <span class="pill">SYSTEM ARCHITECTURE · v3.4</span>
+          <span class="pill">SYSTEM ARCHITECTURE · v${esc(APP_VERSION)}</span>
           <h1 style="margin-top:10px;">How MIDAS Is Engineered: Dual-Engine Isolation, Shadow DOM &amp; Agent-Native MCP</h1>
           <div class="answer">
             MIDAS separates outbound cold prospecting from permission-based newsletters at both the database and DNS layers. Every dispatch passes through PostgreSQL row-level <code>SKIP LOCKED</code> claims, atomic sender slot updates, 20-second cooldowns, and automated 5%-bounce circuit breakers—while developers and creators control everything via an OAuth 2.1 MCP server and Shadow-DOM Web Components.
@@ -789,7 +789,7 @@ ${broadcasts
       bodyHtml: `
         ${this.docsSubnav(baseUrl, '/docs')}
         <section class="card">
-          <span class="pill">DEVELOPER PLATFORM DOCUMENTATION (v3.4)</span>
+          <span class="pill">DEVELOPER PLATFORM DOCUMENTATION (v${esc(APP_VERSION)})</span>
           <h1 style="margin-top:10px;">MIDAS Cold Email API, Shadow DOM &amp; OAuth MCP Documentation</h1>
           <div class="answer">
             MIDAS exposes a complete developer platform across write-only Gong Publishable Keys (<code>midas_pk_...</code>), scoped Secret Keys (<code>midas_live_...</code>), and Multi-Agent OAuth 2.1 tokens (<code>midas_oat_...</code>) powering the TypeScript/React/Next.js SDK, Python SDK, cold sequences, Behavioral Events, and Streamable HTTP MCP Server at <code>${esc(baseUrl)}/mcp</code>.
@@ -860,7 +860,7 @@ pip install midas-aem</pre>
       bodyHtml: `
         ${this.docsSubnav(baseUrl, '/docs/mcp-server')}
         <section class="card">
-          <span class="pill">MODEL CONTEXT PROTOCOL (2026-07-28 &amp; 2025-06-18)</span>
+          <span class="pill">MODEL CONTEXT PROTOCOL (${MCP_PROTOCOL_VERSIONS.map((v) => esc(v)).join(' &amp; ')})</span>
           <h1 style="margin-top:10px;">MIDAS Multi-Agent OAuth 2.1 MCP Server</h1>
           <div class="answer">
             Connect Claude, ChatGPT, Gemini, or Cursor in one click via <code>${esc(baseUrl)}/mcp</code> using native OAuth 2.1 + PKCE + CIMD/DCR (no manual API key copying required), or connect locally using <code>npx @midas-aem/client mcp</code> and a <code>midas_live_</code> Bearer key.
@@ -1109,6 +1109,11 @@ ${staticUrls
 - [Events & Signals](${baseUrl}/docs/events-and-webhooks): Behavioral triggers (POST /api/events/track), 3rd-party signals (/api/signals/ingest), and HMAC webhooks.
 - [Full Markdown Docs](${baseUrl}/docs.md) | [Full LLM Context](${baseUrl}/llms-full.txt) | [OpenAPI 3.1](${baseUrl}/openapi.json) | [MCP Card](${baseUrl}/.well-known/mcp.json)
 
+## MCP Capabilities (v${APP_VERSION})
+- ${MCP_TOOLS.length} scope-guarded tools (${MCP_TOOLS.filter((t) => t.annotations.readOnlyHint).length} read-only, ${MCP_TOOLS.filter((t) => !t.annotations.readOnlyHint).length} write) for campaigns, leads, Town Crier newsletters, smart artifacts, knowledge bases, inbox and workspace discovery.
+- Protocol versions: ${MCP_PROTOCOL_VERSIONS.map((v) => `\`${v}\``).join(', ')}.
+- Server identity and tool registry are generated from one source; clients can inspect live capabilities via \`server/discover\` or \`tools/list\` at any time.
+
 ## Product, Pricing & Comparisons
 - [System Architecture](${baseUrl}/architecture): Dual-engine Domain/Sender isolation, SKIP LOCKED pacing, Shadow DOM & OAuth 2.1 MCP.
 - [Pricing](${baseUrl}/pricing): Scout ($0 Free Forever, 2,000 emails/mo, 1,000 subs), Chief ($35/mo), Syndicate ($99/mo).
@@ -1122,10 +1127,13 @@ ${staticUrls
   }
 
   public buildDocsMarkdown(baseUrl: string): string {
-    return `# MIDAS Developer Manual (v3.4)
+    const toolLines = MCP_TOOLS.map((t) => `- \`${t.name}\` (\`${t.requiredScope}\`, ${t.annotations.readOnlyHint ? 'read-only' : 'write'}) — ${t.description}`).join('\n');
+    return `# MIDAS Developer Manual (v${APP_VERSION})
 
 Base URL: \`${baseUrl}\`
 - OAuth 2.1 Remote MCP URL: \`${baseUrl}/mcp\` (Claude, ChatGPT, Gemini, Cursor, Codex — supports CIMD, DCR, PKCE S256)
+- MCP protocol versions supported: ${MCP_PROTOCOL_VERSIONS.map((v) => `\`${v}\``).join(', ')} (negotiated per request; supported versions are echoed, newer requests clamp to newest, older to oldest)
+- MCP discovery card: \`${baseUrl}/.well-known/mcp.json\` (server version \`${APP_VERSION}\`, ${MCP_TOOLS.length} tools)
 - Secret Server Key: \`Authorization: Bearer midas_live_YOUR_SECRET_KEY\`
 - Publishable Browser Key: \`Authorization: Bearer midas_pk_YOUR_GONG_KEY\` (write-only single-contact ingestion pinned to 1 Gong)
 
@@ -1153,7 +1161,19 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/leads/*\` (\`leads:read|write\`)
 - \`/api/signals/ingest\` (\`events:write\` or \`leads:write\`)
 - \`/api/events/track\` & \`/api/events/rules\` (\`events:read|write\`)
-- \`/api/artifacts/*\`, \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
+- \`/api/artifacts\` (list), \`POST /api/artifacts/link\` (SSRF-validated \`{{artifact:slug}}\` smart link), \`POST /api/artifacts/upload\` (tracked LINK or MIME attachment)
+- \`POST /api/town-crier/recipients/import\` (CSV bulk import; requires a dashboard session or API key with \`town_crier:write\`; response: \`importedCount\`, \`totalRows\`, \`processedRows\`, \`insertedCount\`)
+- \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
+
+## 3. Errors & Tracing
+- Error responses are JSON: \`{ "error": "message", "requestId": "..." }\` and carry an \`X-Request-Id\` header. Include that ID when contacting support.
+
+## 4. Remote MCP Server & Tools (${MCP_TOOLS.length} tools)
+- Transport: Streamable HTTP JSON-RPC 2.0 at \`POST ${baseUrl}/mcp\` (OAuth 2.1 or Bearer) and \`POST ${baseUrl}/api/mcp\`.
+- Methods: \`initialize\`, \`server/discover\`, \`ping\`, \`tools/list\`, \`tools/call\`.
+- Protocol negotiation: echo requested version when supported; newer requests clamp to \`${MCP_PROTOCOL_VERSIONS[0]}\`, older to \`${MCP_PROTOCOL_VERSIONS[MCP_PROTOCOL_VERSIONS.length - 1]}\`.
+
+${toolLines}
 `;
   }
 
@@ -1250,8 +1270,29 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
           get: { summary: 'List cold outbound campaigns', responses: { '200': { description: 'Campaign list' } } },
           post: { summary: 'Create cold outbound campaign', responses: { '201': { description: 'Created' } } },
         },
+        '/api/artifacts': {
+          get: { summary: 'List tracked artifacts filtered by campaignId, gongId, or broadcastId', responses: { '200': { description: 'Artifact list' } } },
+        },
+        '/api/artifacts/link': {
+          post: { summary: 'Create SSRF-validated {{artifact:slug}} smart link', responses: { '201': { description: 'Created' } } },
+        },
+        '/api/artifacts/upload': {
+          post: { summary: 'Upload artifact as tracked LINK or MIME_ATTACHMENT (multipart/form-data)', responses: { '201': { description: 'Created' } } },
+        },
+        '/api/town-crier/recipients/import': {
+          post: {
+            summary: 'Bulk import Town Crier recipients from CSV (secret API key with town_crier:write or dashboard session)',
+            responses: { '201': { description: 'Imported' }, '403': { description: 'Missing town_crier:write scope' } },
+          },
+        },
         '/mcp': {
           post: { summary: 'OAuth 2.1 Streamable HTTP MCP endpoint', responses: { '200': { description: 'JSON-RPC 2.0 response' } } },
+        },
+        '/api/mcp': {
+          post: { summary: 'Streamable HTTP MCP endpoint (alternate mount)', responses: { '200': { description: 'JSON-RPC 2.0 response' } } },
+        },
+        '/.well-known/mcp.json': {
+          get: { summary: `MCP server card: version ${APP_VERSION}, protocol version ${MCP_PROTOCOL_VERSIONS[0]}, and ${MCP_TOOLS.length} tools`, responses: { '200': { description: 'MCP discovery manifest' } } },
         },
       },
     };

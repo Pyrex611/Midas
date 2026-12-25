@@ -150,11 +150,11 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
 
   return (
     <div className="card-midas rounded-2xl p-6 space-y-5 text-xs">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gold-500/35">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-royal-700/10">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-base font-black text-royal-950 tracking-tight">GitHub 1-Click PR Auto-Integration</h3>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gold-200 text-royal-950 border border-gold-500/45">
+            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gold-200 text-royal-950 border border-royal-700/12">
               Chief &amp; Syndicate
             </span>
           </div>
@@ -173,7 +173,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
       {!status?.connected ? (
         <div className="space-y-4">
           {status?.githubAppConfigured && status?.installUrl && (
-            <div className="p-4 bg-royal-950 text-white rounded-2xl border border-gold-500/45 flex items-center justify-between gap-4">
+            <div className="p-4 bg-royal-950 text-white rounded-2xl border border-royal-700/12 flex items-center justify-between gap-4">
               <div>
                 <p className="font-bold">Option 1: Install Official MIDAS GitHub App (Recommended)</p>
                 <p className="text-[11px] text-thistle-300">Grants scoped 1-hour access strictly to the repositories you select.</p>
@@ -187,7 +187,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
             </div>
           )}
 
-          <form onSubmit={handleConnectPat} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+          <form onSubmit={handleConnectPat} className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
             <p className="font-bold text-royal-950">
               {status?.githubAppConfigured ? 'Option 2: Connect via Fine-Grained Personal Access Token' : 'Connect via Fine-Grained GitHub Personal Access Token'}
             </p>
@@ -198,14 +198,14 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                 value={patInput}
                 onChange={(e) => setPatInput(e.target.value)}
                 placeholder="github_pat_... (Contents: Read/Write + PRs: Read/Write)"
-                className="px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-mono"
+                className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono"
               />
               <input
                 type="text"
                 value={selectedRepo}
                 onChange={(e) => setSelectedRepo(e.target.value)}
                 placeholder="Optional default repo (e.g. Pyrex611/midas-web)"
-                className="px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-mono"
+                className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono"
               />
             </div>
             <button type="submit" disabled={connecting} className="px-4 py-2 btn-royal rounded-xl font-bold">
@@ -222,7 +222,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                 <select
                   value={selectedRepo}
                   onChange={(e) => setSelectedRepo(e.target.value)}
-                  className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono font-bold text-royal-950"
+                  className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950"
                 >
                   {repos.map((r) => (
                     <option key={r.fullName} value={r.fullName}>
@@ -236,7 +236,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                   value={selectedRepo}
                   onChange={(e) => setSelectedRepo(e.target.value)}
                   placeholder="owner/repo"
-                  className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono font-bold"
+                  className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold"
                 />
               )}
             </div>
@@ -246,7 +246,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
               <select
                 value={preset}
                 onChange={(e) => setPreset(e.target.value as any)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
               >
                 <option value="newsletter_modal">Shadow-DOM Newsletter Modal + Proxy</option>
                 <option value="blog_with_newsletter">Full SEO /blog Section + Newsletter Capture</option>
@@ -260,7 +260,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
             placeholder="Optional details (e.g. Add /blog and comparative Mailchimp/Beehiiv refugee articles matching Royal Thistle theme)"
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl"
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
           />
 
           <div className="flex gap-2">
@@ -306,8 +306,8 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
           {plannedPr?.files && (
             <div className="space-y-2.5 pt-2">
               {plannedPr.files.map((f: any, idx: number) => (
-                <div key={idx} className="rounded-xl border border-gold-500/40 bg-royal-950 overflow-hidden">
-                  <div className="px-3.5 py-2 bg-royal-800/70 border-b border-gold-500/30 flex justify-between text-[11px] font-mono text-gold-300">
+                <div key={idx} className="rounded-xl border border-royal-700/10 bg-royal-950 overflow-hidden">
+                  <div className="px-3.5 py-2 bg-royal-800/70 border-b border-royal-700/10 flex justify-between text-[11px] font-mono text-gold-300">
                     <span>{f.path}</span>
                     <span className="text-thistle-300">{f.description}</span>
                   </div>

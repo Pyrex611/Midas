@@ -48,7 +48,7 @@ export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
       case 'OPTIMAL':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'ACCEPTABLE':
-        return 'bg-thistle-100 text-royal-800 border-gold-500/40';
+        return 'bg-thistle-100 text-royal-800 border-royal-700/10';
       case 'AT_RISK':
         return 'bg-amber-50 text-amber-800 border-gold-400/60';
       case 'CRITICAL':
@@ -58,7 +58,7 @@ export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
   };
 
   return (
-    <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+    <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <div className="flex items-center gap-2">
@@ -85,34 +85,34 @@ export const DeliverabilityGrader: React.FC<DeliverabilityGraderProps> = ({
       </div>
 
       {grade && (
-        <div className="space-y-3 pt-2 border-t border-gold-500/30 text-xs">
+        <div className="space-y-3 pt-2 border-t border-royal-700/10 text-xs">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="p-2.5 bg-white border border-gold-500/35 rounded-xl text-center">
+            <div className="p-2.5 bg-white border border-royal-700/10 rounded-xl text-center">
               <span className="text-[9px] uppercase font-bold text-thistle-500">Spam Triggers</span>
               <p className={`text-sm font-bold mt-0.5 ${grade.metrics.spamScore > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                 {grade.metrics.spamScore} Found
               </p>
             </div>
-            <div className="p-2.5 bg-white border border-gold-500/35 rounded-xl text-center">
+            <div className="p-2.5 bg-white border border-royal-700/10 rounded-xl text-center">
               <span className="text-[9px] uppercase font-bold text-thistle-500">Permutations</span>
               <p className="text-sm font-bold text-royal-950 mt-0.5 font-mono">
                 {grade.metrics.diversityPermutations} Variants
               </p>
             </div>
-            <div className="p-2.5 bg-white border border-gold-500/35 rounded-xl text-center">
+            <div className="p-2.5 bg-white border border-royal-700/10 rounded-xl text-center">
               <span className="text-[9px] uppercase font-bold text-thistle-500">Postal Address</span>
               <p className={`text-sm font-bold mt-0.5 ${grade.metrics.hasPhysicalAddress ? 'text-emerald-700' : 'text-amber-700'}`}>
                 {grade.metrics.hasPhysicalAddress ? 'Configured' : 'Missing'}
               </p>
             </div>
-            <div className="p-2.5 bg-white border border-gold-500/35 rounded-xl text-center">
+            <div className="p-2.5 bg-white border border-royal-700/10 rounded-xl text-center">
               <span className="text-[9px] uppercase font-bold text-thistle-500">One-Click Opt-Out</span>
               <p className="text-sm font-bold text-emerald-700 mt-0.5">Enforced</p>
             </div>
           </div>
 
           {grade.metrics.warnings.length > 0 && (
-            <div className="p-3 bg-amber-50/80 border border-gold-500/45 rounded-xl space-y-1">
+            <div className="p-3 bg-amber-50/80 border border-royal-700/12 rounded-xl space-y-1">
               <span className="text-[10px] font-bold uppercase text-amber-900">Deliverability Recommendations</span>
               <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-900">
                 {grade.metrics.warnings.map((w: string, idx: number) => (

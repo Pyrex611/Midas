@@ -199,13 +199,13 @@ await client.subscribe({
 });`;
 
   const CodePanel = ({ filename, code, copyId }: { filename: string; code: string; copyId: string }) => (
-    <div className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
-      <div className="flex items-center justify-between px-4 py-2.5 bg-royal-800/70 border-b border-gold-500/35">
+    <div className="rounded-2xl border border-royal-700/12 bg-royal-950 overflow-hidden shadow-lg">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-royal-800/70 border-b border-royal-700/10">
         <span className="text-[11px] font-mono font-bold text-thistle-300">{filename}</span>
         <button
           type="button"
           onClick={() => copyToClipboard(code, copyId)}
-          className="px-3 py-1 bg-royal-950 hover:bg-royal-700 text-thistle-100 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border border-gold-500/35"
+          className="px-3 py-1 bg-royal-950 hover:bg-royal-700 text-thistle-100 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border border-royal-700/10"
         >
           {copiedSnippet === copyId ? <Icons.CheckCircle className="text-emerald-400" /> : <Icons.Copy className="text-gold-400" />}
           <span>{copiedSnippet === copyId ? 'Copied!' : 'Copy'}</span>
@@ -227,14 +227,14 @@ await client.subscribe({
     >
       <div className="space-y-5 text-xs">
         {/* Live Palette & Gong Configurator */}
-        <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Gong Channel</label>
               <select
                 value={selectedGongId}
                 onChange={(e) => setSelectedGongId(e.target.value)}
-                className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+                className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
               >
                 {gongs.length === 0 ? (
                   <option value="">Default (weekly-alpha)</option>
@@ -279,7 +279,7 @@ await client.subscribe({
               ['Background', bg, setBg],
               ['Text', text, setText],
             ].map(([lbl, val, setter]) => (
-              <div key={lbl as string} className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-gold-500/30">
+              <div key={lbl as string} className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-royal-700/10">
                 <input
                   type="color"
                   value={val as string}
@@ -301,7 +301,7 @@ await client.subscribe({
             <select
               value={layout}
               onChange={(e) => setLayout(e.target.value as any)}
-              className="px-2 py-1 bg-white border border-gold-500/30 rounded-lg font-bold text-[11px]"
+              className="px-2 py-1 bg-white border border-royal-700/10 rounded-lg font-bold text-[11px]"
             >
               <option value="card">Layout: Card</option>
               <option value="horizontal">Layout: Horizontal</option>
@@ -330,7 +330,7 @@ await client.subscribe({
           </div>
         </div>
 
-        <div className="flex border-b border-gold-500/35 gap-2 pb-2 overflow-x-auto">
+        <div className="flex border-b border-royal-700/10 gap-2 pb-2 overflow-x-auto">
           {[
             ['modal', '1. Modal'],
             ['inline', '2. In-Page Embed'],
@@ -345,7 +345,7 @@ await client.subscribe({
               onClick={() => setEmbedFrameworkTab(tabKey as any)}
               className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                 embedFrameworkTab === tabKey
-                  ? 'bg-royal-700 text-white border border-gold-400/50 shadow-2xs'
+                  ? 'bg-royal-700 text-white border border-royal-700/12 shadow-2xs'
                   : 'text-royal-800 hover:bg-thistle-100'
               }`}
             >
@@ -373,7 +373,7 @@ await client.subscribe({
           <CodePanel filename="server/subscribe.ts" code={nodeJsSnippet} copyId="Node.js SDK Snippet" />
         )}
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end">
           <button
             type="button"
             onClick={onClose}

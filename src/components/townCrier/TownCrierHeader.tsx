@@ -84,11 +84,11 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-gold-500/40">
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
       <div>
         <div className="flex items-center gap-2 flex-wrap">
           <h1 className="text-2xl sm:text-3xl font-black text-royal-950 tracking-tight">Town Crier</h1>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-thistle-100 text-royal-800 border border-gold-500/40">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-thistle-100 text-royal-800 border border-royal-700/10">
             Newsletter Engine
           </span>
         </div>
@@ -102,7 +102,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
           <button
             type="button"
             onClick={onOpenMigrator}
-            className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
           >
             <Icons.Upload className="text-gold-600" />
             <span>Migrate List</span>
@@ -111,7 +111,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
 
         <button
           onClick={onOpenEmbedDrawer}
-          className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+          className="px-3.5 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
         >
           <Icons.Code className="text-gold-600" />
           <span>Integrate SDK &amp; Forms</span>
@@ -121,13 +121,13 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
           <button
             type="button"
             onClick={() => setExportMenuOpen((prev) => !prev)}
-            className="px-3 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+            className="px-3 py-2 bg-white hover:bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
           >
             <Icons.Download className="text-gold-600" />
             <span>Export Contacts ▾</span>
           </button>
           {exportMenuOpen && (
-            <div className="absolute right-0 mt-1.5 w-40 bg-white border border-gold-500/45 rounded-xl shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute right-0 mt-1.5 w-40 bg-white border border-royal-700/12 rounded-xl shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100">
               <button
                 type="button"
                 onClick={() => handleExportContacts('csv')}
@@ -177,7 +177,7 @@ export const TownCrierHeader: React.FC<TownCrierHeaderProps> = ({
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+              className="px-3.5 py-2 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
             >
               <Icons.Upload className="text-gold-600" />
               <span>Import CSV</span>

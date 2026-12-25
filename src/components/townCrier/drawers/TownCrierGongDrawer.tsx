@@ -302,7 +302,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               }}
               placeholder="e.g. Pyrexx AI Weekly Briefing"
               required
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -314,7 +314,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-'))}
                 placeholder="weekly-briefing"
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-royal-950 focus:outline-none focus:border-gold-500"
               />
             </div>
 
@@ -323,7 +323,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               <select
                 value={cadence}
                 onChange={(e) => setCadence(e.target.value as any)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950 focus:outline-none"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950 focus:outline-none"
               >
                 <option value="daily">Daily Digest</option>
                 <option value="weekly">Weekly Digest</option>
@@ -341,7 +341,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
                 placeholder="newsletter, founders"
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono focus:outline-none"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono focus:outline-none"
               />
             </div>
 
@@ -350,7 +350,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               <select
                 value={selectedKbId}
                 onChange={(e) => setSelectedKbId(e.target.value)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-semibold text-royal-950 focus:outline-none"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-semibold text-royal-950 focus:outline-none"
               >
                 <option value="">-- Workspace Default Knowledge Base --</option>
                 {knowledgeBases.map((kb) => (
@@ -364,7 +364,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         </div>
 
         {/* Publishable Key & Origin Pinning */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700 flex items-center gap-1.5">
@@ -380,7 +380,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 type="button"
                 onClick={handleRotatePublishableKey}
                 disabled={rotatingKey}
-                className="px-2.5 py-1 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-lg text-[10px] font-bold whitespace-nowrap"
+                className="px-2.5 py-1 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold whitespace-nowrap"
               >
                 {rotatingKey ? 'Rotating...' : 'Rotate Public Key'}
               </button>
@@ -393,7 +393,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 type="text"
                 readOnly
                 value={publishableKey}
-                className="flex-1 px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-[11px] font-bold text-royal-950 select-all"
+                className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px] font-bold text-royal-950 select-all"
               />
               <button
                 type="button"
@@ -407,7 +407,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               </button>
             </div>
           ) : (
-            <p className="text-[11px] font-mono text-royal-700 bg-white px-3 py-2 rounded-lg border border-gold-500/30">
+            <p className="text-[11px] font-mono text-royal-700 bg-white px-3 py-2 rounded-lg border border-royal-700/10">
               Auto-provisioned immediately upon saving (<code className="font-bold">midas_pk_...</code>)
             </p>
           )}
@@ -421,13 +421,13 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               value={allowedOriginsText}
               onChange={(e) => setAllowedOriginsText(e.target.value)}
               placeholder="https://yoursite.com, https://*.webflow.io (leave blank to allow all origins)"
-              className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-mono text-[11px]"
+              className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-mono text-[11px]"
             />
           </div>
         </div>
 
         {/* Dedicated Sending Mailbox */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">Dedicated Sending Mailbox</span>
@@ -439,7 +439,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             <button
               type="button"
               onClick={() => setIsCreatingMailbox((prev) => !prev)}
-              className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
+              className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
             >
               {isCreatingMailbox ? 'Cancel Mailbox Form' : '+ Create Mailbox in Place'}
             </button>
@@ -449,7 +449,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             <select
               value={selectedSenderId}
               onChange={(e) => setSelectedSenderId(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-mono text-xs font-bold text-royal-950 focus:outline-none"
+              className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono text-xs font-bold text-royal-950 focus:outline-none"
             >
               <option value="">-- Use Default Newsletter Sender (or 50% Fair-Share Pool) --</option>
               {activeSenders.map((s) => (
@@ -459,14 +459,14 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               ))}
             </select>
           ) : (
-            <div className="p-3 bg-white border border-gold-500/45 rounded-xl space-y-3">
+            <div className="p-3 bg-white border border-royal-700/12 rounded-xl space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-0.5">Target Domain</label>
                   <select
                     value={newMailboxDomainId}
                     onChange={(e) => setNewMailboxDomainId(e.target.value)}
-                    className="w-full px-2 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg font-mono text-[11px]"
+                    className="w-full px-2 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg font-mono text-[11px]"
                   >
                     {verifiedDomains.map((d) => (
                       <option key={d.id} value={d.id}>{d.domainName}</option>
@@ -480,7 +480,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                     value={newMailboxLocalPart}
                     onChange={(e) => setNewMailboxLocalPart(e.target.value)}
                     placeholder="community"
-                    className="w-full px-2 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg font-mono text-[11px] font-bold"
+                    className="w-full px-2 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg font-mono text-[11px] font-bold"
                   />
                 </div>
               </div>
@@ -489,7 +489,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 value={newMailboxDisplayName}
                 onChange={(e) => setNewMailboxDisplayName(e.target.value)}
                 placeholder="Display Name (e.g. Pyrexx Community)"
-                className="w-full px-2 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg text-[11px]"
+                className="w-full px-2 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-[11px]"
               />
               <div className="flex justify-end">
                 <button
@@ -506,7 +506,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         </div>
 
         {/* Email Envelope Layout */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-2">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-2">
           <label className="block text-[10px] font-bold uppercase tracking-wider text-thistle-500">
             Default Newsletter Layout (Card Enabled by Default)
           </label>
@@ -524,7 +524,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   templateStyle === id
                     ? 'border-gold-500 bg-thistle-100 text-royal-950 shadow-2xs font-bold'
-                    : 'border-gold-500/30 bg-white hover:bg-thistle-50 text-royal-800'
+                    : 'border-royal-700/10 bg-white hover:bg-thistle-50 text-royal-800'
                 }`}
               >
                 <p className="text-xs">{label}</p>
@@ -535,7 +535,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         </div>
 
         {/* Welcome Autoresponder */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">Preset Welcome Autoresponder</span>
@@ -553,7 +553,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
           </div>
 
           {welcomeEmailEnabled && (
-            <div className="space-y-3 pt-2 border-t border-gold-500/30">
+            <div className="space-y-3 pt-2 border-t border-royal-700/10">
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -561,13 +561,13 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                   onChange={(e) => setWelcomeSubject(e.target.value)}
                   placeholder="Welcome Subject Line"
                   required={welcomeEmailEnabled}
-                  className="flex-1 px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl text-xs font-semibold"
+                  className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs font-semibold"
                 />
                 <button
                   type="button"
                   onClick={() => handleSendTestPreview('welcome')}
                   disabled={sendingPreviewFor === 'welcome'}
-                  className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-[11px] font-bold whitespace-nowrap flex items-center gap-1"
+                  className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-[11px] font-bold whitespace-nowrap flex items-center gap-1"
                 >
                   <Icons.Send className="text-gold-600" />
                   <span>{sendingPreviewFor === 'welcome' ? 'Sending...' : 'Send Preview to Me'}</span>
@@ -587,14 +587,14 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         </div>
 
         {/* Progressive Profiling Partial Capture & Cart Recovery */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">
                   Partial Capture &amp; Cart Recovery
                 </span>
-                <span className="px-2 py-0.2 rounded-full text-[9px] font-black bg-gold-200 text-royal-950 border border-gold-500/40">
+                <span className="px-2 py-0.2 rounded-full text-[9px] font-black bg-gold-200 text-royal-950 border border-royal-700/10">
                   RECOVERY ENGINE
                 </span>
               </div>
@@ -612,14 +612,14 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
           </div>
 
           {cartRecoveryEnabled && (
-            <div className="space-y-3 pt-2 border-t border-gold-500/30">
+            <div className="space-y-3 pt-2 border-t border-royal-700/10">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Recovery Logic Flow</label>
                   <select
                     value={cartRecoveryMode}
                     onChange={(e) => setCartRecoveryMode(e.target.value as any)}
-                    className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+                    className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
                   >
                     <option value="default">Default Preset Flow (Zero Config)</option>
                     <option value="custom">Custom Recovery Copy</option>
@@ -631,7 +631,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                   <select
                     value={cartRecoveryDelayMinutes}
                     onChange={(e) => setCartRecoveryDelayMinutes(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+                    className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
                   >
                     <option value={15}>15 minutes after drop-off</option>
                     <option value={30}>30 minutes after drop-off (Recommended)</option>
@@ -649,13 +649,13 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                       value={cartRecoverySubject}
                       onChange={(e) => setCartRecoverySubject(e.target.value)}
                       placeholder={DEFAULT_RECOVERY_SUBJECT}
-                      className="flex-1 px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl text-xs font-semibold"
+                      className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs font-semibold"
                     />
                     <button
                       type="button"
                       onClick={() => handleSendTestPreview('recovery')}
                       disabled={sendingPreviewFor === 'recovery'}
-                      className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-[11px] font-bold whitespace-nowrap flex items-center gap-1"
+                      className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-[11px] font-bold whitespace-nowrap flex items-center gap-1"
                     >
                       <Icons.Send className="text-gold-600" />
                       <span>{sendingPreviewFor === 'recovery' ? 'Sending...' : 'Send Preview to Me'}</span>
@@ -672,7 +672,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                   />
                 </div>
               ) : (
-                <div className="p-3 bg-white border border-gold-500/30 rounded-xl text-[11px] text-royal-950/80 flex items-center justify-between gap-2">
+                <div className="p-3 bg-white border border-royal-700/10 rounded-xl text-[11px] text-royal-950/80 flex items-center justify-between gap-2">
                   <span>
                     Uses smart preset: <em>&quot;Complete your signup for {name || 'this channel'}&quot;</em> with 1-click subscribe &amp; resume links.
                   </span>
@@ -680,7 +680,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                     type="button"
                     onClick={() => handleSendTestPreview('recovery')}
                     disabled={sendingPreviewFor === 'recovery'}
-                    className="px-2.5 py-1 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 text-royal-800 rounded-lg font-bold whitespace-nowrap"
+                    className="px-2.5 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg font-bold whitespace-nowrap"
                   >
                     {sendingPreviewFor === 'recovery' ? '...' : 'Preview Preset'}
                   </button>
@@ -691,7 +691,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         </div>
 
         {/* Full Color Palette & Host-Software Theme Matching */}
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">
@@ -725,7 +725,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
           </div>
 
           {themeMode === 'match-host' && (
-            <div className="p-3 bg-white border border-gold-500/35 rounded-xl text-[11px] text-royal-950/80">
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl text-[11px] text-royal-950/80">
               In <strong>Match Host App</strong> mode, modals and inline forms automatically sample your host site&apos;s background color, text color, font family, and primary button/CSS variable (<code className="font-mono">--primary</code> / <code className="font-mono">--accent</code>), using your custom palette below only as a fallback.
             </div>
           )}
@@ -744,14 +744,14 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                     type="color"
                     value={(val as string) || '#FFFFFF'}
                     onChange={(e) => (setter as (v: string) => void)(e.target.value)}
-                    className="w-7 h-7 p-0.5 border border-gold-500/35 rounded-md cursor-pointer bg-white shrink-0"
+                    className="w-7 h-7 p-0.5 border border-royal-700/10 rounded-md cursor-pointer bg-white shrink-0"
                   />
                   <input
                     type="text"
                     value={val as string}
                     onChange={(e) => (setter as (v: string) => void)(e.target.value)}
                     placeholder="Auto"
-                    className="w-full px-2 py-1 bg-white border border-gold-500/35 rounded-lg font-mono text-[11px] font-bold"
+                    className="w-full px-2 py-1 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px] font-bold"
                   />
                 </div>
               </div>
@@ -762,7 +762,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             <select
               value={embedTheme}
               onChange={(e) => setEmbedTheme(e.target.value as any)}
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
             >
               <option value="minimal">Inline Row Layout</option>
               <option value="card">Elevated Card Layout</option>
@@ -774,18 +774,18 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
               placeholder="Form Headline"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl text-xs"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs"
             />
             <input
               type="text"
               value={buttonText}
               onChange={(e) => setButtonText(e.target.value)}
               placeholder="Button Label"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-xl text-xs font-bold"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs font-bold"
             />
           </div>
 
-          <div className="flex flex-wrap gap-4 pt-2 border-t border-gold-500/25 text-[11px]">
+          <div className="flex flex-wrap gap-4 pt-2 border-t border-royal-700/10 text-[11px]">
             <label className="flex items-center gap-2 cursor-pointer font-semibold text-royal-950">
               <input
                 type="checkbox"
@@ -816,7 +816,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-thistle-500 font-bold hover:text-royal-950">
             Cancel
           </button>

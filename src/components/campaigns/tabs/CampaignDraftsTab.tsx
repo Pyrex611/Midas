@@ -57,7 +57,7 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
     <div className="space-y-6">
       <ArtifactsPanel campaignId={campaignId} canEdit={canEdit} />
 
-      <div className="flex justify-between items-center pb-3 border-b border-gold-500/35">
+      <div className="flex justify-between items-center pb-3 border-b border-royal-700/10">
         <h3 className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Copywriting Variations ({drafts.length})</h3>
         {canEdit && (
           <div className="flex gap-2">
@@ -75,13 +75,13 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
             <button
               onClick={onGenerateAiDraft}
               disabled={generatingDraft}
-              className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 text-xs font-bold rounded-xl flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 text-xs font-bold rounded-xl flex items-center gap-1.5"
             >
               <span>{generatingDraft ? 'Synthesizing...' : 'Single AI Draft'}</span>
             </button>
             <button
               onClick={onOpenCustomDraftModal}
-              className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 text-xs font-bold rounded-xl glow-gold-hover flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 text-xs font-bold rounded-xl glow-gold-hover flex items-center gap-1.5"
             >
               <Icons.Plus className="text-gold-600" />
               <span>Custom Draft</span>
@@ -95,7 +95,7 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
           <div key={draft.id} className="p-5 card-midas rounded-2xl space-y-4">
             <div className="flex justify-between items-start gap-2">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/35">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-royal-700/10">
                   {draft.tone} ({draft.useCase}{draft.stepNumber ? ` #${draft.stepNumber}` : ''})
                 </span>
                 {draft.personalizationTier && (
@@ -132,16 +132,16 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
               <p className="text-xs text-royal-950/75 whitespace-pre-wrap font-sans line-clamp-4">{normalizeEmailBody(draft.body)}</p>
             </button>
 
-            <div className="p-2.5 bg-thistle-50/80 border border-gold-500/35 rounded-xl flex items-center justify-between text-[11px] text-thistle-500">
+            <div className="p-2.5 bg-thistle-50/80 border border-royal-700/10 rounded-xl flex items-center justify-between text-[11px] text-thistle-500">
               <div>Sent: <strong className="text-royal-950">{draft.sentCount || 0}</strong></div>
               <div>Opens: <strong className="text-royal-700">{draft.openCount || 0} ({draft.openRate || 0}%)</strong></div>
               <div>Clicks: <strong className="text-royal-600">{draft.clickCount || 0} ({draft.clickRate || 0}%)</strong></div>
               <div>Replies: <strong className="text-emerald-700">{draft.replyCount || 0} ({draft.replyRate || 0}%)</strong></div>
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-3 border-t border-gold-500/30">
-              <button type="button" onClick={() => setTool({ kind: 'audit', draft })} className="px-3 py-1.5 rounded-xl bg-white border border-gold-500/40 text-[11px] font-bold text-royal-950 hover:bg-thistle-50">Audit deliverability</button>
-              <button type="button" onClick={() => setTool({ kind: 'spin', draft })} className="px-3 py-1.5 rounded-xl bg-royal-950 text-gold-300 border border-gold-500/40 text-[11px] font-bold hover:bg-royal-800">Spin 3 permutations</button>
+            <div className="flex flex-wrap gap-2 pt-3 border-t border-royal-700/10">
+              <button type="button" onClick={() => setTool({ kind: 'audit', draft })} className="px-3 py-1.5 rounded-xl bg-white border border-royal-700/10 text-[11px] font-bold text-royal-950 hover:bg-thistle-50">Audit deliverability</button>
+              <button type="button" onClick={() => setTool({ kind: 'spin', draft })} className="px-3 py-1.5 rounded-xl bg-royal-950 text-gold-300 border border-royal-700/10 text-[11px] font-bold hover:bg-royal-800">Spin 3 permutations</button>
             </div>
           </div>
         ))}
@@ -153,7 +153,7 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
         title={viewing?.subject || 'Draft'}
         wide
         leading={canEdit && viewing ? (
-          <button type="button" onClick={() => { const d = viewing; setViewing(null); onEditDraft(d); }} aria-label="Edit this draft" title="Edit this draft" className="p-1.5 rounded-lg border border-gold-500/40 text-royal-800 hover:bg-thistle-100">
+          <button type="button" onClick={() => { const d = viewing; setViewing(null); onEditDraft(d); }} aria-label="Edit this draft" title="Edit this draft" className="p-1.5 rounded-lg border border-royal-700/10 text-royal-800 hover:bg-thistle-100">
             <i className="lni lni-pencil" aria-hidden="true" />
           </button>
         ) : undefined}

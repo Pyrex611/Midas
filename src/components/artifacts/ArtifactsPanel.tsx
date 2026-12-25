@@ -137,8 +137,8 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   };
 
   return (
-    <div className={`${compact ? 'p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl' : 'p-6 card-midas rounded-2xl'} space-y-4`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-gold-500/35">
+    <div className={`${compact ? 'p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl' : 'p-6 card-midas rounded-2xl'} space-y-4`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-royal-700/10">
         <div>
           <div className="flex items-center gap-2">
             <Icons.Link className="text-gold-600" />
@@ -148,13 +148,13 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
             Define assets with usage rules so MIDAS AI knows when to insert smart links or send one-time broadcast file attachments.
           </p>
         </div>
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/30 self-start">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-royal-700/10 self-start">
           {artifacts.length} Asset(s)
         </span>
       </div>
 
       {canEdit && (
-        <div className="p-3.5 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-3 text-xs">
+        <div className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex p-1 bg-thistle-200/60 rounded-xl gap-1">
               <button
@@ -178,7 +178,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <select
                   value={attachmentMode}
                   onChange={(e) => setAttachmentMode(e.target.value as any)}
-                  className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg text-[11px] font-bold text-royal-800"
+                  className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-[11px] font-bold text-royal-800"
                 >
                   <option value="LINK">Tracked Link (Cold-Safe)</option>
                   <option value="MIME_ATTACHMENT">Direct Email File Attachment (Broadcasts/Gongs)</option>
@@ -197,28 +197,28 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title * (e.g. Case Study PDF)"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
             <input
               type="text"
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-'))}
               placeholder="Slug (e.g. case-study)"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
             />
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short description of this asset"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
             <input
               type="text"
               value={usagePrompt}
               onChange={(e) => setUsagePrompt(e.target.value)}
               placeholder="AI Usage Prompt (e.g. Attach when prospect asks for pricing)"
-              className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+              className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
           </div>
 
@@ -229,7 +229,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
                 placeholder="https://cal.com/team/demo"
-                className="flex-1 px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
               />
               <button
                 type="button"
@@ -270,19 +270,19 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {artifacts.map((a) => (
-            <div key={a.id} className="p-3 bg-white border border-gold-500/35 rounded-xl flex items-start justify-between gap-2 text-xs">
+            <div key={a.id} className="p-3 bg-white border border-royal-700/10 rounded-xl flex items-start justify-between gap-2 text-xs">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-bold text-royal-950 truncate">{a.title}</span>
                   <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
                     a.attachmentMode === 'MIME_ATTACHMENT'
-                      ? 'bg-royal-700 text-gold-300 border-gold-400/50'
+                      ? 'bg-royal-700 text-gold-300 border-royal-700/12'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}>
                     {a.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
                   </span>
                   {a.isOneTime && (
-                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-gold-400/50">
+                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12">
                       1-TIME
                     </span>
                   )}
@@ -295,7 +295,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => copyToken(a.slug)}
-                  className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                  className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
                 >
                   {copiedSlug === a.slug ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
                   <span>Token</span>

@@ -173,7 +173,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
 
   return (
     <div className="card-midas rounded-2xl p-6 space-y-5">
-      <div className="pb-3 border-b border-gold-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pb-3 border-b border-royal-700/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <Icons.Book className="text-gold-600" />
@@ -196,7 +196,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
       </div>
 
       {newKbOpen && (
-        <form onSubmit={handleCreateBase} className="p-4 bg-thistle-50 border border-gold-500/40 rounded-xl space-y-3 text-xs">
+        <form onSubmit={handleCreateBase} className="p-4 bg-thistle-50 border border-royal-700/10 rounded-xl space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
@@ -204,14 +204,14 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
               value={newKbName}
               onChange={(e) => setNewKbName(e.target.value)}
               placeholder="KB Name (e.g. Pyrexx Enterprise Offer)"
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-lg font-semibold focus:outline-none focus:border-gold-500"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-lg font-semibold focus:outline-none focus:border-gold-500"
             />
             <input
               type="text"
               value={newKbDesc}
               onChange={(e) => setNewKbDesc(e.target.value)}
               placeholder="Optional description"
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-lg focus:outline-none focus:border-gold-500"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-lg focus:outline-none focus:border-gold-500"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -226,7 +226,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
       {loading ? (
         <p className="py-6 text-center text-xs text-thistle-500">Loading Knowledge Bases...</p>
       ) : bases.length === 0 ? (
-        <p className="py-8 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-gold-500/30">
+        <p className="py-8 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-royal-700/10">
           No Knowledge Bases created yet. Click "+ New Knowledge Base" to organize your company URLs and files.
         </p>
       ) : (
@@ -241,7 +241,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     selectedBaseId === b.id
                       ? 'bg-royal-700 text-white border-gold-400/60 shadow-xs'
-                      : 'bg-white text-royal-800 border-gold-500/35 hover:bg-thistle-50'
+                      : 'bg-white text-royal-800 border-royal-700/10 hover:bg-thistle-50'
                   }`}
                 >
                   {b.name} ({b.resources?.length || 0})
@@ -253,7 +253,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
               <button
                 type="button"
                 onClick={() => handleAttachToCurrentEntity(activeBase.id)}
-                className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+                className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
               >
                 Bind "{activeBase.name}" Here
               </button>
@@ -261,7 +261,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
           </div>
 
           {activeBase && (
-            <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-4 text-xs">
+            <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-4 text-xs">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-bold text-royal-950">{activeBase.name}</h4>
@@ -279,7 +279,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
               </div>
 
               {canEdit && (
-                <div className="p-3.5 bg-white border border-gold-500/35 rounded-xl space-y-3">
+                <div className="p-3.5 bg-white border border-royal-700/10 rounded-xl space-y-3">
                   <div className="flex p-1 bg-thistle-100 rounded-lg gap-1 max-w-sm">
                     {(['URL', 'FILE', 'TEXT'] as const).map((m) => (
                       <button
@@ -302,7 +302,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                         value={resTitle}
                         onChange={(e) => setResTitle(e.target.value)}
                         placeholder="Optional Resource Title"
-                        className="px-3 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg"
+                        className="px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg"
                       />
                       <div>
                         <input
@@ -332,7 +332,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                           onChange={(e) => setResTitle(e.target.value)}
                           placeholder={resourceMode === 'URL' ? 'Optional Title' : 'Resource Title *'}
                           required={resourceMode === 'TEXT'}
-                          className="px-3 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg"
+                          className="px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg"
                         />
                         {resourceMode === 'URL' && (
                           <input
@@ -341,7 +341,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                             onChange={(e) => setResUrl(e.target.value)}
                             placeholder="https://yourwebsite.com (we read the key pages)"
                             required
-                            className="px-3 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg font-mono"
+                            className="px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg font-mono"
                           />
                         )}
                       </div>
@@ -352,7 +352,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                           onChange={(e) => setResContent(e.target.value)}
                           placeholder="Paste product positioning, pricing, or objection handling notes *"
                           required
-                          className="w-full p-2.5 bg-thistle-50 border border-gold-500/35 rounded-lg"
+                          className="w-full p-2.5 bg-thistle-50 border border-royal-700/10 rounded-lg"
                         />
                       )}
                       <div className="flex justify-end">
@@ -370,11 +370,11 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
                   <p className="text-center text-thistle-500 py-4 italic">No resources added to this Knowledge Base yet.</p>
                 ) : (
                   activeBase.resources.map((r: any) => (
-                    <div key={r.id} className="p-3 bg-white border border-gold-500/35 rounded-xl flex items-start justify-between gap-3">
+                    <div key={r.id} className="p-3 bg-white border border-royal-700/10 rounded-xl flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-royal-950">{r.title}</span>
-                          <span className="px-1.5 py-0.2 rounded bg-thistle-100 text-royal-800 border border-gold-500/30 text-[10px] font-mono">
+                          <span className="px-1.5 py-0.2 rounded bg-thistle-100 text-royal-800 border border-royal-700/10 text-[10px] font-mono">
                             {r.sourceType}
                           </span>
                         </div>

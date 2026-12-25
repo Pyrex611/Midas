@@ -150,7 +150,7 @@ export const TokenTextarea: React.FC<TokenTextareaProps> = ({
                 setTriggerStart(null);
                 insertToken(t.token);
               }}
-              className="px-1.5 py-0.5 rounded bg-thistle-100 hover:bg-thistle-200 border border-gold-500/30 font-mono text-royal-800 transition-colors"
+              className="px-1.5 py-0.5 rounded bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 font-mono text-royal-800 transition-colors"
             >
               {t.token}
             </button>
@@ -167,7 +167,7 @@ export const TokenTextarea: React.FC<TokenTextareaProps> = ({
       </div>
 
       {showPreview ? (
-        <div className="p-3.5 bg-white border border-gold-500/45 rounded-xl text-xs whitespace-pre-wrap leading-relaxed text-royal-950 min-h-[120px]">
+        <div className="p-3.5 bg-white border border-royal-700/12 rounded-xl text-xs whitespace-pre-wrap leading-relaxed text-royal-950 min-h-[120px]">
           {resolveSamplePreview(value) || 'Nothing to preview yet.'}
         </div>
       ) : (
@@ -180,13 +180,13 @@ export const TokenTextarea: React.FC<TokenTextareaProps> = ({
           required={required}
           className={
             className ||
-            'w-full p-3 bg-white border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500'
+            'w-full p-3 bg-white border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500'
           }
         />
       )}
 
       {menuOpen && visibleTokens.length > 0 && !showPreview && (
-        <div className="absolute left-0 right-0 z-30 mt-1 max-h-48 overflow-y-auto bg-white border border-gold-500/50 rounded-xl shadow-xl p-1.5 space-y-0.5 text-xs">
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-48 overflow-y-auto bg-white border border-royal-700/12 rounded-xl shadow-xl p-1.5 space-y-0.5 text-xs">
           {visibleTokens.map((opt) => (
             <button
               key={opt.token}
@@ -198,7 +198,7 @@ export const TokenTextarea: React.FC<TokenTextareaProps> = ({
                 <code className="font-mono font-bold text-royal-700">{opt.token}</code>
                 <span className="text-thistle-500 ml-2 text-[11px]">{opt.label}</span>
               </div>
-              <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-thistle-50 border border-gold-500/30 text-royal-800">
+              <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-thistle-50 border border-royal-700/10 text-royal-800">
                 {opt.category}
               </span>
             </button>

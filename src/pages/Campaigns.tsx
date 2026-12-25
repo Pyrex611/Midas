@@ -70,8 +70,8 @@ export const Campaigns: React.FC = () => {
     const colors: Record<string, string> = {
       DRAFT: 'bg-thistle-100 text-royal-700 border border-thistle-300',
       ACTIVE: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-      PAUSED: 'bg-amber-50 text-amber-800 border border-gold-400/50',
-      COMPLETED: 'bg-royal-700 text-white border border-gold-400/40',
+      PAUSED: 'bg-amber-50 text-amber-800 border border-royal-700/12',
+      COMPLETED: 'bg-royal-700 text-white border border-royal-700/10',
       FAILED: 'bg-rose-50 text-rose-700 border border-rose-200',
     };
     return (
@@ -93,7 +93,7 @@ export const Campaigns: React.FC = () => {
               className="card-midas border-l-4 border-l-gold-500 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-thistle-100 text-royal-700 border border-gold-500/35 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-thistle-100 text-royal-700 border border-royal-700/10 flex items-center justify-center">
                   <Icons.Users />
                 </div>
                 <div>
@@ -117,7 +117,7 @@ export const Campaigns: React.FC = () => {
       )}
 
       {/* Header with Golden Bottom Separator */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-gold-500/40">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-royal-950 tracking-tight">Campaigns</h1>
           <p className="text-xs text-thistle-500 mt-1">Manage automated cold outbound sequences, AI drafts, and mailbox rotations.</p>
@@ -152,7 +152,7 @@ export const Campaigns: React.FC = () => {
 
       {!loading && !error && campaigns.length === 0 && (
         <div className="card-midas rounded-2xl p-16 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-gold-500/35 mx-auto flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-royal-700/10 mx-auto flex items-center justify-center">
             <Icons.Campaigns className="text-xl text-gold-600" />
           </div>
           <h3 className="text-base font-bold text-royal-950">No campaigns yet</h3>
@@ -170,8 +170,8 @@ export const Campaigns: React.FC = () => {
       )}
 
       {!loading && !error && campaigns.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gold-500/40 shadow-xs overflow-hidden">
-          <ul className="divide-y divide-gold-500/25">
+        <div className="bg-white rounded-2xl border border-royal-700/10 shadow-xs overflow-hidden">
+          <ul className="divide-y divide-royal-700/10">
             {campaigns.map((campaign) => (
               <li key={campaign.id}>
                 <Link to={`/campaigns/${campaign.id}`} className="block hover:bg-thistle-50/80 transition-colors">
@@ -181,7 +181,7 @@ export const Campaigns: React.FC = () => {
                         <p className="text-base font-bold text-royal-800 truncate flex items-center gap-2">
                           <span>{campaign.name}</span>
                           {campaign.role && campaign.role !== 'OWNER' && (
-                            <span className="bg-thistle-100 text-royal-700 border border-gold-500/35 text-[10px] uppercase px-2 py-0.5 rounded font-bold">
+                            <span className="bg-thistle-100 text-royal-700 border border-royal-700/10 text-[10px] uppercase px-2 py-0.5 rounded font-bold">
                               {campaign.role}
                             </span>
                           )}
@@ -192,12 +192,12 @@ export const Campaigns: React.FC = () => {
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
                         {getStatusBadge(campaign.status)}
-                        <span className="text-xs text-royal-800 font-bold bg-thistle-50 px-2.5 py-0.5 rounded-lg border border-gold-500/30">
+                        <span className="text-xs text-royal-800 font-bold bg-thistle-50 px-2.5 py-0.5 rounded-lg border border-royal-700/10">
                           {campaign._count.leads} Leads
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-col sm:flex-row sm:justify-between text-[11px] text-thistle-500 pt-2 border-t border-gold-500/20">
+                    <div className="flex flex-col sm:flex-row sm:justify-between text-[11px] text-thistle-500 pt-2 border-t border-royal-700/10">
                       <div className="flex flex-wrap gap-3">
                         <span>Created: {new Date(campaign.createdAt).toLocaleDateString()}</span>
                         {campaign.startedAt && (

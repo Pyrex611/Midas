@@ -57,7 +57,7 @@ export const ReferralSettings: React.FC = () => {
   return (
     <div className="space-y-6 text-xs">
       <div className="card-midas rounded-2xl p-6 space-y-5">
-        <div className="pb-3 border-b border-gold-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pb-3 border-b border-royal-700/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-black text-royal-950 tracking-tight">Creator Partner &amp; Affiliate Program</h3>
@@ -71,14 +71,14 @@ export const ReferralSettings: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-xl space-y-2">
+        <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-xl space-y-2">
           <span className="text-[10px] font-bold uppercase text-thistle-500">Your Unique Partner Referral Link</span>
           <div className="flex gap-2">
             <input
               type="text"
               readOnly
               value={partnerLink}
-              className="flex-1 px-3 py-2 bg-white border border-gold-500/40 rounded-lg font-mono font-bold text-royal-950 select-all"
+              className="flex-1 px-3 py-2 bg-white border border-royal-700/10 rounded-lg font-mono font-bold text-royal-950 select-all"
             />
             <button
               type="button"
@@ -102,21 +102,21 @@ export const ReferralSettings: React.FC = () => {
             ['Available Payout', `$${stats.availableUsd ?? 0}`],
             ['Bonus Sends Earned', `+${stats.bonusSendsEarned || 0}`],
           ].map(([label, val]) => (
-            <div key={label as string} className="p-3.5 bg-thistle-50/70 border border-gold-500/35 rounded-xl">
+            <div key={label as string} className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-thistle-500 block">{label}</span>
               <span className="text-lg font-black text-royal-950">{val}</span>
             </div>
           ))}
         </div>
 
-        <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-gold-500/30 items-end">
+        <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-royal-700/10 items-end">
           <div>
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Custom Partner Code</label>
             <input
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono font-bold"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold"
             />
           </div>
           <div>
@@ -124,7 +124,7 @@ export const ReferralSettings: React.FC = () => {
             <select
               value={payoutMethod}
               onChange={(e) => setPayoutMethod(e.target.value)}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold"
             >
               <option value="PAYPAL">PayPal</option>
               <option value="WISE">Wise</option>
@@ -137,7 +137,7 @@ export const ReferralSettings: React.FC = () => {
               value={payoutDetails}
               onChange={(e) => setPayoutDetails(e.target.value)}
               placeholder="payout@email.com or Wise handle"
-              className="flex-1 px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl"
+              className="flex-1 px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
             />
             <button type="submit" disabled={saving} className="px-4 py-2 btn-royal rounded-xl font-bold whitespace-nowrap">
               {saving ? 'Saving...' : 'Save'}

@@ -403,11 +403,11 @@ export const Home: React.FC = () => {
               className={`px-4 py-2.5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs ${
                 alert.severity === 'error'
                   ? 'bg-rose-50 border-rose-300 text-rose-950'
-                  : 'bg-amber-50 border-gold-500/45 text-amber-950'
+                  : 'bg-amber-50 border-royal-700/12 text-amber-950'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white/80 border border-gold-500/30">
+                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white/80 border border-royal-700/10">
                   {alert.component}
                 </span>
                 <span className="font-bold">{alert.title}</span>
@@ -429,7 +429,7 @@ export const Home: React.FC = () => {
       <section className="min-h-[calc(100vh-115px)] flex flex-col items-center justify-center py-8 space-y-6">
         <div className="w-full max-w-3xl space-y-5">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-gold-500/45 text-[11px] font-bold text-royal-800 shadow-2xs">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-royal-700/12 text-[11px] font-bold text-royal-800 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>MIDAS Autonomous Command · Powered by Your Internal Anti-Slop Ops Skills</span>
             </div>
@@ -508,7 +508,7 @@ export const Home: React.FC = () => {
           )}
 
           {/* Main Centered AI Input Box */}
-          <div className="bg-white rounded-[26px] border-2 border-gold-500/45 shadow-2xl p-4 sm:p-5 space-y-3">
+          <div className="bg-white rounded-[26px] border-2 border-royal-700/12 shadow-2xl p-4 sm:p-5 space-y-3">
             <textarea
               rows={3}
               value={commandInput}
@@ -523,7 +523,7 @@ export const Home: React.FC = () => {
               className="w-full p-2 text-sm text-royal-950 placeholder-thistle-500 bg-transparent focus:outline-none resize-none leading-relaxed"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gold-500/30">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-royal-700/10">
               {/* Native Gemini Mic Button + AI Agent Connector Icons */}
               <div className="flex items-center gap-2 flex-wrap">
                 <button
@@ -533,7 +533,7 @@ export const Home: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
                     recording
                       ? 'bg-rose-600 text-white border-rose-700 animate-pulse'
-                      : 'bg-thistle-50 hover:bg-thistle-100 text-royal-800 border-gold-500/40'
+                      : 'bg-thistle-50 hover:bg-thistle-100 text-royal-800 border-royal-700/10'
                   }`}
                   title="Speak voice command (transcribed by Gemini AI Studio)"
                 >
@@ -575,7 +575,7 @@ export const Home: React.FC = () => {
                   setCommandInput(chip);
                   handleRunAgentCommand(chip);
                 }}
-                className="px-3 py-1.5 rounded-full bg-white hover:bg-thistle-100 border border-gold-500/35 text-royal-800 font-semibold transition-colors shadow-2xs"
+                className="px-3 py-1.5 rounded-full bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 font-semibold transition-colors shadow-2xs"
               >
                 {chip}
               </button>
@@ -584,7 +584,7 @@ export const Home: React.FC = () => {
 
           {/* Agent Response / Confirmation / GitHub File Preview Card */}
           {agentResponse && (
-            <div className="bg-white rounded-2xl border border-gold-500/45 p-5 shadow-lg space-y-4 text-xs animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl border border-royal-700/12 p-5 shadow-lg space-y-4 text-xs animate-in fade-in duration-150">
               {chatHistory.length > 2 && (
                 <details className="text-[11px] text-thistle-500">
                   <summary className="cursor-pointer font-bold">Earlier in this conversation ({Math.floor((chatHistory.length - 2) / 2)})</summary>
@@ -612,7 +612,7 @@ export const Home: React.FC = () => {
                           key={action.label}
                           type="button"
                           onClick={() => (action.dismiss ? setAgentResponse(null) : action.path && navigate(action.path))}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${i === 0 ? 'bg-royal-950 text-gold-300 border-gold-500/40' : 'bg-white text-royal-950 border-gold-500/40 hover:bg-thistle-50'}`}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${i === 0 ? 'bg-royal-950 text-gold-300 border-royal-700/10' : 'bg-white text-royal-950 border-royal-700/10 hover:bg-thistle-50'}`}
                         >
                           {action.label}
                         </button>
@@ -630,9 +630,9 @@ export const Home: React.FC = () => {
               </div>
 
               {agentResponse.requiresConfirmation && (
-                <div className="p-4 rounded-xl bg-amber-50 border border-gold-500/50 space-y-3">
+                <div className="p-4 rounded-xl bg-amber-50 border border-royal-700/12 space-y-3">
                   <p className="font-bold text-amber-950">{agentResponse.requiresConfirmation.summary}</p>
-                  <pre className="p-2.5 bg-white border border-gold-500/30 rounded-lg font-mono text-[11px] overflow-x-auto">
+                  <pre className="p-2.5 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px] overflow-x-auto">
                     {JSON.stringify(agentResponse.requiresConfirmation.arguments, null, 2)}
                   </pre>
                   <div className="flex justify-end gap-2">
@@ -662,18 +662,18 @@ export const Home: React.FC = () => {
               )}
 
               {agentResponse.githubAutoIntegrationPreview && (
-                <div className="space-y-3 pt-2 border-t border-gold-500/30">
+                <div className="space-y-3 pt-2 border-t border-royal-700/10">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="font-bold text-royal-950">
                       Generated Framework Files ({agentResponse.githubAutoIntegrationPreview.framework})
                     </span>
-                    <span className="text-[11px] font-semibold text-royal-700 bg-thistle-100 px-2.5 py-0.5 rounded-lg border border-gold-500/30">
+                    <span className="text-[11px] font-semibold text-royal-700 bg-thistle-100 px-2.5 py-0.5 rounded-lg border border-royal-700/10">
                       {agentResponse.githubAutoIntegrationPreview.upgradeNote}
                     </span>
                   </div>
                   {(agentResponse.githubAutoIntegrationPreview.files || []).map((f: any, idx: number) => (
-                    <div key={idx} className="rounded-xl border border-gold-500/40 bg-royal-950 overflow-hidden">
-                      <div className="px-3.5 py-2 bg-royal-800/70 border-b border-gold-500/30 flex justify-between items-center text-[11px] font-mono text-gold-300">
+                    <div key={idx} className="rounded-xl border border-royal-700/10 bg-royal-950 overflow-hidden">
+                      <div className="px-3.5 py-2 bg-royal-800/70 border-b border-royal-700/10 flex justify-between items-center text-[11px] font-mono text-gold-300">
                         <span>{f.path}</span>
                         <button
                           type="button"
@@ -701,7 +701,7 @@ export const Home: React.FC = () => {
       </section>
 
       {/* BELOW THE FOLD: CROSS-ENGINE KPI TELEMETRY GRID (8 CARDS) & BLOCKLIST */}
-      <section className="py-10 border-t border-gold-500/40 space-y-8">
+      <section className="py-10 border-t border-royal-700/10 space-y-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
             <h2 className="text-xl font-black text-royal-950 tracking-tight">Workspace Operations Telemetry</h2>
@@ -711,7 +711,7 @@ export const Home: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/leads')}
-              className="px-4 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+              className="px-4 py-2 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
             >
               Upload Leads (CSV/XLSX)
             </button>
@@ -744,7 +744,7 @@ export const Home: React.FC = () => {
 
         {/* Global Suppression Blocklist */}
         <div className="rounded-2xl card-midas p-6 space-y-4">
-          <div className="pb-3 border-b border-gold-500/35">
+          <div className="pb-3 border-b border-royal-700/10">
             <h3 className="text-base font-black text-royal-950 tracking-tight">Global Suppression Rules (Blocklist)</h3>
             <p className="text-xs text-thistle-500 mt-0.5">
               Emails or domains matching these patterns are discarded automatically across CSV/Excel ingestion and public signups.
@@ -757,7 +757,7 @@ export const Home: React.FC = () => {
               value={newBlock}
               onChange={(e) => setNewBlock(e.target.value)}
               placeholder="e.g. competitor.com, agency.io, or ceo@target.com"
-              className="flex-1 px-4 py-2 bg-thistle-50 border border-gold-500/35 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
+              className="flex-1 px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
               required
             />
             <button
@@ -771,7 +771,7 @@ export const Home: React.FC = () => {
 
           <div className="pt-2">
             {blocklist.length === 0 ? (
-              <p className="py-6 text-center text-xs text-thistle-500 italic bg-thistle-50 rounded-xl border border-gold-500/30">
+              <p className="py-6 text-center text-xs text-thistle-500 italic bg-thistle-50 rounded-xl border border-royal-700/10">
                 No active suppression patterns configured.
               </p>
             ) : (
@@ -779,7 +779,7 @@ export const Home: React.FC = () => {
                 {blocklist.map((b) => (
                   <div
                     key={b.id}
-                    className="p-3 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex items-center justify-between text-xs glow-gold-hover"
+                    className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between text-xs glow-gold-hover"
                   >
                     <span className="font-mono font-bold text-royal-950">{b.pattern}</span>
                     <button
@@ -807,14 +807,14 @@ export const Home: React.FC = () => {
         width="lg"
       >
         <div className="space-y-4 text-xs">
-          <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-2xl space-y-2">
+          <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-2xl space-y-2">
             <span className="text-[10px] font-black uppercase text-royal-700">1. OAuth Remote MCP URL (Claude / ChatGPT / Gemini)</span>
             <div className="flex gap-2">
               <input
                 type="text"
                 readOnly
                 value={mcpOAuthUrl}
-                className="flex-1 px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-mono font-bold text-royal-950 select-all"
+                className="flex-1 px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950 select-all"
               />
               <button
                 type="button"
@@ -832,7 +832,7 @@ export const Home: React.FC = () => {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gold-500/45 bg-royal-950 p-4 text-thistle-100 font-mono text-[11px] space-y-2">
+          <div className="rounded-2xl border border-royal-700/12 bg-royal-950 p-4 text-thistle-100 font-mono text-[11px] space-y-2">
             <span className="text-[10px] uppercase text-gold-300 font-bold block">2. Local IDE Stdio Bridge (Cursor / Claude Code / Gemini CLI)</span>
             <pre className="overflow-x-auto">{JSON.stringify(
               {

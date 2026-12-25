@@ -39,7 +39,7 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, sub
   React.useEffect(() => { if (autoRun) generateSamples(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-2xl space-y-3">
+    <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h4 className="text-xs font-bold text-royal-950 uppercase tracking-wider">Spintax Diversity Tester</h4>
@@ -47,7 +47,7 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, sub
         </div>
         <button
           onClick={generateSamples}
-          className="px-3 py-1.5 bg-royal-950 hover:bg-royal-800 text-gold-300 border border-gold-500/40 rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 bg-royal-950 hover:bg-royal-800 text-gold-300 border border-royal-700/10 rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5"
         >
           <Icons.Refresh />
           <span>Spin 3 Permutations</span>
@@ -55,9 +55,9 @@ export const SpintaxSimulator: React.FC<SpintaxSimulatorProps> = ({ autoRun, sub
       </div>
 
       {samples.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-gold-500/30">
+        <div className="space-y-2 pt-2 border-t border-royal-700/10">
           {samples.map((sample, idx) => (
-            <div key={idx} className="p-3 bg-white border border-gold-500/35 rounded-xl text-xs space-y-1">
+            <div key={idx} className="p-3 bg-white border border-royal-700/10 rounded-xl text-xs space-y-1">
               <p className="font-bold text-royal-950">
                 <span className="text-[10px] text-gold-600 font-mono mr-2">#{idx + 1}</span>
                 {sample.subject}

@@ -104,7 +104,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
                 else setTargetMode('TOWN_CRIER');
               }}
               className={`py-2 px-3 rounded-xl border font-bold text-center transition-all ${
-                source === id ? 'bg-royal-700 text-white border-gold-400/60' : 'bg-thistle-50 text-royal-800 border-gold-500/35'
+                source === id ? 'bg-royal-700 text-white border-gold-400/60' : 'bg-thistle-50 text-royal-800 border-royal-700/10'
               }`}
             >
               {label}
@@ -122,7 +122,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
             <select
               value={targetMode}
               onChange={(e) => setTargetMode(e.target.value as any)}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold"
             >
               <option value="TOWN_CRIER">Town Crier Newsletter Audience</option>
               <option value="CAMPAIGN_LEADS">Cold Outbound Leads</option>
@@ -135,7 +135,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
               <select
                 value={gongId}
                 onChange={(e) => setGongId(e.target.value)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-semibold"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-semibold"
               >
                 <option value="">-- Global Audience --</option>
                 {gongs.map((g) => (
@@ -149,7 +149,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
               <select
                 value={campaignId}
                 onChange={(e) => setCampaignId(e.target.value)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-semibold"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-semibold"
               >
                 <option value="">-- Global Leads Pool --</option>
                 {campaigns.map((c) => (
@@ -160,7 +160,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
           )}
         </div>
 
-        <div className="p-5 border-2 border-dashed border-gold-500/45 rounded-2xl bg-thistle-50/70 text-center space-y-2.5">
+        <div className="p-5 border-2 border-dashed border-royal-700/12 rounded-2xl bg-thistle-50/70 text-center space-y-2.5">
           <input ref={fileRef} type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
           <p className="font-bold text-royal-950">Upload your {source.toUpperCase()} CSV export</p>
           <button
@@ -175,7 +175,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
         </div>
 
         {source === 'beehiiv' && (
-          <form onSubmit={handleBeehiivSync} className="p-4 bg-thistle-50 border border-gold-500/40 rounded-2xl space-y-3">
+          <form onSubmit={handleBeehiivSync} className="p-4 bg-thistle-50 border border-royal-700/10 rounded-2xl space-y-3">
             <p className="font-bold text-royal-950">Or Sync Directly via Read-Only Beehiiv v2 API</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
@@ -183,14 +183,14 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
                 value={beehiivApiKey}
                 onChange={(e) => setBeehiivApiKey(e.target.value)}
                 placeholder="Beehiiv API Key"
-                className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
               />
               <input
                 type="text"
                 value={beehiivPubId}
                 onChange={(e) => setBeehiivPubId(e.target.value)}
                 placeholder="pub_xxxxxxxx-xxxx-..."
-                className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
               />
             </div>
             <button type="submit" disabled={importing} className="px-4 py-1.5 btn-royal rounded-lg font-bold">
@@ -200,7 +200,7 @@ export const RefugeeMigratorDrawer: React.FC<RefugeeMigratorDrawerProps> = ({
         )}
 
         {report && (
-          <div className="p-4 bg-white border border-gold-500/45 rounded-xl space-y-1.5 font-mono text-[11px]">
+          <div className="p-4 bg-white border border-royal-700/12 rounded-xl space-y-1.5 font-mono text-[11px]">
             <p className="font-bold text-emerald-700">✓ Migration Summary ({report.source})</p>
             <p>Total Rows: {report.totalRows} · Imported: {report.importedCount} · Active: {report.activeCount}</p>
             <p className="text-amber-800">Suppressed / Unsubscribed Preserved: {report.suppressedPreserved}</p>

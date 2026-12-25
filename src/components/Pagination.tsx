@@ -11,19 +11,19 @@ export const Pagination: React.FC<Props> = ({ currentPage, totalPages, onPageCha
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between border-t border-gold-500/35 bg-white px-4 py-3 sm:px-6 mt-2">
+    <div className="flex items-center justify-between border-t border-royal-700/10 bg-white px-4 py-3 sm:px-6 mt-2">
       <div className="flex flex-1 justify-between sm:hidden">
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="relative inline-flex items-center rounded-xl border border-gold-500/40 bg-white px-4 py-2 text-xs font-bold text-royal-800 hover:bg-thistle-50 disabled:opacity-50"
+          className="relative inline-flex items-center rounded-xl border border-royal-700/10 bg-white px-4 py-2 text-xs font-bold text-royal-800 hover:bg-thistle-50 disabled:opacity-50"
         >
           Previous
         </button>
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="relative ml-3 inline-flex items-center rounded-xl border border-gold-500/40 bg-white px-4 py-2 text-xs font-bold text-royal-800 hover:bg-thistle-50 disabled:opacity-50"
+          className="relative ml-3 inline-flex items-center rounded-xl border border-royal-700/10 bg-white px-4 py-2 text-xs font-bold text-royal-800 hover:bg-thistle-50 disabled:opacity-50"
         >
           Next
         </button>
@@ -36,7 +36,7 @@ export const Pagination: React.FC<Props> = ({ currentPage, totalPages, onPageCha
           </p>
         </div>
         <div>
-          <nav className="isolate inline-flex -space-x-px rounded-xl shadow-xs overflow-hidden border border-gold-500/40" aria-label="Pagination">
+          <nav className="isolate inline-flex -space-x-px rounded-xl shadow-xs overflow-hidden border border-royal-700/10" aria-label="Pagination">
             <button
               onClick={() => onPageChange(currentPage - 1)}
               disabled={currentPage === 1}
@@ -45,7 +45,7 @@ export const Pagination: React.FC<Props> = ({ currentPage, totalPages, onPageCha
               <span className="sr-only">Previous</span>
               <Icons.ChevronLeft />
             </button>
-            <span className="relative inline-flex items-center px-4 py-2 text-xs font-black text-white bg-royal-700 border-x border-gold-500/40">
+            <span className="relative inline-flex items-center px-4 py-2 text-xs font-black text-white bg-royal-700 border-x border-royal-700/10">
               {currentPage}
             </span>
             <button

@@ -39,8 +39,8 @@ export const CampaignHealthBanner: React.FC<CampaignHealthBannerProps> = ({
               isError
                 ? 'bg-rose-50 border-rose-300 text-rose-950'
                 : isWarning
-                ? 'bg-amber-50 border-gold-500/50 text-amber-950'
-                : 'bg-white border-gold-500/40 text-royal-950'
+                ? 'bg-amber-50 border-royal-700/12 text-amber-950'
+                : 'bg-white border-royal-700/10 text-royal-950'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -50,7 +50,7 @@ export const CampaignHealthBanner: React.FC<CampaignHealthBannerProps> = ({
                     ? 'bg-rose-200 text-rose-800'
                     : isWarning
                     ? 'bg-gold-200 text-amber-900'
-                    : 'bg-thistle-100 text-royal-700 border border-gold-500/35'
+                    : 'bg-thistle-100 text-royal-700 border border-royal-700/10'
                 }`}
               >
                 {isError || isWarning ? <Icons.Warning /> : <Icons.Bolt className="text-gold-600" />}

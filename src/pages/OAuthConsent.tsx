@@ -112,13 +112,13 @@ export const OAuthConsent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-thistle-canvas flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white rounded-[28px] border border-gold-500/45 shadow-2xl p-8 space-y-6">
-        <div className="flex items-center justify-between border-b border-gold-500/35 pb-4">
+      <div className="w-full max-w-lg bg-white rounded-[28px] border border-royal-700/12 shadow-2xl p-8 space-y-6">
+        <div className="flex items-center justify-between border-b border-royal-700/10 pb-4">
           <div className="flex items-center gap-2.5">
             <span className="text-xl font-black bg-gradient-to-r from-royal-700 via-royal-600 to-gold-500 bg-clip-text text-transparent">
               MIDAS
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-thistle-100 text-royal-800 border border-gold-500/35">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-thistle-100 text-royal-800 border border-royal-700/10">
               OAuth 2.1
             </span>
           </div>
@@ -145,7 +145,7 @@ export const OAuthConsent: React.FC = () => {
             </div>
 
             {clientInfo.cimdUrl && (
-              <div className="p-3 bg-thistle-50 border border-gold-500/35 rounded-xl text-[11px] flex items-center gap-2">
+              <div className="p-3 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px] flex items-center gap-2">
                 <Icons.CheckCircle className="text-emerald-600" />
                 <span className="truncate font-mono text-royal-800">Verified CIMD: {clientInfo.cimdUrl}</span>
               </div>
@@ -153,7 +153,7 @@ export const OAuthConsent: React.FC = () => {
 
             <div className="space-y-2">
               <p className="text-[10px] font-black uppercase tracking-wider text-thistle-500">Requested Workspace Scopes</p>
-              <div className="space-y-2 max-h-60 overflow-y-auto p-3 bg-thistle-50/70 border border-gold-500/35 rounded-2xl text-xs">
+              <div className="space-y-2 max-h-60 overflow-y-auto p-3 bg-thistle-50/70 border border-royal-700/10 rounded-2xl text-xs">
                 {Array.from(new Set<string>([...(clientInfo.requestedScopes || ['*']), '*'])).map((sc) => (
                   <label key={sc} className="flex items-start gap-2.5 cursor-pointer">
                     <input
@@ -171,12 +171,12 @@ export const OAuthConsent: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex gap-3 pt-2 border-t border-gold-500/35">
+            <div className="flex gap-3 pt-2 border-t border-royal-700/10">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => handleDecision('deny')}
-                className="flex-1 py-2.5 bg-white hover:bg-thistle-50 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+                className="flex-1 py-2.5 bg-white hover:bg-thistle-50 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
               >
                 Deny Access
               </button>

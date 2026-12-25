@@ -142,7 +142,7 @@ export const TownCrier: React.FC = () => {
 
       <TownCrierAnalytics analytics={analytics} />
 
-      <div className="border-b border-gold-500/40">
+      <div className="border-b border-royal-700/10">
         <nav className="flex space-x-8">
           {[
             ['broadcasts', 'Broadcasts & Essays'],

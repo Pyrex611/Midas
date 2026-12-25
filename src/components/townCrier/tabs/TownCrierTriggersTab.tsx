@@ -120,7 +120,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
     <div className="space-y-6">
       {/* 1-Click SaaS & Clay Presets + Rule Builder */}
       <div className="card-midas rounded-2xl p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gold-500/35">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-royal-700/10">
           <div>
             <h3 className="text-base font-black text-royal-950 tracking-tight">Behavioral Events &amp; 3rd-Party Signal Triggers</h3>
             <p className="text-xs text-thistle-500 mt-0.5">
@@ -128,19 +128,19 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
-            <button type="button" onClick={() => applyPreset('trial')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 font-bold text-royal-800">
+            <button type="button" onClick={() => applyPreset('trial')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 font-bold text-royal-800">
               + Trial Expiring Preset
             </button>
-            <button type="button" onClick={() => applyPreset('stalled')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 font-bold text-royal-800">
+            <button type="button" onClick={() => applyPreset('stalled')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 font-bold text-royal-800">
               + Stalled Onboarding
             </button>
-            <button type="button" onClick={() => applyPreset('clay')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 font-bold text-royal-800">
+            <button type="button" onClick={() => applyPreset('clay')} className="px-2.5 py-1 rounded-lg bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 font-bold text-royal-800">
               + Clay Signal Rule
             </button>
           </div>
         </div>
 
-        <form onSubmit={handleCreateRule} className="space-y-3 text-xs bg-thistle-50/70 p-4 rounded-xl border border-gold-500/35">
+        <form onSubmit={handleCreateRule} className="space-y-3 text-xs bg-thistle-50/70 p-4 rounded-xl border border-royal-700/10">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input
               type="text"
@@ -148,7 +148,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Rule Name *"
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-semibold"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-semibold"
             />
             <input
               type="text"
@@ -156,12 +156,12 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
               placeholder="eventName (e.g. trial.expiring)"
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-mono font-bold"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono font-bold"
             />
             <select
               value={actionType}
               onChange={(e) => setActionType(e.target.value as any)}
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-bold text-royal-950"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950"
             >
               <option value="SEND_TRANSACTIONAL">Send Transactional Email</option>
               <option value="SUBSCRIBE_GONG">Subscribe to Gong Channel</option>
@@ -173,7 +173,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
               value={delayMinutes}
               onChange={(e) => setDelayMinutes(Number(e.target.value))}
               placeholder="Delay (mins)"
-              className="px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-mono"
+              className="px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono"
             />
           </div>
 
@@ -184,14 +184,14 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
                 value={templateSubject}
                 onChange={(e) => setTemplateSubject(e.target.value)}
                 placeholder="Email Subject"
-                className="w-full px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-semibold"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-semibold"
               />
               <textarea
                 rows={3}
                 value={templateBody}
                 onChange={(e) => setTemplateBody(e.target.value)}
                 placeholder="Email body (supports {{firstName|there}}, {{event.prop}}, {{signals.summary}})"
-                className="w-full p-3 bg-white border border-gold-500/35 rounded-xl font-mono"
+                className="w-full p-3 bg-white border border-royal-700/10 rounded-xl font-mono"
               />
             </div>
           )}
@@ -200,7 +200,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
             <select
               value={targetGongId}
               onChange={(e) => setTargetGongId(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gold-500/35 rounded-xl font-bold"
+              className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-bold"
             >
               <option value="">-- Select Target Gong Channel --</option>
               {gongs.map((g) => (
@@ -229,7 +229,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
           ) : (
             <div className="space-y-2">
               {rules.map((r) => (
-                <div key={r.id} className="p-3.5 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex items-center justify-between gap-2">
+                <div key={r.id} className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-royal-950">{r.name}</p>
                     <p className="font-mono text-[10px] text-royal-700 mt-0.5">
@@ -265,7 +265,7 @@ export const TownCrierTriggersTab: React.FC<TownCrierTriggersTabProps> = ({ gong
           ) : (
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {logs.map((ev) => (
-                <div key={ev.id} className="p-3 bg-white border border-gold-500/30 rounded-xl flex items-center justify-between font-mono text-[11px]">
+                <div key={ev.id} className="p-3 bg-white border border-royal-700/10 rounded-xl flex items-center justify-between font-mono text-[11px]">
                   <div className="truncate">
                     <span className="font-bold text-royal-950">{ev.eventName}</span>
                     <span className="text-thistle-500 ml-2">{ev.email}</span>

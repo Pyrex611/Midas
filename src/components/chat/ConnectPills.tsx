@@ -15,7 +15,7 @@ const AGENTS: Array<{ id: AgentId; label: string; brand: Brand }> = [
   { id: 'cursor', label: 'Cursor', brand: 'cursor' },
 ];
 
-const pill = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-thistle-50 border border-gold-500/35 text-[11px] font-bold text-royal-950 transition-colors';
+const pill = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-thistle-50 border border-royal-700/10 text-[11px] font-bold text-royal-950 transition-colors';
 
 export const AgentConnectPill: React.FC<{ onSelect: (id: AgentId) => void }> = ({ onSelect }) => {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export const AgentConnectPill: React.FC<{ onSelect: (id: AgentId) => void }> = (
         <span>Connect agents</span>
       </button>
       {open && (
-        <div role="menu" className="absolute z-20 bottom-full mb-2 left-0 w-48 bg-white border border-gold-500/40 rounded-xl shadow-lg p-1">
+        <div role="menu" className="absolute z-20 bottom-full mb-2 left-0 w-48 bg-white border border-royal-700/10 rounded-xl shadow-lg p-1">
           {AGENTS.map((a) => (
             <button key={a.id} role="menuitem" type="button" onClick={() => { setOpen(false); onSelect(a.id); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-thistle-100 text-xs font-bold text-royal-950">
               <BrandMark brand={a.brand} size={15} />{a.label}

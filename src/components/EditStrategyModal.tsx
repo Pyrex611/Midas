@@ -82,7 +82,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
           <div>
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Global Objective</label>
             <input
-              className="w-full p-3 bg-thistle-50 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none font-semibold text-royal-950"
+              className="w-full p-3 bg-thistle-50 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none font-semibold text-royal-950"
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
               placeholder="e.g. Book a 15-minute discovery call"
@@ -94,7 +94,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
               Fallback Sender Display Name
             </label>
             <input
-              className="w-full p-3 bg-thistle-50 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none font-semibold text-royal-950"
+              className="w-full p-3 bg-thistle-50 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none font-semibold text-royal-950"
               value={senderName}
               onChange={(e) => setSenderName(e.target.value)}
               placeholder="e.g. Alex Mercer (used if sender has no display name)"
@@ -107,7 +107,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
             Primary Call-to-Action (Calendly / Booking Link / Phone)
           </label>
           <input
-            className="w-full p-3 bg-thistle-100/70 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none text-royal-800 font-bold"
+            className="w-full p-3 bg-thistle-100/70 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none text-royal-800 font-bold"
             value={targetTool}
             onChange={(e) => setTargetTool(e.target.value)}
             placeholder="e.g. https://cal.com/team/intro"
@@ -130,7 +130,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
             </button>
           </div>
           <textarea
-            className="w-full p-3 bg-thistle-50 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none text-xs"
+            className="w-full p-3 bg-thistle-50 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none text-xs"
             rows={4}
             value={context}
             onChange={(e) => setContext(e.target.value)}
@@ -143,7 +143,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
             Reference Story / Past Client (Optional)
           </label>
           <textarea
-            className="w-full p-3 bg-thistle-50 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none text-xs"
+            className="w-full p-3 bg-thistle-50 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none text-xs"
             rows={3}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
@@ -157,7 +157,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Extended SDR Guidelines</label>
           <textarea
-            className="w-full p-3 bg-thistle-50 rounded-xl border border-gold-500/40 focus:border-gold-500 outline-none text-xs"
+            className="w-full p-3 bg-thistle-50 rounded-xl border border-royal-700/10 focus:border-gold-500 outline-none text-xs"
             rows={4}
             value={extendedObjective}
             onChange={(e) => setExtendedObjective(e.target.value)}
@@ -165,7 +165,7 @@ export const EditStrategyModal: React.FC<Props> = ({ isOpen, onClose, campaign, 
           />
         </div>
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-gold-500/35">
+        <div className="flex justify-end gap-3 pt-4 border-t border-royal-700/10">
           <button type="button" onClick={onClose} className="px-4 py-2 text-thistle-500 hover:text-royal-950 font-bold">
             Cancel
           </button>

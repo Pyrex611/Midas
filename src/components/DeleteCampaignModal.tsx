@@ -34,8 +34,8 @@ export const DeleteCampaignModal: React.FC<Props> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-md bg-white border border-gold-500/45 rounded-3xl shadow-2xl p-6 z-10 animate-in zoom-in-95 duration-150 space-y-4 text-xs">
-        <div className="flex items-start gap-3 pb-3 border-b border-gold-500/35">
+      <div className="relative w-full max-w-md bg-white border border-royal-700/12 rounded-3xl shadow-2xl p-6 z-10 animate-in zoom-in-95 duration-150 space-y-4 text-xs">
+        <div className="flex items-start gap-3 pb-3 border-b border-royal-700/10">
           <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
             <Icons.Warning />
           </div>
@@ -55,12 +55,12 @@ export const DeleteCampaignModal: React.FC<Props> = ({
             type="text"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-royal-950 focus:outline-none focus:border-rose-500"
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-royal-950 focus:outline-none focus:border-rose-500"
             placeholder={campaignName}
           />
         </div>
 
-        <div className="flex justify-end gap-3 pt-3 border-t border-gold-500/35">
+        <div className="flex justify-end gap-3 pt-3 border-t border-royal-700/10">
           <button
             onClick={onClose}
             className="px-4 py-2 text-thistle-500 hover:text-royal-950 font-bold"

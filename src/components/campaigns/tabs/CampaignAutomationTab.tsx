@@ -53,7 +53,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
   return (
     <div className="space-y-6">
       {!canEdit && (
-        <div className="p-3 bg-thistle-100 border border-gold-500/35 rounded-xl text-xs text-royal-800 font-medium">
+        <div className="p-3 bg-thistle-100 border border-royal-700/10 rounded-xl text-xs text-royal-800 font-medium">
           You have view-only access — automation configurations are displayed in read-only mode.
         </div>
       )}
@@ -81,7 +81,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
 
       {/* Preferred Send Hour UTC */}
       <div className="p-5 card-midas rounded-2xl space-y-3">
-        <div className="pb-2 border-b border-gold-500/30">
+        <div className="pb-2 border-b border-royal-700/10">
           <h3 className="text-sm font-bold text-royal-950">Preferred Send Hour (UTC)</h3>
           <p className="text-xs text-thistle-500 mt-0.5">The queue worker prefers to schedule new mailbox capacity windows around this hour.</p>
         </div>
@@ -90,7 +90,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
             value={sendHourUTC}
             disabled={!canEdit}
             onChange={(e) => onSendHourChange(Number(e.target.value))}
-            className="px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
+            className="px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
           >
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>{String(h).padStart(2, '0')}:00 UTC</option>
@@ -110,7 +110,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
 
       {/* Active Business Hours, Recipient Local Timezone & Cross-Engine Guard */}
       <div className="p-5 card-midas rounded-2xl space-y-4">
-        <div className="pb-2 border-b border-gold-500/30">
+        <div className="pb-2 border-b border-royal-700/10">
           <h3 className="text-sm font-bold text-royal-950">Active Business Hours &amp; Deliverability Guardrails</h3>
           <p className="text-xs text-thistle-500 mt-0.5">
             Emails dispatch strictly during this window. Enable Recipient Local Timezone to infer each buyer&apos;s local morning from their domain/enrichment.
@@ -126,7 +126,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
               value={activeStartHour}
               disabled={!canEdit}
               onChange={(e) => onStartHourChange(e.target.value === '' ? '' : Number(e.target.value))}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
               placeholder="e.g. 7"
             />
           </div>
@@ -139,7 +139,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
               value={activeEndHour}
               disabled={!canEdit}
               onChange={(e) => onEndHourChange(e.target.value === '' ? '' : Number(e.target.value))}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
               placeholder="e.g. 18"
             />
           </div>
@@ -149,7 +149,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
               value={timezone}
               disabled={!canEdit}
               onChange={(e) => onTimezoneChange(e.target.value)}
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50 focus:outline-none focus:border-gold-500"
             >
               {TIMEZONES.map((tz) => (
                 <option key={tz} value={tz}>{tz}</option>
@@ -167,8 +167,8 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gold-500/25 text-xs">
-          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-gold-500/30 rounded-xl cursor-pointer">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-royal-700/10 text-xs">
+          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-royal-700/10 rounded-xl cursor-pointer">
             <input
               type="checkbox"
               checked={useRecipientTimezone}
@@ -182,7 +182,7 @@ export const CampaignAutomationTab: React.FC<CampaignAutomationTabProps> = ({
             </div>
           </label>
 
-          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-gold-500/30 rounded-xl cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 bg-thistle-50 border border-royal-700/10 rounded-xl cursor-pointer">
             <input
               type="checkbox"
               checked={pauseOnNewsletterSignup}

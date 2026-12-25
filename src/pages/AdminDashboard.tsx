@@ -289,7 +289,7 @@ export const AdminDashboard: React.FC = () => {
     return (
       <div className="min-h-[calc(100vh-64px)] flex items-center justify-center p-4 bg-thistle-canvas">
         <div className="w-full max-w-md card-midas rounded-3xl p-8 shadow-xl space-y-6 animate-in zoom-in-95 duration-150">
-          <div className="w-12 h-12 rounded-2xl bg-royal-700 text-gold-300 border border-gold-400/50 flex items-center justify-center mx-auto shadow-md">
+          <div className="w-12 h-12 rounded-2xl bg-royal-700 text-gold-300 border border-royal-700/12 flex items-center justify-center mx-auto shadow-md">
             <Icons.Lock className="text-xl" />
           </div>
 
@@ -311,7 +311,7 @@ export const AdminDashboard: React.FC = () => {
                 onChange={(e) => setPassphraseInput(e.target.value)}
                 placeholder="••••••••••••••••"
                 required
-                className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm font-mono text-royal-950 focus:outline-none focus:border-gold-500"
                 autoFocus
               />
             </div>
@@ -356,7 +356,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-gold-500/40">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-royal-950 tracking-tight">Platform Deliverability Command</h1>
           <p className="text-xs text-thistle-500 mt-1">Cross-tenant operator visibility, role management, infrastructure telemetry, and circuit breakers.</p>
@@ -370,7 +370,7 @@ export const AdminDashboard: React.FC = () => {
           {!isDbAdmin && !isBootstrapMode && (
             <button
               onClick={lockSession}
-              className="px-3 py-1.5 border border-gold-500/40 bg-white text-royal-800 hover:bg-thistle-100 text-xs font-bold rounded-xl transition-colors"
+              className="px-3 py-1.5 border border-royal-700/10 bg-white text-royal-800 hover:bg-thistle-100 text-xs font-bold rounded-xl transition-colors"
             >
               Lock Dashboard
             </button>
@@ -379,7 +379,7 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       <div className="card-midas rounded-2xl p-6 space-y-4">
-        <div className="pb-3 border-b border-gold-500/35">
+        <div className="pb-3 border-b border-royal-700/10">
           <div className="flex items-center gap-2">
             <Icons.Bolt className="text-gold-600" />
             <h2 className="text-base font-black text-royal-950 tracking-tight">Resumable Neon &rarr; Supabase Data Migration</h2>
@@ -396,7 +396,7 @@ export const AdminDashboard: React.FC = () => {
             onChange={(e) => setNeonSourceUrl(e.target.value)}
             placeholder="postgresql://neondb_owner:...@ep-...neon.tech/neondb?sslmode=require"
             required
-            className="flex-1 px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
+            className="flex-1 px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
           />
           <button
             type="submit"
@@ -412,7 +412,7 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {migrationReport && (
-          <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-xl space-y-2 text-xs">
+          <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-xl space-y-2 text-xs">
             <div className="flex justify-between font-bold text-royal-950">
               <span>Transfer Summary ({migrationReport.durationMs}ms)</span>
               <span className="text-emerald-700 font-mono">
@@ -421,7 +421,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
               {(migrationReport.tables || []).filter((t: any) => t.status === 'MIGRATED').map((t: any) => (
-                <div key={t.table} className="p-2 bg-white border border-gold-500/30 rounded-lg flex justify-between">
+                <div key={t.table} className="p-2 bg-white border border-royal-700/10 rounded-lg flex justify-between">
                   <span className="font-bold truncate">{t.table}</span>
                   <span className="text-emerald-700">{t.insertedRows}/{t.sourceRows}</span>
                 </div>
@@ -435,7 +435,7 @@ export const AdminDashboard: React.FC = () => {
       {error && <div className="p-4 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-700">{error}</div>}
 
       <div className="card-midas rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-gold-500/35">
+        <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
           <div>
             <h2 className="text-base font-black text-royal-950 tracking-tight">Core Infrastructure Telemetry</h2>
             <p className="text-xs text-thistle-500 mt-0.5">Live operational status across database compute, AI provider endpoints, and worker locks.</p>
@@ -452,7 +452,7 @@ export const AdminDashboard: React.FC = () => {
 
         {servicesHealth && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 text-xs">
-            <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-2">
+            <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase text-thistle-500">Database Engine</span>
                 <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
@@ -467,7 +467,7 @@ export const AdminDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-2">
+            <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase text-thistle-500">AI Synthesis Engine</span>
                 <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
@@ -488,7 +488,7 @@ export const AdminDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-2">
+            <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
               <span className="text-[10px] font-bold uppercase text-thistle-500">Worker CronLocks</span>
               <div className="space-y-1">
                 {(servicesHealth.cronLocks || []).map((lock: any) => {
@@ -539,14 +539,14 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       <div className="card-midas rounded-2xl p-6 space-y-4">
-        <div className="pb-3 border-b border-gold-500/35">
+        <div className="pb-3 border-b border-royal-700/10">
           <h2 className="text-base font-black text-royal-950 tracking-tight">Cross-Tenant Sending Domains</h2>
           <p className="text-xs text-thistle-500 mt-0.5">Automated circuit breakers trigger auto-pause at &gt;5% bounce rate or &gt;0.3% complaint rate.</p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
-            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
+          <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10">
               <tr>
                 <th className="py-3 px-4">Domain</th>
                 <th className="py-3 px-4">Owner</th>
@@ -557,7 +557,7 @@ export const AdminDashboard: React.FC = () => {
                 <th className="py-3 px-4 text-right">Circuit Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+            <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
               {domains.map((d) => (
                 <tr key={d.id} className="hover:bg-thistle-50/80">
                   <td className="py-3 px-4 font-mono font-bold text-royal-950">{d.domainName}</td>
@@ -601,14 +601,14 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       <div className="card-midas rounded-2xl p-6 space-y-4">
-        <div className="pb-3 border-b border-gold-500/35">
+        <div className="pb-3 border-b border-royal-700/10">
           <h2 className="text-base font-black text-royal-950 tracking-tight">Active Workspaces &amp; Admin Privileges</h2>
           <p className="text-xs text-thistle-500 mt-0.5">Grant or revoke Superadmin status. The last remaining platform administrator cannot be removed.</p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
-            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
+          <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10">
               <tr>
                 <th className="py-3 px-4">User</th>
                 <th className="py-3 px-4">Role</th>
@@ -619,7 +619,7 @@ export const AdminDashboard: React.FC = () => {
                 <th className="py-3 px-4 text-right">Admin Control</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+            <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
               {users.map((u) => (
                 <tr key={u.id} className="hover:bg-thistle-50/80">
                   <td className="py-3 px-4 font-bold text-royal-950">
@@ -630,7 +630,7 @@ export const AdminDashboard: React.FC = () => {
                   </td>
                   <td className="py-3 px-4">
                     {u.isAdmin ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-royal-700 text-gold-300 border border-gold-400/50">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-royal-700 text-gold-300 border border-royal-700/12">
                         SUPERADMIN
                       </span>
                     ) : (
@@ -688,9 +688,9 @@ export const AdminDashboard: React.FC = () => {
         actionTargetDomain && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm" onClick={() => setActionTargetDomain(null)} />
-            <div className="relative w-full max-w-md bg-white border border-gold-500/45 rounded-3xl p-6 shadow-2xl space-y-4 z-10 animate-in zoom-in-95 duration-150">
+            <div className="relative w-full max-w-md bg-white border border-royal-700/12 rounded-3xl p-6 shadow-2xl space-y-4 z-10 animate-in zoom-in-95 duration-150">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-800 border border-gold-400/50 flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-800 border border-royal-700/12 flex items-center justify-center flex-shrink-0">
                   <Icons.Warning />
                 </div>
                 <div>
@@ -699,7 +699,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <p className="text-xs text-royal-950/80 bg-thistle-50 p-3 rounded-xl border border-gold-500/35">
+              <p className="text-xs text-royal-950/80 bg-thistle-50 p-3 rounded-xl border border-royal-700/10">
                 You are about to <strong className="text-royal-950 uppercase font-black">{actionTargetDomain.type}</strong> all sending from domain <span className="font-mono font-bold text-royal-700">{actionTargetDomain.name}</span>.
               </p>
 
@@ -712,12 +712,12 @@ export const AdminDashboard: React.FC = () => {
                   value={actionConfirmPassphrase}
                   onChange={(e) => setActionConfirmPassphrase(e.target.value)}
                   placeholder="••••••••••••••••"
-                  className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+                  className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
                   autoFocus
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-gold-500/35">
+              <div className="flex justify-end gap-2 pt-3 border-t border-royal-700/10">
                 <button
                   type="button"
                   onClick={() => setActionTargetDomain(null)}

@@ -525,7 +525,7 @@ export const CampaignDetail: React.FC = () => {
         isRepersonalizing={isRepersonalizing}
       />
 
-      <div className="border-b border-gold-500/40">
+      <div className="border-b border-royal-700/10">
         <nav className="flex space-x-8 overflow-x-auto" aria-label="Campaign views">
           {[
             ['dashboard', 'Overview & Analytics'],
@@ -616,7 +616,7 @@ export const CampaignDetail: React.FC = () => {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-gold-500/40 overflow-hidden shadow-xs">
+          <div className="bg-white rounded-2xl border border-royal-700/10 overflow-hidden shadow-xs">
             {(!campaign.leads || campaign.leads.length === 0) ? (
               <div className="py-20 text-center text-xs text-thistle-500 space-y-2">
                 <p>No leads attached to this sequence yet.</p>
@@ -627,8 +627,8 @@ export const CampaignDetail: React.FC = () => {
                 )}
               </div>
             ) : (
-              <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
-                <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
+              <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+                <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10">
                   <tr>
                     <th className="py-3 px-4">Name</th>
                     <th className="py-3 px-4">Email</th>
@@ -636,7 +636,7 @@ export const CampaignDetail: React.FC = () => {
                     <th className="py-3 px-4">Outreach Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+                <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
                   {campaign.leads.map((l: any) => (
                     <tr
                       key={l.id}
@@ -656,7 +656,7 @@ export const CampaignDetail: React.FC = () => {
                       <td className="py-3 px-4 font-mono text-thistle-500">{l.email}</td>
                       <td className="py-3 px-4 text-royal-950/75">{l.company || '—'}</td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-gold-500/30">
+                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-royal-700/10">
                           {l.outreachStatus || l.status}
                         </span>
                       </td>
@@ -772,13 +772,13 @@ export const CampaignDetail: React.FC = () => {
                 type="text"
                 value={draftSubject}
                 onChange={(e) => setDraftSubject(e.target.value)}
-                className="flex-1 px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+                className="flex-1 px-3 py-2 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
               />
               <button
                 type="button"
                 onClick={handleSendDraftPreview}
                 disabled={sendingPreview}
-                className="px-3 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1"
+                className="px-3 py-2 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1"
               >
                 <Icons.Send className="text-gold-600" />
                 <span>{sendingPreview ? 'Sending...' : 'Preview to Me'}</span>
@@ -794,7 +794,7 @@ export const CampaignDetail: React.FC = () => {
               placeholder="Write your cold email template... Type {{ for token autocomplete."
             />
           </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-gold-500/35">
+          <div className="flex justify-end gap-2 pt-3 border-t border-royal-700/10">
             <button type="button" onClick={() => setIsDraftDrawerOpen(false)} className="px-3 py-1.5 text-xs text-thistle-500 hover:text-royal-950 font-bold">
               Cancel
             </button>

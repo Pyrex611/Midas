@@ -234,11 +234,11 @@ export const UserSettings: React.FC = () => {
     <div className="card-midas rounded-2xl p-6 space-y-10">
       {/* 1. AI ENGINE STUDIO */}
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gold-500/35">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-royal-700/10">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-black text-royal-950 tracking-tight">AI Engine Studio</h3>
-              <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-gold-500/35">
+              <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-royal-700/10">
                 Active Default: {activeAiProvider.toUpperCase()} ({activeAiModel})
               </span>
             </div>
@@ -267,7 +267,7 @@ export const UserSettings: React.FC = () => {
                 className={`p-5 rounded-2xl border transition-all space-y-4 ${
                   isActive
                     ? 'bg-thistle-100/60 border-gold-500/65 shadow-xs'
-                    : 'bg-thistle-50/50 border-gold-500/35 hover:border-gold-500/60'
+                    : 'bg-thistle-50/50 border-royal-700/10 hover:border-gold-500/60'
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -303,7 +303,7 @@ export const UserSettings: React.FC = () => {
                   <p>Credentials: <span className="text-royal-950">{integration.hasApiKey ? 'Custom Key Encrypted' : 'Using Platform Environment Key'}</span></p>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-gold-500/30">
+                <div className="space-y-2 pt-2 border-t border-royal-700/10">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-thistle-500">
                       Confirmed Models ({integration.models.length})
@@ -318,7 +318,7 @@ export const UserSettings: React.FC = () => {
                   </div>
 
                   {addingModelForProvider === integration.id && (
-                    <div className="p-3 bg-white border border-gold-500/40 rounded-xl space-y-2 animate-in fade-in duration-100">
+                    <div className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-2 animate-in fade-in duration-100">
                       <p className="text-[10px] font-bold uppercase text-thistle-500">Enter Model String to Verify &amp; Add</p>
                       <div className="flex gap-2">
                         <input
@@ -326,7 +326,7 @@ export const UserSettings: React.FC = () => {
                           value={customModelInput}
                           onChange={(e) => setCustomModelInput(e.target.value)}
                           placeholder="e.g. openai/gpt-4o-mini or deepseek/deepseek-chat"
-                          className="flex-1 px-3 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-gold-500"
+                          className="flex-1 px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-gold-500"
                         />
                         <button
                           type="button"
@@ -363,7 +363,7 @@ export const UserSettings: React.FC = () => {
                           className={`flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-mono transition-all ${
                             isModelActive
                               ? 'bg-royal-700 text-white font-bold border border-gold-400/60 shadow-2xs'
-                              : 'bg-white hover:bg-thistle-100 text-royal-950 border border-gold-500/35'
+                              : 'bg-white hover:bg-thistle-100 text-royal-950 border border-royal-700/10'
                           }`}
                         >
                           <button
@@ -394,7 +394,7 @@ export const UserSettings: React.FC = () => {
                 </div>
 
                 {!isActive && (
-                  <div className="pt-2 border-t border-gold-500/30 flex justify-end">
+                  <div className="pt-2 border-t border-royal-700/10 flex justify-end">
                     <button
                       type="button"
                       onClick={() => handleSwitchActive(integration.provider, integration.activeModel)}
@@ -411,7 +411,7 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 2. HOSTED PUBLIC HANDLE & OWNER WEEKLY DIGEST */}
-      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+      <div className="space-y-4 pt-6 border-t border-royal-700/10">
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Public Publication Directory &amp; Owner Digest</h3>
           <p className="text-xs text-thistle-500 mt-0.5">
@@ -423,13 +423,13 @@ export const UserSettings: React.FC = () => {
           <div>
             <label className="block text-xs font-bold text-royal-800 uppercase mb-1">Public Handle</label>
             <div className="flex items-center">
-              <span className="px-3 py-2 bg-thistle-100 border border-r-0 border-gold-500/40 rounded-l-xl text-xs font-mono text-royal-800">/g/</span>
+              <span className="px-3 py-2 bg-thistle-100 border border-r-0 border-royal-700/10 rounded-l-xl text-xs font-mono text-royal-800">/g/</span>
               <input
                 type="text"
                 value={publicHandle}
                 onChange={(e) => setPublicHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
                 placeholder="pyrexx"
-                className="flex-1 px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-r-xl text-xs font-mono font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+                className="flex-1 px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-r-xl text-xs font-mono font-bold text-royal-950 focus:outline-none focus:border-gold-500"
               />
             </div>
             {publicHandle.trim() && (
@@ -442,7 +442,7 @@ export const UserSettings: React.FC = () => {
             )}
           </div>
 
-          <label className="flex items-center justify-between p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl cursor-pointer">
+          <label className="flex items-center justify-between p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl cursor-pointer">
             <div>
               <span className="block text-xs font-bold text-royal-950">Monday Morning Owner Growth Digest</span>
               <span className="block text-[11px] text-thistle-500 mt-0.5">Weekly 7-day summary of opens, replies, and Cart Recovery conversions.</span>
@@ -458,7 +458,7 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 2B. ANTI-SLOP BANNED LEXICON & CREATOR VOICE PERSONA */}
-      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+      <div className="space-y-4 pt-6 border-t border-royal-700/10">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 className="text-base font-black text-royal-950 tracking-tight">Anti-Slop Filter &amp; Voice Persona</h3>
@@ -487,10 +487,10 @@ export const UserSettings: React.FC = () => {
               value={bannedLexiconText}
               onChange={(e) => setBannedLexiconText(e.target.value)}
               placeholder="e.g. best-in-class, hyper-personalized, synergy"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono"
             />
             {voicePersona && (
-              <div className="mt-3 p-3 bg-thistle-50 border border-gold-500/35 rounded-xl space-y-1">
+              <div className="mt-3 p-3 bg-thistle-50 border border-royal-700/10 rounded-xl space-y-1">
                 <span className="text-[10px] font-black uppercase text-royal-700">Active Extracted Voice Persona</span>
                 <p className="font-bold text-royal-950">{voicePersona.tone || 'Custom Voice'}</p>
                 <p className="text-[11px] text-thistle-500">{voicePersona.sentenceStyle}</p>
@@ -507,7 +507,7 @@ export const UserSettings: React.FC = () => {
               value={voiceSampleInput}
               onChange={(e) => setVoiceSampleInput(e.target.value)}
               placeholder="Paste examples of emails or newsletter posts you actually wrote..."
-              className="w-full p-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl"
+              className="w-full p-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl"
             />
             <button
               type="button"
@@ -522,7 +522,7 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 3. SENDER LOGO, AVATARS & EMAIL BRAND IDENTITY */}
-      <div className="space-y-6 pt-6 border-t border-gold-500/40">
+      <div className="space-y-6 pt-6 border-t border-royal-700/10">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -530,7 +530,7 @@ export const UserSettings: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
                 brandingEnabled
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-thistle-100 text-thistle-500 border-gold-500/30'
+                  : 'bg-thistle-100 text-thistle-500 border-royal-700/10'
               }`}>
                 {brandingEnabled ? 'CARD LOGO ACTIVE' : 'PLAIN HTML (OFF)'}
               </span>
@@ -552,7 +552,7 @@ export const UserSettings: React.FC = () => {
           </label>
         </div>
 
-        <div className="p-4 bg-thistle-100/70 border border-gold-500/40 rounded-2xl flex items-center justify-between gap-3 flex-wrap text-xs">
+        <div className="p-4 bg-thistle-100/70 border border-royal-700/10 rounded-2xl flex items-center justify-between gap-3 flex-wrap text-xs">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-royal-700 text-gold-300 flex items-center justify-center shrink-0">
               <Icons.Image />
@@ -574,7 +574,7 @@ export const UserSettings: React.FC = () => {
         </div>
 
         {brandingEnabled && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-5 bg-thistle-50/70 border border-gold-500/40 rounded-2xl animate-in fade-in duration-150">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-5 bg-thistle-50/70 border border-royal-700/10 rounded-2xl animate-in fade-in duration-150">
             <div className="space-y-4 md:col-span-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -585,7 +585,7 @@ export const UserSettings: React.FC = () => {
                     value={brandInitials}
                     onChange={(e) => setBrandInitials(e.target.value.toUpperCase())}
                     placeholder="e.g. PX"
-                    className="w-full px-3.5 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-bold font-mono focus:outline-none focus:border-gold-500"
+                    className="w-full px-3.5 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold font-mono focus:outline-none focus:border-gold-500"
                   />
                 </div>
 
@@ -596,14 +596,14 @@ export const UserSettings: React.FC = () => {
                       type="color"
                       value={brandColorHex}
                       onChange={(e) => setBrandColorHex(e.target.value)}
-                      className="w-10 h-9 p-0.5 border border-gold-500/40 rounded-lg cursor-pointer bg-white"
+                      className="w-10 h-9 p-0.5 border border-royal-700/10 rounded-lg cursor-pointer bg-white"
                     />
                     <input
                       type="text"
                       value={brandColorHex}
                       onChange={(e) => setBrandColorHex(e.target.value)}
                       placeholder="#4A2559"
-                      className="flex-1 px-3.5 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-mono font-bold focus:outline-none"
+                      className="flex-1 px-3.5 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-mono font-bold focus:outline-none"
                     />
                   </div>
                 </div>
@@ -615,7 +615,7 @@ export const UserSettings: React.FC = () => {
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://yourdomain.com/logo.png"
-                    className="w-full px-3.5 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+                    className="w-full px-3.5 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
                   />
                 </div>
               </div>
@@ -623,9 +623,9 @@ export const UserSettings: React.FC = () => {
 
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase text-thistle-500 tracking-wider">Envelope Live Preview</span>
-              <div className="p-4 bg-thistle-200/60 rounded-xl border border-gold-500/40">
-                <div className="bg-white rounded-xl border border-gold-500/40 p-4 shadow-sm space-y-3 text-[11px]">
-                  <div className="flex items-center gap-2 pb-2 border-b border-gold-500/30">
+              <div className="p-4 bg-thistle-200/60 rounded-xl border border-royal-700/10">
+                <div className="bg-white rounded-xl border border-royal-700/10 p-4 shadow-sm space-y-3 text-[11px]">
+                  <div className="flex items-center gap-2 pb-2 border-b border-royal-700/10">
                     {logoUrl ? (
                       <img src={logoUrl} alt="Logo Preview" className="w-6 h-6 rounded-md object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     ) : (
@@ -644,7 +644,7 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 4. DELIVERY THROTTLING */}
-      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+      <div className="space-y-4 pt-6 border-t border-royal-700/10">
         <div>
           <h3 className="text-base font-black text-royal-950 tracking-tight">Global Delivery Throttling</h3>
           <p className="text-xs text-thistle-500 mt-0.5">Configure account-wide sending ceilings across all rotating mailboxes combined.</p>
@@ -659,7 +659,7 @@ export const UserSettings: React.FC = () => {
               max="5000"
               value={sendLimit}
               onChange={(e) => setSendLimit(Math.max(1, parseInt(e.target.value) || 1))}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -668,7 +668,7 @@ export const UserSettings: React.FC = () => {
             <select
               value={sendPeriod}
               onChange={(e) => setSendPeriod(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 focus:outline-none"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 focus:outline-none"
             >
               <option value="hour">Hourly Rate Limit</option>
               <option value="day">Daily Cumulative Limit</option>
@@ -678,11 +678,11 @@ export const UserSettings: React.FC = () => {
       </div>
 
       {/* 5. CAN-SPAM LEGAL & POSTAL COMPLIANCE */}
-      <div className="space-y-4 pt-6 border-t border-gold-500/40">
+      <div className="space-y-4 pt-6 border-t border-royal-700/10">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-base font-black text-royal-950 tracking-tight">CAN-SPAM &amp; Legal Compliance</h3>
-            <span className="text-[10px] uppercase font-bold bg-amber-50 text-amber-800 border border-gold-400/50 px-2 py-0.5 rounded-md">
+            <span className="text-[10px] uppercase font-bold bg-amber-50 text-amber-800 border border-royal-700/12 px-2 py-0.5 rounded-md">
               Legal Mandate
             </span>
           </div>
@@ -699,7 +699,7 @@ export const UserSettings: React.FC = () => {
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Acme Growth Inc."
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -710,7 +710,7 @@ export const UserSettings: React.FC = () => {
               value={physicalAddress}
               onChange={(e) => setPhysicalAddress(e.target.value)}
               placeholder="100 Market St, Suite 400, San Francisco, CA 94105"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -721,13 +721,13 @@ export const UserSettings: React.FC = () => {
               value={customOptOutText}
               onChange={(e) => setCustomOptOutText(e.target.value)}
               placeholder="Don't want to receive these emails? Unsubscribe here"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
             />
           </div>
         </div>
       </div>
 
-      <div className="flex justify-end pt-4 border-t border-gold-500/40">
+      <div className="flex justify-end pt-4 border-t border-royal-700/10">
         <button
           onClick={handleSubmitSettings}
           disabled={saving}
@@ -750,7 +750,7 @@ export const UserSettings: React.FC = () => {
             <select
               value={newProvider}
               onChange={(e) => handleProviderSelectChange(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950 focus:outline-none"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 focus:outline-none"
             >
               <option value="aigateway">Vercel AI Gateway (ai-gateway.vercel.sh)</option>
               <option value="openrouter">OpenRouter (Any LLM Model)</option>
@@ -768,7 +768,7 @@ export const UserSettings: React.FC = () => {
               value={newModel}
               onChange={(e) => setNewModel(e.target.value)}
               required
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono font-bold text-royal-700 focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono font-bold text-royal-700 focus:outline-none focus:border-gold-500"
             />
             <div className="flex flex-wrap gap-1 mt-1.5">
               {(MODEL_PRESETS[newProvider] || []).map((preset) => (
@@ -776,7 +776,7 @@ export const UserSettings: React.FC = () => {
                   type="button"
                   key={preset}
                   onClick={() => setNewModel(preset)}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-thistle-100 hover:bg-thistle-200 text-royal-800 border border-gold-500/30"
+                  className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-thistle-100 hover:bg-thistle-200 text-royal-800 border border-royal-700/10"
                 >
                   {preset}
                 </button>
@@ -791,7 +791,7 @@ export const UserSettings: React.FC = () => {
               value={newApiKey}
               onChange={(e) => setNewApiKey(e.target.value)}
               placeholder="Leave blank to use platform environment variables"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -804,12 +804,12 @@ export const UserSettings: React.FC = () => {
                 type="text"
                 value={newGatewayUrl}
                 onChange={(e) => setNewGatewayUrl(e.target.value)}
-                className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none"
+                className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none"
               />
             </div>
           )}
 
-          <div className="pt-4 border-t border-gold-500/35 flex justify-end gap-2">
+          <div className="pt-4 border-t border-royal-700/10 flex justify-end gap-2">
             <button type="button" onClick={() => setIsSetupSheetOpen(false)} className="px-4 py-2 text-xs font-bold text-thistle-500 hover:text-royal-950">
               Cancel
             </button>
