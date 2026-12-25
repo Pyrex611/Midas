@@ -71,9 +71,11 @@ const envSchema = z.object({
   MAILGUN_REGION: z.enum(['us', 'eu']).default('us'),
   RESEND_WEBHOOK_SECRET: z.string().optional(),
 
-  // Upstash Redis REST
+  // Upstash Redis REST (KV_REST_API_* aliases are also accepted by server/lib/redis.ts)
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  KV_REST_API_URL: z.string().url().optional(),
+  KV_REST_API_TOKEN: z.string().optional(),
 
   // Zero-Setup Sandbox Mode
   SANDBOX_DOMAIN: z.string().optional(),

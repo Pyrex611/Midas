@@ -52,6 +52,57 @@ describe('rate limiter fail-closed and IP extraction', () => {
     expect(res.statusCode).toBe(429);
   });
 
+  it('falls back to in-memory limiting in production when no shared store is configured', async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.KV_REST_API_URL;
+    delete process.env.KV_REST_API_TOKEN;
+    process.env.NODE_ENV = 'production';
+    const fetchMock = vi.fn().mockRejectedValue(new Error('should not be called'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const limiter = createRateLimiter({ windowMs: 60_000, max: 1, keyPrefix: 'prod_unconfigured', failClosed: true });
+
+    const first = makeRes();
+    const next1 = vi.fn();
+    await limiter(makeReq({ 'x-real-ip': '203.0.113.10' }), first, next1);
+    expect(first.statusCode).toBe(200);
+    expect(next1).toHaveBeenCalledOnce();
+
+    const second = makeRes();
+    const next2 = vi.fn();
+    await limiter(makeReq({ 'x-real-ip': '203.0.113.10' }), second, next2);
+    expect(second.statusCode).toBe(429);
+    expect(next2).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts Vercel KV REST credentials when UPSTASH aliases are absent', async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    process.env.KV_REST_API_URL = 'https://kv.example.upstash.io/';
+    process.env.KV_REST_API_TOKEN = 'kvtok';
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify([{ result: 1 }, { result: 60_000 }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const limiter = createRateLimiter({ windowMs: 60_000, max: 5, keyPrefix: 'kv_alias', failClosed: true });
+    const res = makeRes();
+    const next = vi.fn();
+    await limiter(makeReq(), res, next);
+
+    expect(res.statusCode).toBe(200);
+    expect(next).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://kv.example.upstash.io/pipeline');
+    expect(init.headers.Authorization).toBe('Bearer kvtok');
+  });
+
   it('keys on x-real-ip before client-controlled x-forwarded-for', async () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;

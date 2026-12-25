@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { getUpstashConfig } from '../lib/redis';
 
 interface RateLimitOptions {
   windowMs: number;
@@ -17,7 +18,7 @@ interface BucketEntry {
 const memoryStores = new Map<string, Map<string, BucketEntry>>();
 
 function isUpstashConfigured(): boolean {
-  return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+  return Boolean(getUpstashConfig());
 }
 
 function extractClientIp(req: Request): string {
@@ -37,17 +38,15 @@ function extractClientIp(req: Request): string {
 }
 
 async function checkUpstashRateLimit(key: string, windowMs: number, max: number): Promise<{ count: number; ttlMs: number } | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
+  const cfg = getUpstashConfig();
+  if (!cfg) return null;
   void max;
 
   try {
-    const cleanBase = url.replace(/\/$/, '');
-    const res = await fetch(`${cleanBase}/pipeline`, {
+    const res = await fetch(`${cfg.baseUrl}/pipeline`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${cfg.token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify([
@@ -63,9 +62,9 @@ async function checkUpstashRateLimit(key: string, windowMs: number, max: number)
     let ttlMs = Number(results?.[1]?.result ?? -1);
 
     if (ttlMs < 0) {
-      await fetch(`${cleanBase}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
+      await fetch(`${cfg.baseUrl}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${cfg.token}` },
         signal: AbortSignal.timeout(1_000),
       }).catch(() => {});
       ttlMs = windowMs;
@@ -98,7 +97,10 @@ export function createRateLimiter(options: RateLimitOptions) {
 
     const upstash = await checkUpstashRateLimit(key, windowMs, max);
 
-    if (!upstash && failClosed && (isUpstashConfigured() || process.env.NODE_ENV === 'production')) {
+    // Fail closed only when a shared store is configured but unreachable. Without shared
+    // credentials (e.g. a deployment that has not connected Upstash/KV yet), degrade to the
+    // per-instance memory bucket instead of locking every user out of auth.
+    if (!upstash && failClosed && isUpstashConfigured()) {
       res.setHeader('Retry-After', '5');
       return res.status(503).json({
         error: 'Rate limiting is temporarily unavailable. Please retry in a moment.',
