@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 
 export class AIGatewayProvider implements AIProvider {
   readonly name = 'aigateway';
@@ -78,7 +78,7 @@ export class AIGatewayProvider implements AIProvider {
     throw new Error(`AI Gateway model "${modelName}" returned empty content and no reasoning text`);
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     let cleanUrl = (this.gatewayUrl || 'https://ai-gateway.vercel.sh/v1').trim().replace(/\/+$/, '');
     if (cleanUrl.includes('api.vercel.ai')) {
       cleanUrl = cleanUrl.replace('api.vercel.ai', 'ai-gateway.vercel.sh');
@@ -116,15 +116,19 @@ export class AIGatewayProvider implements AIProvider {
       headers['Authorization'] = `Bearer ${token.trim()}`;
     }
 
+    const maxOutputTokens = options?.maxOutputTokens ?? 3500; // Headroom for reasoning models + JSON payload
+    const requestBody: Record<string, unknown> = {
+      model: resolvedModel,
+      messages,
+      temperature: options?.temperature ?? 0.7,
+      max_tokens: maxOutputTokens,
+    };
+    if (options?.jsonMode) requestBody.response_format = { type: 'json_object' };
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        model: resolvedModel,
-        messages,
-        temperature: 0.7,
-        max_tokens: 3500, // Headroom for reasoning models + JSON payload
-      }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(240_000),
     });
 
@@ -140,6 +144,9 @@ export class AIGatewayProvider implements AIProvider {
 
     const data = JSON.parse(rawText);
     const choice = data.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error(`AI Gateway model "${resolvedModel}" hit the output token limit (${maxOutputTokens}) before finishing its response.`);
+    }
     return this.extractMessageContent(choice, resolvedModel);
   }
 }

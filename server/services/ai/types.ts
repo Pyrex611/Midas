@@ -29,10 +29,16 @@ export interface ReplyAnalysis {
   keyPoints?: string[];
 }
 
+export interface CompletionOptions {
+  maxOutputTokens?: number;
+  temperature?: number;
+  jsonMode?: boolean;
+}
+
 export interface AIProvider {
   readonly name: string;
   isAvailable(): Promise<boolean>;
-  complete(prompt: string, system?: string): Promise<string>;
+  complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string>;
 }
 
 export interface ConfirmedProviderIntegration {

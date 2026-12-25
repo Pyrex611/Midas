@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 
 export class OpenRouterProvider implements AIProvider {
   readonly name = 'openrouter';
@@ -39,7 +39,7 @@ export class OpenRouterProvider implements AIProvider {
     throw new Error(`OpenRouter model "${modelName}" returned empty content and reasoning`);
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     const key = this.apiKey || process.env.OPENROUTER_API_KEY;
     if (!key) throw new Error('OPENROUTER_API_KEY is not configured');
 
@@ -49,6 +49,15 @@ export class OpenRouterProvider implements AIProvider {
     if (system) messages.push({ role: 'system', content: system });
     messages.push({ role: 'user', content: prompt });
 
+    const maxOutputTokens = options?.maxOutputTokens ?? 3500;
+    const requestBody: Record<string, unknown> = {
+      model: cleanModel,
+      messages,
+      temperature: options?.temperature ?? 0.7,
+      max_tokens: maxOutputTokens,
+    };
+    if (options?.jsonMode) requestBody.response_format = { type: 'json_object' };
+
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -57,12 +66,7 @@ export class OpenRouterProvider implements AIProvider {
         'HTTP-Referer': 'https://midas.outreach',
         'X-Title': 'Midas Engine',
       },
-      body: JSON.stringify({
-        model: cleanModel,
-        messages,
-        temperature: 0.7,
-        max_tokens: 3500,
-      }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(240_000),
     });
 
@@ -78,6 +82,9 @@ export class OpenRouterProvider implements AIProvider {
 
     const data = JSON.parse(rawText);
     const choice = data.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error(`OpenRouter model "${cleanModel}" hit the output token limit (${maxOutputTokens}) before finishing its response.`);
+    }
     return this.extractMessageContent(choice, cleanModel);
   }
 }

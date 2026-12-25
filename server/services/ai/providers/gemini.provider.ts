@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 import { isReasoningModel } from '../utils/modelClassifier';
 
 export class GeminiProvider implements AIProvider {
@@ -13,7 +13,7 @@ export class GeminiProvider implements AIProvider {
     return Boolean(this.apiKey || process.env.GEMINI_API_KEY);
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     const key = this.apiKey || process.env.GEMINI_API_KEY;
     if (!key) throw new Error('GEMINI_API_KEY is not configured');
 
@@ -24,16 +24,17 @@ export class GeminiProvider implements AIProvider {
 
     const isThinking = isReasoningModel('gemini', cleanModel);
 
-    // For structured copywriting tasks, disable internal thinking budget if model supports it
-    // to prevent burning output tokens on internal chain-of-thought
-    const generationConfig: Record<string, any> = {
-      temperature: 0.7,
-      maxOutputTokens: isThinking ? 4000 : 1500,
+    const generationConfig: Record<string, unknown> = {
+      temperature: options?.temperature ?? 0.7,
+      maxOutputTokens: options?.maxOutputTokens ?? (isThinking ? 4000 : 1500),
     };
 
-    if (isThinking && cleanModel.includes('thinking')) {
+    // Gemini 2.5 Flash enables dynamic thinking by default, which silently consumes the output
+    // budget and truncates long JSON/code responses unless the budget is explicitly zeroed.
+    if (/^gemini-2\.5-(flash|flash-lite)/i.test(cleanModel) || (isThinking && cleanModel.includes('thinking'))) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
+    if (options?.jsonMode) generationConfig.responseMimeType = 'application/json';
 
     const fullPrompt = system ? `${system}\n\n${prompt}` : prompt;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${key.trim()}`;
@@ -59,9 +60,18 @@ export class GeminiProvider implements AIProvider {
     }
 
     const data = JSON.parse(rawText);
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const candidate = data.candidates?.[0];
+    if (candidate?.finishReason === 'MAX_TOKENS') {
+      throw new Error(`Gemini hit the output token limit (${String(generationConfig.maxOutputTokens)}) before finishing its response.`);
+    }
+    const text = Array.isArray(candidate?.content?.parts)
+      ? candidate.content.parts
+          .map((part: { text?: string; thought?: boolean }) => (part?.thought ? '' : typeof part?.text === 'string' ? part.text : ''))
+          .join('')
+      : '';
     if (!text) {
-      throw new Error(`Gemini returned an empty response. Try using "gemini-1.5-flash" or verify API key.`);
+      const blocked = data.promptFeedback?.blockReason || candidate?.finishReason;
+      throw new Error(`Gemini returned an empty response${blocked ? ` (${blocked})` : ''}. Try using "gemini-1.5-flash" or verify API key.`);
     }
     return text;
   }

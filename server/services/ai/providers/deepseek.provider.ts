@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 
 export class DeepSeekProvider implements AIProvider {
   readonly name = 'deepseek';
@@ -12,7 +12,7 @@ export class DeepSeekProvider implements AIProvider {
     return Boolean(this.apiKey || process.env.DEEPSEEK_API_KEY);
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     const key = this.apiKey || process.env.DEEPSEEK_API_KEY;
     if (!key) throw new Error('DEEPSEEK_API_KEY is not configured');
 
@@ -25,18 +25,22 @@ export class DeepSeekProvider implements AIProvider {
     if (system) messages.push({ role: 'system', content: system });
     messages.push({ role: 'user', content: prompt });
 
+    const maxOutputTokens = options?.maxOutputTokens ?? 1200;
+    const requestBody: Record<string, unknown> = {
+      model: cleanModel,
+      messages,
+      temperature: options?.temperature ?? 0.7,
+      max_tokens: maxOutputTokens,
+    };
+    if (options?.jsonMode) requestBody.response_format = { type: 'json_object' };
+
     const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key.trim()}`,
       },
-      body: JSON.stringify({
-        model: cleanModel,
-        messages,
-        temperature: 0.7,
-        max_tokens: 1200,
-      }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(240_000),
     });
 
@@ -51,6 +55,14 @@ export class DeepSeekProvider implements AIProvider {
     }
 
     const data = JSON.parse(rawText);
-    return data.choices[0].message.content;
+    const choice = data.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error(`DeepSeek model "${cleanModel}" hit the output token limit (${maxOutputTokens}) before finishing its response.`);
+    }
+    const content = choice?.message?.content;
+    if (!content) {
+      throw new Error(`DeepSeek returned empty message content for model "${cleanModel}"`);
+    }
+    return content;
   }
 }

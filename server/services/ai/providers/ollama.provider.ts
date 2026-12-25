@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 
 export class OllamaProvider implements AIProvider {
   readonly name = 'ollama';
@@ -20,19 +20,25 @@ export class OllamaProvider implements AIProvider {
     }
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     const cleanBase = this.baseUrl.replace(/\/+$/, '');
     const fullPrompt = system ? `${system}\n\n${prompt}` : prompt;
+
+    const body: Record<string, unknown> = {
+      model: this.model,
+      prompt: fullPrompt,
+      stream: false,
+      options: {
+        temperature: options?.temperature ?? 0.7,
+        ...(options?.maxOutputTokens ? { num_predict: options.maxOutputTokens } : {}),
+      },
+    };
+    if (options?.jsonMode) body.format = 'json';
 
     const response = await fetch(`${cleanBase}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: this.model,
-        prompt: fullPrompt,
-        stream: false,
-        options: { temperature: 0.7 },
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(240_000),
     });
 
@@ -42,6 +48,9 @@ export class OllamaProvider implements AIProvider {
     }
 
     const data = JSON.parse(rawText);
+    if (data.done_reason === 'length') {
+      throw new Error(`Ollama model "${this.model}" hit the output token limit before finishing its response.`);
+    }
     if (!data.response) {
       throw new Error(`Ollama returned an empty response for model "${this.model}"`);
     }

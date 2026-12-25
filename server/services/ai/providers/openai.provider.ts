@@ -1,4 +1,4 @@
-import { AIProvider } from '../types';
+import { AIProvider, CompletionOptions } from '../types';
 import { isReasoningModel } from '../utils/modelClassifier';
 
 export class OpenAIProvider implements AIProvider {
@@ -13,7 +13,7 @@ export class OpenAIProvider implements AIProvider {
     return Boolean(this.apiKey || process.env.OPENAI_API_KEY);
   }
 
-  async complete(prompt: string, system?: string): Promise<string> {
+  async complete(prompt: string, system?: string, options?: CompletionOptions): Promise<string> {
     const key = this.apiKey || process.env.OPENAI_API_KEY;
     if (!key) throw new Error('OPENAI_API_KEY is not configured');
 
@@ -38,12 +38,17 @@ export class OpenAIProvider implements AIProvider {
       messages,
     };
 
+    const maxOutputTokens = options?.maxOutputTokens ?? (isReasoning ? 4000 : 1500);
+
     // o1/o3 models require max_completion_tokens and reject custom temperature
     if (isReasoning) {
-      requestBody.max_completion_tokens = 4000;
+      requestBody.max_completion_tokens = maxOutputTokens;
     } else {
-      requestBody.temperature = 0.7;
-      requestBody.max_tokens = 1500;
+      requestBody.temperature = options?.temperature ?? 0.7;
+      requestBody.max_tokens = maxOutputTokens;
+    }
+    if (options?.jsonMode) {
+      requestBody.response_format = { type: 'json_object' };
     }
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -67,7 +72,11 @@ export class OpenAIProvider implements AIProvider {
     }
 
     const data = JSON.parse(rawText);
-    const content = data.choices?.[0]?.message?.content;
+    const choice = data.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error(`OpenAI model "${cleanModel}" hit the output token limit (${maxOutputTokens}) before finishing its response.`);
+    }
+    const content = choice?.message?.content;
     if (!content) {
       throw new Error(`OpenAI returned empty message content for model "${cleanModel}"`);
     }
