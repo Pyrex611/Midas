@@ -113,7 +113,7 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
                 {steps.map((st) => {
                   const rate = st.sentCount > 0 ? Math.round((st.replyCount / st.sentCount) * 100) : 0;
                   return (
-                    <div key={st.stepLabel} className="p-2.5 bg-thistle-50/70 border border-gold-500/30 rounded-xl flex items-center justify-between">
+                    <div key={st.stepLabel} className="p-2.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between">
                       <span className="font-bold text-royal-950">{st.stepLabel}</span>
                       <span className="font-mono text-royal-800">
                         {st.sentCount} sent · <strong className="text-emerald-700">{st.replyCount} replies ({rate}%)</strong>
@@ -138,7 +138,7 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
                 ].map(([label, stats]: any) => {
                   const bouncePct = stats.sent > 0 ? ((stats.bounced / stats.sent) * 100).toFixed(1) : '0.0';
                   return (
-                    <div key={label} className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl space-y-1">
+                    <div key={label} className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-1">
                       <span className="text-[10px] font-bold uppercase text-thistle-500 block">{label}</span>
                       <p className="font-black text-royal-950 text-sm">{stats.sent} sent</p>
                       <p className="text-[10px] font-mono text-emerald-700">{stats.replied} replies</p>
@@ -153,7 +153,7 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
       )}
 
       <div className="p-6 card-midas rounded-2xl space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-gold-500/35">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-royal-700/10">
           <div>
             <h3 className="text-sm font-bold text-royal-950">Sequence Dispatch Controls</h3>
             <p className="text-xs text-thistle-500 mt-0.5">
@@ -166,7 +166,7 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
               type="button"
               onClick={onReconcileQueue}
               disabled={isReconciling}
-              className="px-3.5 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 text-royal-800 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
             >
               <Icons.Bolt className="text-gold-600" />
               <span>{isReconciling ? 'Syncing...' : 'Sync Unqueued Leads'}</span>
@@ -184,15 +184,15 @@ export const CampaignOverviewTab: React.FC<CampaignOverviewTabProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 bg-thistle-50/70 rounded-xl border border-gold-500/35">
+          <div className="p-3 bg-thistle-50/70 rounded-xl border border-royal-700/10">
             <span className="text-[10px] font-bold uppercase text-thistle-500">Queue &amp; Status</span>
             <p className="font-bold text-royal-950 mt-1">{campaign.queuedCount || 0} Emails Waiting ({campaign.status})</p>
           </div>
-          <div className="p-3 bg-thistle-50/70 rounded-xl border border-gold-500/35">
+          <div className="p-3 bg-thistle-50/70 rounded-xl border border-royal-700/10">
             <span className="text-[10px] font-bold uppercase text-thistle-500">Sending Mailboxes</span>
             <p className="font-bold text-royal-950 mt-1">{campaign.senderLinks?.length || 0} Assigned in Rotation</p>
           </div>
-          <div className="p-3 bg-thistle-50/70 rounded-xl border border-gold-500/35">
+          <div className="p-3 bg-thistle-50/70 rounded-xl border border-royal-700/10">
             <span className="text-[10px] font-bold uppercase text-thistle-500">Deliverability Health</span>
             <p className="font-bold text-royal-950 mt-1">{analytics.bounceRate}% Bounce Rate ({analytics.unsubscribedCount} Unsubs)</p>
           </div>

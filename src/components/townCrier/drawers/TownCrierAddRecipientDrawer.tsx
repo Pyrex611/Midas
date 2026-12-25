@@ -58,7 +58,7 @@ export const TownCrierAddRecipientDrawer: React.FC<TownCrierAddRecipientDrawerPr
             onChange={(e) => setNewEmail(e.target.value)}
             placeholder="subscriber@domain.com"
             required
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
           />
         </div>
 
@@ -69,7 +69,7 @@ export const TownCrierAddRecipientDrawer: React.FC<TownCrierAddRecipientDrawerPr
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="John Doe"
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs focus:outline-none focus:border-gold-500"
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs focus:outline-none focus:border-gold-500"
           />
         </div>
 
@@ -80,11 +80,11 @@ export const TownCrierAddRecipientDrawer: React.FC<TownCrierAddRecipientDrawerPr
             value={newTags}
             onChange={(e) => setNewTags(e.target.value)}
             placeholder="newsletter, web-signup"
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
           />
         </div>
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}

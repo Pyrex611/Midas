@@ -115,7 +115,7 @@ export const Leads: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-gold-500/40">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-royal-700/10">
         <div>
           <h1 className="text-2xl font-black text-royal-950 tracking-tight">Leads Command Hub</h1>
           <p className="text-xs text-thistle-500 mt-1">Manage, enrich, and inspect prospective buyers across all active sequences.</p>
@@ -129,7 +129,7 @@ export const Leads: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, email or company"
-            className="w-56 px-3 py-1.5 bg-white border border-gold-500/40 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
+            className="w-56 px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
           />
           <label htmlFor="leads-campaign-filter" className="sr-only">Filter leads by campaign</label>
           <select
@@ -139,7 +139,7 @@ export const Leads: React.FC = () => {
               const val = e.target.value;
               setSearchParams(val === 'all' ? {} : { campaign: val });
             }}
-            className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
+            className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl text-xs font-semibold text-royal-950 shadow-xs focus:outline-none focus:border-gold-500"
           >
             <option value="all">All Campaigns</option>
             {campaigns.map((c) => (
@@ -152,7 +152,7 @@ export const Leads: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowMigrator(true)}
-            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
           >
             Import from Instantly / Mailchimp
           </button>
@@ -166,7 +166,7 @@ export const Leads: React.FC = () => {
             <span>{showUploadStudio ? 'Hide CSV Importer' : 'Import CSV / XLSX'}</span>
           </button>
 
-          <span className="text-xs font-bold text-royal-800 bg-white px-3 py-1.5 rounded-xl border border-gold-500/40">
+          <span className="text-xs font-bold text-royal-800 bg-white px-3 py-1.5 rounded-xl border border-royal-700/10">
             {pagination.total} Total
           </span>
         </div>
@@ -183,7 +183,7 @@ export const Leads: React.FC = () => {
       )}
 
       {selectedIds.size > 0 && (
-        <div className="p-3 bg-royal-950 text-white rounded-2xl border border-gold-500/45 shadow-xl flex items-center justify-between animate-in fade-in duration-150">
+        <div className="p-3 bg-royal-950 text-white rounded-2xl border border-royal-700/12 shadow-xl flex items-center justify-between animate-in fade-in duration-150">
           <span className="text-xs font-bold pl-2">{selectedIds.size} lead(s) selected</span>
           <div className="flex items-center gap-2">
             <button
@@ -204,15 +204,15 @@ export const Leads: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-gold-500/40 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-royal-700/10 shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-24 text-center text-xs text-thistle-500">Loading leads data grid...</div>
         ) : leads.length === 0 ? (
           <div className="py-24 text-center text-xs text-thistle-500">No leads match your search or filters.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
-              <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-gold-500/35">
+            <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+              <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10">
                 <tr>
                   <th className="p-4 w-10">
                     <input
@@ -231,7 +231,7 @@ export const Leads: React.FC = () => {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+              <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
                 {leads.map((lead) => (
                   <tr
                     key={lead.id}
@@ -264,7 +264,7 @@ export const Leads: React.FC = () => {
                     <td className="py-3 px-4 text-royal-950/75">{lead.company || '—'}</td>
                     <td className="py-3 px-4 text-thistle-500">{lead.position || '—'}</td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-md font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-gold-500/30">
+                      <span className="px-2 py-0.5 rounded-md font-semibold text-[10px] bg-thistle-100 text-royal-800 border border-royal-700/10">
                         {lead.outreachStatus || 'PENDING'}
                       </span>
                     </td>
@@ -290,7 +290,7 @@ export const Leads: React.FC = () => {
           </div>
         )}
 
-        <div className="p-4 border-t border-gold-500/35">
+        <div className="p-4 border-t border-royal-700/10">
           <Pagination
             currentPage={pagination.page}
             totalPages={pagination.totalPages}

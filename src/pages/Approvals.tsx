@@ -31,12 +31,12 @@ export const Approvals: React.FC = () => {
         {loading ? <p className="text-xs text-thistle-500">Loading…</p> : items.length === 0 ? (
           <p className="py-16 text-center text-xs text-thistle-500">Nothing is waiting for your approval.</p>
         ) : items.map((a) => (
-          <div key={a.id} className="p-4 bg-white border border-gold-500/40 rounded-2xl space-y-3">
+          <div key={a.id} className="p-4 bg-white border border-royal-700/10 rounded-2xl space-y-3">
             <p className="text-sm text-royal-950 break-words">{a.summary}</p>
             <p className="text-[11px] text-thistle-500">Requested {new Date(a.createdAt).toLocaleString()}</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => decide(a.id, true)} className="px-4 py-2 btn-royal rounded-xl text-xs font-bold">Approve</button>
-              <button type="button" onClick={() => decide(a.id, false)} className="px-4 py-2 bg-white border border-gold-500/40 rounded-xl text-xs font-bold text-royal-950">Deny</button>
+              <button type="button" onClick={() => decide(a.id, false)} className="px-4 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950">Deny</button>
             </div>
           </div>
         ))}

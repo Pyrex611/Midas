@@ -48,12 +48,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md bg-white border border-gold-500/45 rounded-2xl p-6 shadow-2xl space-y-4 z-10 animate-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-md bg-white border border-royal-700/12 rounded-2xl p-6 shadow-2xl space-y-4 z-10 animate-in zoom-in-95 duration-150">
         <div className="flex items-start gap-3">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             danger
               ? 'bg-rose-50 text-rose-600 border border-rose-200'
-              : 'bg-thistle-100 text-royal-700 border border-gold-500/35'
+              : 'bg-thistle-100 text-royal-700 border border-royal-700/10'
           }`}>
             <Icons.Warning />
           </div>
@@ -63,7 +63,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}

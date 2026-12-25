@@ -4,7 +4,6 @@ __pycache__/
 midas.db
 .pytest_cache/
 *.env
-
 # Build outputs
 dist/
 node_modules/
@@ -13,6 +12,4 @@ backend/node_modules/
 .env*
 .env.local
 .env.fresh
-
 repomix-output.xml
-package-lock.json

@@ -100,7 +100,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
   };
 
   return (
-    <div className="border-t border-gold-500/35 pt-4">
+    <div className="border-t border-royal-700/10 pt-4">
       <div className="flex items-center justify-between mb-3">
         <h4 className="text-xs font-bold text-royal-800 uppercase tracking-wider">Sending Mailboxes (Senders)</h4>
         {sendTestPassedAt && (
@@ -115,7 +115,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
       </div>
 
       {formOpen && (
-        <form onSubmit={handleAddSender} className="mb-4 p-4 bg-thistle-50 border border-gold-500/40 rounded-xl flex flex-wrap items-end gap-3 animate-in fade-in duration-150">
+        <form onSubmit={handleAddSender} className="mb-4 p-4 bg-thistle-50 border border-royal-700/10 rounded-xl flex flex-wrap items-end gap-3 animate-in fade-in duration-150">
           <div>
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Local Address</label>
             <div className="flex items-center">
@@ -125,9 +125,9 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
                 onChange={(e) => setLocalPart(e.target.value)}
                 placeholder="sales"
                 required
-                className="w-28 px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-l-lg text-xs font-mono focus:outline-none focus:border-gold-500"
+                className="w-28 px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-l-lg text-xs font-mono focus:outline-none focus:border-gold-500"
               />
-              <span className="px-2.5 py-1.5 border border-l-0 border-gold-500/35 rounded-r-lg bg-thistle-100 text-[11px] text-royal-800 font-mono">
+              <span className="px-2.5 py-1.5 border border-l-0 border-royal-700/10 rounded-r-lg bg-thistle-100 text-[11px] text-royal-800 font-mono">
                 @{domainName}
               </span>
             </div>
@@ -140,7 +140,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Alex Mercer"
-              className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg text-xs focus:outline-none focus:border-gold-500"
+              className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg text-xs focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -163,7 +163,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
           {senders.map((sender) => {
             const isEditing = editingSenderId === sender.id;
             return (
-              <div key={sender.id} className="p-3 bg-thistle-50/70 border border-gold-500/35 rounded-xl text-xs space-y-2">
+              <div key={sender.id} className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl text-xs space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
                     <span className="font-mono font-bold text-royal-950">{sender.localPart}@{domainName}</span>
@@ -192,7 +192,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
                 </div>
 
                 {isEditing && (
-                  <div className="pt-2 border-t border-gold-500/30 flex flex-wrap items-end gap-2">
+                  <div className="pt-2 border-t border-royal-700/10 flex flex-wrap items-end gap-2">
                     <div>
                       <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-0.5">Display Name</label>
                       <input
@@ -200,7 +200,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
                         value={editDisplayName}
                         onChange={(e) => setEditDisplayName(e.target.value)}
                         placeholder="Alex Mercer"
-                        className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg text-xs"
+                        className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-xs"
                       />
                     </div>
                     <div>
@@ -211,7 +211,7 @@ export const DomainSenderList: React.FC<DomainSenderListProps> = ({
                         max={500}
                         value={editDailyLimit}
                         onChange={(e) => setEditDailyLimit(Number(e.target.value))}
-                        className="w-20 px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg text-xs font-mono font-bold"
+                        className="w-20 px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-xs font-mono font-bold"
                       />
                     </div>
                     <button

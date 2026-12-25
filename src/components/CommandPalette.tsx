@@ -94,7 +94,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
               <button
                 key={idx}
                 onClick={() => handleSelect(item.path)}
-                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-thistle-100/80 border border-transparent hover:border-gold-400/50 text-left text-sm font-medium text-royal-950 hover:text-royal-700 transition-all group"
+                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-thistle-100/80 border border-transparent hover:border-royal-700/12 text-left text-sm font-medium text-royal-950 hover:text-royal-700 transition-all group"
               >
                 <span className="flex items-center gap-3">
                   <span className="text-thistle-500 group-hover:text-gold-600 transition-colors">{item.icon}</span>

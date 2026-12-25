@@ -50,9 +50,11 @@ jobs:
             || echo "imap trigger failed (non-fatal, will retry in 5 min)"
 
   uptime:
-    # Fails (and GitHub emails the repository owner) whenever the platform or its database is unhealthy.
+    # Fails (and GitHub emails the repository owner) whenever the platform, its database, or the MCP contract is unhealthy.
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+
       - name: Deep health check
         run: |
           for i in 1 2 3; do
@@ -62,4 +64,50 @@ jobs:
           done
           echo "::error::MIDAS health check failed three times"
           exit 1
+
+      - name: MCP handshake and tool registry check
+        env:
+          MIDAS_BASE_URL: ${{ secrets.MIDAS_BASE_URL }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const registry = JSON.parse(fs.readFileSync('server/registry/mcp.json', 'utf8'));
+          const base = String(process.env.MIDAS_BASE_URL || '').replace(/\/$/, '');
+          const rpc = async (body, version) => {
+            const res = await fetch(`${base}/api/mcp`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                ...(version ? { 'MCP-Protocol-Version': version } : {}),
+              },
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status} from ${base}/api/mcp`);
+            return res.json();
+          };
+          (async () => {
+            const oldest = registry.protocolVersions[registry.protocolVersions.length - 1];
+            const newest = registry.protocolVersions[0];
+            for (const version of [oldest, newest]) {
+              const init = await rpc(
+                { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'midas-uptime', version: '1.0.0' } } },
+                version
+              );
+              if (init?.result?.protocolVersion !== version) {
+                throw new Error(`MCP negotiated ${init?.result?.protocolVersion} for requested ${version}`);
+              }
+            }
+            const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
+            const names = new Set((list?.result?.tools || []).map((t) => t.name));
+            const expected = registry.tools.map((t) => t.name);
+            const missing = expected.filter((n) => !names.has(n));
+            if (missing.length) throw new Error(`MCP tools/list missing documented tools: ${missing.join(', ')}`);
+            if (names.size !== expected.length) throw new Error(`MCP tools/list returned ${names.size} tools, registry documents ${expected.length}`);
+            console.log(`MCP handshake ok (${oldest}..${newest}), ${names.size} tools match registry`);
+          })().catch((err) => {
+            console.error(`::error::${err.message}`);
+            process.exit(1);
+          });
+          NODE
 

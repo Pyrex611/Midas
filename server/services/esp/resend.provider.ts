@@ -13,7 +13,7 @@ export class ResendProvider implements ESPProvider {
       );
     }
 
-    const { domain, fromEmail, fromHeader, to, subject, html, text, outboundEmailId, inReplyTo, unsubscribeUrl, attachments } = payload;
+    const { domain, fromEmail, fromHeader, to, subject, html, text, outboundEmailId, inReplyTo, unsubscribeUrl, attachments, idempotencyKey } = payload;
     const apiKey = tryDecrypt(domain.mailgunApiKeyEncrypted);
     if (!apiKey) {
       throw new Error('Resend API key missing or could not be decrypted for this domain');
@@ -46,6 +46,7 @@ export class ResendProvider implements ESPProvider {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from: fromHeader,
@@ -61,7 +62,7 @@ export class ResendProvider implements ESPProvider {
           ...(domain.id ? [{ name: 'domain_id', value: domain.id }] : []),
         ],
       }),
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(8_000),
     });
 
     const data: any = await res.json().catch(() => ({}));

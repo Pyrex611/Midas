@@ -169,7 +169,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
     >
       <form onSubmit={handleCreateBroadcast} className="space-y-4 text-xs">
         {/* Delivery Mode Switcher: Email+Web vs Web-Only Essay */}
-        <div className="flex p-1 bg-thistle-100 border border-gold-500/35 rounded-xl gap-1">
+        <div className="flex p-1 bg-thistle-100 border border-royal-700/10 rounded-xl gap-1">
           <button
             type="button"
             onClick={() => setDeliveryMode('EMAIL_AND_WEB')}
@@ -191,7 +191,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
         </div>
 
         {/* AI 3-Variant Editorial Writer */}
-        <div className="p-3.5 bg-thistle-50/80 border border-gold-500/40 rounded-2xl space-y-3">
+        <div className="p-3.5 bg-thistle-50/80 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <span className="font-black text-royal-950 flex items-center gap-1.5">
@@ -203,28 +203,28 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             <button
               type="button"
               onClick={() => setAiWriterOpen((p) => !p)}
-              className="px-3 py-1 bg-white border border-gold-500/40 rounded-lg font-bold text-royal-800"
+              className="px-3 py-1 bg-white border border-royal-700/10 rounded-lg font-bold text-royal-800"
             >
               {aiWriterOpen ? 'Hide Writer' : 'Draft with AI'}
             </button>
           </div>
 
           {aiWriterOpen && (
-            <div className="space-y-2.5 pt-2 border-t border-gold-500/30">
+            <div className="space-y-2.5 pt-2 border-t border-royal-700/10">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
                   placeholder="Topic * (e.g. Why we replaced legacy forms with Shadow DOM)"
-                  className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+                  className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
                 />
                 <input
                   type="text"
                   value={aiGoal}
                   onChange={(e) => setAiGoal(e.target.value)}
                   placeholder="Goal (optional, e.g. invite replies or demo)"
-                  className="px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg"
+                  className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
                 />
               </div>
               <button
@@ -239,7 +239,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               {aiVariants.length > 0 && (
                 <div className="grid grid-cols-1 gap-2 pt-2">
                   {aiVariants.map((v, i) => (
-                    <div key={i} className="p-3 bg-white border border-gold-500/35 rounded-xl space-y-1">
+                    <div key={i} className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-1">
                       <div className="flex justify-between items-center">
                         <span className="text-[10px] font-black uppercase text-royal-700">{v.angle}</span>
                         <button type="button" onClick={() => applyVariant(v)} className="px-2.5 py-0.5 btn-royal rounded-md text-[10px] font-bold">
@@ -262,7 +262,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             <select
               value={selectedGongId}
               onChange={(e) => setSelectedGongId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
             >
               <option value="">-- All Active Subscribers --</option>
               {gongs.map((g) => (
@@ -278,7 +278,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             <select
               value={selectedKbId}
               onChange={(e) => setSelectedKbId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-semibold text-royal-950 focus:outline-none focus:border-gold-500"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-semibold text-royal-950 focus:outline-none focus:border-gold-500"
             >
               <option value="">-- Channel / Workspace Default --</option>
               {knowledgeBases.map((kb) => (
@@ -310,7 +310,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   templateStyle === id
                     ? 'border-gold-500 bg-thistle-100 text-royal-950 shadow-2xs font-bold'
-                    : 'border-gold-500/35 bg-white hover:bg-thistle-50 text-royal-800'
+                    : 'border-royal-700/10 bg-white hover:bg-thistle-50 text-royal-800'
                 }`}
               >
                 <p className="text-xs">{label}</p>
@@ -329,13 +329,13 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               onChange={(e) => setBroadcastSubject(e.target.value)}
               placeholder="e.g. Issue #42: Why We Built Shadow-DOM Newsletter Modals"
               required
-              className="flex-1 px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
+              className="flex-1 px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-medium focus:outline-none focus:border-gold-500"
             />
             <button
               type="button"
               onClick={handleSendTestPreview}
               disabled={sendingPreview}
-              className="px-3.5 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5"
+              className="px-3.5 py-2 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5"
             >
               <Icons.Send className="text-gold-600" />
               <span>{sendingPreview ? 'Sending...' : 'Send Preview to Me'}</span>
@@ -351,7 +351,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               value={broadcastSlug}
               onChange={(e) => setBroadcastSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
               placeholder="why-we-built-shadow-dom"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-[11px]"
             />
           </div>
           <div>
@@ -361,7 +361,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
               value={coverImageUrl}
               onChange={(e) => setCoverImageUrl(e.target.value)}
               placeholder="https://cdn.example.com/issue-cover.png"
-              className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
+              className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-[11px]"
             />
           </div>
           <input
@@ -369,14 +369,14 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             value={broadcastExcerpt}
             onChange={(e) => setBroadcastExcerpt(e.target.value)}
             placeholder="Short Archive Excerpt (Optional)"
-            className="px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+            className="px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px]"
           />
           <input
             type="text"
             value={seoDescription}
             onChange={(e) => setSeoDescription(e.target.value)}
             placeholder="SEO Meta Description (<155 chars, Optional)"
-            className="px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+            className="px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px]"
           />
         </div>
 
@@ -389,7 +389,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
                 value={broadcastTagFilter}
                 onChange={(e) => setBroadcastTagFilter(e.target.value)}
                 placeholder="vip, founders"
-                className="w-full px-3.5 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl font-mono text-[11px]"
+                className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono text-[11px]"
               />
             </div>
             <div>
@@ -398,7 +398,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
                 type="datetime-local"
                 value={scheduledFor}
                 onChange={(e) => setScheduledFor(e.target.value)}
-                className="w-full px-3 py-1.5 bg-thistle-50 border border-gold-500/40 rounded-xl text-[11px]"
+                className="w-full px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px]"
               />
             </div>
             <label className="flex items-center gap-2 pt-4 cursor-pointer font-semibold text-royal-950">
@@ -428,7 +428,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
           />
         </div>
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 font-bold text-thistle-500 hover:text-royal-950">
             Cancel
           </button>

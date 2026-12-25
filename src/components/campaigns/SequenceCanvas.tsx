@@ -66,7 +66,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
         return (
           <div key={index} className="flex items-start gap-4">
             <div className="flex flex-col items-center">
-              <div className="w-10 h-10 rounded-2xl bg-royal-950 text-gold-400 border border-gold-500/40 font-black text-sm flex items-center justify-center shadow-md">
+              <div className="w-10 h-10 rounded-2xl bg-royal-950 text-gold-400 border border-royal-700/10 font-black text-sm flex items-center justify-center shadow-md">
                 {step.stepNumber + 1}
               </div>
               {index < steps.length - 1 && <div className="w-0.5 h-16 bg-gold-500/45" />}
@@ -84,7 +84,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
                       <span>{stepDrafts.length} Copy Draft Ready</span>
                     </span>
                   ) : (
-                    <span className="text-[10px] bg-amber-50 text-amber-800 border border-gold-400/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">
+                    <span className="text-[10px] bg-amber-50 text-amber-800 border border-royal-700/12 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">
                       <Icons.Warning className="text-[11px]" />
                       <span>No Draft Attached</span>
                     </span>
@@ -102,7 +102,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
               </div>
 
               {hasDraft && (
-                <div className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl text-xs space-y-0.5">
+                <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl text-xs space-y-0.5">
                   <p className="text-[10px] font-bold text-thistle-500 uppercase">Attached Copy Subject</p>
                   <p className="font-semibold text-royal-950 truncate font-sans">&quot;{stepDrafts[0].subject}&quot;</p>
                 </div>
@@ -118,7 +118,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
                     value={step.delayDays}
                     disabled={!canEdit}
                     onChange={(e) => onUpdateDelay(index, Number(e.target.value))}
-                    className="w-16 px-2.5 py-1 bg-thistle-50 border border-gold-500/40 rounded-lg text-center font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+                    className="w-16 px-2.5 py-1 bg-thistle-50 border border-royal-700/10 rounded-lg text-center font-bold text-royal-950 focus:outline-none focus:border-gold-500"
                   />
                   <span>days after initial send (Day 0) if prospect has not replied.</span>
                 </div>
@@ -128,7 +128,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
               </div>
 
               {canEdit && (
-                <div className="pt-2 border-t border-gold-500/30 flex items-center justify-between flex-wrap gap-2">
+                <div className="pt-2 border-t border-royal-700/10 flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[11px] text-thistle-500">
                     {hasDraft ? 'Generate additional tonal variations:' : 'Required: Generate a draft before step can dispatch'}
                   </span>
@@ -151,7 +151,7 @@ export const SequenceCanvas: React.FC<SequenceCanvasProps> = ({
         <div className="pl-14">
           <button
             onClick={onAddStep}
-            className="px-4 py-2 bg-white hover:bg-thistle-100 border border-gold-500/40 text-xs font-bold text-royal-800 rounded-xl glow-gold-hover flex items-center gap-1.5"
+            className="px-4 py-2 bg-white hover:bg-thistle-100 border border-royal-700/10 text-xs font-bold text-royal-800 rounded-xl glow-gold-hover flex items-center gap-1.5"
           >
             <Icons.Plus className="text-gold-600" />
             <span>Add Follow-Up Stage</span>

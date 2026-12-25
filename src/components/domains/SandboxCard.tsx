@@ -46,7 +46,7 @@ export const SandboxCard: React.FC = () => {
   return (
     <div className="p-5 card-midas rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="flex items-center gap-3.5">
-        <div className="w-10 h-10 rounded-2xl bg-royal-700 text-gold-300 border border-gold-400/50 flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-royal-700 text-gold-300 border border-royal-700/12 flex items-center justify-center shrink-0">
           <Icons.Bolt className="text-lg" />
         </div>
         <div>
@@ -54,7 +54,7 @@ export const SandboxCard: React.FC = () => {
             <h3 className="text-xs font-black uppercase tracking-wider text-royal-950">
               Zero-Setup Sandbox Mode
             </h3>
-            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-thistle-100 text-royal-800 border border-gold-500/35">
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-thistle-100 text-royal-800 border border-royal-700/10">
               {status.remainingToday}/{status.dailyLimit} left today
             </span>
           </div>

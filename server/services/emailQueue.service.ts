@@ -66,7 +66,7 @@ export class EmailQueueService {
     const userRemainingLimitCache = new Map<string, number>();
     const planLimitCache = new Map<string, boolean>();
     const userSettingsCache = new Map<string, any>();
-    const artifactMapCache = new Map<string, Record<string, { url: string; type: string; title: string }>>();
+    const artifactMapCache = new Map<string, Record<string, { id?: string; url: string; type: string; title: string }>>();
     const campaignIndexMap = new Map<string, number>();
     const senderResetCache = new Map<string, any>();
 
@@ -74,10 +74,21 @@ export class EmailQueueService {
     const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
     try {
+      // Claimed but never handed to a provider: safe to return to the queue.
       await prisma.$executeRaw`
         UPDATE "PendingEmail"
         SET status = 'PENDING'
         WHERE status = 'PROCESSING'
+        AND updated_at < NOW() - INTERVAL '10 minutes'
+      `;
+
+      // Reached the provider call: the provider may already have accepted it. Never auto-resend;
+      // surface it for review instead so a worker crash cannot cause a duplicate email.
+      await prisma.$executeRaw`
+        UPDATE "PendingEmail"
+        SET status = 'FAILED',
+            error = 'Held for review: delivery outcome unknown after a worker restart. Check the sender mailbox before re-queuing.'
+        WHERE status = 'DISPATCHING'
         AND updated_at < NOW() - INTERVAL '10 minutes'
       `;
 
@@ -98,10 +109,13 @@ export class EmailQueueService {
           if (lockedEmails.length === 0) return [];
           const ids = lockedEmails.map(e => e.id);
 
-          await tx.pendingEmail.updateMany({
-            where: { id: { in: ids } },
-            data: { status: 'PROCESSING' },
-          });
+          // A stable key per queued row lets ESPs dedupe retries of the same dispatch.
+          for (const id of ids) {
+            await tx.pendingEmail.update({
+              where: { id },
+              data: { status: 'PROCESSING', idempotencyKey: id },
+            });
+          }
 
           return ids;
         }, { maxWait: 5000, timeout: 8000 });
@@ -317,7 +331,10 @@ export class EmailQueueService {
             }
 
             const userSettings = userSettingsCache.get(pending.userId);
-            const artifacts = artifactMapCache.get(pending.userId);
+            const rawArtifacts = artifactMapCache.get(pending.userId) || {};
+            const artifacts = typeof artifactService.trackArtifactMap === 'function'
+              ? artifactService.trackArtifactMap(rawArtifacts, { leadId: lead.id })
+              : rawArtifacts;
 
             const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
             const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
@@ -364,6 +381,14 @@ export class EmailQueueService {
             }
 
             const fromEmail = `${selectedSender.localPart}@${selectedSender.domain.domainName}`;
+            const dispatchKey = pending.id;
+
+            // Moving to DISPATCHING is the point of no return: the recovery sweep never requeues it.
+            const dispatchMark = await prisma.pendingEmail.updateMany({
+              where: { id: pending.id, status: 'PROCESSING' },
+              data: { status: 'DISPATCHING', idempotencyKey: dispatchKey },
+            });
+            if (dispatchMark.count === 0) continue;
 
             const outboundRecord = await prisma.outboundEmail.create({
               data: {
@@ -378,6 +403,7 @@ export class EmailQueueService {
                 subject,
                 body,
                 status: 'PROCESSING',
+                idempotencyKey: dispatchKey,
               },
             });
 
@@ -391,7 +417,7 @@ export class EmailQueueService {
               selectedSender.displayName || campaign.senderName,
               pending.inReplyTo,
               unsubscribeUrl,
-              { leadId: pending.leadId, campaignId: pending.campaignId },
+              { leadId: pending.leadId, campaignId: pending.campaignId, idempotencyKey: dispatchKey },
               {
                 brandName: userSettings?.companyName,
                 brandInitials: userSettings?.brandInitials,
@@ -402,45 +428,45 @@ export class EmailQueueService {
             );
 
             if (result.success) {
-              await prisma.outboundEmail.update({
-                where: { id: outboundRecord.id },
-                data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
-              });
+              // The provider has accepted the message; finish every bookkeeping write atomically
+              // so a partial write can never leave a sent email looking unsent (or vice versa).
+              await prisma.$transaction([
+                prisma.outboundEmail.update({
+                  where: { id: outboundRecord.id },
+                  data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
+                }),
+                prisma.campaign.update({
+                  where: { id: campaign.id },
+                  data: { lastDomainIndex: campaignIndexMap.get(campaign.id) },
+                }),
+                prisma.lead.update({
+                  where: { id: pending.leadId },
+                  data: { outreachStatus: 'SENT', status: 'CONTACTED' },
+                }),
+                prisma.leadActivityEvent.create({
+                  data: {
+                    leadId: pending.leadId,
+                    campaignId: pending.campaignId,
+                    eventType: 'EMAIL_SENT',
+                    metadata: {
+                      outboundEmailId: outboundRecord.id,
+                      senderId: selectedSender.id,
+                      sender: fromEmail,
+                    },
+                  },
+                }),
+                ...(effectiveDraftId
+                  ? [prisma.draft.update({ where: { id: effectiveDraftId }, data: { sentCount: { increment: 1 } } })]
+                  : []),
+                prisma.pendingEmail.delete({ where: { id: pending.id } }),
+              ]);
 
               await planGuardService.recordEmailSent(pending.userId, 1);
-
-              await prisma.campaign.update({
-                where: { id: campaign.id },
-                data: { lastDomainIndex: campaignIndexMap.get(campaign.id) },
-              });
-
-              await prisma.lead.update({
-                where: { id: pending.leadId },
-                data: { outreachStatus: 'SENT', status: 'CONTACTED' },
-              });
-
-              await prisma.leadActivityEvent.create({
-                data: {
-                  leadId: pending.leadId,
-                  campaignId: pending.campaignId,
-                  eventType: 'EMAIL_SENT',
-                  metadata: {
-                    outboundEmailId: outboundRecord.id,
-                    senderId: selectedSender.id,
-                    sender: fromEmail,
-                  },
-                },
-              });
-
-              if (effectiveDraftId) {
-                await prisma.draft.update({ where: { id: effectiveDraftId }, data: { sentCount: { increment: 1 } } });
-              }
 
               userRemainingLimitCache.set(
                 pending.userId,
                 Math.max(0, (userRemainingLimitCache.get(pending.userId) ?? 1) - 1)
               );
-              await prisma.pendingEmail.delete({ where: { id: pending.id } });
               summary.sent++;
               logger.info({ leadId: pending.leadId, sender: fromEmail }, 'Email Sent Successfully');
             } else {

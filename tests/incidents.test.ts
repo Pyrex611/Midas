@@ -9,7 +9,7 @@ import { incidentService } from '../server/services/incident.service';
 import { runHealthChecks } from '../server/services/health.service';
 import { errorHandler } from '../server/middleware/errorHandler.middleware';
 
-const res = () => { const r: any = { headersSent: false, statusCode: 200 }; r.status = (c: number) => { r.statusCode = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
+const res = () => { const r: any = { headersSent: false, statusCode: 200, headers: {} as Record<string, any> }; r.status = (c: number) => { r.statusCode = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; r.getHeader = (k: string) => r.headers[k.toLowerCase()]; r.setHeader = (k: string, v: any) => { r.headers[k.toLowerCase()] = v; }; return r; };
 
 describe('incident alerts', () => {
   beforeEach(() => {

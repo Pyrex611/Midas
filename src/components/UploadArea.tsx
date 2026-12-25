@@ -273,13 +273,13 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
       case 'PROCESSING':
       case 'PENDING':
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-gold-400/50 animate-pulse">PROCESSING</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12 animate-pulse">PROCESSING</span>;
     }
   };
 
   return (
     <div className="card-midas rounded-2xl p-6 space-y-6">
-      <div className="pb-3 border-b border-gold-500/35">
+      <div className="pb-3 border-b border-royal-700/10">
         <h2 className="text-lg font-black text-royal-950 tracking-tight">
           {campaignId ? 'Import Leads Directly to Sequence' : 'Lead Ingestion Studio'}
         </h2>
@@ -309,7 +309,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
           className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
             isDragActive
               ? 'border-gold-500 bg-thistle-100/80 scale-[0.99]'
-              : 'border-gold-500/40 hover:border-gold-500 bg-thistle-50/60 hover:bg-thistle-100/40'
+              : 'border-royal-700/10 hover:border-gold-500 bg-thistle-50/60 hover:bg-thistle-100/40'
           }`}
         >
           <input
@@ -320,7 +320,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
             disabled={uploading}
             className="hidden"
           />
-          <div className="w-10 h-10 rounded-2xl bg-white border border-gold-500/40 shadow-xs text-royal-700 mx-auto flex items-center justify-center mb-3">
+          <div className="w-10 h-10 rounded-2xl bg-white border border-royal-700/10 shadow-xs text-royal-700 mx-auto flex items-center justify-center mb-3">
             <Icons.Upload className="text-gold-600" />
           </div>
           <p className="text-xs font-bold text-royal-950">
@@ -333,8 +333,8 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
       )}
 
       {stagedFile && (
-        <div className="p-5 bg-thistle-50/70 border border-gold-500/45 rounded-2xl space-y-5 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between pb-3 border-b border-gold-500/35">
+        <div className="p-5 bg-thistle-50/70 border border-royal-700/12 rounded-2xl space-y-5 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">Step 2: Field Matching</span>
               <h3 className="text-sm font-bold text-royal-950 mt-0.5">Map File Columns to Prospect Fields</h3>
@@ -350,14 +350,14 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
           </div>
 
           {allowCampaignSelection && !campaignId && (
-            <div className="p-3 bg-white border border-gold-500/35 rounded-xl space-y-1">
+            <div className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-1">
               <label className="block text-[10px] font-bold text-thistle-500 uppercase">
                 Assign Upload Directly to a Campaign (Optional)
               </label>
               <select
                 value={selectedCampaignId}
                 onChange={(e) => setSelectedCampaignId(e.target.value)}
-                className="w-full px-3 py-1.5 border border-gold-500/35 rounded-lg text-xs font-medium text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-3 py-1.5 border border-royal-700/10 rounded-lg text-xs font-medium text-royal-950 focus:outline-none focus:border-gold-500"
               >
                 <option value="">-- None (Stage as Global Leads) --</option>
                 {availableCampaigns.map(c => (
@@ -375,7 +375,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
               <select
                 value={mapping.email}
                 onChange={(e) => setMapping({ ...mapping, email: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-950 focus:outline-none focus:border-gold-500"
               >
                 <option value="">-- Select Email Column --</option>
                 {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -409,7 +409,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
                 <select
                   value={mapping.nameCol}
                   onChange={(e) => setMapping({ ...mapping, nameCol: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-gold-500/35 rounded-xl text-royal-950 font-medium focus:outline-none"
+                  className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-royal-950 font-medium focus:outline-none"
                 >
                   <option value="">-- Full Name Column --</option>
                   {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -419,7 +419,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
                   <select
                     value={mapping.firstNameCol}
                     onChange={(e) => setMapping({ ...mapping, firstNameCol: e.target.value })}
-                    className="w-full px-2 py-2 bg-white border border-gold-500/35 rounded-xl text-[11px] font-medium focus:outline-none"
+                    className="w-full px-2 py-2 bg-white border border-royal-700/10 rounded-xl text-[11px] font-medium focus:outline-none"
                   >
                     <option value="">First</option>
                     {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -427,7 +427,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
                   <select
                     value={mapping.lastNameCol}
                     onChange={(e) => setMapping({ ...mapping, lastNameCol: e.target.value })}
-                    className="w-full px-2 py-2 bg-white border border-gold-500/35 rounded-xl text-[11px] font-medium focus:outline-none"
+                    className="w-full px-2 py-2 bg-white border border-royal-700/10 rounded-xl text-[11px] font-medium focus:outline-none"
                   >
                     <option value="">Last</option>
                     {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -441,7 +441,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
               <select
                 value={mapping.companyCol}
                 onChange={(e) => setMapping({ ...mapping, companyCol: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-gold-500/35 rounded-xl text-royal-950 font-medium focus:outline-none"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-royal-950 font-medium focus:outline-none"
               >
                 <option value="">-- Optional Company --</option>
                 {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -453,7 +453,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
               <select
                 value={mapping.positionCol}
                 onChange={(e) => setMapping({ ...mapping, positionCol: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-gold-500/35 rounded-xl text-royal-950 font-medium focus:outline-none"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-royal-950 font-medium focus:outline-none"
               >
                 <option value="">-- Optional Position --</option>
                 {detectedHeaders.map(h => <option key={h} value={h}>{h}</option>)}
@@ -462,11 +462,11 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
           </div>
 
           {sampleRows.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-gold-500/35">
+            <div className="space-y-2 pt-2 border-t border-royal-700/10">
               <span className="text-[10px] font-bold uppercase text-thistle-500">Live Sample Data Preview</span>
-              <div className="overflow-x-auto bg-white border border-gold-500/40 rounded-xl">
-                <table className="min-w-full divide-y divide-gold-500/25 text-left text-[11px]">
-                  <thead className="bg-thistle-100/75 font-bold text-royal-800 border-b border-gold-500/35">
+              <div className="overflow-x-auto bg-white border border-royal-700/10 rounded-xl">
+                <table className="min-w-full divide-y divide-royal-700/10 text-left text-[11px]">
+                  <thead className="bg-thistle-100/75 font-bold text-royal-800 border-b border-royal-700/10">
                     <tr>
                       <th className="py-2 px-3">Resolved Email</th>
                       <th className="py-2 px-3">Resolved Name</th>
@@ -474,7 +474,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
                       <th className="py-2 px-3">Position</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+                  <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
                     {sampleRows.map((sample, idx) => {
                       const emailVal = mapping.email ? sample[mapping.email] : '—';
                       let nameVal = '—';
@@ -503,7 +503,7 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
             </div>
           )}
 
-          <div className="pt-3 border-t border-gold-500/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="pt-3 border-t border-royal-700/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <input
                 id="verify-leads-checkbox"
@@ -540,11 +540,11 @@ export const UploadArea: React.FC<UploadAreaProps> = ({
       )}
 
       {jobs.length > 0 && (
-        <div className="space-y-3 pt-4 border-t border-gold-500/35">
+        <div className="space-y-3 pt-4 border-t border-royal-700/10">
           <h3 className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Recent Ingestion Batches</h3>
           <div className="space-y-2">
             {jobs.map((job) => (
-              <div key={job.id} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex items-center justify-between text-xs">
+              <div key={job.id} className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between text-xs">
                 <div>
                   <p className="font-bold text-royal-950 font-mono">{job.filename}</p>
                   <p className="text-[11px] text-thistle-500 mt-0.5">

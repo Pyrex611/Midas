@@ -296,8 +296,8 @@ export const Inbox: React.FC = () => {
   return (
     <div className="h-[calc(100vh-64px)] flex bg-thistle-canvas overflow-hidden">
       {/* RIGHT PANE (desktop): mailbox switchers and conversation list. Full screen on phones until a thread opens. */}
-      <div className={`${mobileView === 'thread' ? 'hidden' : 'flex'} md:flex w-full md:w-96 md:order-2 bg-white md:border-l border-gold-500/40 flex-col flex-shrink-0`}>
-        <div className="p-4 border-b border-gold-500/35 space-y-3">
+      <div className={`${mobileView === 'thread' ? 'hidden' : 'flex'} md:flex w-full md:w-96 md:order-2 bg-white md:border-l border-royal-700/10 flex-col flex-shrink-0`}>
+        <div className="p-4 border-b border-royal-700/10 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-black text-royal-950 tracking-tight">Unified Inbox</h2>
             <button
@@ -318,7 +318,7 @@ export const Inbox: React.FC = () => {
                   setSelectedDomainFilter(e.target.value);
                   setSelectedSenderFilter('all');
                 }}
-                className="w-full px-2 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg text-[11px] font-semibold text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-2 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-[11px] font-semibold text-royal-950 focus:outline-none focus:border-gold-500"
               >
                 <option value="all">All Domains ({allDomains.length})</option>
                 {allDomains.map((d) => (
@@ -332,7 +332,7 @@ export const Inbox: React.FC = () => {
               <select
                 value={selectedSenderFilter}
                 onChange={(e) => setSelectedSenderFilter(e.target.value)}
-                className="w-full px-2 py-1.5 bg-thistle-50 border border-gold-500/35 rounded-lg text-[11px] font-mono font-bold text-royal-800 focus:outline-none focus:border-gold-500"
+                className="w-full px-2 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-[11px] font-mono font-bold text-royal-800 focus:outline-none focus:border-gold-500"
               >
                 <option value="all">All Mailboxes ({scopedSendersForFilter.length})</option>
                 {scopedSendersForFilter.map((s) => (
@@ -351,8 +351,8 @@ export const Inbox: React.FC = () => {
                 onClick={() => setFilterSentiment(tab)}
                 className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors border ${
                   filterSentiment === tab
-                    ? 'bg-royal-700 text-white border-gold-400/50'
-                    : 'bg-thistle-50 text-royal-800 border-gold-500/30 hover:bg-thistle-100'
+                    ? 'bg-royal-700 text-white border-royal-700/12'
+                    : 'bg-thistle-50 text-royal-800 border-royal-700/10 hover:bg-thistle-100'
                 }`}
               >
                 {tab}
@@ -361,7 +361,7 @@ export const Inbox: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-gold-500/25">
+        <div className="flex-1 overflow-y-auto divide-y divide-royal-700/10">
           {loading ? (
             <div className="p-8 text-center text-xs text-thistle-500">Loading mailbox threads...</div>
           ) : filteredThreads.length === 0 ? (
@@ -403,13 +403,13 @@ export const Inbox: React.FC = () => {
                   <p className="text-xs text-royal-950/70 truncate">{latest?.body || 'No text'}</p>
                   <div className="pt-1 flex items-center justify-between gap-2 flex-wrap">
                     {mailboxLabel && (
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-thistle-50 text-royal-800 border border-gold-500/30 truncate max-w-[180px]">
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-thistle-50 text-royal-800 border border-royal-700/10 truncate max-w-[180px]">
                         via {mailboxLabel}
                       </span>
                     )}
                     <div className="flex items-center gap-1.5">
                       {thread.outreachStatus === 'OOO_FROZEN' && (
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-800 border border-gold-400/50">
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12">
                           OOO FROZEN
                         </span>
                       )}
@@ -427,7 +427,7 @@ export const Inbox: React.FC = () => {
       <div className={`${mobileView === 'list' ? 'hidden' : 'flex'} md:flex md:order-1 flex-1 min-w-0 flex-col bg-white overflow-hidden`}>
         {activeThread ? (
           <>
-            <div className="h-16 px-3 md:px-6 border-b border-gold-500/35 flex items-center justify-between gap-2 bg-thistle-50/70 flex-shrink-0">
+            <div className="h-16 px-3 md:px-6 border-b border-royal-700/10 flex items-center justify-between gap-2 bg-thistle-50/70 flex-shrink-0">
               <button type="button" onClick={() => setMobileView('list')} aria-label="Back to conversations" className="md:hidden p-2 -ml-1 text-royal-800 text-lg"><i className="lni lni-arrow-left" aria-hidden="true" /></button>
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-bold text-royal-950">{activeThread.name}</h3>
@@ -436,7 +436,7 @@ export const Inbox: React.FC = () => {
                 </p>
               </div>
               {resolveThreadMailboxLabel(activeThread) && (
-                <span className="px-2.5 py-1 rounded-lg bg-white border border-gold-500/40 text-[11px] font-mono font-bold text-royal-800">
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-royal-700/10 text-[11px] font-mono font-bold text-royal-800">
                   Mailbox: {resolveThreadMailboxLabel(activeThread)}
                 </span>
               )}
@@ -448,11 +448,11 @@ export const Inbox: React.FC = () => {
                   <div
                     className={`max-w-[88%] md:max-w-[75%] p-4 rounded-2xl shadow-xs text-xs space-y-1 ${
                       msg.isIncoming
-                        ? 'bg-white border border-gold-500/40 text-royal-950'
-                        : 'bg-royal-700 text-white border border-gold-400/50'
+                        ? 'bg-white border border-royal-700/10 text-royal-950'
+                        : 'bg-royal-700 text-white border border-royal-700/12'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] opacity-80 pb-1 border-b border-gold-500/30 gap-4">
+                    <div className="flex items-center justify-between text-[10px] opacity-80 pb-1 border-b border-royal-700/10 gap-4">
                       <span className="font-bold">
                         {msg.isIncoming ? activeThread.name : msg.fromAddress || 'You'}
                       </span>
@@ -465,13 +465,13 @@ export const Inbox: React.FC = () => {
               ))}
             </div>
 
-            <div className="p-4 border-t border-gold-500/40 bg-white space-y-2 flex-shrink-0">
+            <div className="p-4 border-t border-royal-700/10 bg-white space-y-2 flex-shrink-0">
               <textarea
                 value={replyBody}
                 onChange={(e) => setReplyBody(e.target.value)}
                 placeholder="Draft your reply (Cmd + Enter to dispatch)..."
                 rows={3}
-                className="w-full p-3 border border-gold-500/35 bg-thistle-50/40 rounded-xl text-xs font-sans text-royal-950 focus:outline-none focus:border-gold-500 resize-none"
+                className="w-full p-3 border border-royal-700/10 bg-thistle-50/40 rounded-xl text-xs font-sans text-royal-950 focus:outline-none focus:border-gold-500 resize-none"
                 onKeyDown={(e) => {
                   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                     handleSendReply();
@@ -492,7 +492,7 @@ export const Inbox: React.FC = () => {
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3 bg-thistle-canvas/40">
-            <div className="w-12 h-12 rounded-2xl bg-white border border-gold-500/40 text-royal-700 flex items-center justify-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-white border border-royal-700/10 text-royal-700 flex items-center justify-center shadow-xs">
               <Icons.Inbox className="text-xl text-gold-600" />
             </div>
             <h3 className="text-base font-bold text-royal-950">No conversation selected</h3>
@@ -519,7 +519,7 @@ export const Inbox: React.FC = () => {
         width="lg"
       >
         <form onSubmit={handleStartNewConversation} className="space-y-4">
-          <div className="flex p-1 bg-thistle-100 border border-gold-500/30 rounded-xl gap-1">
+          <div className="flex p-1 bg-thistle-100 border border-royal-700/10 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => setConvoMode('SELECT_LEAD')}
@@ -546,7 +546,7 @@ export const Inbox: React.FC = () => {
               <select
                 value={selectedLeadId}
                 onChange={(e) => setSelectedLeadId(e.target.value)}
-                className="w-full px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+                className="w-full px-3 py-2 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
                 required={convoMode === 'SELECT_LEAD'}
               >
                 <option value="">-- Choose a lead from your database --</option>
@@ -558,7 +558,7 @@ export const Inbox: React.FC = () => {
               </select>
             </div>
           ) : (
-            <div className="space-y-3 p-4 bg-thistle-50 border border-gold-500/35 rounded-2xl">
+            <div className="space-y-3 p-4 bg-thistle-50 border border-royal-700/10 rounded-2xl">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Recipient Name</label>
@@ -567,7 +567,7 @@ export const Inbox: React.FC = () => {
                     value={recipientName}
                     onChange={(e) => setRecipientName(e.target.value)}
                     placeholder="Sarah Chen"
-                    className="w-full px-3 py-2 bg-white border border-gold-500/30 rounded-xl text-xs focus:outline-none focus:border-gold-500"
+                    className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs focus:outline-none focus:border-gold-500"
                   />
                 </div>
                 <div>
@@ -578,7 +578,7 @@ export const Inbox: React.FC = () => {
                     onChange={(e) => setRecipientEmail(e.target.value)}
                     placeholder="sarah@company.com"
                     required={convoMode === 'MANUAL_ENTRY'}
-                    className="w-full px-3 py-2 bg-white border border-gold-500/30 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
+                    className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-mono focus:outline-none focus:border-gold-500"
                   />
                 </div>
               </div>
@@ -591,7 +591,7 @@ export const Inbox: React.FC = () => {
                     value={recipientCompany}
                     onChange={(e) => setRecipientCompany(e.target.value)}
                     placeholder="Acme Corp"
-                    className="w-full px-3 py-2 bg-white border border-gold-500/30 rounded-xl text-xs focus:outline-none focus:border-gold-500"
+                    className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs focus:outline-none focus:border-gold-500"
                   />
                 </div>
                 <div>
@@ -601,12 +601,12 @@ export const Inbox: React.FC = () => {
                     value={recipientPosition}
                     onChange={(e) => setRecipientPosition(e.target.value)}
                     placeholder="VP of Growth"
-                    className="w-full px-3 py-2 bg-white border border-gold-500/30 rounded-xl text-xs focus:outline-none focus:border-gold-500"
+                    className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs focus:outline-none focus:border-gold-500"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-gold-500/30 flex items-center gap-2">
+              <div className="pt-2 border-t border-royal-700/10 flex items-center gap-2">
                 <input
                   id="save-as-lead-checkbox"
                   type="checkbox"
@@ -626,7 +626,7 @@ export const Inbox: React.FC = () => {
             <select
               value={selectedSenderId}
               onChange={(e) => setSelectedSenderId(e.target.value)}
-              className="w-full px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 border border-royal-700/10 rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-gold-500"
               required
             >
               {availableSenders.length === 0 ? (
@@ -649,7 +649,7 @@ export const Inbox: React.FC = () => {
               onChange={(e) => setConvoSubject(e.target.value)}
               placeholder="Quick question regarding your growth goals"
               required
-              className="w-full px-3 py-2 border border-gold-500/35 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 border border-royal-700/10 rounded-xl text-xs font-medium focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -661,12 +661,12 @@ export const Inbox: React.FC = () => {
               onChange={(e) => setConvoBody(e.target.value)}
               placeholder="Write your email message here..."
               required
-              className="w-full p-3 border border-gold-500/35 rounded-xl text-xs font-sans focus:outline-none focus:border-gold-500 resize-none"
+              className="w-full p-3 border border-royal-700/10 rounded-xl text-xs font-sans focus:outline-none focus:border-gold-500 resize-none"
             />
           </div>
 
           {draftNotice && (
-            <p role="status" className="text-[11px] text-royal-800 bg-thistle-50 border border-gold-500/30 rounded-lg px-3 py-2">
+            <p role="status" className="text-[11px] text-royal-800 bg-thistle-50 border border-royal-700/10 rounded-lg px-3 py-2">
               {draftNotice} <button type="button" onClick={discardNewDraft} className="font-bold underline">Discard draft</button>
             </p>
           )}
@@ -679,7 +679,7 @@ export const Inbox: React.FC = () => {
             </span>
           </label>
 
-          <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+          <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsNewConvoOpen(false)}

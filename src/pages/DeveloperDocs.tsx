@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
+import { MIDAS_REGISTRY } from '../generated/registry';
+import { StatusPill } from '../components/ui/primitives';
 
 type EnvelopeStyle = 'card' | 'editorial' | 'minimal' | 'plain';
 
@@ -69,12 +71,12 @@ const NAV_GROUPS = [
 ];
 
 const EndpointTable: React.FC<{ rows: Array<[string, string]> }> = ({ rows }) => (
-  <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
-    <table className="min-w-full divide-y divide-gold-500/25 text-left">
+  <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden text-xs">
+    <table className="min-w-full divide-y divide-royal-700/10 text-left">
       <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
         <tr><th className="py-2.5 px-4">Method &amp; Endpoint</th><th className="py-2.5 px-4">Description</th></tr>
       </thead>
-      <tbody className="divide-y divide-gold-500/20">
+      <tbody className="divide-y divide-royal-700/10">
         {rows.map(([ep, desc]) => (
           <tr key={ep}>
             <td className="py-2.5 px-4 font-mono font-bold text-royal-700">{ep}</td>
@@ -120,8 +122,8 @@ export const DeveloperDocs: React.FC = () => {
   }, [searchQuery]);
 
   const CodeBlock = ({ id, filename, code }: { id: string; filename: string; code: string }) => (
-    <div className="rounded-2xl border border-gold-500/40 bg-royal-950 overflow-hidden shadow-md">
-      <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-gold-500/30 text-[11px] font-mono text-thistle-300">
+    <div className="rounded-2xl border border-royal-700/10 bg-royal-950 overflow-hidden shadow-md">
+      <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-royal-700/10 text-[11px] font-mono text-thistle-300">
         <span className="flex items-center gap-2">
           <Icons.Terminal className="text-gold-400" />
           <span>{filename}</span>
@@ -129,7 +131,7 @@ export const DeveloperDocs: React.FC = () => {
         <button
           type="button"
           onClick={() => copyCode(code, id)}
-          className="px-2.5 py-1 rounded-lg bg-royal-950/70 hover:bg-royal-700 text-xs text-thistle-100 font-bold flex items-center gap-1.5 border border-gold-500/35 no-print transition-colors"
+          className="px-2.5 py-1 rounded-lg bg-royal-950/70 hover:bg-royal-700 text-xs text-thistle-100 font-bold flex items-center gap-1.5 border border-royal-700/10 no-print transition-colors"
         >
           <Icons.Copy className="text-gold-400" />
           <span>{copiedKey === id ? 'Copied' : 'Copy'}</span>
@@ -141,15 +143,15 @@ export const DeveloperDocs: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-thistle-canvas text-royal-950 flex flex-col">
-      <header className="h-16 sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gold-500/40 px-4 sm:px-8 flex items-center justify-between no-print">
+      <header className="h-16 sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-royal-700/10 px-4 sm:px-8 flex items-center justify-between no-print">
         <div className="flex items-center gap-4">
           <button type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} className="lg:hidden p-2 rounded-lg text-royal-700 hover:bg-thistle-100" aria-label="Toggle Docs Navigation">
             <Icons.Menu />
           </button>
           <Link to="/docs" className="flex items-center gap-2.5">
             <span className="text-xl font-black bg-gradient-to-r from-royal-700 via-royal-600 to-gold-500 bg-clip-text text-transparent tracking-wider">MIDAS</span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-thistle-100 text-royal-800 border border-gold-500/35">Developers</span>
-            <span className="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-gold-200/70 text-royal-950 border border-gold-400/50">v3.4</span>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-thistle-100 text-royal-800 border border-royal-700/10">Developers</span>
+            <span className="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-gold-200/70 text-royal-950 border border-royal-700/12">v{MIDAS_REGISTRY.version}</span>
           </Link>
         </div>
 
@@ -161,13 +163,13 @@ export const DeveloperDocs: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter documentation..."
-              className="w-full pl-9 pr-3 py-1.5 bg-thistle-canvas border border-gold-500/35 rounded-xl text-xs text-royal-950 placeholder-thistle-500 focus:outline-none focus:border-gold-500"
+              className="w-full pl-9 pr-3 py-1.5 bg-thistle-canvas border border-royal-700/10 rounded-xl text-xs text-royal-950 placeholder-thistle-500 focus:outline-none focus:border-gold-500"
             />
           </div>
-          <a href="/docs.md" target="_blank" rel="noreferrer" className="hidden sm:flex px-3 py-1.5 rounded-xl border border-gold-500/40 bg-white hover:bg-thistle-50 text-xs font-mono font-bold text-royal-800 glow-gold-hover">
+          <a href="/docs.md" target="_blank" rel="noreferrer" className="hidden sm:flex px-3 py-1.5 rounded-xl border border-royal-700/10 bg-white hover:bg-thistle-50 text-xs font-mono font-bold text-royal-800 glow-gold-hover">
             docs.md
           </a>
-          <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl border border-gold-500/40 bg-white hover:bg-thistle-50 text-xs font-bold text-royal-800 glow-gold-hover flex items-center gap-1.5">
+          <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl border border-royal-700/10 bg-white hover:bg-thistle-50 text-xs font-bold text-royal-800 glow-gold-hover flex items-center gap-1.5">
             <Icons.Download className="text-gold-600" />
             <span className="hidden sm:inline">PDF</span>
           </button>
@@ -179,7 +181,7 @@ export const DeveloperDocs: React.FC = () => {
       </header>
 
       <div className="max-w-[1440px] w-full mx-auto flex-1 flex">
-        <aside className={`${mobileNavOpen ? 'fixed inset-y-16 left-0 z-30 block shadow-2xl' : 'hidden'} lg:block w-68 shrink-0 border-r border-gold-500/40 bg-white/85 backdrop-blur-sm p-5 overflow-y-auto h-[calc(100vh-4rem)] sticky top-16 no-print`}>
+        <aside className={`${mobileNavOpen ? 'fixed inset-y-16 left-0 z-30 block shadow-2xl' : 'hidden'} lg:block w-68 shrink-0 border-r border-royal-700/10 bg-white/85 backdrop-blur-sm p-5 overflow-y-auto h-[calc(100vh-4rem)] sticky top-16 no-print`}>
           <div className="space-y-6">
             {filteredGroups.map((group) => (
               <div key={group.group} className="space-y-1.5">
@@ -207,10 +209,10 @@ export const DeveloperDocs: React.FC = () => {
 
         <main className="flex-1 min-w-0 px-5 sm:px-10 lg:px-14 py-10 space-y-14 max-w-4xl">
           {/* 1. ARCHITECTURE OVERVIEW */}
-          <section id="overview" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white border border-gold-500/40 text-[11px] font-bold text-royal-800">
+          <section id="overview" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white border border-royal-700/10 text-[11px] font-bold text-royal-800">
               <Icons.Book className="text-gold-600" />
-              <span>MIDAS Infrastructure Reference (v3.4)</span>
+              <span>MIDAS Infrastructure Reference (v{MIDAS_REGISTRY.version})</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-royal-950 tracking-tight">
               Dual-Engine Outbound, Audience &amp; Behavioral Email Platform
@@ -250,17 +252,17 @@ export const DeveloperDocs: React.FC = () => {
           </section>
 
           {/* 2. ENVIRONMENT VARIABLE MATRIX */}
-          <section id="env-vars" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="env-vars" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Client Application Environment Variable Matrix</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Configure these variables in the software integrating MIDAS (Next.js, Vite, Node.js, or Python). Never expose <code className="font-mono">MIDAS_API_KEY</code> or <code className="font-mono">MIDAS_WEBHOOK_SECRET</code> to client browsers.
             </p>
-            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
-              <table className="min-w-full divide-y divide-gold-500/25 text-left">
+            <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden text-xs">
+              <table className="min-w-full divide-y divide-royal-700/10 text-left">
                 <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
                   <tr><th className="py-2.5 px-4">Variable</th><th className="py-2.5 px-4">Exposure</th><th className="py-2.5 px-4">Purpose</th></tr>
                 </thead>
-                <tbody className="divide-y divide-gold-500/20">
+                <tbody className="divide-y divide-royal-700/10">
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_API_KEY</td><td className="py-2.5 px-4 font-bold text-rose-700">Server-Only Secret</td><td className="py-2.5 px-4">Scoped secret key (<code className="font-mono">midas_live_...</code>) used by <code className="font-mono">@midas-aem/client/next</code>, Node/Python SDKs, Events API, MCP, and CLI.</td></tr>
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_PUBLISHABLE_KEY</td><td className="py-2.5 px-4 font-bold text-emerald-700">Public Browser Safe</td><td className="py-2.5 px-4">Per-Gong write-only key (<code className="font-mono">midas_pk_...</code>) for static HTML, Webflow, or Vite (<code className="font-mono">VITE_MIDAS_PUBLISHABLE_KEY</code>).</td></tr>
                   <tr><td className="py-2.5 px-4 font-mono font-bold text-royal-700">MIDAS_BASE_URL</td><td className="py-2.5 px-4">Server / Client</td><td className="py-2.5 px-4">Target MIDAS host URL (defaults to <code className="font-mono">https://midas.pyrexxai.com</code>).</td></tr>
@@ -271,14 +273,14 @@ export const DeveloperDocs: React.FC = () => {
           </section>
 
           {/* 3. AUTH PLANES, SCOPES & RATE LIMITS */}
-          <section id="auth-model" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="auth-model" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Auth Planes, Permission Scopes &amp; Rate Limits</h2>
-            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden">
-              <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
+            <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden">
+              <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
                 <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
                   <tr><th className="py-3 px-4">Plane</th><th className="py-3 px-4">Credential Format</th><th className="py-3 px-4">Authorized Surfaces</th></tr>
                 </thead>
-                <tbody className="divide-y divide-gold-500/20 text-royal-950/80">
+                <tbody className="divide-y divide-royal-700/10 text-royal-950/80">
                   <tr>
                     <td className="py-3 px-4 font-bold text-emerald-700">Publishable Gong Key</td>
                     <td className="py-3 px-4 font-mono">Bearer midas_pk_...</td>
@@ -287,7 +289,7 @@ export const DeveloperDocs: React.FC = () => {
                   <tr>
                     <td className="py-3 px-4 font-bold text-royal-800">Secret API Key</td>
                     <td className="py-3 px-4 font-mono">Bearer midas_live_...</td>
-                    <td className="py-3 px-4 font-mono text-[11px]">/api/public/town-crier/*, /api/campaigns/*, /api/leads/*, /api/artifacts/*, /api/sandbox/*, /api/domains/*, /api/knowledge/*, /api/inbox/*, /api/events/*, /api/mcp</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">/api/public/town-crier/*, /api/town-crier/recipients/import (town_crier:write), /api/campaigns/*, /api/leads/*, /api/artifacts/*, /api/sandbox/*, /api/domains/*, /api/knowledge/*, /api/inbox/*, /api/events/*, /api/mcp</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-4 font-bold text-royal-800">Dashboard Session</td>
@@ -304,7 +306,7 @@ export const DeveloperDocs: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+              <div className="p-4 rounded-2xl bg-white border border-royal-700/10 space-y-1.5">
                 <p className="font-bold text-royal-800 uppercase text-[10px]">Permission Scopes Matrix (<code className="font-mono">midas_live_</code>)</p>
                 <ul className="space-y-1 font-mono text-[11px] text-royal-950/80">
                   <li><strong>*</strong> — Full workspace API access (default)</li>
@@ -318,11 +320,12 @@ export const DeveloperDocs: React.FC = () => {
                   <li><strong>analytics:read</strong> — Telemetry stats probe</li>
                 </ul>
               </div>
-              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
+              <div className="p-4 rounded-2xl bg-white border border-royal-700/10 space-y-1.5">
                 <p className="font-bold text-royal-800 uppercase text-[10px]">Idempotency, Headers &amp; Rate Limits</p>
                 <ul className="space-y-1 text-[11px] text-royal-950/80 leading-relaxed">
                   <li><code className="font-mono font-bold">Idempotency-Key</code>: Supported on <code className="font-mono">POST /api/campaigns</code> and <code className="font-mono">POST /api/domains</code> (5m TTL; replays return <code className="font-mono">X-Idempotent-Replay: true</code>). Events support <code className="font-mono">idempotencyKey</code> in body.</li>
-                  <li><strong>Rate Limit Headers:</strong> Responses include <code className="font-mono">X-RateLimit-Limit</code>, <code className="font-mono">X-RateLimit-Remaining</code>, <code className="font-mono">X-RateLimit-Reset</code>, and <code className="font-mono">Retry-After</code> on <code className="font-mono">429</code>.</li>
+                  <li><strong>Rate Limit Headers:</strong> Responses include <code className="font-mono">X-RateLimit-Limit</code>, <code className="font-mono">X-RateLimit-Remaining</code>, <code className="font-mono">X-RateLimit-Reset</code>, and <code className="font-mono">Retry-After</code> on <code className="font-mono">429</code>. Auth and OAuth routes fail closed with <code className="font-mono">503</code> + <code className="font-mono">Retry-After</code> if shared rate limiting is unavailable.</li>
+                  <li><strong>Request Tracing:</strong> Every response carries <code className="font-mono">X-Request-Id</code>; error bodies include the same <code className="font-mono">requestId</code> for support and log lookup.</li>
                   <li><strong>Public Ingestion Limits:</strong> <code className="font-mono">/subscribe</code> 60 req/min/IP, <code className="font-mono">/capture-partial</code> 30 req/min/IP, <code className="font-mono">/track/*</code> 300 req/min/IP.</li>
                   <li><strong>Payload Caps:</strong> Subscriber <code className="font-mono">metadata</code> max 16 KB (<code className="font-mono">413</code> if exceeded). File uploads max 10 MB (leads) / 5–50 MB (artifacts by plan).</li>
                 </ul>
@@ -331,7 +334,7 @@ export const DeveloperDocs: React.FC = () => {
           </section>
 
           {/* 4. NODE / TS SDK */}
-          <section id="quickstart" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="quickstart" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Node.js / TypeScript SDK (<code className="font-mono">@midas-aem/client</code> v1.3)</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Zero-dependency, browser-safe TypeScript client (ESM + CJS + React + Next.js + CLI). Automatically resolves <code className="font-mono">MIDAS_API_KEY</code> (or <code className="font-mono">MIDAS_PUBLISHABLE_KEY</code>) and <code className="font-mono">MIDAS_BASE_URL</code>.
@@ -378,8 +381,8 @@ await midas.enrichLead('lead_cuid_1'); // 2 AI credits (bypassed with BYO key)
 await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guide', slug: 'api-guide' });`}
             />
 
-            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
-              <div className="px-4 py-2.5 bg-thistle-100/80 border-b border-gold-500/35 font-bold text-royal-800 text-[11px] uppercase">
+            <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden text-xs">
+              <div className="px-4 py-2.5 bg-thistle-100/80 border-b border-royal-700/10 font-bold text-royal-800 text-[11px] uppercase">
                 Complete <code className="font-mono">@midas-aem/client</code> Method Reference (19 Methods)
               </div>
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] text-royal-950/85">
@@ -407,7 +410,7 @@ await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guid
           </section>
 
           {/* 5. PYTHON SDK */}
-          <section id="python-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="python-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Python SDK (<code className="font-mono text-royal-700">midas-aem</code>)</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Official synchronous and <code className="font-mono">asyncio</code> client built on <code className="font-mono">httpx</code> for FastAPI, Django, and Python AI agent pipelines. Reads <code className="font-mono">MIDAS_API_KEY</code> and <code className="font-mono">MIDAS_BASE_URL</code> from env.
@@ -441,7 +444,7 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`
           </section>
 
           {/* 6. HTML WIDGET, LIVE COLOR PALETTE & ATTRIBUTE REFERENCE */}
-          <section id="dropin-widget" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="dropin-widget" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">HTML Embeds, Color Palettes, Live Config Sync &amp; Typo Protection</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Load <code className="font-mono">widget.js</code> once. It isolates CSS in Shadow DOM, binds modals globally, auto-hydrates SPA embeds via <code className="font-mono">MutationObserver</code>, catches email domain typos (<code className="font-mono">gmial.com</code> &rarr; <code className="font-mono">gmail.com</code>) &amp; disposable emails inline, and captures <code className="font-mono">utm_*</code> / <code className="font-mono">referrer</code> / Geo country / device type automatically. When called with a Gong&apos;s <code className="font-mono">midas_pk_</code> key, it fetches <code className="font-mono">GET /gongs/:key/config</code> so colors (<code className="font-mono">custom</code> or <code className="font-mono">match-host</code>) and copy updated in the Midas UI sync automatically unless overridden by inline <code className="font-mono">data-*</code> attributes.
@@ -501,12 +504,12 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`
 </script>`}
             />
 
-            <div className="rounded-2xl border border-gold-500/40 bg-white overflow-hidden text-xs">
-              <table className="min-w-full divide-y divide-gold-500/25 text-left">
+            <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden text-xs">
+              <table className="min-w-full divide-y divide-royal-700/10 text-left">
                 <thead className="bg-thistle-100/80 text-royal-800 font-bold text-[10px] uppercase">
                   <tr><th className="py-2.5 px-4">Attribute</th><th className="py-2.5 px-4">Default</th><th className="py-2.5 px-4">Description</th></tr>
                 </thead>
-                <tbody className="divide-y divide-gold-500/20">
+                <tbody className="divide-y divide-royal-700/10">
                   <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-key</td><td className="py-2 px-4 font-mono">required</td><td className="py-2 px-4">Gong Publishable Key (<code className="font-mono">midas_pk_...</code>) or omit when using <code className="font-mono">data-endpoint=&quot;/api/midas/subscribe&quot;</code></td></tr>
                   <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-gong</td><td className="py-2 px-4 font-mono">auto from pk</td><td className="py-2 px-4">Target Gong slug or CUID (also accepts <code className="font-mono">data-gong-id</code> / <code className="font-mono">data-gong-slug</code>)</td></tr>
                   <tr><td className="py-2 px-4 font-mono font-bold text-royal-700">data-fields / data-schema</td><td className="py-2 px-4 font-mono">email,name,cadence</td><td className="py-2 px-4">Preset list or declarative JSON schema; <code className="font-mono">email</code> is always anchored first</td></tr>
@@ -522,7 +525,7 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`
           </section>
 
           {/* 7. NEXT.JS PROXY & REACT SDK */}
-          <section id="react-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="react-sdk" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Zero-CLI Next.js Proxy &amp; React SDK</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Use <code className="font-mono">@midas-aem/client/next</code> for a 1-line App Router endpoint keeping <code className="font-mono">MIDAS_API_KEY</code> strictly on your server, or pass a write-only <code className="font-mono">midas_pk_</code> key directly to <code className="font-mono">&lt;MidasModal /&gt;</code> / <code className="font-mono">&lt;MidasEmbed /&gt;</code> / <code className="font-mono">useMidasModal()</code>.
@@ -567,7 +570,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 8. PROGRESSIVE PROFILING & CART RECOVERY */}
-          <section id="progressive" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="progressive" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Progressive Profiling, Partial Capture &amp; Cart Recovery</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Supported JSON schema field types: <code className="font-mono">email</code>, <code className="font-mono">text</code>, <code className="font-mono">url</code>, <code className="font-mono">number</code>, <code className="font-mono">tel</code>, <code className="font-mono">select</code> (<code className="font-mono">options: string[]</code>), <code className="font-mono">cadence</code>, and <code className="font-mono">boolean</code> (with conditional <code className="font-mono">followUp</code> expansion). MIDAS always anchors <code className="font-mono">email</code> first. On Step 1 continuation, input blur, or tab close (<code className="font-mono">pagehide</code> beacon), partial data checkpoints to <code className="font-mono">POST /api/public/town-crier/capture-partial</code>. If enabled on the Gong, abandoned sessions receive a recovery nudge with 1-click completion (<code className="font-mono">/api/public/town-crier/recover/:token?complete=1</code>), guarded by a 14-day per-email cooldown and suppression checks.
@@ -599,7 +602,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 9. HOSTED GONG PAGES, RSS & PREFERENCE CENTER */}
-          <section id="hosted-pages" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="hosted-pages" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Hosted Gong Archives, RSS 2.0 &amp; Self-Serve Preference Center</h2>
             <EndpointTable
               rows={[
@@ -616,13 +619,13 @@ export function SubscribeCTA() {
           </section>
 
           {/* 10. EMAIL ENVELOPES & PERSONALIZATION TOKENS */}
-          <section id="email-envelopes" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="email-envelopes" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Email Envelopes &amp; Personalization Tokens</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Interpolation order: (1) Variables &amp; Fallbacks (<code className="font-mono">{'{{name|there}}'}</code>, <code className="font-mono">{'{{firstName|there}}'}</code>, <code className="font-mono">{'{{lastName}}'}</code>, <code className="font-mono">{'{{company|your company}}'}</code>, <code className="font-mono">{'{{position|your role}}'}</code>, <code className="font-mono">{'{{senderName}}'}</code>, <code className="font-mono">{'{{reference_company}}'}</code>, <code className="font-mono">{'{{event.property}}'}</code>, <code className="font-mono">{'{{complete_url}}'}</code>, <code className="font-mono">{'{{resume_url}}'}</code>); (2) Tracked Artifacts (<code className="font-mono">{'{{artifact:slug}}'}</code>); (3) Pipe-delimited Spintax (<code className="font-mono">{'{Hi|Hey|Hello}'}</code>); (4) CAN-SPAM postal address + Manage Preferences + RFC-8058 Unsubscribe footer.
             </p>
-            <div className="rounded-2xl border border-gold-500/45 bg-white overflow-hidden shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-thistle-50 border-b border-gold-500/35">
+            <div className="rounded-2xl border border-royal-700/12 bg-white overflow-hidden shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-thistle-50 border-b border-royal-700/10">
                 <div className="flex gap-1.5">
                   {(['card', 'editorial', 'minimal', 'plain'] as EnvelopeStyle[]).map((style) => (
                     <button
@@ -630,7 +633,7 @@ export function SubscribeCTA() {
                       type="button"
                       onClick={() => setPreviewEnvelope(style)}
                       className={`px-3 py-1 rounded-lg text-xs font-bold capitalize ${
-                        previewEnvelope === style ? 'bg-royal-700 text-white' : 'bg-white text-royal-800 border border-gold-500/30'
+                        previewEnvelope === style ? 'bg-royal-700 text-white' : 'bg-white text-royal-800 border border-royal-700/10'
                       }`}
                     >
                       {style}
@@ -644,7 +647,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 11. BEHAVIORAL & TRANSACTIONAL EVENTS */}
-          <section id="api-events" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="api-events" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Behavioral &amp; Transactional Events API</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Emit product events via <code className="font-mono">POST /api/events/track</code> (<code className="font-mono">events:write</code> or <code className="font-mono">campaigns:write</code>) to trigger instant or delayed transactional emails (<code className="font-mono">SEND_TRANSACTIONAL</code>), Gong subscriptions (<code className="font-mono">SUBSCRIBE_GONG</code>), or campaign enrollment (<code className="font-mono">ENROLL_CAMPAIGN</code>).
@@ -672,7 +675,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 12. CAMPAIGNS */}
-          <section id="api-campaigns" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="api-campaigns" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Campaigns, Sequences &amp; Sandbox</h2>
             <EndpointTable
               rows={[
@@ -690,7 +693,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 13. LEADS */}
-          <section id="api-leads" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="api-leads" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Leads, Ingestion Jobs &amp; Enrichment</h2>
             <EndpointTable
               rows={[
@@ -704,7 +707,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 14. ARTIFACTS */}
-          <section id="api-artifacts" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="api-artifacts" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Tracked Artifacts &amp; MIME Attachments</h2>
             <EndpointTable
               rows={[
@@ -717,7 +720,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 15. DOMAINS, KB & INBOX */}
-          <section id="api-workspace" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="api-workspace" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Domains, Knowledge Base &amp; Inbox (API Key Enabled)</h2>
             <p className="text-xs text-royal-950/80">Supports both Dashboard Session JWTs and scoped <code className="font-mono">midas_live_</code> API keys (<code className="font-mono">domains:*</code>, <code className="font-mono">knowledge:*</code>, <code className="font-mono">inbox:*</code>).</p>
             <EndpointTable
@@ -734,7 +737,7 @@ export function SubscribeCTA() {
           </section>
 
           {/* 16. REMOTE MCP & DISCOVERY */}
-          <section id="mcp-server" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="mcp-server" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Stateless Remote MCP Server &amp; LLM Discovery</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Connect Claude Code, Cursor, or Codex directly to MIDAS via our stateless Streamable HTTP JSON-RPC 2.0 endpoint at <code className="font-mono">POST {origin}/api/mcp</code> or using the zero-config stdio bridge.
@@ -755,33 +758,41 @@ export function SubscribeCTA() {
   }
 }`}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
-                <p className="font-bold text-royal-800 uppercase text-[10px]">7 Scope-Guarded MCP Tools</p>
-                <ul className="space-y-1 font-mono text-[11px] text-royal-950/85">
-                  <li>• midas_create_gong_channel (town_crier:write)</li>
-                  <li>• midas_get_embed_snippet (town_crier:read)</li>
-                  <li>• midas_subscribe_contact (town_crier:write)</li>
-                  <li>• midas_track_event (events:write)</li>
-                  <li>• midas_send_sandbox_test (campaigns:write)</li>
-                  <li>• midas_get_campaign_health (campaigns:read)</li>
-                  <li>• midas_create_artifact (campaigns:write)</li>
-                </ul>
+            <div className="p-4 rounded-2xl bg-white border border-royal-700/10 space-y-2 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-royal-800 uppercase text-[10px]">
+                  {MIDAS_REGISTRY.toolCount} Scope-Guarded MCP Tools · v{MIDAS_REGISTRY.version}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <StatusPill tone="positive">{MIDAS_REGISTRY.readOnlyToolCount} read-only</StatusPill>
+                  <StatusPill tone="warning">{MIDAS_REGISTRY.writeToolCount} write</StatusPill>
+                </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white border border-gold-500/35 space-y-1.5">
-                <p className="font-bold text-royal-800 uppercase text-[10px]">Machine-Readable Discovery Endpoints</p>
-                <ul className="space-y-1 font-mono text-[11px] text-royal-800">
-                  <li><a className="hover:underline" href="/llms.txt" target="_blank" rel="noreferrer">GET /llms.txt</a> — llmstxt.org v2 index</li>
-                  <li><a className="hover:underline" href="/llms-full.txt" target="_blank" rel="noreferrer">GET /llms-full.txt</a> — Full bundled context</li>
-                  <li><a className="hover:underline" href="/docs.md" target="_blank" rel="noreferrer">GET /docs.md</a> — Markdown technical manual</li>
-                  <li><a className="hover:underline" href="/openapi.json" target="_blank" rel="noreferrer">GET /openapi.json</a> — OpenAPI 3.1.0 schema</li>
-                </ul>
-              </div>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 font-mono text-[11px] text-royal-950/85 max-h-72 overflow-y-auto pr-1">
+                {MIDAS_REGISTRY.tools.map((tool) => (
+                  <li key={tool.name}>
+                    • {tool.name} <span className="text-royal-700/70">({tool.scope})</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-royal-950/65 pt-1">
+                Protocol versions advertised: <code className="font-mono">{MIDAS_REGISTRY.protocolVersions.join(', ')}</code>. During <code className="font-mono">initialize</code>, a supported client version is echoed; newer requests clamp to <code className="font-mono">{MIDAS_REGISTRY.defaultProtocolVersion}</code> and older ones to the oldest still supported, so already-connected clients keep working across upgrades.
+              </p>
+            </div>
+            <div className="p-4 rounded-2xl bg-white border border-royal-700/10 space-y-1.5">
+              <p className="font-bold text-royal-800 uppercase text-[10px]">Machine-Readable Discovery Endpoints</p>
+              <ul className="space-y-1 font-mono text-[11px] text-royal-800">
+                <li><a className="hover:underline" href="/llms.txt" target="_blank" rel="noreferrer">GET /llms.txt</a> — llmstxt.org v2 index</li>
+                <li><a className="hover:underline" href="/llms-full.txt" target="_blank" rel="noreferrer">GET /llms-full.txt</a> — Full bundled context</li>
+                <li><a className="hover:underline" href="/docs.md" target="_blank" rel="noreferrer">GET /docs.md</a> — Markdown technical manual</li>
+                <li><a className="hover:underline" href="/openapi.json" target="_blank" rel="noreferrer">GET /openapi.json</a> — OpenAPI 3.1.0 schema</li>
+                <li><a className="hover:underline" href="/.well-known/mcp.json" target="_blank" rel="noreferrer">GET /.well-known/mcp.json</a> — MCP discovery manifest</li>
+              </ul>
             </div>
           </section>
 
           {/* 17. WEBHOOKS & HMAC */}
-          <section id="webhooks" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="webhooks" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Outbound CRM Webhooks, Payloads &amp; HMAC Verification</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
               Every delivery signs the JSON body with your <code className="font-mono">whsec_...</code> secret using <code className="font-mono">X-Midas-Signature: t=&lt;unix_sec&gt;,v1=&lt;hmac_sha256_hex&gt;</code> (with a 5-minute timestamp replay window and up to 3 retry attempts). Active events: <code className="font-mono">*</code>, <code className="font-mono">lead.replied</code>, <code className="font-mono">gong.subscribed</code>, <code className="font-mono">gong.abandoned</code>, <code className="font-mono">event.tracked</code>, <code className="font-mono">deliverability.circuit_tripped</code>, and <code className="font-mono">deal.booked</code>.
@@ -825,7 +836,7 @@ export async function POST(req: Request) {
           </section>
 
           {/* 18. ECOSYSTEM STACK RECIPES */}
-          <section id="ecosystems" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="ecosystems" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Stack Recipes: Astro, SvelteKit, Webflow, Zapier &amp; n8n</h2>
             <CodeBlock
               id="stack-rec"
@@ -849,7 +860,7 @@ JSON Body:
           </section>
 
           {/* 19. CLI */}
-          <section id="cli" className="space-y-4 scroll-mt-24 pb-8 border-b border-gold-500/35">
+          <section id="cli" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">CLI Scaffolder, MCP Bridge &amp; Operations CLI</h2>
             <CodeBlock
               id="cli-ref"
@@ -885,7 +896,7 @@ python -c "from midas_aem import MidasClient; print(MidasClient().get_stats())"`
 
         <aside className="hidden xl:block w-56 shrink-0 py-10 pr-6 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto no-print">
           <p className="text-[10px] font-black uppercase tracking-widest text-thistle-500 mb-3">On This Page</p>
-          <ul className="space-y-1.5 text-xs border-l border-gold-500/40 pl-3">
+          <ul className="space-y-1.5 text-xs border-l border-royal-700/10 pl-3">
             {NAV_GROUPS.flatMap((g) => g.items).map((item) => (
               <li key={item.id}>
                 <a

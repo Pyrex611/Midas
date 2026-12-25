@@ -34,7 +34,7 @@ export const DrilldownDrawer: React.FC<DrilldownDrawerProps> = ({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search leads by name, email, or company..."
-          className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs text-royal-950 focus:outline-none focus:border-gold-500"
+          className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs text-royal-950 focus:outline-none focus:border-gold-500"
           autoFocus
         />
 
@@ -46,7 +46,7 @@ export const DrilldownDrawer: React.FC<DrilldownDrawerProps> = ({
               <div
                 key={l.id}
                 onClick={() => onLeadClick(l)}
-                className="p-3 bg-thistle-50/70 hover:bg-thistle-100 border border-gold-500/35 glow-gold-hover rounded-xl cursor-pointer transition-all flex items-center justify-between text-xs"
+                className="p-3 bg-thistle-50/70 hover:bg-thistle-100 border border-royal-700/10 glow-gold-hover rounded-xl cursor-pointer transition-all flex items-center justify-between text-xs"
               >
                 <div>
                   <p className="font-bold text-royal-950">{l.name}</p>
@@ -55,7 +55,7 @@ export const DrilldownDrawer: React.FC<DrilldownDrawerProps> = ({
                     {l.company || 'No Company'} · {l.position || 'No Title'}
                   </p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-gold-500/35 text-royal-800">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-royal-700/10 text-royal-800">
                   {l.outreachStatus || l.status}
                 </span>
               </div>

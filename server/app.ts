@@ -1,12 +1,13 @@
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env';
-import { logger } from './config/logger';
 import { requireAuth } from './middleware/auth.middleware';
 import { requireAdmin } from './middleware/requireAdmin.middleware';
-import { requireAuthOrApiKey } from './middleware/dualAuth.middleware';
+import { requireAuthOrApiKey, requireScopeIfApiKey } from './middleware/dualAuth.middleware';
 import { requestTimeoutGuard } from './middleware/requestTimeoutGuard.middleware';
+import { requestContext } from './middleware/requestContext.middleware';
 import { createRateLimiter, limitMetadataSize } from './middleware/rateLimit.middleware';
+import { importRecipients } from './controllers/townCrier.controller';
 import cronRoutes from './routes/cron.routes';
 import leadRoutes from './routes/lead.routes';
 import campaignRoutes from './routes/campaign.routes';
@@ -37,6 +38,8 @@ import apiKeyRoutes from './routes/apiKey.routes';
 import sandboxRoutes from './routes/sandbox.routes';
 import knowledgeRoutes from './routes/knowledge.routes';
 import artifactRoutes from './routes/artifact.routes';
+import artifactLinkRoutes from './routes/artifactLink.routes';
+import imageRoutes from './routes/image.routes';
 import billingRoutes from './routes/billing.routes';
 import authChallengeRoutes from './routes/authChallenge.routes';
 import seoRoutes from './routes/seo.routes';
@@ -65,11 +68,11 @@ const dashboardCors = cors({
       /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(cleanOrigin) &&
       cleanOrigin.startsWith(`https://${env.CORS_VERCEL_PROJECT_PREFIX}-`);
 
+    const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin);
     const isAllowed =
       allowedOrigins.includes(cleanOrigin) ||
       isOwnVercelPreview ||
-      /^https?:\/\/localhost(:\d+)?$/.test(cleanOrigin) ||
-      /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(cleanOrigin);
+      (env.NODE_ENV !== 'production' && isLocalOrigin);
 
     callback(null, isAllowed);
   },
@@ -132,6 +135,7 @@ app.use((req, res, next) => {
     req.path.startsWith('/.well-known/') ||
     req.path.startsWith('/g/') ||
     req.path.startsWith('/p/') ||
+    req.path.startsWith('/r/') ||
     req.path.startsWith('/docs') ||
     req.path.startsWith('/developers') ||
     req.path.startsWith('/vs/') ||
@@ -151,14 +155,7 @@ app.use((req, res, next) => {
   return dashboardCors(req, res, next);
 });
 
-app.use((req, res, next) => {
-  const start = Date.now();
-  res.on('finish', () => {
-    const duration = Date.now() - start;
-    logger.info(`[HTTP] ${req.method} ${req.originalUrl} ${res.statusCode} - ${duration}ms`);
-  });
-  next();
-});
+app.use(requestContext);
 
 app.get('/api/health', async (req, res) => {
   if (req.query.deep !== '1') return res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -193,6 +190,14 @@ const publicTelemetryLimiter = createRateLimiter({
   keyPrefix: 'pub_tel',
 });
 
+// Shared-office NATs can burst many recipient clicks at once, so redirects get a wider ceiling.
+const publicArtifactLinkLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 1200,
+  keyPrefix: 'pub_art_link',
+});
+
+app.use('/r', publicArtifactLinkLimiter, artifactLinkRoutes);
 app.use('/', seoRoutes);
 
 app.use('/api/auth', authChallengeRoutes);
@@ -204,8 +209,15 @@ app.use('/api/track', publicTelemetryLimiter, trackRoutes);
 
 app.post('/api/public/town-crier/subscribe', publicSubscribeLimiter, limitMetadataSize(16384));
 app.post('/api/public/town-crier/capture-partial', limitMetadataSize(16384));
-app.post('/api/public/town-crier/recipients/import', publicSubscribeLimiter);
 app.use('/api/public/town-crier', townCrierPublicRoutes);
+
+// Bulk CSV import is a write action: secret key or dashboard session only (never midas_pk_), on dashboard CORS.
+app.post(
+  '/api/town-crier/recipients/import',
+  requireAuthOrApiKey,
+  requireScopeIfApiKey('town_crier:write'),
+  ...importRecipients
+);
 
 // MCP handles unauthenticated capability discovery (initialize, ping, tools/list)
 // and strictly enforces requireAuthOrApiKey inside mcp.routes.ts on tools/call.
@@ -227,6 +239,7 @@ app.use('/api/migrator', requireAuth, migratorRoutes);
 app.use('/api/referrals', requireAuth, referralRoutes);
 
 app.use('/api/ai', requireAuth, aiRoutes);
+app.use('/api/images', requireAuthOrApiKey, imageRoutes);
 app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);

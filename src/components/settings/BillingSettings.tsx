@@ -80,7 +80,7 @@ export const BillingSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="card-midas rounded-2xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gold-500/35">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-royal-700/10">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h3 className="text-base font-black text-royal-950 tracking-tight">
@@ -88,7 +88,7 @@ export const BillingSettings: React.FC = () => {
               </h3>
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                 isAdmin
-                  ? 'bg-royal-700 text-gold-300 border-gold-400/50'
+                  ? 'bg-royal-700 text-gold-300 border-royal-700/12'
                   : status?.status === 'ACTIVE'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-rose-50 text-rose-700 border-rose-200'
@@ -116,7 +116,7 @@ export const BillingSettings: React.FC = () => {
           {meterRows.map(([label, used, max]) => {
             const pct = isAdmin ? 5 : Math.min(100, Math.round(((used as number) / Math.max(1, max as number)) * 100));
             return (
-              <div key={label as string} className="p-3.5 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-1.5 text-xs">
+              <div key={label as string} className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-1.5 text-xs">
                 <div className="flex justify-between font-bold text-royal-950">
                   <span>{label as string}</span>
                   <span className="font-mono text-royal-700">
@@ -139,7 +139,7 @@ export const BillingSettings: React.FC = () => {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h3 className="text-base font-black text-royal-950">Upgrade Your Workspace Plan</h3>
           {annualAvailable && (
-            <div className="flex p-1 bg-white border border-gold-500/40 rounded-xl gap-1 text-xs">
+            <div className="flex p-1 bg-white border border-royal-700/10 rounded-xl gap-1 text-xs">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
@@ -187,7 +187,7 @@ export const BillingSettings: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black uppercase tracking-wider text-royal-700">{t.displayName}</span>
                     {t.tier === 'CHIEF' && (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-gold-200 text-royal-950 border border-gold-500/50">
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-gold-200 text-royal-950 border border-royal-700/12">
                         FOUNDING RATE · SAVE 30%
                       </span>
                     )}
@@ -200,7 +200,7 @@ export const BillingSettings: React.FC = () => {
                     <span className="text-xs text-thistle-500">/month</span>
                   </div>
 
-                  <ul className="space-y-2 pt-3 border-t border-gold-500/30 text-xs text-royal-950/85">
+                  <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/85">
                     <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>{t.monthlyEmails.toLocaleString()}</strong> emails/month</span></li>
                     <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>{t.maxLeads.toLocaleString()}</strong> leads · <strong>{t.maxSubscribers.toLocaleString()}</strong> subscribers</span></li>
                     <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>{t.maxKnowledgeBases}</strong> Knowledge Bases ({t.maxResourcesPerKnowledgeBase} resources/KB)</span></li>
@@ -214,7 +214,7 @@ export const BillingSettings: React.FC = () => {
                   <button
                     type="button"
                     disabled
-                    className="w-full py-2.5 bg-thistle-100 text-royal-800 border border-gold-500/35 rounded-xl text-xs font-bold"
+                    className="w-full py-2.5 bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold"
                   >
                     Unlocked via Superadmin
                   </button>
@@ -222,7 +222,7 @@ export const BillingSettings: React.FC = () => {
                   <button
                     type="button"
                     disabled
-                    className="w-full py-2.5 bg-thistle-100 text-royal-800 border border-gold-500/35 rounded-xl text-xs font-bold"
+                    className="w-full py-2.5 bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold"
                   >
                     Active Plan
                   </button>

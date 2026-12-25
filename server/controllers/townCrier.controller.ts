@@ -363,7 +363,14 @@ export const importRecipients = [
         insertedCount += r.count;
       }
 
-      res.status(201).json({ success: true, totalRows: rows.length, importedCount: insertedCount });
+      res.status(201).json({
+        success: true,
+        totalRows: rows.length,
+        importedCount: insertedCount,
+        // Kept for clients built against the original API-key route response shape.
+        processedRows: rows.length,
+        insertedCount,
+      });
     } catch (error) { next(error); }
   },
 ];

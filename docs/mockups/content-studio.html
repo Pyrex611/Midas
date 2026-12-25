@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Content Studio</title><link rel="stylesheet" href="_shell.css">
+<style>
+.studio{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+.brief .input{margin-bottom:10px}
+.draft{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--hair);border-radius:14px;padding:14px}
+.draft.sel{border-color:var(--r600);box-shadow:0 0 0 3px rgba(109,59,130,.08)}
+.draft .tag{display:flex;align-items:center;justify-content:space-between}
+.draft h4{font-size:13px;font-weight:800;letter-spacing:-.01em;color:var(--r950)}
+.draft p{font-size:11.5px;color:#57415F;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.draft .meta{display:flex;gap:10px;font-size:10.5px;color:var(--t500)}
+.score{font-size:10px;font-weight:800;color:var(--ok);background:var(--okbg);padding:2px 7px;border-radius:99px;border:1px solid rgba(31,122,85,.18)}
+.refine{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.drafts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.consolidate{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(120deg,var(--r800),var(--r700));color:#F3E8F5;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.consolidate b{font-size:13px}
+.consolidate .s{font-size:11px;color:#C9AECF;margin-top:2px}
+.consolidate .btn{background:var(--g400);border-color:var(--g400);color:var(--r950)}
+.consolidate .btn.ghost{background:transparent;border-color:rgba(255,255,255,.22);color:#F3E8F5}
+.cover{height:84px;border-radius:10px;border:1px solid var(--hair);background:linear-gradient(135deg,var(--r600),var(--t300) 55%,var(--g300));position:relative;overflow:hidden}
+.cover:after{content:"AI cover";position:absolute;left:8px;bottom:6px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(31,17,36,.45);padding:2px 6px;border-radius:5px}
+.voicebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style></head><body><div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark">M</div><b>MIDAS</b></div>
+  <div class="navlabel">Workspace</div>
+  <div class="nav"><span class="dot"></span>Home</div>
+  <div class="nav"><span class="dot"></span>Campaigns</div>
+  <div class="nav"><span class="dot"></span>Town Crier</div>
+  <div class="nav"><span class="dot"></span>Leads</div>
+  <div class="navlabel">Content</div>
+  <div class="nav active"><span class="dot"></span>Content Studio</div>
+  <div class="nav"><span class="dot"></span>Artifacts</div>
+  <div class="nav"><span class="dot"></span>Knowledge Base</div>
+</aside>
+<main class="main">
+  <div class="top"><div class="crumb">Content Studio <span class="muted">/</span> <b>New article — deliverability playbook</b></div><div class="topright"><span class="pill gold">Anti-Slop ON</span><div class="avatar">AM</div></div></div>
+  <div class="content">
+    <div class="between" style="margin-bottom:16px">
+      <div><h1>Content Studio</h1><div class="sub">One brief, a small portfolio of drafts. Refine with chips, then consolidate the strongest into a publish-ready article.</div></div>
+      <div class="row" style="gap:8px"><button class="btn">Save draft</button><button class="btn primary">Publish to blog…</button></div>
+    </div>
+    <div class="studio">
+      <div class="card brief">
+        <h3>Brief</h3>
+        <div class="hint">Grounds every draft and every generated image.</div>
+        <div style="margin-top:12px"><label class="lbl">Topic</label><div class="input">Cold email deliverability in 2027</div></div>
+        <div><label class="lbl">Target keywords</label><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip active">deliverability</span><span class="chip">SPF DKIM DMARC</span><span class="chip">warm-up</span></div></div>
+        <div style="margin-top:10px"><label class="lbl">Audience</label><div class="input">B2B SaaS founders</div></div>
+        <div class="grid2" style="margin-top:10px"><div><label class="lbl">Length</label><div class="input">1,400 words</div></div><div><label class="lbl">Tone</label><div class="input">Practical, calm</div></div></div>
+        <div class="divider"></div>
+        <div class="between"><span class="lbl" style="margin:0">Voice persona</span><span class="pill ok">Applied</span></div>
+        <div class="voicebar"><span class="pill">No hype</span><span class="pill">Short sentences</span><span class="pill">No em-dash stacking</span></div>
+        <div class="between" style="margin-top:12px"><span class="lbl" style="margin:0">Knowledge base</span><span class="pill ok">3 sources</span></div>
+        <div class="between" style="margin-top:8px"><span class="lbl" style="margin:0">Hero image</span><span class="pill gold">AI-generated</span></div>
+        <div class="cover" style="margin-top:8px"></div>
+        <button class="btn" style="width:100%;justify-content:center;margin-top:10px">Change cover image</button>
+      </div>
+
+      <div>
+        <div class="between" style="margin-bottom:10px">
+          <div><h3 style="font-size:14px;font-weight:800">Draft portfolio · 3+1+1</h3><div class="hint">Three distinct angles plus one alternate opening and one condensed cut — pick, mix, or consolidate.</div></div>
+          <div class="row" style="gap:6px"><span class="pill ok">3 ready</span><span class="pill">2 alternates</span></div>
+        </div>
+        <div class="drafts">
+          <div class="draft sel">
+            <div class="tag"><span class="pill solid">Draft A · Direct</span><span class="score">92 fit</span></div>
+            <h4>Your emails are not landing. Here is the 20-minute fix.</h4>
+            <p>Deliverability is not a mystery box. Three records — SPF, DKIM and DMARC — decide whether your cold email reaches the inbox or disappears into spam. This playbook walks through the exact order to configure them…</p>
+            <div class="meta"><span>1,380 words</span><span>4 sections</span><span>FAQ 3</span></div>
+            <div class="refine"><span class="chip">Sharpen hook</span><span class="chip">Add example</span><span class="chip">Tighten to 900</span></div>
+          </div>
+          <div class="draft">
+            <div class="tag"><span class="pill">Draft B · Story-led</span><span class="score">88 fit</span></div>
+            <h4>The founder who sent 4,000 emails and landed in spam</h4>
+            <p>It started with a clean list and a warm domain. Three weeks later, open rates fell off a cliff. What changed was not the copy — it was a missing DMARC record and a sender that had never been warmed up…</p>
+            <div class="meta"><span>1,420 words</span><span>5 sections</span><span>FAQ 3</span></div>
+            <div class="refine"><span class="chip">Make it concrete</span><span class="chip">Cut the intro</span><span class="chip">Add checklist</span></div>
+          </div>
+          <div class="draft">
+            <div class="tag"><span class="pill">Draft C · Checklist</span><span class="score">90 fit</span></div>
+            <h4>The 2027 cold email deliverability checklist</h4>
+            <p>Work through this list before your next campaign: authenticate the domain, warm the mailbox for 14 days, keep links out of the first touch, and watch bounce rate daily. Each item includes the exact setting…</p>
+            <div class="meta"><span>1,260 words</span><span>4 sections</span><span>FAQ 3</span></div>
+            <div class="refine"><span class="chip">More scannable</span><span class="chip">Soften tone</span><span class="chip">Add sources</span></div>
+          </div>
+        </div>
+        <div class="drafts" style="margin-top:12px;grid-template-columns:repeat(2,1fr)">
+          <div class="draft" style="padding:12px 14px">
+            <div class="tag"><span class="pill">Alt opening</span><span class="muted" style="font-size:10.5px">swap into any draft</span></div>
+            <h4>Three DNS records stand between you and the inbox</h4>
+            <p>Audit your sending domain in ten minutes: SPF, DKIM, DMARC. No tooling required — just your DNS panel and a test mailbox…</p>
+          </div>
+          <div class="draft" style="padding:12px 14px">
+            <div class="tag"><span class="pill">Condensed</span><span class="muted" style="font-size:10.5px">for newsletter teaser</span></div>
+            <h4>The 20-minute deliverability fix</h4>
+            <p>A short version for readers who want the checklist without the backstory. 620 words, 3 sections, one call to action…</p>
+          </div>
+        </div>
+        <div class="consolidate">
+          <div><b>Consolidate into one publish-ready draft</b><div class="s">Merge the strongest parts of Draft A + C, keep the checklist structure, and carry over the verified claims list.</div></div>
+          <div class="row" style="gap:8px"><button class="btn ghost">Keep portfolio</button><button class="btn">Consolidate drafts</button></div>
+        </div>
+        <div class="footnote" style="margin-top:10px">Consolidation uses 2 AI credits and marks any unverified claim for review before publishing.</div>
+      </div>
+    </div>
+  </div>
+</main></div></body></html>

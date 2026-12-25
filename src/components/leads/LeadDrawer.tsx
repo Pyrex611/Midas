@@ -162,9 +162,9 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
       width="xl"
     >
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gold-500/35">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-royal-700/10">
           <div className="flex flex-wrap gap-2">
-            <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-thistle-100 text-royal-950 border border-gold-500/30">
+            <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-thistle-100 text-royal-950 border border-royal-700/10">
               Status: {lead.status}
             </span>
             <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-royal-700 text-white">
@@ -176,7 +176,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
               </span>
             )}
             {lead.timezone && (
-              <span className="px-2.5 py-1 text-xs font-mono rounded-lg bg-thistle-50 text-royal-800 border border-gold-500/30">
+              <span className="px-2.5 py-1 text-xs font-mono rounded-lg bg-thistle-50 text-royal-800 border border-royal-700/10">
                 TZ: {lead.timezone}
               </span>
             )}
@@ -194,18 +194,18 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
         </div>
 
         {enriched && (
-          <div className="p-4 bg-thistle-50/80 border border-gold-500/45 rounded-2xl space-y-2 text-xs">
+          <div className="p-4 bg-thistle-50/80 border border-royal-700/12 rounded-2xl space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-royal-700">AI Lead Intelligence</span>
               {enriched.industry && (
-                <span className="px-2 py-0.5 rounded bg-white border border-gold-500/30 text-[10px] font-bold text-royal-800">
+                <span className="px-2 py-0.5 rounded bg-white border border-royal-700/10 text-[10px] font-bold text-royal-800">
                   {enriched.industry}
                 </span>
               )}
             </div>
             {enriched.companySummary && <p className="text-royal-950/85 leading-relaxed">{enriched.companySummary}</p>}
             {enriched.personalizationHook && (
-              <div className="p-2.5 bg-white border border-gold-500/35 rounded-xl">
+              <div className="p-2.5 bg-white border border-royal-700/10 rounded-xl">
                 <span className="text-[10px] font-bold uppercase text-thistle-500 block">Outreach Opener Hook</span>
                 <p className="font-medium text-royal-950 mt-0.5">{enriched.personalizationHook}</p>
               </div>
@@ -213,7 +213,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
             {enriched.likelyPainPoints && enriched.likelyPainPoints.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {enriched.likelyPainPoints.map((p, idx) => (
-                  <span key={idx} className="px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/30 text-[10px]">
+                  <span key={idx} className="px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-royal-700/10 text-[10px]">
                     {p}
                   </span>
                 ))}
@@ -234,8 +234,8 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
               const isSending = sendingNowId === item.id;
 
               return (
-                <div key={item.id} className="p-4 rounded-2xl bg-amber-50/60 border border-gold-500/45 space-y-3 text-xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-gold-500/35">
+                <div key={item.id} className="p-4 rounded-2xl bg-amber-50/60 border border-royal-700/12 space-y-3 text-xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-royal-700/10">
                     <span className="font-bold text-amber-950 text-[11px]">
                       {isEditing ? 'Editing Template' : 'Resolved Live Preview'}
                     </span>
@@ -243,7 +243,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                     <div className="flex items-center gap-2">
                       {!isEditing ? (
                         <>
-                          <button onClick={() => handleStartEditScheduled(item)} className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 font-bold rounded-lg border border-gold-500/35 text-[10px]">
+                          <button onClick={() => handleStartEditScheduled(item)} className="px-2.5 py-1 bg-white hover:bg-thistle-100 text-royal-800 font-bold rounded-lg border border-royal-700/10 text-[10px]">
                             Edit
                           </button>
                           <button onClick={() => handleSendNow(item.id)} disabled={isSending} className="px-3 py-1 btn-royal font-bold rounded-lg text-[10px] flex items-center gap-1">
@@ -264,8 +264,8 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
 
                   {isEditing ? (
                     <div className="space-y-2">
-                      <input type="text" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg text-xs font-mono" />
-                      <textarea rows={6} value={editBody} onChange={(e) => setEditBody(e.target.value)} className="w-full p-3 bg-white border border-gold-500/40 rounded-lg text-xs font-mono" />
+                      <input type="text" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg text-xs font-mono" />
+                      <textarea rows={6} value={editBody} onChange={(e) => setEditBody(e.target.value)} className="w-full p-3 bg-white border border-royal-700/10 rounded-lg text-xs font-mono" />
                     </div>
                   ) : (
                     <div className="space-y-1">
@@ -284,7 +284,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
           {loading ? (
             <div className="py-12 text-center text-xs text-thistle-500">Loading conversation history...</div>
           ) : thread.length === 0 && scheduledEmails.length === 0 ? (
-            <div className="p-6 text-center rounded-xl bg-thistle-50 border border-gold-500/30 text-xs text-thistle-500">
+            <div className="p-6 text-center rounded-xl bg-thistle-50 border border-royal-700/10 text-xs text-thistle-500">
               No emails sent or queued yet for this lead.
             </div>
           ) : (
@@ -294,11 +294,11 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                   key={msg.id}
                   className={`p-4 rounded-2xl text-xs space-y-1.5 ${
                     msg.isIncoming
-                      ? 'bg-thistle-50 border border-gold-500/40 text-royal-950 mr-6'
-                      : 'bg-royal-700 text-white border border-gold-400/50 ml-6 shadow-sm'
+                      ? 'bg-thistle-50 border border-royal-700/10 text-royal-950 mr-6'
+                      : 'bg-royal-700 text-white border border-royal-700/12 ml-6 shadow-sm'
                   }`}
                 >
-                  <div className="flex items-center justify-between opacity-80 text-[10px] pb-1 border-b border-gold-500/30">
+                  <div className="flex items-center justify-between opacity-80 text-[10px] pb-1 border-b border-royal-700/10">
                     <span className="font-bold">{msg.isIncoming ? 'Prospect Reply' : 'Outbound Dispatch'}</span>
                     <span>{new Date(msg.sentAt).toLocaleString()}</span>
                   </div>
@@ -311,7 +311,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
         </div>
 
         {activeCampaignId && (
-          <div className="pt-4 border-t border-gold-500/35">
+          <div className="pt-4 border-t border-royal-700/10">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-royal-800">AI Response Copilot</span>
               {!replyDraft && (
@@ -327,7 +327,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
             </div>
 
             {replyDraft && (
-              <div className="p-4 bg-thistle-100/70 border border-gold-500/45 rounded-2xl space-y-3">
+              <div className="p-4 bg-thistle-100/70 border border-royal-700/12 rounded-2xl space-y-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-royal-700">Subject</p>
                   <p className="text-xs font-semibold text-royal-950">{replyDraft.subject}</p>
@@ -336,7 +336,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                   <p className="text-[10px] font-bold uppercase text-royal-700">Body</p>
                   <p className="text-xs text-royal-950/85 whitespace-pre-wrap">{replyDraft.body}</p>
                 </div>
-                <div className="flex justify-end gap-2 pt-2 border-t border-gold-500/35">
+                <div className="flex justify-end gap-2 pt-2 border-t border-royal-700/10">
                   <button onClick={() => setReplyDraft(null)} className="px-3 py-1 text-xs text-thistle-500 font-bold">Discard</button>
                   <button onClick={handleSendReply} disabled={sending} className="px-4 py-1.5 btn-royal text-xs font-bold rounded-lg">
                     {sending ? 'Sending...' : 'Approve & Send Reply'}

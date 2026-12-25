@@ -5,21 +5,26 @@ const STALE_LOCK_MINUTES = 10;
 
 export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'snapshots' | 'imap';
 
+/**
+ * Claims the named job lock in one atomic statement. Fails CLOSED: if the
+ * database cannot be reached we cannot prove the job is not already running,
+ * so this run is skipped instead of risking two concurrent senders.
+ */
 export async function acquireCronLock(name: CronJobName): Promise<boolean> {
   try {
-    await prisma.cronLock.upsert({ where: { name }, update: {}, create: { name } });
-
-    const claimed = await prisma.$executeRaw`
-      UPDATE "CronLock"
-      SET "locked_at" = NOW()
-      WHERE name = ${name}
-      AND ("locked_at" IS NULL OR "locked_at" < NOW() - INTERVAL '1 minute' * ${STALE_LOCK_MINUTES})
+    const rows = await prisma.$queryRaw<{ name: string }[]>`
+      INSERT INTO "CronLock" (name, "locked_at", "updated_at")
+      VALUES (${name}, NOW(), NOW())
+      ON CONFLICT (name) DO UPDATE
+        SET "locked_at" = NOW(), "updated_at" = NOW()
+        WHERE "CronLock"."locked_at" IS NULL
+           OR "CronLock"."locked_at" < NOW() - INTERVAL '1 minute' * ${STALE_LOCK_MINUTES}
+      RETURNING name
     `;
-
-    return claimed > 0;
+    return rows.length > 0;
   } catch (error) {
-    logger.error({ error, name }, 'Failed to acquire cron lock — proceeding without it');
-    return true;
+    logger.error({ error, name }, 'Failed to acquire cron lock — skipping this run (fail closed)');
+    return false;
   }
 }
 

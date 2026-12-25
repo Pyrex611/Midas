@@ -63,9 +63,9 @@ export const Sheet: React.FC<SheetProps> = ({
 
       <div className="fixed inset-y-0 right-0 flex pl-10 max-w-full">
         <div
-          className={`w-screen ${widthClasses} bg-white shadow-2xl border-l border-gold-500/45 flex flex-col transform transition-transform animate-in slide-in-from-right duration-300 ease-out`}
+          className={`w-screen ${widthClasses} bg-white shadow-2xl border-l border-royal-700/12 flex flex-col transform transition-transform animate-in slide-in-from-right duration-300 ease-out`}
         >
-          <div className="p-6 border-b border-gold-500/35 flex items-start justify-between bg-thistle-50/80">
+          <div className="p-6 border-b border-royal-700/10 flex items-start justify-between bg-thistle-50/80">
             <div>
               <h2 id={titleId} className="text-lg font-bold text-royal-950 tracking-tight">{title}</h2>
               {description && <p id={descId} className="text-xs text-thistle-500 mt-1">{description}</p>}
@@ -83,7 +83,7 @@ export const Sheet: React.FC<SheetProps> = ({
           <div className="flex-1 overflow-y-auto p-6 space-y-6">{children}</div>
 
           {footer && (
-            <div className="p-4 border-t border-gold-500/35 bg-thistle-50/80 flex justify-end gap-3">
+            <div className="p-4 border-t border-royal-700/10 bg-thistle-50/80 flex justify-end gap-3">
               {footer}
             </div>
           )}

@@ -1,0 +1,119 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Sequence Timeline</title><link rel="stylesheet" href="_shell.css">
+<style>
+.tl{position:relative;padding-left:6px}
+.tl:before{content:"";position:absolute;left:23px;top:16px;bottom:20px;width:2px;background:linear-gradient(var(--r600),var(--t300))}
+.node{position:relative;display:flex;gap:16px;margin-bottom:14px}
+.dot{width:36px;height:36px;border-radius:12px;background:#fff;border:2px solid var(--r600);display:grid;place-items:center;font-weight:900;font-size:12px;color:var(--r700);flex-shrink:0;z-index:1}
+.dot.wait{border-color:var(--g500);color:var(--warn);background:var(--g200)}
+.dot.branch{border-color:var(--r400);color:var(--r600);background:var(--t100)}
+.stepcard{flex:1;background:#fff;border:1px solid var(--hair);border-radius:14px;padding:13px 15px}
+.stepcard .hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stepcard .t{font-weight:800;font-size:13px}
+.stepcard .p{font-size:11.5px;color:var(--t500);margin-top:4px}
+.stepcard .chips{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.branchrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.branchbox{border:1px solid var(--hair);border-radius:12px;padding:10px 12px;background:var(--t50)}
+.branchbox b{font-size:11.5px;color:var(--r800)}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{padding:11px 13px;border-radius:13px;border:1px solid var(--hair);background:var(--t50)}
+.stat .n{font-size:18px;font-weight:800;color:var(--r950)}
+.stat .l{font-size:10.5px;color:var(--t500);font-weight:600;letter-spacing:.02em}
+.pill.branchp{background:var(--t100);color:var(--r600)}
+</style></head><body><div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark">M</div><b>MIDAS</b></div>
+  <div class="navlabel">Workspace</div>
+  <div class="nav"><span class="dot"></span>Home</div>
+  <div class="nav active"><span class="dot"></span>Campaigns</div>
+  <div class="nav"><span class="dot"></span>Town Crier</div>
+  <div class="nav"><span class="dot"></span>Leads</div>
+  <div class="navlabel">Content</div>
+  <div class="nav"><span class="dot"></span>Content Studio</div>
+  <div class="nav"><span class="dot"></span>Artifacts</div>
+  <div class="nav"><span class="dot"></span>Knowledge Base</div>
+</aside>
+<main class="main">
+  <div class="top"><div class="crumb">Campaigns <span class="muted">/</span> Q1 Founder Outbound <span class="muted">/</span> <b>Sequence</b></div><div class="topright"><span class="pill ok">Healthy</span><div class="avatar">AM</div></div></div>
+  <div class="content">
+    <div class="between" style="margin-bottom:16px">
+      <div><h1>Sequence timeline</h1><div class="sub">Adaptive branches follow replies and opens. Every send drains through the 5-per-sweep queue with a 20-second sender cooldown.</div></div>
+      <div class="row" style="gap:8px"><button class="btn">Simulate lead</button><button class="btn primary">+ Add step</button></div>
+    </div>
+    <div class="statgrid" style="margin-bottom:18px">
+      <div class="stat"><div class="n">1,284</div><div class="l">ENROLLED LEADS</div></div>
+      <div class="stat"><div class="n">46.2%</div><div class="l">OPEN RATE</div></div>
+      <div class="stat"><div class="n">11.8%</div><div class="l">REPLY RATE</div></div>
+      <div class="stat"><div class="n">3.1%</div><div class="l">BOUNCE RATE</div></div>
+    </div>
+    <div class="row" style="align-items:flex-start">
+      <div class="card" style="flex:1.7">
+        <div class="tl">
+          <div class="node">
+            <div class="dot">1</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Initial outreach · Day 1</span><span class="row" style="gap:6px"><span class="pill ok">Live</span><span class="pill muted">09:00 sender local</span></span></div>
+              <div class="p">Subject: Quick question, {{first_name}} · Personalised from Company Context · Spintax A/B active</div>
+              <div class="chips"><span class="pill">2 artifacts</span><span class="pill">AI draft selected per lead</span><span class="pill gold">3+1+1 variants</span></div>
+            </div>
+          </div>
+          <div class="node">
+            <div class="dot wait">⏱</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Wait 3 business days</span><span class="pill muted">Skip weekends</span></div>
+              <div class="p">Paused automatically while a lead is OOO-frozen; resumes from the original wait window.</div>
+            </div>
+          </div>
+          <div class="node">
+            <div class="dot branch">?</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Adaptive branch · did the lead open or reply?</span><span class="pill branchp">Condition</span></div>
+              <div class="branchrow">
+                <div class="branchbox"><b>Opened, no reply</b><div class="p" style="margin-top:3px">→ Step 2a: short follow-up with <span class="mono" style="color:var(--r700)">{{artifact:pricing-guide}}</span> and a generated hero image.</div></div>
+                <div class="branchbox"><b>No open</b><div class="p" style="margin-top:3px">→ Step 2b: new subject, plain-text body, link-only formatting.</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="node">
+            <div class="dot">2</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Follow-up · Day 4</span><span class="row" style="gap:6px"><span class="pill ok">Live</span><span class="pill">Queued</span></span></div>
+              <div class="p">Subject: Re: Quick question, {{first_name}} · Threaded reply chain · Unsubscribe header on</div>
+              <div class="chips"><span class="pill">1 artifact</span><span class="pill">1 generated image</span></div>
+            </div>
+          </div>
+          <div class="node">
+            <div class="dot wait">⏱</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Wait 4 days</span><span class="pill muted">Business days</span></div>
+              <div class="p">Cool-down tied to sender reputation; delays extend if the daily limit is reached.</div>
+            </div>
+          </div>
+          <div class="node" style="margin-bottom:0">
+            <div class="dot">3</div>
+            <div class="stepcard">
+              <div class="hd"><span class="t">Breakup email · Day 8</span><span class="row" style="gap:6px"><span class="pill">Draft</span></span></div>
+              <div class="p">Slot 2 of 5-send sweep · {Short nudge|One last note} spintax · Never links to attachments</div>
+              <div class="chips"><span class="pill">Cold-safe: tracked links only</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:.75;display:flex;flex-direction:column;gap:12px">
+        <div class="card soft">
+          <h3>Guardrails active</h3>
+          <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:7px">
+            <span class="pill ok">Max 5 sends / sweep</span><span class="pill ok">20s sender cooldown</span><span class="pill ok">CronLock claimed</span><span class="pill ok">Idempotency keys</span><span class="pill ok">OOO freeze</span>
+          </div>
+        </div>
+        <div class="card soft">
+          <h3>Next sweep</h3>
+          <div class="hint">The queue is drained by the cron scheduler every 5 minutes.</div>
+          <div class="divider"></div>
+          <div class="between"><span class="muted">Queued for step 2</span><b>86</b></div>
+          <div class="between" style="margin-top:6px"><span class="muted">Active senders</span><b>4 of 6</b></div>
+          <div class="between" style="margin-top:6px"><span class="muted">Est. drain time</span><b>~7 min</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main></div></body></html>

@@ -239,13 +239,13 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-royal-700 text-gold-300 font-bold text-xs flex items-center justify-center border border-gold-400/50">
+              <div className="w-7 h-7 rounded-full bg-royal-700 text-gold-300 font-bold text-xs flex items-center justify-center border border-royal-700/12">
                 {domain.domainName.charAt(0).toUpperCase()}
               </div>
             )}
 
             <h3 className="text-xl font-bold text-royal-950 tracking-tight font-mono">{domain.domainName}</h3>
-            <span className="px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-gold-500/35 text-[10px] font-mono font-bold uppercase">
+            <span className="px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-royal-700/10 text-[10px] font-mono font-bold uppercase">
               {domain.espProvider || 'mailgun'}
             </span>
           </div>
@@ -261,14 +261,14 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
               isReceivingConfirmed
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-800 border-gold-400/50'
+                : 'bg-amber-50 text-amber-800 border-royal-700/12'
             }`}>
               Replies: {isReceivingConfirmed ? 'VERIFIED' : 'PENDING CODE'}
             </span>
             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
               domain.bimiEnabled
-                ? 'bg-thistle-100 text-royal-800 border-gold-500/45'
-                : 'bg-thistle-50 text-thistle-500 border-gold-500/25'
+                ? 'bg-thistle-100 text-royal-800 border-royal-700/12'
+                : 'bg-thistle-50 text-thistle-500 border-royal-700/10'
             }`}>
               Avatar: {domain.bimiEnabled ? 'ACTIVE (BIMI)' : 'NOT CONFIGURED'}
             </span>
@@ -279,7 +279,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={handleToggleSnapshots}
-            className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold"
+            className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
           >
             {snapshotsOpen ? 'Hide Trends' : 'Health Trends (14d)'}
           </button>
@@ -287,7 +287,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
           <button
             onClick={handleInspectDns}
             disabled={inspectingDns}
-            className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-gold-500/40 text-royal-800 rounded-xl text-xs font-bold flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold flex items-center gap-1.5"
           >
             <Icons.Refresh className={inspectingDns ? 'animate-spin text-gold-600' : 'text-gold-600'} />
             <span>{inspectingDns ? 'Scanning DNS...' : 'Verify DNS'}</span>
@@ -312,7 +312,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       </div>
 
       {/* Authoritative DNS & Custom Tracking Bar */}
-      <div className="p-3 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px]">
+      <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px]">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[10px] font-bold uppercase text-thistle-500">DNS Records:</span>
           {[
@@ -327,7 +327,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
               className={`px-2 py-0.5 rounded font-mono font-bold border ${
                 ok
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-white text-thistle-500 border-gold-500/30'
+                  : 'bg-white text-thistle-500 border-royal-700/10'
               }`}
             >
               {label as string}: {ok ? 'OK' : 'UNSET'}
@@ -376,15 +376,15 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       </div>
 
       {snapshotsOpen && (
-        <div className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-2 text-xs">
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2 text-xs">
           <p className="font-bold text-royal-950">Daily Deliverability Snapshots (Human Opens vs Bounces)</p>
           {loadingSnapshots ? (
             <p className="text-thistle-500">Loading snapshots...</p>
           ) : snapshots.length === 0 ? (
             <p className="text-thistle-500 italic">No daily snapshots recorded yet (runs via /api/cron/snapshots).</p>
           ) : (
-            <div className="overflow-x-auto bg-white border border-gold-500/35 rounded-lg">
-              <table className="min-w-full divide-y divide-gold-500/20 text-[11px] font-mono">
+            <div className="overflow-x-auto bg-white border border-royal-700/10 rounded-lg">
+              <table className="min-w-full divide-y divide-royal-700/10 text-[11px] font-mono">
                 <thead className="bg-thistle-100/75 text-royal-800">
                   <tr>
                     <th className="py-1.5 px-3 text-left">Date</th>
@@ -395,7 +395,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                     <th className="py-1.5 px-3 text-right">Bounces</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gold-500/15">
+                <tbody className="divide-y divide-royal-700/10">
                   {snapshots.map((snap) => (
                     <tr key={snap.id}>
                       <td className="py-1.5 px-3">{snap.snapshotDate}</td>
@@ -414,7 +414,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {dnsReport && (
-        <div className="p-3.5 bg-white border border-gold-500/40 rounded-xl text-[11px] space-y-1.5">
+        <div className="p-3.5 bg-white border border-royal-700/10 rounded-xl text-[11px] space-y-1.5">
           <p className="font-bold text-royal-950">Live Authoritative DNS Lookup Results</p>
           <p className="font-mono text-thistle-500 truncate">SPF: {dnsReport.spf.record || 'Not published'}</p>
           <p className="font-mono text-thistle-500 truncate">
@@ -427,11 +427,11 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {imapFormOpen && (
-        <form onSubmit={handleSaveImap} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl grid grid-cols-1 sm:grid-cols-5 gap-2 items-end text-xs">
-          <input type="text" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.gmail.com" className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
-          <input type="number" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))} className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
-          <input type="text" value={imapUser} onChange={(e) => setImapUser(e.target.value)} placeholder="IMAP Email *" required className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
-          <input type="password" value={imapPass} onChange={(e) => setImapPass(e.target.value)} placeholder="App Password *" required className="px-2.5 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono" />
+        <form onSubmit={handleSaveImap} className="p-3.5 bg-thistle-50 border border-royal-700/10 rounded-xl grid grid-cols-1 sm:grid-cols-5 gap-2 items-end text-xs">
+          <input type="text" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.gmail.com" className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono" />
+          <input type="number" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))} className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono" />
+          <input type="text" value={imapUser} onChange={(e) => setImapUser(e.target.value)} placeholder="IMAP Email *" required className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono" />
+          <input type="password" value={imapPass} onChange={(e) => setImapPass(e.target.value)} placeholder="App Password *" required className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono" />
           <button type="submit" disabled={savingImap} className="px-3 py-1.5 btn-royal rounded-lg font-bold">
             {savingImap ? 'Saving...' : 'Save IMAP'}
           </button>
@@ -439,7 +439,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {webhookFormOpen && (
-        <form onSubmit={handleSaveWebhookKey} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl flex flex-wrap items-end gap-3 text-xs">
+        <form onSubmit={handleSaveWebhookKey} className="p-3.5 bg-thistle-50 border border-royal-700/10 rounded-xl flex flex-wrap items-end gap-3 text-xs">
           {isResend && (
             <div className="w-full space-y-1">
               <p className="font-bold text-royal-950">Connect Resend webhooks in 3 steps</p>
@@ -449,8 +449,8 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                 <li>Copy the Signing Secret that Resend shows (starts with whsec_) and save it below.</li>
               </ol>
               <div className="flex gap-2 pt-1">
-                <input readOnly value={resendWebhookUrl} aria-label="Resend webhook endpoint" onFocus={(e) => e.currentTarget.select()} className="flex-1 px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-[11px]" />
-                <button type="button" onClick={async () => ((await copyText(resendWebhookUrl)) ? toast.success('Webhook URL copied', 'Copied') : toast.error('Could not copy. Select the field and copy it by hand.', 'Copy failed'))} className="px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-bold">Copy</button>
+                <input readOnly value={resendWebhookUrl} aria-label="Resend webhook endpoint" onFocus={(e) => e.currentTarget.select()} className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px]" />
+                <button type="button" onClick={async () => ((await copyText(resendWebhookUrl)) ? toast.success('Webhook URL copied', 'Copied') : toast.error('Could not copy. Select the field and copy it by hand.', 'Copy failed'))} className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-bold">Copy</button>
               </div>
             </div>
           )}
@@ -463,7 +463,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
               value={webhookKeyInput}
               onChange={(e) => setWebhookKeyInput(e.target.value)}
               placeholder={isResend ? 'whsec_…' : 'Paste HTTP webhook signing key from Mailgun API Security'}
-              className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
             />
           </div>
           <button type="submit" disabled={savingWebhookKey} className="px-4 py-1.5 btn-royal rounded-lg text-xs font-bold">
@@ -473,7 +473,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {trackingFormOpen && (
-        <form onSubmit={handleSaveTrackingDomain} className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-xl flex flex-wrap items-end gap-3 text-xs">
+        <form onSubmit={handleSaveTrackingDomain} className="p-3.5 bg-thistle-50 border border-royal-700/10 rounded-xl flex flex-wrap items-end gap-3 text-xs">
           <div className="flex-1 min-w-[200px]">
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">
               Custom Tracking Hostname (CNAME Target)
@@ -483,7 +483,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
               value={trackingInput}
               onChange={(e) => setTrackingInput(e.target.value)}
               placeholder={`track.${domain.domainName}`}
-              className="w-full px-3 py-1.5 bg-white border border-gold-500/40 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono text-xs focus:outline-none focus:border-gold-500"
             />
           </div>
           <button type="submit" disabled={savingTracking} className="px-4 py-1.5 btn-royal rounded-lg text-xs font-bold">
@@ -517,15 +517,15 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       )}
 
       {domain.sendTestPassedAt && !isReceivingConfirmed && (domain.espProvider || 'mailgun') === 'mailgun' && (
-        <div className="p-4 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs text-royal-950 space-y-2">
+        <div className="p-4 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs text-royal-950 space-y-2">
           <p className="font-bold text-royal-800">Step 2: Confirm Inbound Reply Routing</p>
           <p className="text-royal-950/75">
             Send an email from an external inbox to{' '}
-            <code className="bg-white px-1.5 py-0.5 rounded border border-gold-500/35 font-mono font-bold">
+            <code className="bg-white px-1.5 py-0.5 rounded border border-royal-700/10 font-mono font-bold">
               {receivingState?.testAddress || domain.receivingTestAddress}
             </code>{' '}
             with this code in the message:{' '}
-            <code className="bg-white px-1.5 py-0.5 rounded border border-gold-500/35 font-mono font-bold text-royal-700">
+            <code className="bg-white px-1.5 py-0.5 rounded border border-royal-700/10 font-mono font-bold text-royal-700">
               {receivingState?.testCode || '(click Check Status to load)'}
             </code>
           </p>
@@ -539,7 +539,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             </button>
             <button
               onClick={handleResetReceivingTest}
-              className="px-3.5 py-1.5 bg-white border border-gold-500/35 text-royal-800 rounded-lg text-xs font-bold hover:bg-thistle-100"
+              className="px-3.5 py-1.5 bg-white border border-royal-700/10 text-royal-800 rounded-lg text-xs font-bold hover:bg-thistle-100"
             >
               Regenerate Code
             </button>

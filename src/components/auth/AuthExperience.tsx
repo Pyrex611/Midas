@@ -325,7 +325,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             <span className="text-xl font-black bg-gradient-to-r from-royal-700 via-royal-600 to-gold-500 bg-clip-text text-transparent tracking-wider">
               MIDAS
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white border border-gold-500/40 text-royal-800">
+            <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white border border-royal-700/10 text-royal-800">
               v3.4
             </span>
           </div>
@@ -336,7 +336,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           <a href="https://midas.pyrexxai.com/pricing" className="hover:text-royal-600 transition-colors">Pricing</a>
           <a
             href="https://midas.pyrexxai.com/docs"
-            className="px-3.5 py-1.5 rounded-xl bg-white border border-gold-500/40 hover:bg-thistle-100 transition-colors glow-gold-hover"
+            className="px-3.5 py-1.5 rounded-xl bg-white border border-royal-700/10 hover:bg-thistle-100 transition-colors glow-gold-hover"
           >
             Developer Docs &rarr;
           </a>
@@ -348,12 +348,12 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch min-h-[630px]">
 
           {/* LEFT (7 COLS): MINIMALIST FLOATING SHOWCASE CARD */}
-          <section className="lg:col-span-7 bg-royal-950 rounded-[28px] border border-gold-500/45 p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden shadow-2xl">
+          <section className="lg:col-span-7 bg-royal-950 rounded-[28px] border border-royal-700/12 p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden shadow-2xl">
             <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-royal-600/35 blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-gold-500/15 blur-3xl pointer-events-none" />
 
             <div className="relative z-10 flex items-center justify-between gap-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-royal-800/90 border border-gold-500/40 text-[11px] font-bold text-gold-300">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-royal-800/90 border border-royal-700/10 text-[11px] font-bold text-gold-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span>{bannerPage === 0 ? 'Town Crier · Newsletters & Lead-Magnet Channels' : 'MIDAS Sequences · Deliverability-First Cold Outbound'}</span>
               </div>
@@ -391,8 +391,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                   </p>
                 </div>
 
-                <div className="bg-royal-800/55 backdrop-blur-md border border-gold-500/35 rounded-2xl p-6 space-y-4">
-                  <div className="flex items-center justify-between border-b border-gold-500/25 pb-3 text-xs">
+                <div className="bg-royal-800/55 backdrop-blur-md border border-royal-700/10 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between border-b border-royal-700/10 pb-3 text-xs">
                     <span className="font-bold text-white flex items-center gap-2">
                       <Icons.TownCrier className="text-gold-300" />
                       <span>Gong Channel · /weekly-alpha</span>
@@ -401,17 +401,17 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] uppercase font-bold text-thistle-300">Embed</span>
                       <p className="font-mono font-bold text-gold-300 text-[11px]">&lt;MidasModal /&gt;</p>
                       <p className="text-[11px] text-thistle-300/80">Zero-CSS Shadow DOM</p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] uppercase font-bold text-thistle-300">Autoresponder</span>
                       <p className="font-bold text-white">&lt; 60s Delivery</p>
                       <p className="text-[11px] text-thistle-300/80">Smart links &amp; attachments</p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] uppercase font-bold text-thistle-300">Envelopes</span>
                       <p className="font-bold text-white">4 Editorial Layouts</p>
                       <p className="text-[11px] text-thistle-300/80">Card, Editorial, Minimal</p>
@@ -431,23 +431,23 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                   </p>
                 </div>
 
-                <div className="bg-royal-800/55 backdrop-blur-md border border-gold-500/35 rounded-2xl p-6 space-y-4 text-xs">
-                  <div className="flex items-center justify-between border-b border-gold-500/25 pb-3 text-thistle-200">
+                <div className="bg-royal-800/55 backdrop-blur-md border border-royal-700/10 rounded-2xl p-6 space-y-4 text-xs">
+                  <div className="flex items-center justify-between border-b border-royal-700/10 pb-3 text-thistle-200">
                     <span>Bounded Sweep: <strong className="text-white font-mono">5 sends/tick · 20s cooldown</strong></span>
                     <span className="text-emerald-400 font-bold font-mono">Circuit Breakers Armed</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] font-mono text-thistle-300">alex@outreach-1.io</span>
                       <p className="text-sm font-black text-white">18 / 30 sent</p>
                       <div className="w-full h-1 bg-royal-700 rounded-full"><div className="w-3/5 h-full bg-gold-400 rounded-full" /></div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] font-mono text-thistle-300">sarah@outreach-2.io</span>
                       <p className="text-sm font-black text-white">14 / 30 sent</p>
                       <div className="w-full h-1 bg-royal-700 rounded-full"><div className="w-1/2 h-full bg-emerald-400 rounded-full" /></div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-gold-500/25 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-royal-950/75 border border-royal-700/10 space-y-1">
                       <span className="text-[10px] font-mono text-gold-300">AI State-Graph</span>
                       <p className="text-sm font-black text-white">OOO &amp; Objections</p>
                       <p className="text-[11px] text-thistle-300/80">KB &amp; Artifact Grounded</p>
@@ -457,7 +457,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               </div>
             )}
 
-            <div className="relative z-10 grid grid-cols-3 gap-4 pt-4 border-t border-gold-500/25 text-xs">
+            <div className="relative z-10 grid grid-cols-3 gap-4 pt-4 border-t border-royal-700/10 text-xs">
               <div>
                 <p className="text-lg font-black text-white">5 / tick</p>
                 <p className="text-[11px] text-thistle-300/80">Anti-burst pacing</p>
@@ -475,7 +475,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
 
           {/* RIGHT (5 COLS): CLEAN AUTH CARD */}
           <section className="lg:col-span-5 flex items-center justify-center">
-            <div className="w-full max-w-md bg-white rounded-[28px] border border-gold-500/45 p-8 sm:p-10 shadow-xl space-y-6">
+            <div className="w-full max-w-md bg-white rounded-[28px] border border-royal-700/12 p-8 sm:p-10 shadow-xl space-y-6">
 
               {needsPasswordSetup && user ? (
                 <form onSubmit={handleCompleteLinkPasswordReset} className="space-y-4 text-xs animate-in fade-in duration-150">
@@ -497,7 +497,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+                      className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
                       autoFocus
                     />
                   </div>
@@ -513,7 +513,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+                      className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
                     />
                   </div>
 
@@ -540,7 +540,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                 <>
                   {/* Mode Switcher */}
                   <div className="space-y-3">
-                    <div className="flex p-1 bg-thistle-100 rounded-xl border border-gold-500/30 text-xs">
+                    <div className="flex p-1 bg-thistle-100 rounded-xl border border-royal-700/10 text-xs">
                       <button
                         type="button"
                         onClick={() => switchMode('signin')}
@@ -583,7 +583,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       type="button"
                       disabled={githubLoading}
                       onClick={handleGitHubSignIn}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950 hover:bg-royal-800 border border-gold-500/45 rounded-xl text-xs font-bold text-white transition-all shadow-sm glow-gold-hover disabled:opacity-60"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950 hover:bg-royal-800 border border-royal-700/12 rounded-xl text-xs font-bold text-white transition-all shadow-sm glow-gold-hover disabled:opacity-60"
                     >
                       <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                         <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
@@ -596,7 +596,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                         type="button"
                         disabled
                         aria-disabled="true"
-                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-white border border-gold-500/30 rounded-xl text-xs font-bold text-royal-950/60 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
+                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950/60 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24">
                           <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z" />
@@ -611,7 +611,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                         type="button"
                         disabled
                         aria-disabled="true"
-                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950/60 border border-gold-500/25 rounded-xl text-xs font-bold text-white/70 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
+                        className="flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950/60 border border-royal-700/10 rounded-xl text-xs font-bold text-white/70 opacity-45 blur-[1.2px] cursor-not-allowed select-none"
                       >
                         <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                           <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
@@ -643,7 +643,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="founder@company.com"
-                          className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
+                          className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl font-medium focus:outline-none focus:border-gold-500"
                           autoFocus
                         />
                       </div>
@@ -659,7 +659,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
 
                   {stage === 'credentials' && (
                     <div className="space-y-4 text-xs animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between px-3.5 py-2 bg-thistle-50 border border-gold-500/35 rounded-xl">
+                      <div className="flex items-center justify-between px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl">
                         <span className="font-mono font-bold text-royal-950 truncate">{email}</span>
                         <button
                           type="button"
@@ -686,7 +686,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                               value={name}
                               onChange={(e) => setName(e.target.value)}
                               placeholder="Alex Mercer"
-                              className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl font-medium focus:outline-none focus:border-gold-500"
+                              className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl font-medium focus:outline-none focus:border-gold-500"
                             />
                           </div>
                         )}
@@ -703,7 +703,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••••••"
-                            className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+                            className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
                           />
                         </div>
 
@@ -723,13 +723,13 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       </form>
 
                       {loginHint && authMode === 'signin' && (
-                        <div className="p-3 bg-amber-50 border border-gold-500/45 rounded-xl text-[11px] text-amber-950 font-medium leading-relaxed">
+                        <div className="p-3 bg-amber-50 border border-royal-700/12 rounded-xl text-[11px] text-amber-950 font-medium leading-relaxed">
                           {loginHint}
                         </div>
                       )}
 
                       {signupConflict && authMode === 'signup' && (
-                        <div className="p-3 bg-thistle-50 border border-gold-500/45 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                        <div className="p-3 bg-thistle-50 border border-royal-700/12 rounded-xl flex items-center justify-between gap-2 text-[11px]">
                           <span className="text-royal-950 font-medium">Account already exists for this email.</span>
                           <button
                             type="button"
@@ -746,12 +746,12 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       )}
 
                       {authMode === 'signin' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-gold-500/25">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-royal-700/10">
                           <button
                             type="button"
                             disabled={submitting}
                             onClick={handleRequestSignInMail}
-                            className="py-2.5 px-3 bg-thistle-50 hover:bg-thistle-100 border border-gold-500/40 rounded-xl text-[11px] font-bold text-royal-950 transition-colors disabled:opacity-50"
+                            className="py-2.5 px-3 bg-thistle-50 hover:bg-thistle-100 border border-royal-700/10 rounded-xl text-[11px] font-bold text-royal-950 transition-colors disabled:opacity-50"
                           >
                             {sendingAction === 'signin_mail' ? 'Sending...' : 'Request Sign-In Mail'}
                           </button>
@@ -759,7 +759,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                             type="button"
                             disabled={submitting}
                             onClick={handleRequestResetPassword}
-                            className="py-2.5 px-3 bg-white hover:bg-thistle-50 border border-gold-500/35 rounded-xl text-[11px] font-bold text-royal-800 transition-colors disabled:opacity-50"
+                            className="py-2.5 px-3 bg-white hover:bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px] font-bold text-royal-800 transition-colors disabled:opacity-50"
                           >
                             {sendingAction === 'reset' ? 'Sending...' : 'Reset Password'}
                           </button>
@@ -770,7 +770,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
 
                   {(stage === 'verify' || stage === 'reset_verify') && (
                     <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs animate-in fade-in duration-150">
-                      <div className="p-3.5 bg-thistle-50 border border-gold-500/40 rounded-2xl text-center space-y-1">
+                      <div className="p-3.5 bg-thistle-50 border border-royal-700/10 rounded-2xl text-center space-y-1">
                         <p className="font-bold text-royal-950">
                           {stage === 'reset_verify'
                             ? 'Verify code & set your new password'
@@ -798,7 +798,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                           onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
                           placeholder="••••••••"
                           aria-label="Verification code"
-                          className="w-full h-12 px-4 text-center text-xl font-mono font-black tracking-[0.35em] bg-thistle-50 border border-gold-500/50 rounded-xl focus:outline-none focus:border-royal-700"
+                          className="w-full h-12 px-4 text-center text-xl font-mono font-black tracking-[0.35em] bg-thistle-50 border border-royal-700/12 rounded-xl focus:outline-none focus:border-royal-700"
                         />
                       </div>
 
@@ -815,7 +815,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                               value={newPassword}
                               onChange={(e) => setNewPassword(e.target.value)}
                               placeholder="••••••••••••"
-                              className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+                              className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
                             />
                           </div>
                           <div>
@@ -829,7 +829,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                               value={confirmPassword}
                               onChange={(e) => setConfirmPassword(e.target.value)}
                               placeholder="••••••••••••"
-                              className="w-full px-4 py-2.5 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500"
+                              className="w-full px-4 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500"
                             />
                           </div>
                         </div>
@@ -867,7 +867,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     </form>
                   )}
 
-                  <p className="text-[10px] text-center text-thistle-500 leading-relaxed pt-2 border-t border-gold-500/25">
+                  <p className="text-[10px] text-center text-thistle-500 leading-relaxed pt-2 border-t border-royal-700/10">
                     By continuing, you agree to MIDAS&apos;s Anti-Spam &amp; Deliverability Standards.
                   </p>
                 </>
@@ -878,7 +878,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
       </main>
 
       {/* BELOW THE FOLD PRODUCT SHOWCASE */}
-      <section id="architecture" className="border-t border-gold-500/35 bg-white/80 py-16 px-6">
+      <section id="architecture" className="border-t border-royal-700/10 bg-white/80 py-16 px-6">
         <div className="max-w-7xl mx-auto space-y-10">
           <div className="max-w-2xl space-y-2">
             <span className="text-[11px] font-black uppercase tracking-widest text-royal-700">Why Engineering &amp; Growth Teams Choose MIDAS</span>
@@ -887,7 +887,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-thistle-50 border border-gold-500/35 space-y-3">
+            <div className="p-6 rounded-2xl bg-thistle-50 border border-royal-700/10 space-y-3">
               <div className="w-10 h-10 rounded-xl bg-royal-700 text-gold-300 flex items-center justify-center font-black">01</div>
               <h3 className="text-base font-bold text-royal-950">Town Crier &amp; Gong Channels</h3>
               <p className="text-xs text-royal-950/75 leading-relaxed">
@@ -895,7 +895,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-thistle-50 border border-gold-500/35 space-y-3">
+            <div className="p-6 rounded-2xl bg-thistle-50 border border-royal-700/10 space-y-3">
               <div className="w-10 h-10 rounded-xl bg-royal-700 text-gold-300 flex items-center justify-center font-black">02</div>
               <h3 className="text-base font-bold text-royal-950">Bounded Sweep Pacing</h3>
               <p className="text-xs text-royal-950/75 leading-relaxed">
@@ -903,7 +903,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-thistle-50 border border-gold-500/35 space-y-3">
+            <div className="p-6 rounded-2xl bg-thistle-50 border border-royal-700/10 space-y-3">
               <div className="w-10 h-10 rounded-xl bg-royal-700 text-gold-300 flex items-center justify-center font-black">03</div>
               <h3 className="text-base font-bold text-royal-950">Grounded AI State-Graph</h3>
               <p className="text-xs text-royal-950/75 leading-relaxed">
@@ -912,7 +912,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             </div>
           </div>
 
-          <div id="pricing" className="p-8 rounded-3xl bg-royal-950 text-white border border-gold-500/45 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div id="pricing" className="p-8 rounded-3xl bg-royal-950 text-white border border-royal-700/12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-1.5">
               <span className="text-[10px] font-black uppercase tracking-widest text-gold-300">Founding Operator Pricing</span>
               <h3 className="text-2xl font-serif">

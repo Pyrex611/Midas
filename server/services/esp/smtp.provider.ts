@@ -24,7 +24,7 @@ export class SmtpProvider implements ESPProvider {
   }
 
   async send(payload: EspSendPayload): Promise<EspSendResult> {
-    const { domain, fromEmail, fromHeader, to, subject, html, text, inReplyTo, unsubscribeUrl, attachments } = payload;
+    const { domain, fromEmail, fromHeader, to, subject, html, text, inReplyTo, unsubscribeUrl, attachments, idempotencyKey } = payload;
 
     const rawConfig = tryDecrypt(domain.smtpConfigEncrypted);
     if (!rawConfig) {
@@ -43,7 +43,7 @@ export class SmtpProvider implements ESPProvider {
         pass: creds.pass,
       },
       connectionTimeout: 8_000,
-      socketTimeout: 10_000,
+      socketTimeout: 8_000,
     });
 
     const headers: Record<string, string> = {};
@@ -64,6 +64,7 @@ export class SmtpProvider implements ESPProvider {
       subject,
       text,
       html,
+      messageId: idempotencyKey ? `<${idempotencyKey}@${domain.domainName}>` : undefined,
       headers: Object.keys(headers).length ? headers : undefined,
       attachments: attachments?.length
         ? attachments.map((a) => ({ filename: a.filename, path: a.url, contentType: a.contentType }))

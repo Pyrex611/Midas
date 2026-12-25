@@ -47,7 +47,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
   if (gongs.length === 0) {
     return (
       <div className="card-midas rounded-2xl p-16 text-center space-y-3">
-        <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-gold-500/40 mx-auto flex items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-royal-700/10 mx-auto flex items-center justify-center">
           <Icons.TownCrier className="text-xl text-gold-600" />
         </div>
         <h3 className="text-base font-bold text-royal-950">No Gong Channels Created Yet</h3>
@@ -67,7 +67,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center pb-2 border-b border-gold-500/30">
+      <div className="flex justify-between items-center pb-2 border-b border-royal-700/10">
         <span className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Active Channels ({gongs.length})</span>
         <button
           onClick={onOpenCreateGong}
@@ -85,7 +85,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-royal-950">{gong.name}</h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-thistle-100 text-royal-800 border border-gold-500/30">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-thistle-100 text-royal-800 border border-royal-700/10">
                     /{gong.slug}
                   </span>
                 </div>
@@ -96,7 +96,7 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenQuickstart(gong)}
-                  className="px-2.5 py-1 bg-thistle-100 hover:bg-thistle-200 text-royal-800 border border-gold-500/40 rounded-lg text-[10px] font-bold transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 bg-thistle-100 hover:bg-thistle-200 text-royal-800 border border-royal-700/10 rounded-lg text-[10px] font-bold transition-colors flex items-center gap-1"
                 >
                   <Icons.Bolt className="text-gold-600 text-[11px]" />
                   <span>Deploy</span>
@@ -117,24 +117,24 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-3 border-t border-gold-500/30 text-[11px] text-royal-950">
-              <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
+            <div className="grid grid-cols-4 gap-2 pt-3 border-t border-royal-700/10 text-[11px] text-royal-950">
+              <div className="p-2 bg-thistle-50/70 border border-royal-700/10 rounded-lg">
                 <span className="block text-[9px] uppercase font-bold text-thistle-500">Cadence</span>
                 <span className="font-bold text-royal-950 uppercase">{gong.cadence || 'weekly'}</span>
               </div>
-              <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
+              <div className="p-2 bg-thistle-50/70 border border-royal-700/10 rounded-lg">
                 <span className="block text-[9px] uppercase font-bold text-thistle-500">Welcome</span>
                 <span className={`font-bold ${gong.welcomeEmailEnabled ? 'text-emerald-700' : 'text-thistle-500'}`}>
                   {gong.welcomeEmailEnabled ? 'ACTIVE' : 'OFF'}
                 </span>
               </div>
-              <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
+              <div className="p-2 bg-thistle-50/70 border border-royal-700/10 rounded-lg">
                 <span className="block text-[9px] uppercase font-bold text-thistle-500">Cart Recovery</span>
                 <span className={`font-bold ${gong.cartRecoveryEnabled ? 'text-royal-700' : 'text-thistle-500'}`}>
                   {gong.cartRecoveryEnabled ? `${gong.cartRecoveryDelayMinutes || 30}m` : 'OFF'}
                 </span>
               </div>
-              <div className="p-2 bg-thistle-50/70 border border-gold-500/25 rounded-lg">
+              <div className="p-2 bg-thistle-50/70 border border-royal-700/10 rounded-lg">
                 <span className="block text-[9px] uppercase font-bold text-thistle-500">Sender</span>
                 <span className="font-bold text-royal-800 font-mono truncate block">
                   {gong.dedicatedSender
@@ -146,9 +146,9 @@ export const TownCrierGongsTab: React.FC<TownCrierGongsTabProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-gold-500/25 text-[11px] text-thistle-500 font-mono flex-wrap gap-2">
+            <div className="flex items-center justify-between pt-2 border-t border-royal-700/10 text-[11px] text-thistle-500 font-mono flex-wrap gap-2">
               <span className="truncate max-w-[260px]">
-                Public Key: <code className="bg-thistle-50 px-1 py-0.5 rounded border border-gold-500/30 text-royal-800">{gong.publishableKey || gong.id}</code>
+                Public Key: <code className="bg-thistle-50 px-1 py-0.5 rounded border border-royal-700/10 text-royal-800">{gong.publishableKey || gong.id}</code>
               </span>
               <span className="text-royal-950 font-bold">{gong._count?.recipients || 0} Subscribers</span>
             </div>

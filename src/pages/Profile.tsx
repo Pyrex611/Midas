@@ -122,7 +122,7 @@ export const Profile: React.FC = () => {
       case 'COMPLETED':
         return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-royal-700 text-white">COMPLETED</span>;
       case 'PAUSED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-gold-400/50">PAUSED</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12">PAUSED</span>;
       default:
         return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-thistle-100 text-royal-800">{status}</span>;
     }
@@ -153,7 +153,7 @@ export const Profile: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-gold-500/40">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-royal-950 tracking-tight">Account &amp; Workspace</h1>
           <p className="text-xs text-thistle-500 mt-1">Manage billing plan, Knowledge Bases, API keys, AI Studio, and outbound webhooks.</p>
@@ -167,7 +167,7 @@ export const Profile: React.FC = () => {
         </button>
       </div>
 
-      <div className="border-b border-gold-500/40">
+      <div className="border-b border-royal-700/10">
         <nav className="flex space-x-8 overflow-x-auto">
           {[
             ['profile', 'Operator Profile'],
@@ -198,13 +198,13 @@ export const Profile: React.FC = () => {
         <div className="space-y-6">
           <div className="card-midas rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-royal-800 via-royal-700 to-gold-500 text-white font-black text-xl flex items-center justify-center shadow-sm border border-gold-400/50">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-royal-800 via-royal-700 to-gold-500 text-white font-black text-xl flex items-center justify-center shadow-sm border border-royal-700/12">
                 {initialLetter}
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-bold text-royal-950">{user?.name || 'Midas Operator'}</h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-800 border border-gold-500/35">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-800 border border-royal-700/10">
                     VERIFIED
                   </span>
                 </div>
@@ -220,7 +220,7 @@ export const Profile: React.FC = () => {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Your display name"
-                    className="px-3 py-1.5 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-semibold focus:outline-none focus:border-gold-500"
+                    className="px-3 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-semibold focus:outline-none focus:border-gold-500"
                   />
                   <button
                     onClick={handleSaveName}
@@ -239,7 +239,7 @@ export const Profile: React.FC = () => {
               ) : (
                 <button
                   onClick={() => setEditingName(true)}
-                  className="px-4 py-2 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 text-royal-800 rounded-xl text-xs font-bold transition-colors"
+                  className="px-4 py-2 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold transition-colors"
                 >
                   Edit Display Name
                 </button>
@@ -248,7 +248,7 @@ export const Profile: React.FC = () => {
           </div>
 
           <div className="card-midas rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gold-500/30">
+            <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
               <div>
                 <h3 className="text-base font-black text-royal-950 tracking-tight">Active Sequences Performance</h3>
                 <p className="text-xs text-thistle-500 mt-0.5">High-level conversion and reply rates across your account campaigns.</p>
@@ -260,11 +260,11 @@ export const Profile: React.FC = () => {
             </div>
 
             {campaigns.length === 0 ? (
-              <div className="py-12 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-gold-500/30">
+              <div className="py-12 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-royal-700/10">
                 No active campaigns created yet. Launch an outreach campaign to view conversion metrics.
               </div>
             ) : (
-              <div className="divide-y divide-gold-500/25">
+              <div className="divide-y divide-royal-700/10">
                 {campaigns.map((c) => (
                   <div key={c.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -300,7 +300,7 @@ export const Profile: React.FC = () => {
           <GitHubPrPanel />
           <ApiKeySettings />
           <div className="p-6 card-midas rounded-2xl space-y-4">
-            <div className="pb-3 border-b border-gold-500/35">
+            <div className="pb-3 border-b border-royal-700/10">
               <h3 className="text-base font-black text-royal-950 tracking-tight">Connected AI Agents (OAuth 2.1 MCP)</h3>
               <p className="text-xs text-thistle-500 mt-0.5">
                 AI assistants authorized via OAuth 2.1 (<code className="font-mono">https://midas.pyrexxai.com/mcp</code>). Revoke access anytime.
@@ -313,7 +313,7 @@ export const Profile: React.FC = () => {
             ) : (
               <div className="space-y-2.5">
                 {connectedAgents.map((g) => (
-                  <div key={g.id} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl flex items-center justify-between text-xs gap-3">
+                  <div key={g.id} className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between text-xs gap-3">
                     <div>
                       <p className="font-bold text-royal-950">{g.clientName}</p>
                       <p className="text-[11px] font-mono text-thistle-500">
@@ -343,7 +343,7 @@ export const Profile: React.FC = () => {
       {activeTab === 'domains' && (
         <div className="space-y-6">
           <div className="card-midas rounded-2xl p-6 space-y-4">
-            <div className="pb-3 border-b border-gold-500/30">
+            <div className="pb-3 border-b border-royal-700/10">
               <h3 className="text-base font-black text-royal-950 tracking-tight">Dedicated Newsletter Sender (Domain Isolation)</h3>
               <p className="text-xs text-thistle-500 mt-0.5">
                 Assign a dedicated mailbox identity to send all Town Crier broadcasts and welcome autoresponders.
@@ -356,7 +356,7 @@ export const Profile: React.FC = () => {
                 value={dedicatedSenderId}
                 onChange={(e) => handleSaveDedicatedSender(e.target.value)}
                 disabled={savingSender}
-                className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-xs font-mono font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono font-bold text-royal-950 focus:outline-none focus:border-gold-500"
               >
                 <option value="">-- None (Fair-Share 50% Rotation across all senders) --</option>
                 {allSenders.filter((s: any) => s.status === 'active' && s.domain?.status === 'active').map((s: any) => (
@@ -369,7 +369,7 @@ export const Profile: React.FC = () => {
           </div>
 
           <div className="card-midas rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gold-500/30">
+            <div className="flex items-center justify-between pb-3 border-b border-royal-700/10">
               <div>
                 <h3 className="text-base font-black text-royal-950 tracking-tight">Active Sending Domains</h3>
                 <p className="text-xs text-thistle-500 mt-0.5">DNS identity and authenticated domains linked to this account.</p>
@@ -384,17 +384,17 @@ export const Profile: React.FC = () => {
             </div>
 
             {domains.length === 0 ? (
-              <div className="py-12 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-gold-500/30">
+              <div className="py-12 text-center text-xs text-thistle-500 bg-thistle-50 rounded-xl border border-royal-700/10">
                 No sending domains connected yet.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 {domains.map((d) => (
-                  <div key={d.id} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl text-xs space-y-1">
+                  <div key={d.id} className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-bold text-royal-950">{d.domainName}</span>
                       <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] ${
-                        d.status === 'active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-gold-400/50'
+                        d.status === 'active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-royal-700/12'
                       }`}>
                         {d.status.toUpperCase()}
                       </span>

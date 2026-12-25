@@ -81,11 +81,11 @@ export const ApiKeySettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="p-6 card-midas rounded-2xl space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-3 border-b border-gold-500/35">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-3 border-b border-royal-700/10">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-black text-royal-950 tracking-tight">Workspace Developer API Keys</h3>
-              <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-gold-500/35">
+              <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-royal-700/10">
                 {apiKeys.length} / 15 Active Keys
               </span>
             </div>
@@ -121,7 +121,7 @@ export const ApiKeySettings: React.FC = () => {
                 type="text"
                 readOnly
                 value={revealedKey}
-                className="flex-1 px-3 py-1.5 bg-white border border-gold-500/50 rounded-lg text-xs font-mono font-bold text-royal-950 select-all"
+                className="flex-1 px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg text-xs font-mono font-bold text-royal-950 select-all"
               />
               <button
                 onClick={() => {
@@ -137,7 +137,7 @@ export const ApiKeySettings: React.FC = () => {
           </div>
         )}
 
-        <div className="border border-gold-500/40 rounded-xl overflow-hidden">
+        <div className="border border-royal-700/10 rounded-xl overflow-hidden">
           {loading ? (
             <div className="py-12 text-center text-xs text-thistle-500">Loading API keys...</div>
           ) : apiKeys.length === 0 ? (
@@ -148,8 +148,8 @@ export const ApiKeySettings: React.FC = () => {
               </button>
             </div>
           ) : (
-            <table className="min-w-full divide-y divide-gold-500/25 text-left text-xs">
-              <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider text-[10px] border-b border-gold-500/35">
+            <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+              <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider text-[10px] border-b border-royal-700/10">
                 <tr>
                   <th className="py-3 px-4">Label</th>
                   <th className="py-3 px-4">Prefix</th>
@@ -158,7 +158,7 @@ export const ApiKeySettings: React.FC = () => {
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gold-500/20 font-medium text-royal-950">
+              <tbody className="divide-y divide-royal-700/10 font-medium text-royal-950">
                 {apiKeys.map((k) => (
                   <tr key={k.id} className="hover:bg-thistle-50/80">
                     <td className="py-3 px-4 font-bold text-royal-950">{k.label}</td>
@@ -166,7 +166,7 @@ export const ApiKeySettings: React.FC = () => {
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap gap-1">
                         {k.scopes.map((scope) => (
-                          <span key={scope} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-thistle-100 text-royal-800 border border-gold-500/30">
+                          <span key={scope} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-thistle-100 text-royal-800 border border-royal-700/10">
                             {scope}
                           </span>
                         ))}
@@ -207,13 +207,13 @@ export const ApiKeySettings: React.FC = () => {
               onChange={(e) => setKeyLabel(e.target.value)}
               placeholder="e.g. Production Next.js Proxy / Claude Code MCP"
               required
-              className="w-full px-3 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl focus:outline-none focus:border-gold-500 font-medium"
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500 font-medium"
             />
           </div>
 
           <div>
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Assign Permission Scopes</label>
-            <div className="space-y-2 p-3 bg-thistle-50 border border-gold-500/35 rounded-xl">
+            <div className="space-y-2 p-3 bg-thistle-50 border border-royal-700/10 rounded-xl">
               {[
                 ['*', 'Super Admin (* - Full Workspace API Access)'],
                 ['campaigns:*', 'Outreach Campaigns, Artifacts & Sandbox'],
@@ -250,7 +250,7 @@ export const ApiKeySettings: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-gold-500/35 flex justify-end gap-2">
+          <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsCreateOpen(false)}

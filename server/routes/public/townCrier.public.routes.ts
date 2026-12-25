@@ -1,7 +1,5 @@
 import { Router, Request, Response } from 'express';
 import cors from 'cors';
-import multer from 'multer';
-import Papa from 'papaparse';
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
 import { isEmailBlocked } from '../../lib/blocklist';
@@ -28,7 +26,6 @@ import { generatePublishableKey } from '../../lib/apiKeys';
 import { logger } from '../../config/logger';
 
 const router = Router();
-const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
 
 interface BulkSubscriberRow {
   email: string;
@@ -2028,64 +2025,6 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to publish headless broadcast' });
-  }
-});
-
-router.post('/recipients/import', requireApiKeyScope('town_crier:write'), upload.single('file'), async (req: Request, res: Response) => {
-  const apiReq = req as ApiKeyRequest;
-  const userId = apiReq.apiUser!.id;
-  if (!req.file) return res.status(400).json({ error: 'A CSV file is required' });
-
-  try {
-    const csvText = req.file.buffer.toString('utf8');
-    const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
-    const rows = parsed.data as any[];
-    const blocklist = await prisma.blocklist.findMany({ where: { userId } });
-
-    const validRecipients: Array<{
-      email: string; name: string | null; userId: string; source: string; status: string; tags: string[]; unsubscribeToken: string;
-    }> = [];
-
-    for (const row of rows) {
-      const keys = Object.keys(row);
-      const emailKey = keys.find((k) => /email/i.test(k));
-      const nameKey = keys.find((k) => /^(full ?name|name)$/i.test(k));
-      const email = emailKey ? String(row[emailKey] || '').trim().toLowerCase() : '';
-      const name = nameKey ? String(row[nameKey] || '').trim() : null;
-
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
-      if (isEmailBlocked(email, blocklist)) continue;
-
-      validRecipients.push({
-        email, name: name || null, userId, source: 'api_import', status: 'SUBSCRIBED',
-        tags: ['csv_import'], unsubscribeToken: crypto.randomBytes(16).toString('hex'),
-      });
-    }
-
-    const uniqueEmails: string[] = Array.from(new Set<string>(validRecipients.map((r) => r.email)));
-    const existingRows = uniqueEmails.length > 0
-      ? await prisma.newsletterRecipient.findMany({ where: { userId, email: { in: uniqueEmails } }, select: { email: true } })
-      : [];
-    const existingSet = new Set<string>(existingRows.map((r) => r.email));
-    const netNewCount = uniqueEmails.filter((e: string) => !existingSet.has(e)).length;
-
-    if (netNewCount > 0) {
-      try {
-        await planGuardService.assertSubscriberCapacity(userId, netNewCount);
-      } catch (guardErr: any) {
-        return res.status(403).json({ error: guardErr.message });
-      }
-    }
-
-    let insertedCount = 0;
-    for (let i = 0; i < validRecipients.length; i += 500) {
-      const r = await prisma.newsletterRecipient.createMany({ data: validRecipients.slice(i, i + 500), skipDuplicates: true });
-      insertedCount += r.count;
-    }
-
-    res.status(201).json({ success: true, processedRows: rows.length, insertedCount });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Import failed' });
   }
 });
 

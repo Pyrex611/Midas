@@ -5,6 +5,7 @@ import { env } from '../config/env';
 import { seoRendererService } from '../services/seoRenderer.service';
 import { mcpService } from '../services/mcp.service';
 import { SUPPORTED_MCP_SCOPES } from '../services/oauth.service';
+import { APP_VERSION, DEFAULT_MCP_PROTOCOL_VERSION } from '../registry';
 
 const router = Router();
 router.use(cors({ origin: '*', credentials: false }));
@@ -67,14 +68,14 @@ router.get('/.well-known/mcp.json', (req: Request, res: Response) => {
     $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
     name: 'io.github.Pyrexx-AI/midas',
     description: 'Cold email outreach, Town Crier newsletters, Shadow-DOM forms & deliverability telemetry.',
-    version: '3.0.0',
-    protocolVersion: '2026-07-28',
+    version: APP_VERSION,
+    protocolVersion: DEFAULT_MCP_PROTOCOL_VERSION,
     homepage: `${baseUrl}/docs/mcp-server`,
     packages: [
       {
         registryType: 'npm',
         identifier: '@midas-aem/client',
-        version: '3.0.0',
+        version: APP_VERSION,
         transport: { type: 'stdio' },
       },
     ],

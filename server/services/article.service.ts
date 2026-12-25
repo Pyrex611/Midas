@@ -6,6 +6,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { parseModelJson } from '../lib/safeJson';
 import { findUnverifiedClaims, overlapScore } from '../lib/articleChecks';
 import { logger } from '../config/logger';
+import { imageGenerationService } from './imageGeneration.service';
 
 export interface ArticleInput {
   userId: string;
@@ -89,16 +90,40 @@ class ArticleService {
     };
   }
 
-  /** Optional photo suggestions from Unsplash (needs UNSPLASH_ACCESS_KEY). Always shows the credit line the licence requires. */
-  async suggestImages(queries: string[]): Promise<Array<{ url: string; alt: string; credit: string; creditUrl: string }>> {
+  /**
+   * Image suggestions for an article: stock photos from Unsplash when UNSPLASH_ACCESS_KEY is set,
+   * otherwise a context-aware AI-generated image. Failures degrade to an empty list.
+   */
+  async suggestImages(
+    queries: string[],
+    opts?: { userId?: string; context?: { title?: string; summary?: string; audience?: string; niche?: string; keywords?: string[]; brandColors?: string[] } }
+  ): Promise<Array<{ url: string; alt: string; credit: string; creditUrl: string }>> {
     const key = process.env.UNSPLASH_ACCESS_KEY;
-    if (!key || !queries.length) return [];
+    if (key && queries.length) {
+      try {
+        const res = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(queries[0])}&per_page=3&orientation=landscape`, { headers: { Authorization: `Client-ID ${key}` }, signal: AbortSignal.timeout(5000) });
+        if (res.ok) {
+          const data: any = await res.json();
+          const stock = (data.results || []).slice(0, 3).map((p: any) => ({ url: p.urls?.regular, alt: p.alt_description || queries[0], credit: p.user?.name || 'Unsplash', creditUrl: `${p.user?.links?.html || 'https://unsplash.com'}?utm_source=midas&utm_medium=referral` }));
+          if (stock.length) return stock;
+        }
+      } catch {}
+    }
+    if (!opts?.userId) return [];
     try {
-      const res = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(queries[0])}&per_page=3&orientation=landscape`, { headers: { Authorization: `Client-ID ${key}` }, signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return [];
-      const data: any = await res.json();
-      return (data.results || []).slice(0, 3).map((p: any) => ({ url: p.urls?.regular, alt: p.alt_description || queries[0], credit: p.user?.name || 'Unsplash', creditUrl: `${p.user?.links?.html || 'https://unsplash.com'}?utm_source=midas&utm_medium=referral` }));
-    } catch { return []; }
+      const image = await imageGenerationService.generate(opts.userId, {
+        title: opts.context?.title || queries[0],
+        summary: opts.context?.summary,
+        sectionHeading: queries[0] && opts.context?.title ? queries[0] : undefined,
+        audience: opts.context?.audience,
+        niche: opts.context?.niche,
+        keywords: [...(opts.context?.keywords || []), ...queries].slice(0, 8),
+        brandColors: opts.context?.brandColors,
+      });
+      return [{ url: image.url, alt: image.alt, credit: 'AI-generated with MIDAS', creditUrl: '' }];
+    } catch {
+      return [];
+    }
   }
 }
 

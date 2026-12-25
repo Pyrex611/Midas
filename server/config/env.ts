@@ -16,10 +16,13 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().default('3000'),
   DATABASE_URL: z.string().url(),
-  CORS_ORIGIN: z.string().default('http://localhost:5173,https://midas-aem.vercel.app,https://midas.pyrexxai.com'),
+  CORS_ORIGIN: z.string().default('https://midas-aem.vercel.app,https://midas.pyrexxai.com'),
   CORS_VERCEL_PROJECT_PREFIX: z.string().default('midas-aem'),
   MAX_FILE_SIZE_MB: z.string().default('10'),
   ENCRYPTION_KEY: z.string().optional(),
+  /** Comma-separated keyring, newest first, for zero-downtime key rotation. Takes precedence over ENCRYPTION_KEY. */
+  ENCRYPTION_KEYS: z.string().optional(),
+  ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   EMAIL_SERVICE: z.enum(['ethereal', 'smtp', 'mailgun']).default('mailgun'),
   EMAIL_FROM: z.string().default('midas-aem.vercel.app'),
   APP_URL: z.string().url().optional(),
@@ -109,6 +112,8 @@ const envSchema = z.object({
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-1.5-flash'),
+  GEMINI_IMAGE_MODEL: z.string().default('gemini-2.5-flash-image'),
+  OPENAI_IMAGE_MODEL: z.string().default('gpt-image-1'),
   DEEPSEEK_API_KEY: z.string().optional(),
   DEEPSEEK_MODEL: z.string().default('deepseek-chat'),
   OPENROUTER_API_KEY: z.string().optional(),
@@ -124,7 +129,12 @@ const envSchema = z.object({
   AI_REQUEST_DELAY_MS: z.string().default('500').transform(Number),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const isTestRuntime = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+const rawEnv = isTestRuntime && !process.env.DATABASE_URL
+  ? { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/midas' }
+  : process.env;
+
+const parsed = envSchema.safeParse(rawEnv);
 if (!parsed.success) {
   console.error('Invalid environment variables:', parsed.error.format());
   process.exit(1);

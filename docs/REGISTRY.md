@@ -1,0 +1,47 @@
+<!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/registry/mcp.json + package.json -->
+# MIDAS Registry Reference
+
+- App version: `3.4.0`
+- Client SDK version: `3.4.0`
+- Default MCP protocol version: `2026-07-28`
+- Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
+- MCP tools: 34 (read-only: 14, write/destructive: 20)
+
+## MCP tools
+
+| Tool | Access | Required scope | Description |
+| --- | --- | --- | --- |
+| `midas_list_gongs` | read | `town_crier:read` | List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts. |
+| `midas_list_broadcasts` | read | `town_crier:read` | List draft, scheduled, queued, and published newsletter issues or web essays across Gongs. |
+| `midas_list_subscribers` | read | `town_crier:read` | List Town Crier subscribers filtered by status, Gong channel, or tag. |
+| `midas_list_campaigns` | read | `campaigns:read` | List all cold outbound sequences with lead counts, draft counts, and statuses. |
+| `midas_list_leads` | read | `leads:read` | Query leads in the workspace filtered by campaignId or status, including enrichment and signal hooks. |
+| `midas_list_domains_senders` | read | `domains:read` | Inspect connected Mailgun/Resend/SMTP domains, bounce health, and active Sender mailboxes with daily quota usage. |
+| `midas_list_knowledge_bases` | read | `knowledge:read` | List Knowledge Bases and their indexed URL/PDF/text resources used for AI grounding. |
+| `midas_list_artifacts` | read | `campaigns:read` | List registered {{artifact:slug}} smart links and attachments scoped to campaigns or Gongs. |
+| `midas_list_inbox_threads` | read | `inbox:read` | Fetch recent prospect conversations, AI reply intent classifications, and OOO freeze statuses. |
+| `midas_create_gong_channel` | write | `town_crier:write` | Create a dedicated Gong newsletter or personal essay channel with auto-provisioned midas_pk_ key and optional welcome autoresponder. |
+| `midas_get_embed_snippet` | read | `town_crier:read` | Generate copy-paste HTML Shadow-DOM modal, Next.js App Router proxy, and React component snippets pre-filled with midas_pk_. |
+| `midas_subscribe_contact` | write | `town_crier:write` | Subscribe or update a single contact onto a Gong channel, triggering welcome autoresponder and cross-engine cold protection. |
+| `midas_draft_newsletter_issue` | write | `town_crier:write` | Create a newsletter or web essay draft (using Anti-Slop PersonalNewsletterSkill if topic is given, or explicit subject/body). |
+| `midas_draft_article` | write | `town_crier:write` | Researches nothing from the web; plans an outline, writes each section grounded only in the Knowledge Base, adds an FAQ and meta data, and saves a WEB_ONLY draft. Flags numbers and claims a human must verify. Takes a few minutes. |
+| `midas_update_newsletter_issue` | write | `town_crier:write` | Edit subject, body, slug, excerpt, coverImageUrl, or deliveryMode of an existing DRAFT broadcast. |
+| `midas_publish_newsletter_issue` | write | `town_crier:send` | Publish a broadcast as WEB_ONLY (immediate archive + RSS) or EMAIL_AND_WEB. EMAIL_AND_WEB requires confirmSend: true after reviewing preview & recipient count. |
+| `midas_preview_email` | read | `campaigns:read` | Render copy against a sample/real lead, return Deliverability Score + Anti-Slop warnings, and optionally send a preview to the owner email. |
+| `midas_create_campaign` | write | `campaigns:write` | Create a new cold outbound sequence and synthesize initial Adaptive Outbound Draft Portfolio. |
+| `midas_update_campaign` | write | `campaigns:write` | Update name, context, objective, senderName, active hours, or recipient local timezone optimization. |
+| `midas_upsert_followup_steps` | write | `campaigns:write` | Configure cumulative follow-up delay stages (e.g. step 1 day 3, step 2 day 7) for a campaign. |
+| `midas_generate_campaign_draft` | write | `campaigns:write` | Generate intelligent multi-tier drafts (ULTRA + STANDARD + MINIMAL based on cohort variable coverage) with Anti-Slop filtering. |
+| `midas_enroll_leads` | write | `campaigns:write` | Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue. |
+| `midas_control_campaign` | write | `campaigns:write` | Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true). |
+| `midas_reply_inbox_thread` | write | `inbox:write` | Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval. |
+| `midas_bulk_import_subscribers` | write | `town_crier:write` | Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment. |
+| `midas_manage_suppression` | destructive | `leads:write` | List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups. |
+| `midas_track_event` | write | `events:write` | Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns. |
+| `midas_ingest_signal` | write | `events:write` | Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers. |
+| `midas_send_sandbox_test` | write | `campaigns:write` | Send a live test email via MIDAS Zero-Setup Sandbox strictly to the authenticated workspace owner email. |
+| `midas_create_artifact` | write | `campaigns:write` | Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions. |
+| `midas_get_campaign_health` | read | `campaigns:read` | Read cold outreach campaigns, pending queue depth, sent totals, and active sender counts. |
+| `midas_get_campaign_analytics` | read | `analytics:read` | Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health. |
+| `midas_get_town_crier_analytics` | read | `analytics:read` | Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources. |
+| `midas_generate_image` | write | `campaigns:write` | Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits. |

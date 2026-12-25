@@ -136,10 +136,10 @@ export const WebhookSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="p-6 card-midas rounded-2xl space-y-4">
-        <div className="pb-3 border-b border-gold-500/35">
+        <div className="pb-3 border-b border-royal-700/10">
           <div className="flex items-center gap-2">
             <h3 className="text-base font-black text-royal-950 tracking-tight">Bi-Directional CRM &amp; Outbound Webhooks</h3>
-            <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-gold-500/35">
+            <span className="text-[10px] uppercase font-bold bg-thistle-100 text-royal-800 px-2 py-0.5 rounded-md border border-royal-700/10">
               HMAC-SHA256 Signed
             </span>
           </div>
@@ -148,7 +148,7 @@ export const WebhookSettings: React.FC = () => {
           </p>
         </div>
 
-        <form onSubmit={handleCreate} className="space-y-3 p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl text-xs">
+        <form onSubmit={handleCreate} className="space-y-3 p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl text-xs">
           <div>
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Endpoint URL (HTTPS)</label>
             <input
@@ -157,7 +157,7 @@ export const WebhookSettings: React.FC = () => {
               onChange={(e) => setTargetUrl(e.target.value)}
               placeholder="https://your-crm.com/api/webhooks/midas or https://hooks.zapier.com/..."
               required
-              className="w-full px-3 py-2 bg-white border border-gold-500/40 rounded-xl font-mono text-xs focus:outline-none focus:border-gold-500"
+              className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono text-xs focus:outline-none focus:border-gold-500"
             />
           </div>
 
@@ -173,7 +173,7 @@ export const WebhookSettings: React.FC = () => {
               ].map(([ev, label]) => {
                 const checked = selectedEvents.includes(ev);
                 return (
-                  <label key={ev} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg cursor-pointer">
+                  <label key={ev} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -215,13 +215,13 @@ export const WebhookSettings: React.FC = () => {
             <div className="py-8 text-center text-xs text-thistle-500">No outbound webhook endpoints configured yet.</div>
           ) : (
             subscriptions.map((sub) => (
-              <div key={sub.id} className="p-4 bg-thistle-50/70 border border-gold-500/35 rounded-xl space-y-3 text-xs">
+              <div key={sub.id} className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-3 text-xs">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                   <div>
                     <p className="font-mono font-bold text-royal-950 truncate max-w-lg">{sub.targetUrl}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-[10px] font-mono text-thistle-500">Signing Secret:</span>
-                      <code className="text-[10px] font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-gold-500/35 text-royal-800 select-all">
+                      <code className="text-[10px] font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-royal-700/10 text-royal-800 select-all">
                         {sub.secret}
                       </code>
                     </div>
@@ -231,14 +231,14 @@ export const WebhookSettings: React.FC = () => {
                     <button
                       onClick={() => handleTestPing(sub.id)}
                       disabled={pingingId === sub.id}
-                      className="px-3 py-1 bg-white border border-gold-500/35 hover:bg-thistle-100 text-royal-800 font-bold rounded-lg text-[11px] flex items-center gap-1"
+                      className="px-3 py-1 bg-white border border-royal-700/10 hover:bg-thistle-100 text-royal-800 font-bold rounded-lg text-[11px] flex items-center gap-1"
                     >
                       <Icons.Bolt className="text-gold-600" />
                       <span>{pingingId === sub.id ? 'Pinging...' : 'Test Ping'}</span>
                     </button>
                     <button
                       onClick={() => handleInspect(sub.id)}
-                      className="px-3 py-1 bg-white border border-gold-500/35 hover:bg-thistle-100 text-royal-700 font-bold rounded-lg text-[11px]"
+                      className="px-3 py-1 bg-white border border-royal-700/10 hover:bg-thistle-100 text-royal-700 font-bold rounded-lg text-[11px]"
                     >
                       Logs
                     </button>
@@ -251,17 +251,17 @@ export const WebhookSettings: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1 pt-2 border-t border-gold-500/25">
+                <div className="flex flex-wrap gap-1 pt-2 border-t border-royal-700/10">
                   {sub.events.map((ev) => (
-                    <span key={ev} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-thistle-100 text-royal-800 border border-gold-500/25">
+                    <span key={ev} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-thistle-100 text-royal-800 border border-royal-700/10">
                       {ev}
                     </span>
                   ))}
                 </div>
 
                 {inspectingSubId === sub.id && (
-                  <div className="mt-3 p-3 bg-white border border-gold-500/35 rounded-xl space-y-2 text-[11px] animate-in fade-in duration-100">
-                    <div className="flex items-center justify-between pb-1 border-b border-gold-500/25">
+                  <div className="mt-3 p-3 bg-white border border-royal-700/10 rounded-xl space-y-2 text-[11px] animate-in fade-in duration-100">
+                    <div className="flex items-center justify-between pb-1 border-b border-royal-700/10">
                       <span className="font-bold uppercase text-thistle-500 text-[10px]">Recent Delivery Attempts</span>
                       <button onClick={() => setInspectingSubId(null)} className="text-thistle-500 hover:text-royal-950 text-[10px] flex items-center gap-1">
                         <Icons.Close />
@@ -275,7 +275,7 @@ export const WebhookSettings: React.FC = () => {
                       <p className="py-2 text-center text-thistle-500">No delivery attempts recorded yet.</p>
                     ) : (
                       deliveries.map((d) => (
-                        <div key={d.id} className="p-2 rounded-lg bg-thistle-50 border border-gold-500/25 flex items-center justify-between font-mono text-[10px]">
+                        <div key={d.id} className="p-2 rounded-lg bg-thistle-50 border border-royal-700/10 flex items-center justify-between font-mono text-[10px]">
                           <div>
                             <span className="font-bold text-royal-950">{d.event}</span>
                             <span className="text-thistle-500 ml-2">{new Date(d.createdAt).toLocaleTimeString()}</span>
@@ -292,7 +292,7 @@ export const WebhookSettings: React.FC = () => {
                               type="button"
                               disabled={replayingId === d.id}
                               onClick={() => handleReplay(d.id, sub.id)}
-                              className="px-2 py-0.5 bg-thistle-100 hover:bg-thistle-200 border border-gold-500/35 rounded font-sans font-bold text-royal-800"
+                              className="px-2 py-0.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 rounded font-sans font-bold text-royal-800"
                             >
                               {replayingId === d.id ? '...' : 'Replay'}
                             </button>

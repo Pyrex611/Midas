@@ -132,7 +132,7 @@ export function SubscribeCTA() {
           </p>
         </div>
 
-        <div className="flex border-b border-gold-500/35 gap-2 pb-2 overflow-x-auto">
+        <div className="flex border-b border-royal-700/10 gap-2 pb-2 overflow-x-auto">
           {[
             ['html', '1. Modal Button'],
             ['inline', '2. In-Page Embed'],
@@ -145,7 +145,7 @@ export function SubscribeCTA() {
               onClick={() => setActiveSnippetTab(tab as any)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                 activeSnippetTab === tab
-                  ? 'bg-royal-700 text-white border border-gold-400/50 shadow-2xs'
+                  ? 'bg-royal-700 text-white border border-royal-700/12 shadow-2xs'
                   : 'text-royal-800 hover:bg-thistle-100'
               }`}
             >
@@ -162,8 +162,8 @@ export function SubscribeCTA() {
         ]
           .filter((item) => item.key === activeSnippetTab)
           .map((item) => (
-            <div key={item.key} className="rounded-2xl border border-gold-500/45 bg-royal-950 overflow-hidden shadow-lg">
-              <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-gold-500/35 font-mono text-[11px] text-thistle-300">
+            <div key={item.key} className="rounded-2xl border border-royal-700/12 bg-royal-950 overflow-hidden shadow-lg">
+              <div className="flex justify-between items-center px-4 py-2 bg-royal-800/70 border-b border-royal-700/10 font-mono text-[11px] text-thistle-300">
                 <span>{item.file}</span>
                 <button
                   type="button"
@@ -178,7 +178,7 @@ export function SubscribeCTA() {
             </div>
           ))}
 
-        <div className="pt-3 border-t border-gold-500/35 flex justify-end">
+        <div className="pt-3 border-t border-royal-700/10 flex justify-end">
           <button
             type="button"
             onClick={onClose}

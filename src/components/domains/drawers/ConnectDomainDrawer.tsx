@@ -99,7 +99,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
       width="lg"
     >
       <form onSubmit={handleConnect} className="space-y-4">
-        <div className="flex p-1 bg-thistle-100 border border-gold-500/35 rounded-xl gap-1 text-xs">
+        <div className="flex p-1 bg-thistle-100 border border-royal-700/10 rounded-xl gap-1 text-xs">
           {[
             ['mailgun', 'Mailgun (All Engines)'],
             ['resend', 'Resend (Town Crier)'],
@@ -132,7 +132,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
             onChange={(e) => setNewDomain(e.target.value)}
             placeholder="e.g. outreach.company.com"
             required
-            className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
+            className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
           />
         </div>
 
@@ -143,7 +143,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value as 'us' | 'eu')}
-                className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm focus:outline-none focus:border-gold-500"
+                className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm focus:outline-none focus:border-gold-500"
               >
                 <option value="us">US Region (api.mailgun.net)</option>
                 <option value="eu">EU Region (api.eu.mailgun.net)</option>
@@ -157,7 +157,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                 value={testRecipientEmail}
                 onChange={(e) => setTestRecipientEmail(e.target.value)}
                 placeholder="your-email@gmail.com"
-                className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm focus:outline-none focus:border-gold-500"
+                className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm focus:outline-none focus:border-gold-500"
               />
             </div>
 
@@ -169,7 +169,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                 onChange={(e) => setMailgunKey(e.target.value)}
                 placeholder="key-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                 required
-                className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
+                className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
               />
             </div>
 
@@ -182,7 +182,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                 value={mailgunWebhookKey}
                 onChange={(e) => setMailgunWebhookKey(e.target.value)}
                 placeholder="Found under Mailgun Dashboard -> Settings -> API Security -> HTTP webhook signing key"
-                className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
+                className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
               />
               <p className="mt-1 text-[11px] text-thistle-500">
                 Required only if using a custom Mailgun account with its own webhook signing key.
@@ -200,25 +200,25 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
               onChange={(e) => setResendKey(e.target.value)}
               placeholder="re_xxxxxxxxxxxxxxxxxxxxxxxx"
               required
-              className="w-full px-4 py-2 bg-thistle-50 border border-gold-500/40 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
+              className="w-full px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-sm font-mono focus:outline-none focus:border-gold-500"
             />
           </div>
         )}
 
         {espTab === 'smtp' && (
-          <div className="space-y-3 p-4 bg-thistle-50 border border-gold-500/35 rounded-xl text-xs">
+          <div className="space-y-3 p-4 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs">
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => { setSmtpHost('smtp.gmail.com'); setSmtpPort(587); setSmtpSecure(false); }}
-                className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg font-bold text-royal-800"
+                className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg font-bold text-royal-800"
               >
                 Google Workspace (20/day safe)
               </button>
               <button
                 type="button"
                 onClick={() => { setSmtpHost('smtp.office365.com'); setSmtpPort(587); setSmtpSecure(false); }}
-                className="px-2.5 py-1 bg-white border border-gold-500/35 rounded-lg font-bold text-royal-800"
+                className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg font-bold text-royal-800"
               >
                 Microsoft 365 (8/day safe)
               </button>
@@ -231,7 +231,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                   value={smtpHost}
                   onChange={(e) => setSmtpHost(e.target.value)}
                   required
-                  className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                  className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
                 />
               </div>
               <div>
@@ -241,7 +241,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                   value={smtpPort}
                   onChange={(e) => setSmtpPort(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                  className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
                 />
               </div>
             </div>
@@ -255,7 +255,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                   onChange={(e) => setSmtpUser(e.target.value)}
                   required
                   placeholder="alex@company.com"
-                  className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                  className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
                 />
               </div>
               <div>
@@ -265,7 +265,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
                   value={smtpPass}
                   onChange={(e) => setSmtpPass(e.target.value)}
                   required
-                  className="w-full px-3 py-1.5 bg-white border border-gold-500/35 rounded-lg font-mono"
+                  className="w-full px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
                 />
               </div>
             </div>
@@ -282,7 +282,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
           </div>
         )}
 
-        <div className="p-3 bg-thistle-50/70 border border-gold-500/30 rounded-xl text-[11px] space-y-2">
+        <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl text-[11px] space-y-2">
           <button
             type="button"
             onClick={() => setDnsGuideOpen((p) => !p)}
@@ -299,7 +299,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
           )}
         </div>
 
-        <div className="pt-4 flex justify-end gap-3 border-t border-gold-500/35">
+        <div className="pt-4 flex justify-end gap-3 border-t border-royal-700/10">
           <button
             type="button"
             onClick={onClose}

@@ -56,8 +56,8 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <div className="fixed inset-0 bg-royal-950/70 backdrop-blur-sm" />
 
-      <div className="relative w-full max-w-xl bg-white rounded-[28px] border border-gold-500/45 shadow-2xl overflow-hidden z-10 animate-in zoom-in-95 duration-150">
-        <div className="px-7 py-6 bg-thistle-50 border-b border-gold-500/35 space-y-1">
+      <div className="relative w-full max-w-xl bg-white rounded-[28px] border border-royal-700/12 shadow-2xl overflow-hidden z-10 animate-in zoom-in-95 duration-150">
+        <div className="px-7 py-6 bg-thistle-50 border-b border-royal-700/10 space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-widest text-royal-700">
               Workspace Calibration · Step {step} of 2
@@ -109,10 +109,10 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
                     className={`w-full p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
                       selected
                         ? 'bg-thistle-100/80 border-gold-500 shadow-xs ring-1 ring-gold-400/40'
-                        : 'bg-white border-gold-500/35 hover:bg-thistle-50'
+                        : 'bg-white border-royal-700/10 hover:bg-thistle-50'
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-xl bg-royal-700/10 border border-gold-500/30 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-royal-700/10 border border-royal-700/10 flex items-center justify-center shrink-0">
                       {opt.icon}
                     </div>
                     <div className="flex-1">
@@ -154,14 +154,14 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
                     className={`w-full p-4 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${
                       selected
                         ? 'bg-thistle-100/80 border-gold-500 shadow-xs ring-1 ring-gold-400/40'
-                        : 'bg-white border-gold-500/35 hover:bg-thistle-50'
+                        : 'bg-white border-royal-700/10 hover:bg-thistle-50'
                     }`}
                   >
                     <div>
                       <p className="text-xs font-black text-royal-950">{vol.title}</p>
                       <p className="text-[11px] text-royal-950/75 mt-0.5">{vol.desc}</p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gold-500/40 text-[10px] font-bold text-royal-800 shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-royal-700/10 text-[10px] font-bold text-royal-800 shrink-0">
                       {vol.badge}
                     </span>
                   </button>
@@ -170,7 +170,7 @@ export const PersonaOnboardingModal: React.FC<PersonaOnboardingModalProps> = ({ 
             </div>
           )}
 
-          <div className="pt-4 border-t border-gold-500/35 flex items-center justify-between">
+          <div className="pt-4 border-t border-royal-700/10 flex items-center justify-between">
             {step === 2 ? (
               <button
                 type="button"

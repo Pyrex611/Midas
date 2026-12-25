@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Composer Insert Picker</title><link rel="stylesheet" href="_shell.css">
+<style>
+.editor{background:#fff;border:1px solid var(--hair);border-radius:16px;overflow:visible}
+.toolbar{border-radius:15px 15px 0 0}
+.doc{border-radius:0 0 15px 15px}
+.toolbar{display:flex;align-items:center;gap:4px;padding:9px 12px;border-bottom:1px solid var(--hair);background:var(--t100)}
+.tb{padding:5px 9px;border-radius:8px;font-size:11.5px;font-weight:700;color:var(--r700);background:transparent}
+.tb.on{background:#fff;border:1px solid var(--hair);box-shadow:0 1px 2px rgba(51,24,62,.06)}
+.tb.gold{background:var(--g200);color:var(--warn)}
+.doc{padding:26px 30px;min-height:430px;font-size:13.5px;line-height:1.7;color:#2A1833}
+.doc h2{font-size:19px;margin-bottom:10px;letter-spacing:-.01em}
+.doc p{margin-bottom:12px;color:#4B3754}
+.token{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:7px;background:var(--g200);border:1px solid rgba(181,144,36,.28);color:var(--r800);font-weight:700;font-size:12px}
+.caret{display:inline-block;width:1.5px;height:15px;background:var(--r600);vertical-align:-2px;margin-left:1px}
+.slash{position:absolute;width:340px;background:#fff;border:1px solid var(--hair2);border-radius:14px;box-shadow:0 18px 40px -18px rgba(51,24,62,.35);overflow:hidden}
+.slash .hd{padding:8px 12px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--t500);border-bottom:1px solid var(--hair);background:var(--t50)}
+.item{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--hair)}
+.item:last-child{border-bottom:0}
+.item.sel{background:var(--t100);box-shadow:inset 2px 0 0 var(--r600)}
+.item .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:9px;font-weight:900;flex-shrink:0}
+.item .t{font-weight:700;font-size:12.5px;color:var(--r950)}
+.item .d{font-size:10.5px;color:var(--t500)}
+.item .k{margin-left:auto;font-size:10px;color:var(--t500);border:1px solid var(--hair);border-radius:6px;padding:1px 6px;background:#fff}
+.imgthumb{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--r600),var(--t300) 60%,var(--g400));flex-shrink:0}
+.imgthumb.b{background:linear-gradient(135deg,var(--g300),var(--r400))}
+.imgthumb.c{background:linear-gradient(135deg,#2C5C9E,var(--t300))}
+.sidecard{background:var(--t50);border:1px solid var(--hair);border-radius:16px;padding:16px}
+.krow{display:flex;justify-content:space-between;font-size:11.5px;padding:6px 0;border-bottom:1px solid var(--hair)}
+.krow:last-child{border-bottom:0}
+</style></head><body><div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark">M</div><b>MIDAS</b></div>
+  <div class="navlabel">Workspace</div>
+  <div class="nav"><span class="dot"></span>Home</div>
+  <div class="nav active"><span class="dot"></span>Campaigns</div>
+  <div class="nav"><span class="dot"></span>Town Crier</div>
+  <div class="nav"><span class="dot"></span>Leads</div>
+  <div class="navlabel">Content</div>
+  <div class="nav"><span class="dot"></span>Content Studio</div>
+  <div class="nav"><span class="dot"></span>Artifacts</div>
+  <div class="nav"><span class="dot"></span>Knowledge Base</div>
+</aside>
+<main class="main">
+  <div class="top"><div class="crumb">Campaigns <span class="muted">/</span> Q1 Founder Outbound <span class="muted">/</span> <b>Step 2 composer</b></div><div class="topright"><span class="pill">Step 2 of 4</span><div class="avatar">AM</div></div></div>
+  <div class="content">
+    <div class="between" style="margin-bottom:16px">
+      <div><h1>Composer</h1><div class="sub">Type <span class="mono">{{</span> or press <span class="mono">/</span> to insert a merge field, artifact, or generated image.</div></div>
+      <div class="row" style="gap:8px"><button class="btn">Preview as lead</button><button class="btn primary">Save step</button></div>
+    </div>
+    <div class="row" style="align-items:flex-start">
+      <div class="editor" style="flex:1.6;position:relative">
+        <div class="toolbar">
+          <span class="tb">B</span><span class="tb">I</span><span class="tb">Link</span><span class="tb">List</span><span style="width:1px;height:16px;background:var(--hair2);margin:0 4px"></span>
+          <span class="tb">Merge field</span><span class="tb gold">{{ }} Artifact</span><span class="tb">AI image</span><span class="tb">Buttons</span>
+        </div>
+        <div class="doc">
+          <h2>Quick question, {{first_name}}</h2>
+          <p>Hi {{first_name}} — noticed {{company}} is hiring across revenue teams. Most founders we talk to are fixing follow-up speed before adding headcount.</p>
+          <p>We put together a short teardown of what usually moves reply rates first: <span class="token mono">{{artifact:pricing-guide}}</span></p>
+          <p>If it is useful, grab 20 minutes here: <span class="token mono">{{artifact:cal-link}}</span><span class="caret"></span></p>
+        </div>
+        <div class="slash" style="left:330px;top:356px">
+          <div class="hd">Insert · Artifacts</div>
+          <div class="item sel">
+            <div class="ico" style="background:#FDECEC;color:#A33A3A">PDF</div>
+            <div><div class="t">Series A Pricing Guide</div><div class="d">Smart link · tracked per lead · 41 clicks</div></div>
+            <span class="k">↵</span>
+          </div>
+          <div class="item">
+            <div class="ico" style="background:var(--g200);color:var(--warn)">LINK</div>
+            <div><div class="t">Book a 20-min walkthrough</div><div class="d">Smart link · cal.com/acme/teardown</div></div>
+          </div>
+          <div class="item">
+            <div class="ico" style="background:#EAF4EE;color:#1F7A55">DOC</div>
+            <div><div class="t">Implementation checklist</div><div class="d">Hosted file · 1.1 MB · uploaded today</div></div>
+          </div>
+          <div class="hd" style="border-top:1px solid var(--hair)">Insert · Generated images</div>
+          <div class="item">
+            <div class="imgthumb"></div>
+            <div><div class="t">Editorial photo of follow-up speed</div><div class="d">AI-generated · 16:9 · alt text ready</div></div>
+            <span class="k">alt</span>
+          </div>
+          <div class="item">
+            <div class="imgthumb b"></div>
+            <div><div class="t">Minimal 3D illustration of inbox triage</div><div class="d">AI-generated · 4:3</div></div>
+          </div>
+          <div class="item">
+            <div class="imgthumb c"></div>
+            <div><div class="t">Generate a new image…</div><div class="d">5 AI credits · uses step context</div></div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:.8;display:flex;flex-direction:column;gap:12px">
+        <div class="sidecard">
+          <h3>Step settings</h3>
+          <div style="margin-top:10px"><label class="lbl">Subject</label><div class="input">Quick question, {{first_name}}</div></div>
+          <div class="grid2" style="margin-top:10px"><div><label class="lbl">Send day</label><div class="input">Day 1</div></div><div><label class="lbl">Wait</label><div class="input">0 days</div></div></div>
+          <div style="margin-top:10px"><label class="lbl">Deliverability check</label><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px"><span class="pill ok">No raw links</span><span class="pill ok">2 tokens resolved</span><span class="pill ok">Spintax valid</span></div></div>
+        </div>
+        <div class="sidecard">
+          <h3>Tokens in this step</h3>
+          <div style="margin-top:8px">
+            <div class="krow"><span class="mono" style="color:var(--r700)">{{first_name}}</span><span class="muted">Lead field</span></div>
+            <div class="krow"><span class="mono" style="color:var(--r700)">{{artifact:pricing-guide}}</span><span class="pill">Link</span></div>
+            <div class="krow"><span class="mono" style="color:var(--r700)">{{artifact:cal-link}}</span><span class="pill">Link</span></div>
+            <div class="krow"><span class="mono" style="color:var(--r700)">{{unsubscribe_url}}</span><span class="muted">Auto</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main></div></body></html>

@@ -5,7 +5,6 @@ import {
   listCaptureSessions,
   listRecipients,
   addRecipient,
-  importRecipients,
   deleteRecipient,
   listBroadcasts,
   createBroadcast,
@@ -39,7 +38,7 @@ router.post('/gongs/:id/rotate-key', rotateGongPublishableKey);
 router.get('/capture-sessions', listCaptureSessions);
 router.get('/recipients', listRecipients);
 router.post('/recipients', addRecipient);
-router.post('/recipients/import', ...importRecipients);
+// POST /recipients/import is mounted in app.ts with requireAuthOrApiKey so API keys and dashboard sessions share one route.
 router.delete('/recipients/:id', deleteRecipient);
 
 // Broadcasts & Test Preview

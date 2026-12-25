@@ -54,14 +54,14 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
               campaign.status === 'ACTIVE'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : campaign.status === 'PAUSED'
-                ? 'bg-amber-50 text-amber-800 border-gold-400/50'
+                ? 'bg-amber-50 text-amber-800 border-royal-700/12'
                 : 'bg-thistle-100 text-royal-800 border-thistle-300'
             }`}
           >
             {campaign.status}
           </span>
           {role === 'VIEWER' && (
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-thistle-100 text-royal-700 border border-gold-500/35 flex items-center gap-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-thistle-100 text-royal-700 border border-royal-700/10 flex items-center gap-1">
               <Icons.Eye className="text-[12px]" />
               <span>View-Only Access</span>
             </span>
@@ -87,7 +87,7 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
         {canEdit && (
           <button
             onClick={onInviteClick}
-            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 text-royal-800 border border-gold-500/40 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
+            className="px-3.5 py-1.5 bg-white hover:bg-thistle-100 text-royal-800 border border-royal-700/10 rounded-xl text-xs font-bold glow-gold-hover flex items-center gap-1.5"
           >
             <Icons.Users className="text-gold-600" />
             <span>Invite</span>
@@ -98,20 +98,20 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 rounded-xl border border-gold-500/40 bg-white hover:bg-thistle-50 text-royal-800 glow-gold-hover"
+              className="p-2 rounded-xl border border-royal-700/10 bg-white hover:bg-thistle-50 text-royal-800 glow-gold-hover"
               title="Campaign Actions"
             >
               <Icons.Settings />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-2xl border border-gold-500/45 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-2xl border border-royal-700/12 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100">
                 <button
                   onClick={() => {
                     setMenuOpen(false);
                     onTogglePauseResume();
                   }}
-                  className="w-full text-left px-4 py-2 text-xs font-bold text-royal-950 hover:bg-thistle-50 border-b border-gold-500/30 flex items-center gap-2"
+                  className="w-full text-left px-4 py-2 text-xs font-bold text-royal-950 hover:bg-thistle-50 border-b border-royal-700/10 flex items-center gap-2"
                 >
                   <Icons.Bolt className="text-gold-600" />
                   <span>{campaign.status === 'PAUSED' ? 'Resume Campaign' : 'Pause Campaign'}</span>
@@ -135,7 +135,7 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
                     onRepersonalizeQueue();
                   }}
                   disabled={isRepersonalizing}
-                  className="w-full text-left px-4 py-2 text-xs font-medium text-amber-800 hover:bg-thistle-50 border-b border-gold-500/25 flex items-center gap-2"
+                  className="w-full text-left px-4 py-2 text-xs font-medium text-amber-800 hover:bg-thistle-50 border-b border-royal-700/10 flex items-center gap-2"
                 >
                   <Icons.Refresh className="text-gold-600" />
                   <span>{isRepersonalizing ? 'Refreshing...' : 'Refresh Queue from Reserves'}</span>
@@ -165,7 +165,7 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
                       setMenuOpen(false);
                       onDeleteClick();
                     }}
-                    className="w-full text-left px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 border-t border-gold-500/25 flex items-center gap-2 mt-1"
+                    className="w-full text-left px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 border-t border-royal-700/10 flex items-center gap-2 mt-1"
                   >
                     <Icons.Trash />
                     <span>Delete Campaign</span>

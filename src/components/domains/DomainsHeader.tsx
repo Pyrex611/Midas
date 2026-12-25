@@ -11,7 +11,7 @@ export const DomainsHeader: React.FC<DomainsHeaderProps> = ({
   onOpenConnectDrawer,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-gold-500/40">
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-royal-700/10">
       <div>
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl sm:text-3xl font-black text-royal-950 tracking-tight">Sending Domains</h1>
@@ -28,7 +28,7 @@ export const DomainsHeader: React.FC<DomainsHeaderProps> = ({
         </p>
       </div>
 
-      <div className="text-xs font-bold bg-white text-royal-800 px-3 py-1.5 rounded-xl border border-gold-500/40 shadow-xs">
+      <div className="text-xs font-bold bg-white text-royal-800 px-3 py-1.5 rounded-xl border border-royal-700/10 shadow-xs">
         {domainsCount} Domain{domainsCount === 1 ? '' : 's'} Active
       </div>
     </div>

@@ -69,12 +69,12 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true">
       <div className="fixed inset-0 bg-royal-950/65 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-4xl bg-white rounded-[28px] border border-gold-500/45 shadow-2xl overflow-hidden z-10 my-8 animate-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-4xl bg-white rounded-[28px] border border-royal-700/12 shadow-2xl overflow-hidden z-10 my-8 animate-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-6 sm:px-8 py-6 bg-thistle-50 border-b border-gold-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-6 sm:px-8 py-6 bg-thistle-50 border-b border-royal-700/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-royal-700 text-gold-300 border border-gold-400/50">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-royal-700 text-gold-300 border border-royal-700/12">
                 {isAdmin ? 'Superadmin (Unlimited)' : `Current Plan: ${status?.displayName || 'Scout (Free)'}`}
               </span>
               {!isAdmin && (
@@ -83,7 +83,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 </span>
               )}
               {personaLabel && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-thistle-100 text-royal-800 border border-gold-500/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-thistle-100 text-royal-800 border border-royal-700/10">
                   Tailored for {personaLabel}
                 </span>
               )}
@@ -98,7 +98,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
 
           <div className="flex items-center gap-3 self-start sm:self-center">
             {annualAvailable && (
-              <div className="flex p-1 bg-thistle-100 border border-gold-500/40 rounded-xl text-xs">
+              <div className="flex p-1 bg-thistle-100 border border-royal-700/10 rounded-xl text-xs">
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
@@ -136,7 +136,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
         ) : (
           <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* SCOUT */}
-            <div className="p-6 rounded-2xl bg-thistle-50/70 border border-gold-500/35 flex flex-col justify-between space-y-5">
+            <div className="p-6 rounded-2xl bg-thistle-50/70 border border-royal-700/10 flex flex-col justify-between space-y-5">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-black uppercase tracking-wider text-thistle-500">Scout (Free Forever)</span>
@@ -152,7 +152,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 </div>
                 <p className="text-[11px] text-royal-950/70">Test deliverability, embed your first Gong channel, and run Sandbox sends.</p>
 
-                <ul className="space-y-2 pt-3 border-t border-gold-500/25 text-xs text-royal-950/85">
+                <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/85">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>2,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>500</strong> leads · <strong>1,000</strong> subscribers</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>1</strong> domain · <strong>2</strong> senders · <strong>2</strong> Gongs</span></li>
@@ -164,7 +164,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 rounded-xl bg-white hover:bg-thistle-100 text-royal-800 text-xs font-bold border border-gold-500/40 transition-colors"
+                className="w-full py-2.5 rounded-xl bg-white hover:bg-thistle-100 text-royal-800 text-xs font-bold border border-royal-700/10 transition-colors"
               >
                 {currentPlan === 'SCOUT' ? 'Continue on Scout (Free)' : 'Keep Current Plan'}
               </button>
@@ -187,7 +187,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 </div>
                 <p className="text-[11px] text-royal-950/70">Nearly 3× entry cold-email volume plus Town Crier &amp; State-Graph AI.</p>
 
-                <ul className="space-y-2 pt-3 border-t border-gold-500/25 text-xs text-royal-950/90">
+                <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/90">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>15,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10,000</strong> leads · <strong>10,000</strong> subscribers</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>10</strong> domains · <strong>25</strong> senders · <strong>25</strong> Gongs</span></li>
@@ -200,7 +200,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 <button
                   type="button"
                   disabled
-                  className="w-full py-2.5 rounded-xl bg-thistle-100 text-royal-800 text-xs font-bold border border-gold-500/35"
+                  className="w-full py-2.5 rounded-xl bg-thistle-100 text-royal-800 text-xs font-bold border border-royal-700/10"
                 >
                   {isAdmin ? 'Unlocked via Superadmin' : 'Active Current Plan'}
                 </button>
@@ -221,7 +221,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
             </div>
 
             {/* SYNDICATE */}
-            <div className="p-6 rounded-2xl bg-thistle-50/70 border border-gold-500/35 flex flex-col justify-between space-y-5 relative">
+            <div className="p-6 rounded-2xl bg-thistle-50/70 border border-royal-700/10 flex flex-col justify-between space-y-5 relative">
               {recommendedPlan === 'SYNDICATE' && (
                 <span className="absolute -top-3 right-5 px-3 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-royal-950 text-gold-300 border border-gold-500">
                   Agency Recommended
@@ -239,7 +239,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 </div>
                 <p className="text-[11px] text-royal-950/70">High-volume agency scale across 100 domains and 250 rotating mailboxes.</p>
 
-                <ul className="space-y-2 pt-3 border-t border-gold-500/25 text-xs text-royal-950/85">
+                <ul className="space-y-2 pt-3 border-t border-royal-700/10 text-xs text-royal-950/85">
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100,000</strong> emails / month</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>50,000</strong> leads · <strong>50,000</strong> subscribers</span></li>
                   <li className="flex items-center gap-2"><Icons.CheckCircle className="text-emerald-600" /><span><strong>100</strong> domains · <strong>250</strong> senders · <strong>100</strong> Gongs</span></li>
@@ -252,7 +252,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                 <button
                   type="button"
                   disabled
-                  className="w-full py-2.5 rounded-xl bg-thistle-100 text-royal-800 text-xs font-bold border border-gold-500/35"
+                  className="w-full py-2.5 rounded-xl bg-thistle-100 text-royal-800 text-xs font-bold border border-royal-700/10"
                 >
                   {isAdmin ? 'Unlocked via Superadmin' : 'Active Current Plan'}
                 </button>
@@ -261,7 +261,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
                   type="button"
                   onClick={() => handleCheckout('SYNDICATE')}
                   disabled={!dodoConfigured || checkingOut === 'SYNDICATE'}
-                  className="w-full py-2.5 bg-white hover:bg-thistle-100 border border-gold-500/50 text-royal-800 rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
+                  className="w-full py-2.5 bg-white hover:bg-thistle-100 border border-royal-700/12 text-royal-800 rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
                 >
                   {!dodoConfigured
                     ? 'Checkout Coming Soon'
@@ -274,7 +274,7 @@ export const PlanSelectorModal: React.FC<PlanSelectorModalProps> = ({
           </div>
         )}
 
-        <div className="px-8 py-4 bg-thistle-50 border-t border-gold-500/35 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-thistle-500">
+        <div className="px-8 py-4 bg-thistle-50 border-t border-royal-700/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-thistle-500">
           <span>Secured by Dodo Payments (Merchant of Record · Global VAT handled automatically)</span>
           <button type="button" onClick={onClose} className="font-bold text-royal-800 hover:underline">
             Skip for now &rarr;

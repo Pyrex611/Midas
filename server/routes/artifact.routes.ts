@@ -5,7 +5,7 @@ import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 import { artifactService } from '../services/artifact.service';
 
 const router = Router();
-const upload = multer({ limits: { fileSize: 50 * 1024 * 1024 } });
+const upload = multer({ limits: { fileSize: 100 * 1024 * 1024 } });
 
 router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
   try {
@@ -48,7 +48,7 @@ router.post('/link', requireScopeIfApiKey('campaigns:write'), async (req: AuthRe
       gongId,
       broadcastId,
     });
-    res.status(201).json(artifact);
+    res.status(201).json(artifactService.decorateArtifact(artifact));
   } catch (err: any) {
     if (err.code === 'P2002') {
       return res.status(409).json({ error: 'An artifact with this token slug already exists' });
@@ -83,11 +83,22 @@ router.post('/upload', requireScopeIfApiKey('campaigns:write'), upload.single('f
       gongId: gongId || null,
       broadcastId: broadcastId || null,
     });
-    res.status(201).json(artifact);
+    res.status(201).json(artifactService.decorateArtifact(artifact));
   } catch (err: any) {
     if (err.code === 'P2002') {
       return res.status(409).json({ error: 'An artifact with this token slug already exists' });
     }
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/:id/events', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
+  try {
+    const take = Number(req.query.limit) || 50;
+    const events = await artifactService.listEvents(req.user!.id, req.params.id, take);
+    res.json(events);
+  } catch (err: any) {
+    if (err.message === 'Artifact not found') return res.status(404).json({ error: err.message });
     res.status(400).json({ error: err.message });
   }
 });
@@ -99,6 +110,13 @@ router.delete('/:id', requireScopeIfApiKey('campaigns:write'), async (req: AuthR
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
+});
+
+router.use((err: any, _req: AuthRequest, res: Response, next: (e?: any) => void) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'File exceeds the 100MB per-file limit for your plan.' });
+  }
+  return next(err);
 });
 
 export default router;

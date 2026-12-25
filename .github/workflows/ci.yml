@@ -18,15 +18,19 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Install root dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Generate Prisma client
         run: npx prisma generate
 
       - name: Run automated unit tests
         run: npm test
+
+      - name: Check version sync and generated docs
+        run: npm run version:check && npm run docs:check
 
       - name: Typecheck server & client
         run: npm run typecheck

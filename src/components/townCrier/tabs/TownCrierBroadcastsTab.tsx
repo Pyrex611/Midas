@@ -67,7 +67,7 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
   if (broadcasts.length === 0) {
     return (
       <div className="card-midas rounded-2xl p-16 text-center space-y-3">
-        <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-gold-500/40 mx-auto flex items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl bg-thistle-100 text-royal-700 border border-royal-700/10 mx-auto flex items-center justify-center">
           <Icons.TownCrier className="text-xl text-gold-600" />
         </div>
         <h3 className="text-base font-bold text-royal-950">No broadcasts created yet</h3>
@@ -102,28 +102,28 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
                     b.status === 'COMPLETED'
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : b.status === 'SENDING' || b.status === 'QUEUED'
-                      ? 'bg-royal-700 text-gold-300 border-gold-400/50 animate-pulse'
-                      : 'bg-thistle-100 text-royal-800 border-gold-500/35'
+                      ? 'bg-royal-700 text-gold-300 border-royal-700/12 animate-pulse'
+                      : 'bg-thistle-100 text-royal-800 border-royal-700/10'
                   }`}>
                     {b.status}
                   </span>
                   {b.gong && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-700 border border-gold-500/30">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-700 border border-royal-700/10">
                       Gong: /{b.gong.slug}
                     </span>
                   )}
                   {b.tagFilter && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-thistle-50 text-royal-800 border border-gold-500/30">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-thistle-50 text-royal-800 border border-royal-700/10">
                       Tag: {b.tagFilter}
                     </span>
                   )}
                   {b.deliveryMode === 'WEB_ONLY' && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-800 border border-gold-500/40">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-thistle-100 text-royal-800 border border-royal-700/10">
                       WEB ESSAY
                     </span>
                   )}
                   {b.templateStyle && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase bg-white text-thistle-500 border border-gold-500/25">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase bg-white text-thistle-500 border border-royal-700/10">
                       {b.templateStyle}
                     </span>
                   )}
@@ -136,7 +136,7 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
                   type="button"
                   onClick={() => handleToggleFavorite(b.id)}
                   className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
-                    b.isFavorite ? 'bg-gold-200 border-gold-500 text-royal-950' : 'bg-white border-gold-500/35 text-thistle-500'
+                    b.isFavorite ? 'bg-gold-200 border-gold-500 text-royal-950' : 'bg-white border-royal-700/10 text-thistle-500'
                   }`}
                   title="Favorite this issue so AI drafts learn your voice"
                 >
@@ -165,7 +165,7 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
             <p className="text-xs text-royal-950/75 line-clamp-2">{b.body}</p>
 
             {total > 0 && (
-              <div className="space-y-1 pt-2 border-t border-gold-500/30 text-[11px]">
+              <div className="space-y-1 pt-2 border-t border-royal-700/10 text-[11px]">
                 <div className="flex justify-between text-thistle-500 font-medium">
                   <span>Progress: {sent} of {total} sent ({percent}%)</span>
                   <span>{b.metrics?.failed || 0} failed</span>
