@@ -1,0 +1,1124 @@
+{
+  "protocolVersions": [
+    "2026-07-28",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05"
+  ],
+  "server": {
+    "name": "midas-mcp",
+    "title": "MIDAS Autonomous Email & Newsletter MCP Server"
+  },
+  "tools": [
+    {
+      "name": "midas_list_gongs",
+      "title": "List Town Crier Gong Channels",
+      "description": "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.",
+      "requiredScope": "town_crier:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "midas_list_broadcasts",
+      "title": "List Newsletter Broadcasts & Essays",
+      "description": "List draft, scheduled, queued, and published newsletter issues or web essays across Gongs.",
+      "requiredScope": "town_crier:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "gongId": {
+            "type": "string",
+            "description": "Optional Gong CUID or slug filter."
+          },
+          "status": {
+            "type": "string",
+            "description": "Optional status filter (DRAFT, SCHEDULED, QUEUED, COMPLETED)."
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_list_subscribers",
+      "title": "List Newsletter Subscribers",
+      "description": "List Town Crier subscribers filtered by status, Gong channel, or tag.",
+      "requiredScope": "town_crier:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIBED",
+              "UNSUBSCRIBED",
+              "BOUNCED"
+            ]
+          },
+          "gongId": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_list_campaigns",
+      "title": "List Cold Outbound Campaigns",
+      "description": "List all cold outbound sequences with lead counts, draft counts, and statuses.",
+      "requiredScope": "campaigns:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "midas_list_leads",
+      "title": "List Prospects & Enriched Leads",
+      "description": "Query leads in the workspace filtered by campaignId or status, including enrichment and signal hooks.",
+      "requiredScope": "leads:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_list_domains_senders",
+      "title": "List Authenticated Domains & Sending Mailboxes",
+      "description": "Inspect connected Mailgun/Resend/SMTP domains, bounce health, and active Sender mailboxes with daily quota usage.",
+      "requiredScope": "domains:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "midas_list_knowledge_bases",
+      "title": "List Workspace Knowledge Bases",
+      "description": "List Knowledge Bases and their indexed URL/PDF/text resources used for AI grounding.",
+      "requiredScope": "knowledge:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "midas_list_artifacts",
+      "title": "List Tracked Smart Artifacts",
+      "description": "List registered {{artifact:slug}} smart links and attachments scoped to campaigns or Gongs.",
+      "requiredScope": "campaigns:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "gongId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_list_inbox_threads",
+      "title": "List Unified Inbox Threads",
+      "description": "Fetch recent prospect conversations, AI reply intent classifications, and OOO freeze statuses.",
+      "requiredScope": "inbox:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_create_gong_channel",
+      "title": "Create Town Crier Gong Newsletter Channel",
+      "description": "Create a dedicated Gong newsletter or personal essay channel with auto-provisioned midas_pk_ key and optional welcome autoresponder.",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "biweekly",
+              "monthly"
+            ]
+          },
+          "welcomeEmailEnabled": {
+            "type": "boolean"
+          },
+          "welcomeSubject": {
+            "type": "string"
+          },
+          "welcomeBody": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "midas_get_embed_snippet",
+      "title": "Generate Shadow-DOM & React Embed Snippets",
+      "description": "Generate copy-paste HTML Shadow-DOM modal, Next.js App Router proxy, and React component snippets pre-filled with midas_pk_.",
+      "requiredScope": "town_crier:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "gongSlug": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "themeMode": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "match-host"
+            ]
+          }
+        },
+        "required": [
+          "gongSlug"
+        ]
+      }
+    },
+    {
+      "name": "midas_subscribe_contact",
+      "title": "Subscribe Contact to Gong Channel",
+      "description": "Subscribe or update a single contact onto a Gong channel, triggering welcome autoresponder and cross-engine cold protection.",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gongSlug": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "biweekly",
+              "monthly"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "email"
+        ]
+      }
+    },
+    {
+      "name": "midas_draft_newsletter_issue",
+      "title": "Draft Personal Newsletter / Essay Issue",
+      "description": "Create a newsletter or web essay draft (using Anti-Slop PersonalNewsletterSkill if topic is given, or explicit subject/body).",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "gongIdOrSlug": {
+            "type": "string",
+            "description": "Target Gong ID or slug."
+          },
+          "topic": {
+            "type": "string",
+            "description": "Optional topic prompt to synthesize Anti-Slop AI draft from Knowledge Base & Voice Persona."
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": "string"
+          },
+          "deliveryMode": {
+            "type": "string",
+            "enum": [
+              "EMAIL_AND_WEB",
+              "WEB_ONLY"
+            ]
+          },
+          "templateStyle": {
+            "type": "string",
+            "enum": [
+              "card",
+              "editorial",
+              "minimal",
+              "plain"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_draft_article",
+      "title": "Write an SEO Article / Blog Post",
+      "description": "Researches nothing from the web; plans an outline, writes each section grounded only in the Knowledge Base, adds an FAQ and meta data, and saves a WEB_ONLY draft. Flags numbers and claims a human must verify. Takes a few minutes.",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "topic"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "What the article is about and who it is for."
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Target search keywords."
+          },
+          "audience": {
+            "type": "string"
+          },
+          "gongIdOrSlug": {
+            "type": "string",
+            "description": "Publication (Gong) to save the draft under."
+          },
+          "targetWords": {
+            "type": "number",
+            "description": "600 to 2500. Default 1200."
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_update_newsletter_issue",
+      "title": "Update Newsletter Broadcast / Essay Draft",
+      "description": "Edit subject, body, slug, excerpt, coverImageUrl, or deliveryMode of an existing DRAFT broadcast.",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "broadcastId": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": "string"
+          },
+          "deliveryMode": {
+            "type": "string",
+            "enum": [
+              "EMAIL_AND_WEB",
+              "WEB_ONLY"
+            ]
+          },
+          "isFavorite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "broadcastId"
+        ]
+      }
+    },
+    {
+      "name": "midas_publish_newsletter_issue",
+      "title": "Publish Newsletter Issue or Web Essay (Safety Gated)",
+      "description": "Publish a broadcast as WEB_ONLY (immediate archive + RSS) or EMAIL_AND_WEB. EMAIL_AND_WEB requires confirmSend: true after reviewing preview & recipient count.",
+      "requiredScope": "town_crier:send",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "broadcastId": {
+            "type": "string"
+          },
+          "deliveryMode": {
+            "type": "string",
+            "enum": [
+              "EMAIL_AND_WEB",
+              "WEB_ONLY"
+            ]
+          },
+          "scheduledFor": {
+            "type": "string",
+            "description": "Optional ISO timestamp for scheduled EMAIL_AND_WEB dispatch."
+          },
+          "confirmSend": {
+            "type": "boolean",
+            "description": "MUST be explicitly true to queue/send emails to subscribers."
+          }
+        },
+        "required": [
+          "broadcastId"
+        ]
+      }
+    },
+    {
+      "name": "midas_preview_email",
+      "title": "Preview Rendered Email & Audit Deliverability",
+      "description": "Render copy against a sample/real lead, return Deliverability Score + Anti-Slop warnings, and optionally send a preview to the owner email.",
+      "requiredScope": "campaigns:read",
+      "fallbackScopes": [
+        "town_crier:read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "leadId": {
+            "type": "string"
+          },
+          "sendPreviewToOwner": {
+            "type": "boolean",
+            "description": "Optional: dispatch live preview solely to the owner inbox via Sandbox."
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "midas_create_campaign",
+      "title": "Create Cold Outbound Campaign",
+      "description": "Create a new cold outbound sequence and synthesize initial Adaptive Outbound Draft Portfolio.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "targetTool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "midas_update_campaign",
+      "title": "Update Cold Campaign Strategy & Schedule",
+      "description": "Update name, context, objective, senderName, active hours, or recipient local timezone optimization.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "useRecipientTimezone": {
+            "type": "boolean"
+          },
+          "pauseOnNewsletterSignup": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      }
+    },
+    {
+      "name": "midas_upsert_followup_steps",
+      "title": "Set Follow-Up Cadence Steps",
+      "description": "Configure cumulative follow-up delay stages (e.g. step 1 day 3, step 2 day 7) for a campaign.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stepNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "delayDays": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "stepNumber",
+                "delayDays"
+              ]
+            }
+          }
+        },
+        "required": [
+          "campaignId",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "midas_generate_campaign_draft",
+      "title": "Generate Adaptive Campaign Draft Portfolio",
+      "description": "Generate intelligent multi-tier drafts (ULTRA + STANDARD + MINIMAL based on cohort variable coverage) with Anti-Slop filtering.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      }
+    },
+    {
+      "name": "midas_enroll_leads",
+      "title": "Enroll Leads into Cold Campaign",
+      "description": "Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "leadIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "leads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "company": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      }
+    },
+    {
+      "name": "midas_control_campaign",
+      "title": "Pause, Resume or Dispatch Campaign (Safety Gated)",
+      "description": "Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true).",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "resume",
+              "dispatch_now"
+            ]
+          },
+          "confirmSend": {
+            "type": "boolean",
+            "description": "Required true when action is dispatch_now."
+          }
+        },
+        "required": [
+          "campaignId",
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "midas_reply_inbox_thread",
+      "title": "Reply to Prospect in Unified Inbox (Safety Gated)",
+      "description": "Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval.",
+      "requiredScope": "inbox:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "confirmSend": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "leadId",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "midas_bulk_import_subscribers",
+      "title": "Bulk Import Subscribers to Gong",
+      "description": "Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment.",
+      "requiredScope": "town_crier:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "gongIdOrSlug": {
+            "type": "string"
+          },
+          "subscribers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "subscribers"
+        ]
+      }
+    },
+    {
+      "name": "midas_manage_suppression",
+      "title": "Manage Workspace Blocklist / Suppression Rules",
+      "description": "List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups.",
+      "requiredScope": "leads:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "add",
+              "remove"
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Domain or email pattern (e.g. competitor.com)."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "midas_track_event",
+      "title": "Track Behavioral Product Event",
+      "description": "Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns.",
+      "requiredScope": "events:write",
+      "fallbackScopes": [
+        "campaigns:write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "eventName"
+        ]
+      }
+    },
+    {
+      "name": "midas_ingest_signal",
+      "title": "Ingest 3rd-Party Buying Signal onto Lead",
+      "description": "Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers.",
+      "requiredScope": "events:write",
+      "fallbackScopes": [
+        "leads:write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "source": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "campaignId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "eventName"
+        ]
+      }
+    },
+    {
+      "name": "midas_send_sandbox_test",
+      "title": "Send Guarded Sandbox Test Email",
+      "description": "Send a live test email via MIDAS Zero-Setup Sandbox strictly to the authenticated workspace owner email.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_create_artifact",
+      "title": "Create Tracked Smart Artifact Link",
+      "description": "Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions.",
+      "requiredScope": "campaigns:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "usagePrompt": {
+            "type": "string"
+          },
+          "campaignId": {
+            "type": "string"
+          },
+          "gongId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "midas_get_campaign_health",
+      "title": "Inspect Cold Campaign Queue & Sender Health",
+      "description": "Read cold outreach campaigns, pending queue depth, sent totals, and active sender counts.",
+      "requiredScope": "campaigns:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_get_campaign_analytics",
+      "title": "Get Detailed Cold Campaign Analytics",
+      "description": "Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health.",
+      "requiredScope": "analytics:read",
+      "fallbackScopes": [
+        "campaigns:read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      }
+    },
+    {
+      "name": "midas_get_town_crier_analytics",
+      "title": "Get Town Crier Audience & Embed ECR Analytics",
+      "description": "Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources.",
+      "requiredScope": "analytics:read",
+      "fallbackScopes": [
+        "town_crier:read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}

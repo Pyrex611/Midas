@@ -1,5 +1,6 @@
 import { PLAN_TIERS } from './billing/plans';
 import { emailTemplateService } from './emailTemplate.service';
+import { APP_VERSION } from '../registry';
 
 function esc(str: string): string {
   return String(str)
@@ -1165,7 +1166,7 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
       openapi: '3.1.0',
       info: {
         title: 'MIDAS Autonomous Email, Shadow-DOM Newsletter & OAuth MCP API',
-        version: '3.4.0',
+        version: APP_VERSION,
         description:
           'Deliverability-first cold outbound sequences, Town Crier Gong newsletters, Shadow-DOM embeds, Cart Recovery, Behavioral Events & Signals API, Hosted Archives, and OAuth 2.1 MCP.',
       },

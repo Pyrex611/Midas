@@ -105,6 +105,9 @@ export const startConversation = async (req: AuthRequest, res: Response, next: N
     }
 
     sender = await senderService.ensureSenderDailyReset(sender.id);
+    if (!sender) {
+      return res.status(400).json({ error: 'Selected sender mailbox is unavailable' });
+    }
     if (sender.sentCountToday >= sender.dailyLimit) {
       return res.status(429).json({ error: 'Selected sender mailbox has reached its daily quota limit' });
     }

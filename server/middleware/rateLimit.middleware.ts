@@ -5,6 +5,8 @@ interface RateLimitOptions {
   max: number;
   keyPrefix?: string;
   message?: string;
+  /** Return 503 instead of falling back to per-instance memory when shared limiting is unavailable. Use on auth/credential endpoints. */
+  failClosed?: boolean;
 }
 
 interface BucketEntry {
@@ -14,7 +16,16 @@ interface BucketEntry {
 
 const memoryStores = new Map<string, Map<string, BucketEntry>>();
 
+function isUpstashConfigured(): boolean {
+  return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+}
+
 function extractClientIp(req: Request): string {
+  // x-real-ip is overwritten by the hosting proxy; XFF's left-most entry is client-controlled.
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim();
+  }
   const xff = req.headers['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) {
     return xff.split(',')[0].trim();
@@ -29,6 +40,7 @@ async function checkUpstashRateLimit(key: string, windowMs: number, max: number)
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
+  void max;
 
   try {
     const cleanBase = url.replace(/\/$/, '');
@@ -71,6 +83,7 @@ export function createRateLimiter(options: RateLimitOptions) {
     max,
     keyPrefix = 'rl',
     message = 'Too many requests. Please slow down and try again shortly.',
+    failClosed = false,
   } = options;
 
   if (!memoryStores.has(keyPrefix)) {
@@ -84,6 +97,14 @@ export function createRateLimiter(options: RateLimitOptions) {
     const key = `midas:${keyPrefix}:${ip}`;
 
     const upstash = await checkUpstashRateLimit(key, windowMs, max);
+
+    if (!upstash && failClosed && (isUpstashConfigured() || process.env.NODE_ENV === 'production')) {
+      res.setHeader('Retry-After', '5');
+      return res.status(503).json({
+        error: 'Rate limiting is temporarily unavailable. Please retry in a moment.',
+        retryAfterSeconds: 5,
+      });
+    }
 
     let count: number;
     let resetEpochSec: number;

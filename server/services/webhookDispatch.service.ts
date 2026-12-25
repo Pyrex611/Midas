@@ -79,7 +79,7 @@ export class WebhookDispatchService {
           break;
         }
       } catch (err: any) {
-        error = err?.message || 'Webhook HTTP delivery failed';
+        error = String(err?.message || 'Webhook HTTP delivery failed');
         if (error.includes('restricted private') || error.includes('not allowed')) {
           break;
         }

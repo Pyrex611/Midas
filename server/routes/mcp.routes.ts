@@ -4,10 +4,9 @@ import { ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
 import { requireAuthOrApiKey } from '../middleware/dualAuth.middleware';
 import { mcpService } from '../services/mcp.service';
 import { env } from '../config/env';
+import { MCP_SERVER_INFO, negotiateProtocolVersion } from '../registry';
 
 const router = Router();
-
-const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-06-18', '2025-03-26'];
 
 function resolveBaseUrl(req: Request): string {
   if (env.PUBLIC_APP_URL) return env.PUBLIC_APP_URL.replace(/\/$/, '');
@@ -72,20 +71,14 @@ router.post('/', async (req: Request, res: Response) => {
 
   const buildInitializeResult = () => {
     const requested = typeof params?.protocolVersion === 'string' ? params.protocolVersion : '';
-    const negotiatedVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
-      ? requested
-      : '2026-07-28';
+    const negotiatedVersion = negotiateProtocolVersion(requested);
 
     return {
       protocolVersion: negotiatedVersion,
       capabilities: {
         tools: { listChanged: false },
       },
-      serverInfo: {
-        name: 'midas-mcp',
-        title: 'MIDAS Autonomous Email & Newsletter MCP Server',
-        version: '3.0.0',
-      },
+      serverInfo: MCP_SERVER_INFO,
       instructions:
         'MIDAS exposes tools for cold email outreach, Town Crier Shadow-DOM newsletters, behavioral event triggers, and sandbox verification.',
     };

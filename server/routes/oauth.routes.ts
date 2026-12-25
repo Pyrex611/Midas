@@ -11,6 +11,7 @@ const oauthIpLimiter = createRateLimiter({
   max: 40,
   keyPrefix: 'oauth_pub',
   message: 'Too many OAuth requests. Please slow down and try again shortly.',
+  failClosed: true,
 });
 
 // 1. Dynamic Client Registration (RFC 7591 — Gemini CLI, Cursor, Windsurf, mcp-remote)

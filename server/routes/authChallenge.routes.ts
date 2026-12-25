@@ -11,6 +11,7 @@ const authChallengeIpLimiter = createRateLimiter({
   max: 25,
   keyPrefix: 'auth_chal_ip',
   message: 'Too many authentication attempts from this network. Please wait a few minutes.',
+  failClosed: true,
 });
 
 const emailWindowCache = new Map<string, { count: number; lastSentAt: number; resetAt: number }>();

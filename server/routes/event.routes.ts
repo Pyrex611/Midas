@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireApiKeyScope, ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
@@ -103,7 +104,7 @@ router.post('/rules', checkEventScope('events:write', 'campaigns:write'), async 
         senderId: d.senderId || null,
         targetCampaignId: d.targetCampaignId || null,
         targetGongId: d.targetGongId || null,
-        conditionsJson: d.conditionsJson || null,
+        conditionsJson: d.conditionsJson ?? Prisma.JsonNull,
       },
     });
     res.status(201).json(rule);

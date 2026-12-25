@@ -12,7 +12,12 @@
     "prisma:migrate": "prisma migrate dev",
     "build:server": "tsc -p tsconfig.server.json",
     "check:deps": "node scripts/check-cjs-deps.js",
-    "test:smoke": "node scripts/smoke-boot.js"
+    "test:smoke": "node scripts/smoke-boot.js",
+    "docs:generate": "node scripts/generate-docs.mjs",
+    "docs:check": "node scripts/generate-docs.mjs --check",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version:check": "node scripts/sync-version.mjs --check",
+    "verify": "npm run typecheck && npm run version:check && npm run docs:check && npm run check:deps && npm run test"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.0.0",

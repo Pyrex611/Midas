@@ -20,3 +20,22 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 ### Added
 - `prisma/migrations/20261225000000_send_idempotency` adding `idempotency_key` to `PendingEmail` and `OutboundEmail`.
 - Tests: `tests/sendIdempotency.test.ts`, `tests/cronLock.test.ts`.
+
+### Sprint 2 — Phase 0 foundations
+
+#### Added
+- **Single-source MCP registry** (`server/registry/mcp.json` + `server/registry/index.ts`): 33 tools, protocol versions, server identity, and app version consumed by MCP routes, `.well-known/mcp.json`, and the OpenAPI document.
+- **Generated docs & client registry**: `npm run docs:generate` writes `docs/REGISTRY.md` and `src/generated/registry.ts`; `npm run docs:check` fails CI when either drifts.
+- **Single version source**: `npm run version:sync` propagates the root `package.json` version to `server.json`, `packages/client`, and `packages/python`; `npm run version:check` gates drift. All packages aligned at `3.4.0`.
+- **Request context middleware**: every response carries `X-Request-Id`; access logs are structured JSON and health probes are quiet; the error handler reuses the request ID.
+- **Encryption keyring**: ciphertexts are written with a `v1:` envelope prefix and decrypt with `ENCRYPTION_KEYS` (comma-separated, newest first) or `ENCRYPTION_KEY_PREVIOUS` for zero-downtime rotation. Legacy unprefixed values still decrypt.
+- `npm run verify` aggregate gate (typecheck, version, docs, deps, tests) wired into CI.
+- Tests: `tests/registry.test.ts`, `tests/encryption.test.ts`, `tests/rateLimitFailClosed.test.ts`.
+
+#### Changed
+- **Strict TypeScript** enabled in both `tsconfig.server.json` and `tsconfig.client.json` (`resolveJsonModule` on the server).
+- **Rate limiting**: auth-challenge and OAuth IP limiters are `failClosed` (503 + `Retry-After` when shared limiting is unavailable), and bucket keys prefer `x-real-ip` over the client-spoofable left-most `X-Forwarded-For` entry.
+- **CORS**: localhost origins are only allowed outside production; the default `CORS_ORIGIN` no longer lists localhost.
+- **CSV recipient import moved** from the wildcard-CORS public prefix to `POST /api/town-crier/recipients/import`, requiring a dashboard session or API key with `town_crier:write`. The response adds `processedRows` and `insertedCount` aliases for API-key clients. `POST /api/public/town-crier/recipients/import` is removed.
+- ESP provider timeouts reduced to 8s (4s for Mailgun tracking disable) so a stalled provider cannot hold a worker past the request budget.
+
