@@ -196,6 +196,7 @@ export class McpService {
           const artifacts = await artifactService.listArtifacts(actor.userId, {
             campaignId: args.campaignId ? String(args.campaignId) : undefined,
             gongId: args.gongId ? String(args.gongId) : undefined,
+            broadcastId: args.broadcastId ? String(args.broadcastId) : undefined,
           });
           result = { artifacts };
           break;
@@ -830,8 +831,11 @@ export class McpService {
             slug: args.slug ? String(args.slug) : undefined,
             description: args.description ? String(args.description) : undefined,
             usagePrompt: args.usagePrompt ? String(args.usagePrompt) : undefined,
+            attachmentMode: args.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME_ATTACHMENT' : 'LINK',
+            isOneTime: args.isOneTime === true || args.isOneTime === 'true',
             campaignId: args.campaignId ? String(args.campaignId) : null,
             gongId: args.gongId ? String(args.gongId) : null,
+            broadcastId: args.broadcastId ? String(args.broadcastId) : null,
           });
           result = { success: true, token: `{{artifact:${artifact.slug}}}`, artifact };
           break;

@@ -791,6 +791,7 @@ export const CampaignDetail: React.FC = () => {
               rows={10}
               value={draftBody}
               onChange={setDraftBody}
+              campaignId={campaign.id}
               placeholder="Write your cold email template... Type {{ for token autocomplete."
             />
           </div>

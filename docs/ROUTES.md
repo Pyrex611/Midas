@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 289
+- Routes: 296
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -47,8 +47,12 @@
 | GET | `/api/artifacts` | user_or_api_key | `campaigns:read` | GET /api/artifacts | `server/routes/artifact.routes.ts` |
 | DELETE | `/api/artifacts/:id` | user_or_api_key | `campaigns:write` | DELETE /api/artifacts/:id | `server/routes/artifact.routes.ts` |
 | GET | `/api/artifacts/:id/events` | user_or_api_key | `campaigns:read` | GET /api/artifacts/:id/events | `server/routes/artifact.routes.ts` |
+| POST | `/api/artifacts/finalize` | user_or_api_key | `campaigns:write` | Finalize handler | `server/routes/artifact.routes.ts` |
 | POST | `/api/artifacts/link` | user_or_api_key | `campaigns:write` | POST /api/artifacts/link | `server/routes/artifact.routes.ts` |
 | POST | `/api/artifacts/upload` | user_or_api_key | `campaigns:write` | POST /api/artifacts/upload | `server/routes/artifact.routes.ts` |
+| POST | `/api/artifacts/upload-url` | user_or_api_key | `campaigns:write` | POST /api/artifacts/upload-url | `server/routes/artifact.routes.ts` |
+| POST | `/api/artifacts/upload/complete` | user_or_api_key | `campaigns:write` | Finalize handler | `server/routes/artifact.routes.ts` |
+| GET | `/api/artifacts/usage` | user_or_api_key | `campaigns:read` | GET /api/artifacts/usage | `server/routes/artifact.routes.ts` |
 | POST | `/api/auth/register-password` | public | — | POST /api/auth/register-password | `server/routes/authChallenge.routes.ts` |
 | POST | `/api/auth/send-challenge` | public | — | POST /api/auth/send-challenge | `server/routes/authChallenge.routes.ts` |
 | POST | `/api/billing/cancel` | user | — | POST /api/billing/cancel | `server/routes/billing.routes.ts` |
@@ -167,6 +171,7 @@
 | GET | `/api/leads/:id` | user_or_api_key | `leads:read` | Get lead | `server/routes/lead.routes.ts` |
 | PUT | `/api/leads/:id` | user_or_api_key | `leads:write` | Update lead | `server/routes/lead.routes.ts` |
 | DELETE | `/api/leads/:id` | user_or_api_key | `leads:write` | Delete lead | `server/routes/lead.routes.ts` |
+| GET | `/api/leads/:id/activity` | user_or_api_key | `leads:read` | Get lead activity | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/:id/enrich` | user_or_api_key | `leads:write` | Enrich lead | `server/routes/lead.routes.ts` |
 | GET | `/api/leads/blocklist` | user_or_api_key | `leads:read` | Get blocklist | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/blocklist` | user_or_api_key | `leads:write` | Add blocklist | `server/routes/lead.routes.ts` |
@@ -291,6 +296,8 @@
 | POST | `/p/:token` | public | — | POST /p/:token | `server/routes/seo.routes.ts` |
 | GET | `/pricing` | public | — | GET /pricing | `server/routes/seo.routes.ts` |
 | GET | `/r/:token` | signed_token | — | GET /r/:token | `server/routes/artifactLink.routes.ts` |
+| GET | `/r/:token/click` | signed_token | — | GET /r/:token/click | `server/routes/artifactLink.routes.ts` |
+| GET | `/r/:token/download` | signed_token | — | GET /r/:token/download | `server/routes/artifactLink.routes.ts` |
 | GET | `/robots.txt` | public | — | GET /robots.txt | `server/routes/seo.routes.ts` |
 | GET | `/sitemap.xml` | public | — | GET /sitemap.xml | `server/routes/seo.routes.ts` |
 | GET | `/vs/:competitor` | public | — | GET /vs/:competitor | `server/routes/seo.routes.ts` |

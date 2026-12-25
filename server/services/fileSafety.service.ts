@@ -134,3 +134,76 @@ export function stripImageMetadata(buffer: Buffer, mimeType: string): Buffer {
   }
   return buffer;
 }
+
+export type ScanStatus = 'CLEAN' | 'INFECTED' | 'PENDING' | 'ERROR';
+
+export interface FileScanResult {
+  status: ScanStatus;
+  provider: string;
+  detail?: string;
+}
+
+/** Only files explicitly marked CLEAN may be attached to outbound email. */
+export function isSendableScanStatus(status?: string | null): boolean {
+  return status === 'CLEAN';
+}
+
+function interpretScannerResponse(data: unknown, fallbackText: string): FileScanResult {
+  const text = fallbackText.trim();
+  const parsed = data && typeof data === 'object' ? (data as Record<string, any>) : null;
+  const rawStatus = String(parsed?.status ?? parsed?.verdict ?? parsed?.result ?? '').trim().toUpperCase();
+  const rawText = text.toLowerCase();
+
+  if (parsed?.clean === true || parsed?.malicious === false) {
+    return { status: 'CLEAN', provider: 'external' };
+  }
+  if (parsed?.clean === false || parsed?.malicious === true) {
+    return { status: 'INFECTED', provider: 'external', detail: String(parsed?.detail ?? parsed?.message ?? 'Threat detected') };
+  }
+  if (['CLEAN', 'BENIGN', 'OK', 'SAFE', 'PASSED'].includes(rawStatus) || rawText === 'clean') {
+    return { status: 'CLEAN', provider: 'external' };
+  }
+  if (['INFECTED', 'MALICIOUS', 'MALWARE', 'VIRUS', 'BLOCKED', 'FAILED', 'UNSAFE'].includes(rawStatus) || rawText === 'infected') {
+    return { status: 'INFECTED', provider: 'external', detail: String(parsed?.detail ?? parsed?.message ?? 'Threat detected') };
+  }
+  if (['PENDING', 'SCANNING', 'QUEUED'].includes(rawStatus)) {
+    return { status: 'PENDING', provider: 'external', detail: 'Scan still in progress' };
+  }
+  return { status: 'PENDING', provider: 'external', detail: rawStatus || 'Scanner returned no clear verdict' };
+}
+
+/**
+ * Scans uploaded bytes with the configured external scanning service.
+ * Without a scanner configured, local magic-byte inspection is the only check and files are marked CLEAN.
+ * Scanner errors/timeouts/ambiguous verdicts return a non-CLEAN status so the file cannot be sent.
+ */
+export async function scanUploadBytes(buffer: Buffer, filename: string, mimeType: string): Promise<FileScanResult> {
+  const scanUrl = process.env.ARTIFACT_SCAN_URL || process.env.FILE_SCAN_URL;
+  if (!scanUrl) {
+    return { status: 'CLEAN', provider: 'local-magic-bytes' };
+  }
+  const apiKey = process.env.ARTIFACT_SCAN_API_KEY || process.env.FILE_SCAN_API_KEY;
+  try {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType || 'application/octet-stream' }), filename || 'upload');
+    const res = await fetch(scanUrl, {
+      method: 'POST',
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
+      body: form,
+      signal: AbortSignal.timeout(25_000),
+    });
+    const text = await res.text().catch(() => '');
+    if (!res.ok) {
+      return { status: 'ERROR', provider: 'external', detail: `Scanner returned ${res.status}` };
+    }
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    return interpretScannerResponse(data, text);
+  } catch (err: any) {
+    return { status: 'ERROR', provider: 'external', detail: err?.message || 'Scanner unavailable' };
+  }
+}

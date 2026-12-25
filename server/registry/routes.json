@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 289,
+  "routeCount": 296,
   "routes": [
     {
       "method": "GET",
@@ -644,6 +644,23 @@
     },
     {
       "method": "POST",
+      "path": "/api/artifacts/finalize",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Finalize handler",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "finalizeHandler"
+    },
+    {
+      "method": "POST",
       "path": "/api/artifacts/link",
       "auth": "user_or_api_key",
       "scopes": [
@@ -673,6 +690,57 @@
         "type": "object"
       },
       "description": "POST /api/artifacts/upload",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/upload-url",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/artifacts/upload-url",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/upload/complete",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Finalize handler",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "finalizeHandler"
+    },
+    {
+      "method": "GET",
+      "path": "/api/artifacts/usage",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/artifacts/usage",
       "source": "server/routes/artifact.routes.ts",
       "handler": "[inline]"
     },
@@ -2633,6 +2701,23 @@
       "handler": "deleteLead"
     },
     {
+      "method": "GET",
+      "path": "/api/leads/:id/activity",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get lead activity",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "getLeadActivity"
+    },
+    {
       "method": "POST",
       "path": "/api/leads/:id/enrich",
       "auth": "user_or_api_key",
@@ -4525,6 +4610,36 @@
         "type": "object"
       },
       "description": "GET /r/:token",
+      "source": "server/routes/artifactLink.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/r/:token/click",
+      "auth": "signed_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /r/:token/click",
+      "source": "server/routes/artifactLink.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/r/:token/download",
+      "auth": "signed_token",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /r/:token/download",
       "source": "server/routes/artifactLink.routes.ts",
       "handler": "[inline]"
     },

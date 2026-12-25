@@ -600,3 +600,187 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText('Get the next issue')).toBeVisible();
 });
+
+const CAMPAIGN_DETAIL = {
+  ...CAMPAIGN,
+  role: 'OWNER',
+  followUpSteps: [],
+  drafts: [
+    {
+      id: 'draft_1',
+      subject: 'Quick question',
+      body: 'Hi {{firstName|there}}',
+      tone: 'DIRECT',
+      useCase: 'INITIAL',
+      sentCount: 0,
+      openCount: 0,
+      openRate: 0,
+      clickCount: 0,
+      clickRate: 0,
+      replyCount: 0,
+      replyRate: 0,
+    },
+  ],
+  leads: [
+    {
+      id: 'lead_1',
+      name: 'Jane Doe',
+      email: 'jane@acme.com',
+      company: 'Acme Corp',
+      status: 'SENT',
+      outreachStatus: 'SENT',
+    },
+  ],
+  emails: [],
+};
+
+const ARTIFACTS = [
+  {
+    id: 'art_case',
+    title: 'Pitch Deck',
+    slug: 'pitch-deck',
+    kind: 'FILE',
+    type: 'DOCUMENT',
+    mimeType: 'application/pdf',
+    sizeBytes: 2 * 1024 * 1024,
+    scanStatus: 'CLEAN',
+    attachmentMode: 'LINK',
+    isOneTime: false,
+    url: 'https://cdn.example.com/pitch-deck.pdf',
+    smartLink: 'https://midas.pyrexxai.com/r/demo-token',
+    usagePrompt: 'Send when a prospect asks for pricing',
+    description: 'Series A story',
+  },
+  {
+    id: 'art_link',
+    title: 'Demo Booking',
+    slug: 'demo-booking',
+    kind: 'LINK',
+    type: 'LINK',
+    attachmentMode: 'LINK',
+    isOneTime: true,
+    url: 'https://cal.com/team/demo',
+    smartLink: 'https://midas.pyrexxai.com/r/demo-link',
+  },
+];
+
+async function mockCampaignDetail(page: Page, campaign: unknown = CAMPAIGN_DETAIL) {
+  await page.route(
+    (url) => url.pathname === '/api/campaigns/camp_e2e',
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(campaign) })
+  );
+  await page.route(
+    (url) => url.pathname === '/api/campaigns/camp_e2e/health',
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ alerts: [] }) })
+  );
+  await page.route(
+    (url) => url.pathname === '/api/campaigns/camp_e2e/senders',
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+  );
+  await page.route('**/api/artifacts/usage**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        used: 2,
+        limit: 10,
+        remaining: 8,
+        maxFileSizeMb: 50,
+        maxAttachmentSizeMb: 5,
+        plan: 'CHIEF',
+        displayName: 'Chief (Pro)',
+      }),
+    })
+  );
+  await page.route(
+    (url) => url.pathname === '/api/artifacts',
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ARTIFACTS) })
+  );
+}
+
+test('campaign artifacts show plan usage, cold link-only rules, preview, and insert picker', async ({ page }) => {
+  await mockBackend(page);
+  await mockCampaignDetail(page);
+  await seedSession(page);
+
+  await page.goto('/campaigns/camp_e2e');
+  await expect(page.getByRole('heading', { name: 'Founder Notes Launch' })).toBeVisible();
+  await page.getByRole('button', { name: 'Copywriting (1)' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Artifacts & Smart Links' })).toBeVisible();
+  await expect(page.getByText('2 of 10 used')).toBeVisible();
+  await expect(page.getByText('Chief (Pro)').first()).toBeVisible();
+  await expect(page.getByText(/8 remaining on Chief \(Pro\)/)).toBeVisible();
+  await expect(page.getByText('Up to 50MB per file')).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Artifact usage' })).toHaveAttribute('aria-valuenow', '2');
+  await expect(page.getByText('Scan clean')).toBeVisible();
+  await expect(page.getByText('{{artifact:pitch-deck}}')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Upload File' }).click();
+  await expect(page.getByText('Cold campaign: link-only (attachments hidden)')).toBeVisible();
+  await expect(page.getByLabel('Delivery mode')).toBeHidden();
+  await expect(page.getByText(/Drop a file here or click to browse/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Preview' }).first().click();
+  const previewDialog = page.getByRole('dialog', { name: 'Pitch Deck' });
+  await expect(previewDialog).toBeVisible();
+  await expect(previewDialog.getByText('https://midas.pyrexxai.com/r/demo-token')).toBeVisible();
+  await expect(previewDialog.getByText('Send when a prospect asks for pricing')).toBeVisible();
+  await previewDialog.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Custom Draft' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Create Custom Draft' });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: 'Insert artifact' }).click();
+  await expect(drawer.getByText('No artifacts in this scope yet', { exact: false })).toBeHidden();
+  await drawer.getByRole('button', { name: /Pitch Deck/ }).click();
+  const bodyInput = drawer.getByPlaceholder(/Write your cold email template/);
+  await expect(bodyInput).toHaveValue(/{{artifact:pitch-deck}}/);
+  await drawer.getByRole('button', { name: 'Preview as Sarah Chen' }).click();
+  await expect(drawer.getByText('https://midas.pyrexxai.com/r/pitch-deck')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(drawer).toBeVisible();
+});
+
+test('lead drawer shows artifact engagement activity recorded from smart links', async ({ page }) => {
+  await mockBackend(page);
+  await mockCampaignDetail(page);
+  await page.route('**/api/leads/lead_1/activity**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'evt_view',
+          eventType: 'ARTIFACT_VIEW',
+          metadata: JSON.stringify({ artifactTitle: 'Pitch Deck', slug: 'pitch-deck', artifactEvent: 'VIEW' }),
+          createdAt: '2026-12-25T12:00:00.000Z',
+        },
+        {
+          id: 'evt_click',
+          eventType: 'ARTIFACT_CLICK',
+          metadata: { artifactTitle: 'Pitch Deck', slug: 'pitch-deck', artifactEvent: 'CLICK' },
+          createdAt: '2026-12-25T12:01:00.000Z',
+        },
+      ]),
+    })
+  );
+  await page.route('**/api/campaigns/camp_e2e/leads/lead_1/thread', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ emails: [], scheduled: [] }) })
+  );
+  await page.route('**/api/campaigns/camp_e2e/leads/lead_1/reply-draft', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: 'null' })
+  );
+  await seedSession(page);
+
+  await page.goto('/campaigns/camp_e2e');
+  await page.getByRole('button', { name: 'Leads (1)' }).click();
+  await page.getByRole('button', { name: 'Inspect conversation and enrichment for Jane Doe' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Engagement Activity' })).toBeVisible();
+  await expect(page.getByText('Viewed artifact — Pitch Deck')).toBeVisible();
+  await expect(page.getByText('Clicked artifact — Pitch Deck')).toBeVisible();
+  await expect(page.getByText('{{artifact:pitch-deck}}').last()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Conversation Stream' })).toBeVisible();
+});

@@ -18,7 +18,7 @@
 | `midas_list_leads` | read | `leads:read` | Query leads in the workspace filtered by campaignId or status, including enrichment and signal hooks. |
 | `midas_list_domains_senders` | read | `domains:read` | Inspect connected Mailgun/Resend/SMTP domains, bounce health, and active Sender mailboxes with daily quota usage. |
 | `midas_list_knowledge_bases` | read | `knowledge:read` | List Knowledge Bases and their indexed URL/PDF/text resources used for AI grounding. |
-| `midas_list_artifacts` | read | `campaigns:read` | List registered {{artifact:slug}} smart links and attachments scoped to campaigns or Gongs. |
+| `midas_list_artifacts` | read | `campaigns:read` | List registered {{artifact:slug}} smart links and uploaded files (with scan status and delivery mode) scoped to campaigns, Gongs, or newsletter broadcasts. |
 | `midas_list_inbox_threads` | read | `inbox:read` | Fetch recent prospect conversations, AI reply intent classifications, and OOO freeze statuses. |
 | `midas_create_gong_channel` | write | `town_crier:write` | Create a dedicated Gong newsletter or personal essay channel with auto-provisioned midas_pk_ key and optional welcome autoresponder. |
 | `midas_get_embed_snippet` | read | `town_crier:read` | Generate copy-paste HTML Shadow-DOM modal, Next.js App Router proxy, and React component snippets pre-filled with midas_pk_. |
@@ -41,7 +41,7 @@
 | `midas_track_event` | write | `events:write` | Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns. |
 | `midas_ingest_signal` | write | `events:write` | Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers. |
 | `midas_send_sandbox_test` | write | `campaigns:write` | Send a live test email via MIDAS Zero-Setup Sandbox strictly to the authenticated workspace owner email. |
-| `midas_create_artifact` | write | `campaigns:write` | Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions. |
+| `midas_create_artifact` | write | `campaigns:write` | Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions, delivery mode, and one-time rules. External links always resolve as tracked links; MIME attachments are for newsletters and Gongs only. |
 | `midas_get_campaign_health` | read | `campaigns:read` | Read cold outreach campaigns, pending queue depth, sent totals, and active sender counts. |
 | `midas_get_campaign_analytics` | read | `analytics:read` | Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health. |
 | `midas_get_town_crier_analytics` | read | `analytics:read` | Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources. |

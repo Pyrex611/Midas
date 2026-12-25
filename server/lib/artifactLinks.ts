@@ -96,6 +96,79 @@ export function buildSmartLink(baseUrl: string, token: string): string {
   return `${baseUrl.replace(/\/$/, '')}/r/${token}`;
 }
 
+export interface ArtifactUploadTokenPayload {
+  v: 1;
+  /** Staging storage path. */
+  p: string;
+  /** Owning user id. */
+  u: string;
+  /** Original cleaned filename (never an email). */
+  n: string;
+  /** Declared content type. */
+  m: string;
+  /** Maximum allowed bytes. */
+  b: number;
+  /** Expiry, unix seconds. */
+  e: number;
+}
+
+const DEFAULT_UPLOAD_TTL_SECONDS = 15 * 60;
+
+export function createArtifactUploadToken(input: {
+  path: string;
+  userId: string;
+  filename: string;
+  mimeType: string;
+  maxBytes: number;
+  ttlSeconds?: number;
+  nowSeconds?: number;
+}): string {
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const payload: ArtifactUploadTokenPayload = {
+    v: 1,
+    p: input.path,
+    u: input.userId,
+    n: input.filename,
+    m: input.mimeType,
+    b: input.maxBytes,
+    e: now + (input.ttlSeconds ?? DEFAULT_UPLOAD_TTL_SECONDS),
+  };
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const [primary] = signingSecrets();
+  return `${body}.${sign(body, primary)}`;
+}
+
+export function verifyArtifactUploadToken(token: string, opts?: { nowSeconds?: number }): ArtifactUploadTokenPayload | null {
+  if (typeof token !== 'string' || !token || token.length > 2048) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [body, provided] = parts;
+  const a = Buffer.from(provided, 'utf8');
+  let matched = false;
+  for (const secret of signingSecrets()) {
+    const b = Buffer.from(sign(body, secret), 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      matched = true;
+      break;
+    }
+  }
+  if (!matched) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Partial<ArtifactUploadTokenPayload>;
+    const now = opts?.nowSeconds ?? Math.floor(Date.now() / 1000);
+    if (parsed?.v !== 1) return null;
+    if (typeof parsed.p !== 'string' || !parsed.p) return null;
+    if (typeof parsed.u !== 'string' || !parsed.u) return null;
+    if (typeof parsed.n !== 'string' || !parsed.n) return null;
+    if (typeof parsed.m !== 'string' || !parsed.m) return null;
+    if (typeof parsed.b !== 'number' || !Number.isFinite(parsed.b) || parsed.b <= 0) return null;
+    if (typeof parsed.e !== 'number' || parsed.e < now) return null;
+    return parsed as ArtifactUploadTokenPayload;
+  } catch {
+    return null;
+  }
+}
+
 export function hashIp(ip: string | undefined | null): string | null {
   if (!ip) return null;
   let secret: string;

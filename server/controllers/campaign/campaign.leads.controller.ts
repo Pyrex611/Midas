@@ -22,7 +22,7 @@ export const getLeadEmailThread = async (req: AuthRequest, res: Response, next: 
       return res.status(404).json({ error: 'Lead not found in this campaign' });
     }
 
-    const [campaign, emails, scheduled] = await Promise.all([
+    const [campaign, emails, scheduled, activities] = await Promise.all([
       prisma.campaign.findUnique({
         where: { id: campaignId },
         include: { senderLinks: { include: { sender: true } } },
@@ -35,6 +35,11 @@ export const getLeadEmailThread = async (req: AuthRequest, res: Response, next: 
         where: { campaignId, leadId: lead.id, status: { in: ['PENDING', 'PROCESSING'] } },
         include: { draft: true },
         orderBy: { scheduledAt: 'asc' },
+      }),
+      prisma.leadActivityEvent.findMany({
+        where: { leadId: lead.id },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
       }),
     ]);
 
@@ -71,9 +76,18 @@ export const getLeadEmailThread = async (req: AuthRequest, res: Response, next: 
       };
     });
 
+    const parsedActivities = activities.map((event) => ({
+      id: event.id,
+      eventType: event.eventType,
+      metadata: event.metadata,
+      createdAt: event.createdAt,
+    }));
+
     res.json({
       emails: parsedEmails,
       scheduled: resolvedScheduled,
+      activities: parsedActivities,
+      activity: parsedActivities,
     });
   } catch (error) {
     next(error);

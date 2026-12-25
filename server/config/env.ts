@@ -48,6 +48,10 @@ const envSchema = z.object({
   SUPABASE_SEND_EMAIL_HOOK_SECRET: z.string().optional(),
   STORAGE_PROVIDER: z.enum(['auto', 'supabase', 'vercel_blob']).default('auto'),
 
+  // External malware scanning for artifact uploads (optional; local checks still apply)
+  ARTIFACT_SCAN_URL: z.string().url().optional(),
+  ARTIFACT_SCAN_API_KEY: z.string().optional(),
+
   // Platform Transactional Auth Email Credentials (OTP / Magic Link)
   AUTH_EMAIL_DOMAIN: z.string().optional(),
   AUTH_EMAIL_MAILGUN_KEY: z.string().optional(),

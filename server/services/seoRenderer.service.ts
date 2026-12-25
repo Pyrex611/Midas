@@ -1162,8 +1162,9 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/leads/*\` (\`leads:read|write\`)
 - \`/api/signals/ingest\` (\`events:write\` or \`leads:write\`)
 - \`/api/events/track\` & \`/api/events/rules\` (\`events:read|write\`)
-- \`/api/artifacts\` (list), \`POST /api/artifacts/link\` (SSRF-validated \`{{artifact:slug}}\` smart link), \`POST /api/artifacts/upload\` (tracked LINK or MIME attachment; PDF/Office/image/MP4; max 4MB per upload, MIME attachments on newsletters and Gongs only), \`GET /api/artifacts/:id/events\` (click log)
-- \`GET /r/:token\` (public HMAC-signed smart-link redirect; records the click and 302s to the artifact; 410 when deleted or expired)
+- \`/api/artifacts\` (list), \`GET /api/artifacts/usage\` (plan usage meter: used, limit, remaining, maxFileSizeMb, attachment cap), \`POST /api/artifacts/link\` (SSRF-validated \`{{artifact:slug}}\` smart link), \`POST /api/artifacts/upload-url\` + \`POST /api/artifacts/finalize\` (signed direct uploads up to plan max: Scout 10MB, Chief 50MB, Syndicate 100MB; magic-byte inspection, filename cleaning, JPEG/PNG metadata strip, scanStatus), \`POST /api/artifacts/upload\` (legacy inline tracked LINK or MIME attachment; PDF/Office/image/MP4; max 4MB per request, MIME attachments up to 5MB on newsletters and Gongs only), \`GET /api/artifacts/:id/events\` (view/click/download log)
+- \`GET /r/:token\` (public signed smart-link reader page; no personal data in the URL; records VIEW, or 410 with a friendly unavailable page when deleted/expired), \`GET /r/:token/click\` and \`GET /r/:token/download\` (record CLICK/DOWNLOAD and redirect; events also appear in lead activity)
+- \`GET /api/leads/:id/activity\` (lead activity timeline including ARTIFACT_VIEW, ARTIFACT_CLICK and ARTIFACT_DOWNLOAD)
 - \`POST /api/images/generate\` (\`campaigns:write\`; context-aware AI image generation from title, summary, section, audience, keywords, brand colours — returns hosted URL + alt text; 5 AI credits)
 - \`POST /api/town-crier/recipients/import\` (CSV bulk import; requires a dashboard session or API key with \`town_crier:write\`; response: \`importedCount\`, \`totalRows\`, \`processedRows\`, \`insertedCount\`)
 - \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
@@ -1322,19 +1323,40 @@ ${toolLines}
           post: { summary: 'Create cold outbound campaign', responses: { '201': { description: 'Created' } } },
         },
         '/api/artifacts': {
-          get: { summary: 'List tracked artifacts filtered by campaignId, gongId, or broadcastId', responses: { '200': { description: 'Artifact list' } } },
+          get: { summary: 'List tracked artifacts filtered by campaignId, gongId, or broadcastId (includes kind, mode, scanStatus, attachmentMode)', responses: { '200': { description: 'Artifact list' } } },
+        },
+        '/api/artifacts/usage': {
+          get: { summary: 'Get artifact usage for a scope: used, limit, remaining, maxFileSizeMb, maxAttachmentSizeMb and plan', responses: { '200': { description: 'Usage meter' } } },
         },
         '/api/artifacts/link': {
           post: { summary: 'Create SSRF-validated {{artifact:slug}} smart link', responses: { '201': { description: 'Created' } } },
         },
+        '/api/artifacts/upload-url': {
+          post: { summary: 'Start signed direct upload: validates plan size/type, returns storage uploadUrl, headers and uploadToken', responses: { '201': { description: 'Upload session' }, '400': { description: 'Invalid file, scope or plan limit reached' } } },
+        },
+        '/api/artifacts/finalize': {
+          post: { summary: 'Finalize signed upload: verifies bytes/type, strips metadata, scans and stores the artifact (scanStatus CLEAN required for sending)', responses: { '201': { description: 'Created' }, '400': { description: 'Invalid upload or scan rejection' }, '409': { description: 'Slug already exists' } } },
+        },
+        '/api/artifacts/upload/complete': {
+          post: { summary: 'Alias for /api/artifacts/finalize', responses: { '201': { description: 'Created' } } },
+        },
         '/api/artifacts/upload': {
-          post: { summary: 'Upload artifact as tracked LINK or MIME_ATTACHMENT (multipart/form-data; PDF/Office/image/MP4, max 4MB per upload)', responses: { '201': { description: 'Created' }, '413': { description: 'File exceeds the 4MB upload limit' } } },
+          post: { summary: 'Upload artifact inline as tracked LINK or MIME_ATTACHMENT (multipart/form-data; PDF/Office/image/MP4, max 4MB per request; use upload-url for larger files)', responses: { '201': { description: 'Created' }, '413': { description: 'File exceeds the 4MB inline upload limit' } } },
         },
         '/api/artifacts/{id}/events': {
-          get: { summary: 'List click events recorded for an artifact via /r/{token} smart links', responses: { '200': { description: 'Event list' }, '404': { description: 'Artifact not found' } } },
+          get: { summary: 'List VIEW/CLICK/DOWNLOAD events recorded for an artifact', responses: { '200': { description: 'Event list' }, '404': { description: 'Artifact not found' } } },
         },
         '/r/{token}': {
-          get: { summary: 'Public signed smart-link redirect; records CLICK event and returns 302, or 410 when deleted/expired', responses: { '302': { description: 'Redirect to artifact' }, '410': { description: 'Link unavailable' } } },
+          get: { summary: 'Public signed smart-link reader page (no PII in URL); records VIEW, or 410 with a friendly unavailable page when deleted/expired', responses: { '200': { description: 'Artifact reader page' }, '410': { description: 'Link unavailable' } } },
+        },
+        '/r/{token}/click': {
+          get: { summary: 'Record CLICK for the signed link and redirect to the artifact destination; 410 when unavailable', responses: { '302': { description: 'Redirect to artifact' }, '410': { description: 'Link unavailable' } } },
+        },
+        '/r/{token}/download': {
+          get: { summary: 'Record DOWNLOAD for the signed link and redirect to the artifact file; 410 when unavailable', responses: { '302': { description: 'Redirect to artifact' }, '410': { description: 'Link unavailable' } } },
+        },
+        '/api/leads/{id}/activity': {
+          get: { summary: 'List lead activity timeline including artifact views, clicks and downloads', responses: { '200': { description: 'Activity list' }, '404': { description: 'Lead not found' } } },
         },
         '/api/images/generate': {
           post: { summary: 'Generate a context-aware AI editorial image (campaigns:write); returns url, alt, prompt, provider, creditsUsed', responses: { '201': { description: 'Image generated' }, '402': { description: 'Insufficient AI credits' }, '503': { description: 'No image provider configured' } } },

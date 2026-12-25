@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { artifactAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { Dialog } from '../common/Dialog';
 import { Icons } from '../../lib/icons';
 
 interface ArtifactsPanelProps {
@@ -10,6 +11,55 @@ interface ArtifactsPanelProps {
   broadcastId?: string;
   canEdit?: boolean;
   compact?: boolean;
+}
+
+interface UsageInfo {
+  used: number;
+  limit: number;
+  remaining: number;
+  maxFileSizeMb: number;
+  maxAttachmentSizeMb: number;
+  plan: string;
+  displayName: string;
+  isAdmin?: boolean;
+  unlimited?: boolean;
+}
+
+const MAX_INLINE_BYTES = 4 * 1024 * 1024;
+
+const PLAN_LADDER = [
+  { tier: 'Scout', count: 1, sizeMb: 10 },
+  { tier: 'Chief', count: 10, sizeMb: 50 },
+  { tier: 'Syndicate', count: 50, sizeMb: 100 },
+];
+
+function formatBytes(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function artifactLabel(a: any): string {
+  if (a.kind === 'FILE') {
+    const ext = String(a.mimeType || '').split('/')[1] || String(a.url || '').split('?')[0].split('.').pop() || 'FILE';
+    return ext.slice(0, 4).toUpperCase();
+  }
+  return a.type === 'IMAGE' ? 'IMG' : 'LINK';
+}
+
+function artifactTypeClass(a: any): string {
+  if (a.kind !== 'FILE') return 'bg-gold-100 text-amber-800';
+  if (String(a.mimeType || '').startsWith('image/')) return 'bg-sky-50 text-sky-700';
+  if (String(a.mimeType || '').startsWith('video/')) return 'bg-indigo-50 text-indigo-700';
+  if (a.mimeType === 'application/pdf') return 'bg-rose-50 text-rose-700';
+  return 'bg-emerald-50 text-emerald-700';
+}
+
+function isDirectUploadUnavailable(err: any): boolean {
+  if (err?.fallback) return true;
+  const status = err?.response?.status;
+  return status === 404 || status === 405 || status === 501 || !status;
 }
 
 export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
@@ -21,8 +71,12 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
 }) => {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const dragDepth = useRef(0);
+
+  const supportsAttachments = Boolean(gongId || broadcastId);
 
   const [artifacts, setArtifacts] = useState<any[]>([]);
+  const [usage, setUsage] = useState<UsageInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<'LINK' | 'UPLOAD'>('LINK');
 
@@ -34,24 +88,57 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const [isOneTime, setIsOneTime] = useState(Boolean(broadcastId));
   const [linkUrl, setLinkUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingName, setUploadingName] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
+  const [preview, setPreview] = useState<any | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchArtifacts = async () => {
+  const scopeFilters = useMemo(() => ({ campaignId, gongId, broadcastId }), [campaignId, gongId, broadcastId]);
+
+  const fetchAll = async () => {
     try {
-      const res = await artifactAPI.list({ campaignId, gongId, broadcastId });
-      setArtifacts(res.data || []);
-    } catch {} finally {
+      const [listRes, usageRes] = await Promise.all([
+        artifactAPI.list(scopeFilters),
+        artifactAPI.getUsage(scopeFilters).catch(() => null),
+      ]);
+      const list = Array.isArray(listRes.data) ? listRes.data : [];
+      setArtifacts(list);
+      const usageData = usageRes?.data;
+      if (usageData && typeof usageData.limit === 'number' && typeof usageData.used === 'number') {
+        setUsage(usageData);
+      }
+    } catch {
+      // Keep the last known list on transient failures.
+    } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchArtifacts();
-  }, [campaignId, gongId, broadcastId]);
+    setLoading(true);
+    fetchAll();
+  }, [scopeFilters]);
+
+  useEffect(() => {
+    if (!supportsAttachments) setAttachmentMode('LINK');
+  }, [supportsAttachments]);
+
+  const usedCount = usage?.used ?? artifacts.length;
+  const limit = usage?.limit ?? null;
+  const remaining = usage?.remaining ?? (limit !== null ? Math.max(0, limit - usedCount) : null);
+  const maxFileSizeMb = usage?.maxFileSizeMb ?? 50;
+  const maxAttachmentSizeMb = usage?.maxAttachmentSizeMb ?? 5;
+  const unlimited = Boolean(usage?.unlimited);
+  const atCapacity = !unlimited && limit !== null && remaining !== null && remaining <= 0;
+  const meterPercent = unlimited || !limit ? 0 : Math.min(100, Math.round((usedCount / limit) * 100));
+
+  const resetForm = () => {
+    setTitle(''); setSlug(''); setDescription(''); setUsagePrompt(''); setLinkUrl('');
+  };
 
   const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,8 +159,8 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
         broadcastId: broadcastId || null,
       });
       toast.success('Artifact link saved', 'Artifact Added');
-      setTitle(''); setSlug(''); setDescription(''); setUsagePrompt(''); setLinkUrl('');
-      await fetchArtifacts();
+      resetForm();
+      await fetchAll();
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Failed to save artifact link'), 'Plan Limit');
     } finally {
@@ -81,47 +168,119 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileUpload = async (file: File) => {
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error('Files must be 4MB or smaller. Host larger files externally and add them as a tracked link artifact.', 'Upload Limit');
-      if (fileRef.current) fileRef.current.value = '';
+    if (file.size > maxFileSizeMb * 1024 * 1024) {
+      toast.error(
+        `Your ${usage?.displayName || 'current'} plan allows files up to ${maxFileSizeMb}MB. Upgrade for larger uploads.`,
+        'Upload Limit'
+      );
+      return;
+    }
+    const effectiveAttachmentMode = supportsAttachments ? attachmentMode : 'LINK';
+    if (effectiveAttachmentMode === 'MIME_ATTACHMENT' && file.size > maxAttachmentSizeMb * 1024 * 1024) {
+      toast.error(`Email attachments must be ${maxAttachmentSizeMb}MB or smaller. Choose tracked link delivery instead.`, 'Attachment Limit');
+      return;
+    }
+    if (/\.(svg|html?|xhtml|js|mjs|exe|dll|bat|cmd|ps1|sh|php|zip|rar|7z|tar|gz)$/i.test(file.name)) {
+      toast.error('This file type is not accepted. Upload a PDF, Office document, image or MP4 video instead.', 'Unsupported File');
       return;
     }
 
+    const meta = {
+      title: title.trim() || file.name,
+      slug: slug.trim() || undefined,
+      description: description.trim() || undefined,
+      usagePrompt: usagePrompt.trim() || undefined,
+      attachmentMode: effectiveAttachmentMode as 'LINK' | 'MIME_ATTACHMENT',
+      isOneTime,
+      campaignId: campaignId || null,
+      gongId: gongId || null,
+      broadcastId: broadcastId || null,
+    };
+
     setSaving(true);
+    setUploadingName(file.name);
     try {
-      await artifactAPI.uploadFile(file, {
-        title: title.trim() || file.name,
-        slug: slug.trim() || undefined,
-        description: description.trim() || undefined,
-        usagePrompt: usagePrompt.trim() || undefined,
-        attachmentMode,
-        isOneTime,
-        campaignId: campaignId || null,
-        gongId: gongId || null,
-        broadcastId: broadcastId || null,
-      });
-      toast.success(
-        attachmentMode === 'MIME_ATTACHMENT'
-          ? `Attached "${file.name}" for direct MIME delivery`
-          : `Hosted "${file.name}" as tracked smart link`,
-        'Artifact Uploaded'
-      );
-      setTitle(''); setSlug(''); setDescription(''); setUsagePrompt('');
-      await fetchArtifacts();
+      let uploaded = false;
+      try {
+        const directRes = await artifactAPI.createUploadUrl({
+          filename: file.name,
+          contentType: file.type || undefined,
+          sizeBytes: file.size,
+          ...meta,
+        });
+        const session = directRes.data;
+        if (!session?.uploadUrl || !session?.uploadToken) {
+          const err: any = new Error('Direct upload is unavailable');
+          err.fallback = true;
+          throw err;
+        }
+        const putRes = await fetch(session.uploadUrl, {
+          method: session.method || 'PUT',
+          headers: session.headers || {},
+          body: file,
+        });
+        if (!putRes.ok) {
+          const err: any = new Error(`Storage upload failed (${putRes.status}). Please try again.`);
+          err.fallback = file.size <= MAX_INLINE_BYTES;
+          throw err;
+        }
+        await artifactAPI.finalizeUpload({
+          uploadToken: session.uploadToken,
+          storagePath: session.storagePath,
+          filename: file.name,
+          contentType: file.type || undefined,
+          sizeBytes: file.size,
+          ...meta,
+        });
+        uploaded = true;
+      } catch (directErr: any) {
+        if (file.size <= MAX_INLINE_BYTES && isDirectUploadUnavailable(directErr)) {
+          await artifactAPI.uploadFile(file, meta);
+          uploaded = true;
+        } else {
+          throw directErr;
+        }
+      }
+
+      if (uploaded) {
+        toast.success(
+          effectiveAttachmentMode === 'MIME_ATTACHMENT'
+            ? `Attached "${file.name}" for direct email delivery (up to ${maxAttachmentSizeMb}MB)`
+            : `Hosted "${file.name}" as a tracked smart link`,
+          'Artifact Uploaded'
+        );
+        resetForm();
+        await fetchAll();
+      }
     } catch (err: any) {
-      toast.error(getErrorMessage(err, 'Upload failed'), 'Plan Limit');
+      const raw = getErrorMessage(err, 'Upload failed');
+      toast.error(
+        raw.includes('4MB') && file.size > MAX_INLINE_BYTES
+          ? `Direct upload failed and files over 4MB cannot use the inline fallback. ${raw}`
+          : raw,
+        'Upload Failed'
+      );
     } finally {
       setSaving(false);
+      setUploadingName(null);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
 
+  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (saving) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleFileUpload(file);
+  };
+
   const copyToken = (targetSlug: string) => {
     const token = `{{artifact:${targetSlug}}}`;
-    navigator.clipboard.writeText(token);
+    navigator.clipboard.writeText(token).catch(() => undefined);
     setCopiedSlug(targetSlug);
     toast.success(`Copied ${token}`, 'Token Ready');
     setTimeout(() => setCopiedSlug(null), 2000);
@@ -129,7 +288,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
 
   const copySmartLink = (id: string, link?: string) => {
     if (!link) return;
-    navigator.clipboard.writeText(link);
+    navigator.clipboard.writeText(link).catch(() => undefined);
     setCopiedLinkId(id);
     toast.success('Copied tracked smart link', 'Link Ready');
     setTimeout(() => setCopiedLinkId(null), 2000);
@@ -140,9 +299,10 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
     setDeleting(true);
     try {
       await artifactAPI.delete(deleteId);
-      toast.info('Artifact deleted', 'Deleted');
+      toast.info('Artifact deleted. Past emails will show a friendly unavailable page.', 'Deleted');
       setDeleteId(null);
-      await fetchArtifacts();
+      if (preview?.id === deleteId) setPreview(null);
+      await fetchAll();
     } catch {
       toast.error('Could not delete artifact', 'Error');
     } finally {
@@ -150,21 +310,83 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
     }
   };
 
+  const isImagePreview = preview?.kind === 'FILE' && String(preview?.mimeType || '').startsWith('image/');
+  const isPdfPreview = preview?.kind === 'FILE' && preview?.mimeType === 'application/pdf';
+
   return (
     <div className={`${compact ? 'p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl' : 'p-6 card-midas rounded-2xl'} space-y-4`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-royal-700/10">
         <div>
           <div className="flex items-center gap-2">
             <Icons.Link className="text-gold-600" />
-            <h4 className="text-sm font-black text-royal-950 tracking-tight">Artifacts &amp; AI Attachments</h4>
+            <h4 className="text-sm font-black text-royal-950 tracking-tight">Artifacts &amp; Smart Links</h4>
           </div>
           <p className="text-[11px] text-thistle-500 mt-0.5">
-            Define assets with usage rules so MIDAS AI knows when to insert smart links or send one-time broadcast file attachments.
+            Hosted assets with AI usage rules. MIDAS inserts <code className="font-mono">{'{{artifact:slug}}'}</code> and swaps it for a tracked <code className="font-mono">/r/&lt;token&gt;</code> link per recipient.
           </p>
         </div>
         <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-thistle-100 text-royal-800 border border-royal-700/10 self-start">
-          {artifacts.length} Asset(s)
+          {usedCount}{limit !== null && !unlimited ? ` / ${limit}` : ''} used
         </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-royal-700">
+              Usage {campaignId ? 'this campaign' : gongId || broadcastId ? 'this newsletter' : 'overall'}
+            </span>
+            <span className="text-[10px] font-bold text-royal-800">
+              {usage?.displayName || 'Current plan'}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-black text-royal-950">
+              {unlimited ? 'Unlimited artifacts' : `${usedCount} of ${limit ?? '—'} used`}
+            </span>
+            <span className="text-[10px] text-thistle-500">
+              {unlimited ? 'Admin bypass' : `Up to ${maxFileSizeMb}MB per file`}
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-thistle-200/70 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={limit ?? 100} aria-valuenow={usedCount} aria-label="Artifact usage">
+            <div
+              className={`h-full rounded-full transition-all ${atCapacity ? 'bg-rose-500' : 'bg-royal-700'}`}
+              style={{ width: `${unlimited ? 100 : meterPercent}%` }}
+            />
+          </div>
+          <p className="text-[10px] text-thistle-500">
+            {unlimited
+              ? 'Your account bypasses artifact limits.'
+              : atCapacity
+              ? 'Limit reached. Delete an asset or upgrade your plan to add more per entity.'
+              : `${remaining} remaining on ${usage?.displayName || 'this plan'} for this campaign, newsletter channel or broadcast.`}
+          </p>
+        </div>
+
+        <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-royal-700 block">Delivery rules</span>
+          <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Cold campaigns: link-only</span>
+            <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">Attachments: newsletters &amp; Gongs, ≤ {maxAttachmentSizeMb}MB</span>
+            <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">No video attachments</span>
+            <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">Magic-byte scan</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+            {PLAN_LADDER.map((tier) => (
+              <div
+                key={tier.tier}
+                className={`px-2 py-1 rounded-lg border text-[9px] leading-tight ${
+                  (usage?.plan || '').toUpperCase() === tier.tier.toUpperCase()
+                    ? 'border-royal-600 bg-white text-royal-950 font-black'
+                    : 'border-royal-700/10 bg-white/60 text-thistle-500'
+                }`}
+              >
+                <span className="block uppercase tracking-wider">{tier.tier}</span>
+                <span className="block font-bold">{tier.count} / entity · {tier.sizeMb}MB</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {canEdit && (
@@ -188,15 +410,22 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
             </div>
 
             {mode === 'UPLOAD' && (
-              <div className="flex items-center gap-3">
-                <select
-                  value={attachmentMode}
-                  onChange={(e) => setAttachmentMode(e.target.value as any)}
-                  className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-[11px] font-bold text-royal-800"
-                >
-                  <option value="LINK">Tracked Link (Cold-Safe)</option>
-                  <option value="MIME_ATTACHMENT">Direct Email File Attachment (Issues & channels)</option>
-                </select>
+              <div className="flex flex-wrap items-center gap-3">
+                {supportsAttachments ? (
+                  <select
+                    value={attachmentMode}
+                    onChange={(e) => setAttachmentMode(e.target.value as 'LINK' | 'MIME_ATTACHMENT')}
+                    aria-label="Delivery mode"
+                    className="px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg text-[11px] font-bold text-royal-800"
+                  >
+                    <option value="LINK">Tracked Link (Cold-Safe)</option>
+                    <option value="MIME_ATTACHMENT">Direct Email Attachment (≤ {maxAttachmentSizeMb}MB)</option>
+                  </select>
+                ) : (
+                  <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-[10px] font-bold">
+                    Cold campaign: link-only (attachments hidden)
+                  </span>
+                )}
                 <label className="flex items-center gap-1.5 text-[11px] font-semibold text-royal-950 cursor-pointer">
                   <input type="checkbox" checked={isOneTime} onChange={(e) => setIsOneTime(e.target.checked)} className="rounded text-royal-700" />
                   <span>One-Time Delivery</span>
@@ -211,6 +440,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title * (e.g. Case Study PDF)"
+              aria-label="Artifact title"
               className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
             <input
@@ -218,6 +448,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-'))}
               placeholder="Slug (e.g. case-study)"
+              aria-label="Artifact slug"
               className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
             />
             <input
@@ -225,6 +456,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short description of this asset"
+              aria-label="Artifact description"
               className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
             <input
@@ -232,6 +464,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               value={usagePrompt}
               onChange={(e) => setUsagePrompt(e.target.value)}
               placeholder="AI Usage Prompt (e.g. Attach when prospect asks for pricing)"
+              aria-label="AI usage prompt"
               className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg"
             />
           </div>
@@ -243,13 +476,14 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
                 placeholder="https://cal.com/team/demo"
+                aria-label="Artifact URL"
                 className="flex-1 px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
               />
               <button
                 type="button"
                 onClick={handleAddLink}
-                disabled={saving || !title.trim() || !linkUrl.trim()}
-                className="px-4 py-1.5 btn-royal rounded-lg font-bold"
+                disabled={saving || atCapacity || !title.trim() || !linkUrl.trim()}
+                className="px-4 py-1.5 btn-royal rounded-lg font-bold disabled:opacity-50"
               >
                 {saving ? '...' : 'Save Link'}
               </button>
@@ -259,21 +493,66 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               <input
                 ref={fileRef}
                 type="file"
-                accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif,.mp4"
-                onChange={handleFileUpload}
+                accept=".pdf,.docx,.xlsx,.pptx,.epub,.png,.jpg,.jpeg,.webp,.gif,.mp4"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFileUpload(file);
+                }}
                 className="hidden"
               />
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={saving}
-                className="w-full px-3 py-2 btn-royal rounded-lg font-bold flex items-center justify-center gap-1.5"
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => !saving && fileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (!saving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    fileRef.current?.click();
+                  }
+                }}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  dragDepth.current += 1;
+                  setDragOver(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  dragDepth.current = Math.max(0, dragDepth.current - 1);
+                  if (dragDepth.current === 0) setDragOver(false);
+                }}
+                onDrop={onDrop}
+                aria-disabled={saving || atCapacity}
+                className={`w-full px-3 py-5 rounded-xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer ${
+                  atCapacity
+                    ? 'border-rose-200 bg-rose-50/50 text-rose-700 cursor-not-allowed'
+                    : dragOver
+                    ? 'border-royal-600 bg-white text-royal-950'
+                    : 'border-royal-700/20 bg-white/70 hover:border-royal-600/50 text-royal-800'
+                }`}
               >
-                <Icons.Upload className="text-gold-300" />
-                <span>{saving ? 'Uploading...' : 'Select & Attach File'}</span>
-              </button>
+                <Icons.Upload className="text-gold-600" />
+                <span className="font-bold text-[12px]">
+                  {saving
+                    ? `Uploading ${uploadingName || 'file'}...`
+                    : atCapacity
+                    ? 'Artifact limit reached — delete an asset or upgrade'
+                    : 'Drop a file here or click to browse'}
+                </span>
+                <span className="text-[10px] text-thistle-500">
+                  PDF, DOCX, XLSX, PPTX, EPUB, PNG, JPG, WebP, GIF, MP4 · SVG/HTML/ZIP rejected · {usage?.displayName || 'Current plan'} max {maxFileSizeMb}MB
+                </span>
+                <span className="text-[10px] text-thistle-500">
+                  Files over 4MB upload directly to storage; type, filename and image metadata are checked before saving.
+                </span>
+              </div>
               <p className="text-[10px] text-thistle-500 mt-1.5">
-                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Files must be 4MB or smaller; MIME attachments are only available on newsletters and newsletter channels, campaigns send tracked links.
+                {supportsAttachments
+                  ? `MIME attachments are limited to ${maxAttachmentSizeMb}MB and blocked for video. Campaigns always send tracked smart links.`
+                  : 'Campaigns always send tracked smart links. Attachments are only offered on newsletters and broadcast channels.'}
               </p>
             </div>
           )}
@@ -286,67 +565,175 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
         <p className="py-4 text-center text-[11px] text-thistle-500 italic">No artifacts configured yet.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {artifacts.map((a) => (
-            <div key={a.id} className="p-3 bg-white border border-royal-700/10 rounded-xl flex items-start justify-between gap-2 text-xs">
-              <div className="min-w-0 space-y-0.5">
+          {artifacts.map((a) => {
+            const scanOk = a.scanStatus === 'CLEAN';
+            return (
+              <div key={a.id} className="p-3 bg-white border border-royal-700/10 rounded-xl flex items-start gap-2.5 text-xs">
+                <span className={`w-9 h-9 rounded-xl grid place-items-center text-[9px] font-black shrink-0 ${artifactTypeClass(a)}`}>
+                  {artifactLabel(a)}
+                </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-bold text-royal-950 truncate">{a.title}</span>
+                    <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                      a.attachmentMode === 'MIME_ATTACHMENT'
+                        ? 'bg-royal-700 text-gold-300 border-royal-700/12'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}>
+                      {a.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
+                    </span>
+                    {a.kind === 'FILE' && (
+                      <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                        scanOk
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}>
+                        {scanOk ? 'Scan clean' : a.scanStatus === 'ERROR' ? 'Scan failed – not sendable' : 'Scan pending – not sendable'}
+                      </span>
+                    )}
+                    {a.isOneTime && (
+                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12">
+                        1-TIME
+                      </span>
+                    )}
+                  </div>
+                  {a.kind === 'FILE' && (
+                    <p className="text-[10px] text-thistle-500">
+                      Hosted file · {formatBytes(a.sizeBytes)} · {a.mimeType || 'file'}
+                    </p>
+                  )}
+                  <code className="text-[10px] font-mono text-royal-700 block truncate">{`{{artifact:${a.slug}}}`}</code>
+                  {a.usagePrompt && <p className="text-[10px] text-thistle-500 line-clamp-1">AI rule: {a.usagePrompt}</p>}
+                  {a.description && <p className="text-[10px] text-thistle-500 line-clamp-1">{a.description}</p>}
+                  {a.smartLink && (
+                    <code className="text-[10px] font-mono text-thistle-500 block truncate">{a.smartLink}</code>
+                  )}
+
+                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreview(a)}
+                      className="px-2 py-1 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                    >
+                      <Icons.Eye className="text-gold-600" />
+                      <span>Preview</span>
+                    </button>
+                    {a.smartLink && (
+                      <button
+                        type="button"
+                        onClick={() => copySmartLink(a.id, a.smartLink)}
+                        className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                      >
+                        {copiedLinkId === a.id ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
+                        <span>Copy link</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => copyToken(a.slug)}
+                      className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                    >
+                      {copiedSlug === a.slug ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
+                      <span>Copy token</span>
+                    </button>
+                    {canEdit && (
+                      <button type="button" onClick={() => setDeleteId(a.id)} aria-label={`Delete ${a.title}`} className="p-1 text-thistle-500 hover:text-rose-600">
+                        <Icons.Trash />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title || 'Artifact preview'} wide>
+        {preview && (
+          <div className="space-y-4 text-xs">
+            <div className="flex items-start gap-3">
+              <span className={`w-10 h-10 rounded-xl grid place-items-center text-[10px] font-black shrink-0 ${artifactTypeClass(preview)}`}>
+                {artifactLabel(preview)}
+              </span>
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-bold text-royal-950 truncate">{a.title}</span>
+                  <span className="font-black text-royal-950">{preview.title}</span>
                   <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
-                    a.attachmentMode === 'MIME_ATTACHMENT'
+                    preview.attachmentMode === 'MIME_ATTACHMENT'
                       ? 'bg-royal-700 text-gold-300 border-royal-700/12'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}>
-                    {a.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
+                    {preview.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
                   </span>
-                  {a.isOneTime && (
-                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-royal-700/12">
-                      1-TIME
-                    </span>
-                  )}
                 </div>
-                <code className="text-[10px] font-mono text-royal-700 block truncate">{`{{artifact:${a.slug}}}`}</code>
-                {a.usagePrompt && <p className="text-[10px] text-thistle-500 line-clamp-1">AI Rule: {a.usagePrompt}</p>}
-                {a.smartLink && (
-                  <code className="text-[10px] font-mono text-thistle-500 block truncate">{a.smartLink}</code>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {a.smartLink && (
-                  <button
-                    type="button"
-                    onClick={() => copySmartLink(a.id, a.smartLink)}
-                    className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
-                  >
-                    {copiedLinkId === a.id ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
-                    <span>Link</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => copyToken(a.slug)}
-                  className="px-2 py-1 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
-                >
-                  {copiedSlug === a.slug ? <Icons.CheckCircle className="text-emerald-600" /> : <Icons.Copy className="text-gold-600" />}
-                  <span>Token</span>
-                </button>
-                {canEdit && (
-                  <button type="button" onClick={() => setDeleteId(a.id)} className="p-1 text-thistle-500 hover:text-rose-600">
-                    <Icons.Trash />
-                  </button>
-                )}
+                {preview.description && <p className="text-thistle-500 mt-0.5">{preview.description}</p>}
+                <p className="text-[10px] text-thistle-500 mt-1">
+                  {preview.kind === 'FILE'
+                    ? `${preview.mimeType || 'file'} · ${formatBytes(preview.sizeBytes)} · scan ${preview.scanStatus || 'CLEAN'}`
+                    : `Destination: ${preview.url}`}
+                </p>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+
+            {isImagePreview && (
+              <div className="rounded-xl border border-royal-700/10 bg-thistle-50 p-2 flex justify-center">
+                <img src={preview.url} alt={preview.title} className="max-h-64 rounded-lg object-contain" />
+              </div>
+            )}
+            {isPdfPreview && (
+              <div className="rounded-xl border border-royal-700/10 overflow-hidden bg-thistle-50">
+                <iframe src={preview.url} title={preview.title} className="w-full h-72" />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2">
+              <div className="p-2.5 rounded-xl bg-thistle-50 border border-royal-700/10">
+                <span className="text-[9px] font-black uppercase tracking-wider text-thistle-500 block">Insert token</span>
+                <code className="text-[11px] font-mono text-royal-800 break-all">{`{{artifact:${preview.slug}}}`}</code>
+              </div>
+              {preview.smartLink && (
+                <div className="p-2.5 rounded-xl bg-thistle-50 border border-royal-700/10">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-thistle-500 block">Tracked smart link</span>
+                  <code className="text-[10px] font-mono text-royal-800 break-all">{preview.smartLink}</code>
+                </div>
+              )}
+              {preview.usagePrompt && (
+                <div className="p-2.5 rounded-xl bg-thistle-50 border border-royal-700/10">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-thistle-500 block">AI usage rule</span>
+                  <p className="text-royal-950">{preview.usagePrompt}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-royal-700/10">
+              <button type="button" onClick={() => copyToken(preview.slug)} className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 rounded-lg font-bold text-royal-800">
+                Copy token
+              </button>
+              {preview.smartLink && (
+                <button type="button" onClick={() => copySmartLink(preview.id, preview.smartLink)} className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 rounded-lg font-bold text-royal-800">
+                  Copy smart link
+                </button>
+              )}
+              <a
+                href={preview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 btn-royal rounded-lg font-bold"
+              >
+                Open asset
+              </a>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteId)}
         onClose={() => setDeleteId(null)}
         onConfirm={handleConfirmDelete}
         title="Delete Artifact"
-        description="Remove this artifact from drafts and future dispatches?"
+        description="This removes the hosted file and disables its smart link. Past emails already sent will show a friendly 'no longer available' page."
         confirmLabel="Delete"
         loading={deleting}
       />

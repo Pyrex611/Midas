@@ -166,7 +166,7 @@
     {
       "name": "midas_list_artifacts",
       "title": "List Tracked Smart Artifacts",
-      "description": "List registered {{artifact:slug}} smart links and attachments scoped to campaigns or Gongs.",
+      "description": "List registered {{artifact:slug}} smart links and uploaded files (with scan status and delivery mode) scoped to campaigns, Gongs, or newsletter broadcasts.",
       "requiredScope": "campaigns:read",
       "annotations": {
         "readOnlyHint": true,
@@ -181,6 +181,9 @@
             "type": "string"
           },
           "gongId": {
+            "type": "string"
+          },
+          "broadcastId": {
             "type": "string"
           }
         }
@@ -1036,7 +1039,7 @@
     {
       "name": "midas_create_artifact",
       "title": "Create Tracked Smart Artifact Link",
-      "description": "Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions.",
+      "description": "Register a tracked {{artifact:slug}} smart resource link with optional AI usage instructions, delivery mode, and one-time rules. External links always resolve as tracked links; MIME attachments are for newsletters and Gongs only.",
       "requiredScope": "campaigns:write",
       "annotations": {
         "readOnlyHint": false,
@@ -1063,10 +1066,24 @@
           "usagePrompt": {
             "type": "string"
           },
+          "attachmentMode": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "MIME_ATTACHMENT"
+            ],
+            "description": "Newsletter and Gong scopes only; URL links are always stored as tracked LINK (upload files via the artifacts API for MIME attachments)."
+          },
+          "isOneTime": {
+            "type": "boolean"
+          },
           "campaignId": {
             "type": "string"
           },
           "gongId": {
+            "type": "string"
+          },
+          "broadcastId": {
             "type": "string"
           }
         },

@@ -4,6 +4,26 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Phase 2 — Artifacts v1 (R1–R6)
+
+#### Added
+- **Artifact capacity and usage (R1).** Idempotent migration `prisma/migrations/20261226000000_artifact_v1` extends `Artifact` with `kind`, `storagePath`, `mode`, `templateBody`, `defaults`, `format`, `scanStatus` and `version`, and adds the cascading `ArtifactEvent` table. `PlanGuard` enforces 1/10/50 artifacts per campaign, newsletter channel or broadcast and 10/50/100 MB file caps on Scout/Chief/Syndicate; `GET /api/artifacts/usage` returns used, remaining, plan and file-size limits.
+- **Direct signed uploads and file safety (R2).** `POST /api/artifacts/upload-url` issues a 15-minute HMAC upload token bound to the staging path, user, filename, MIME type and size; the browser uploads directly to storage (Supabase or Vercel Blob) and `POST /api/artifacts/finalize` validates and promotes the file. Magic-byte inspection rejects disguised executables even on large uploads, filenames are cleaned, JPEG/PNG metadata is stripped, and every failure deletes the staging object. Optional external scanning (`ARTIFACT_SCAN_URL`/`ARTIFACT_SCAN_API_KEY`) records `CLEAN`, `PENDING`, `ERROR` or `INFECTED`; only `CLEAN` artifacts are sendable. Cold campaigns stay link-only, newsletters and broadcasts allow MIME attachments up to 5 MB, video is link-only, and deleting a hosted artifact removes its file while link artifacts leave the destination untouched.
+- **Smart links and reader pages (R3).** `GET /r/<token>` serves a branded, HTML-escaped reader page with a download action and Open Graph metadata; `/r/<token>/click` and `/r/<token>/download` record `CLICK`/`DOWNLOAD` before redirecting. Tokens carry an opaque artifact and optional lead ID (never an email address or name). `VIEW`, `CLICK` and `DOWNLOAD` events mirror into `LeadActivityEvent`; `GET /api/leads/:id/activity` and the campaign lead thread expose them, and the lead drawer shows an Engagement Activity timeline. Deleted or expired links return a friendly HTTP 410 page.
+- **Artifact panel and Insert artifact picker (R4/R5).** `ArtifactsPanel` now uses `artifactAPI.getUsage` and shows a plan usage meter, delivery-rule chips, a drag-and-drop dropzone with direct upload and ≤4 MB inline fallback, scan badges, an image/PDF preview dialog, and copy-token/copy-link actions. `TokenTextarea` adds an `Insert artifact` picker scoped to the campaign, newsletter channel or broadcast with search; campaign drafts pass `campaignId` and hide the attachment option, while newsletter composers keep direct attachment delivery.
+- **MCP and documentation (R6).** `midas_list_artifacts` and `midas_create_artifact` accept campaign, newsletter channel and broadcast filters plus `attachmentMode`, `isOneTime` and artifact metadata; OpenAPI, `/llms.txt`, the docs markdown and DeveloperDocs list the new endpoints and limits. Generated registry artifacts refreshed to 35 tools and 296 routes.
+
+#### Changed
+- `resolveMimeAttachmentsForScope` now returns only `CLEAN`, ≤5 MB, non-video hosted files; campaign sends always convert `{{artifact:slug}}` tokens into per-recipient tracked links.
+- Lead thread responses include the latest 100 activity records so existing drawer consumers see artifact engagement without a second request.
+
+#### Security
+- Upload finalization validates tokens, ownership, staging-path shape, blocked extensions, magic bytes, attachment scope/size and scan status fail-closed, and deletes staging bytes on every rejection.
+- Reader and action routes send `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`; stored URLs are only redirected after recording the event.
+
+#### Verified
+- `npm run verify` (61 files / 343 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (30 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (14/14).
+
 ### Phase 1 — first-hour activation (A1–A7)
 
 #### Added

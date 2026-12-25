@@ -1,6 +1,6 @@
 # MIDAS Development Plan (PLANS.md)
 
-Last updated: 26 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history. Phase 0, Phase 1.5 (integration workflow and settings IA), and Phase 1 (first-hour activation, A1–A7) are complete; the former one-week green-monitor coding pause is superseded so delivery proceeds continuously.
+Last updated: 26 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history. Phase 0, Phase 1.5 (integration workflow and settings IA), Phase 1 (first-hour activation, A1–A7), and Phase 2 (Artifacts v1, R1–R6) are complete; the former one-week green-monitor coding pause is superseded so delivery proceeds continuously.
 
 **How to use this file.** Work top to bottom, starting with the next open task. Every task has an ID, the files it touches (**new** means the file does not exist yet), tests, and an acceptance check. Update the status column in the same pull request that does the work.
 
@@ -8,7 +8,7 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 
 ---
 
-## 0. Status snapshot (2026-12-25, branch `vercel`)
+## 0. Status snapshot (2026-12-26, branch `vercel`)
 
 | Item | Status | Notes |
 |---|---|---|
@@ -23,11 +23,12 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 | F9–F12 | `DONE` | F9: unified error envelope, GitHub plan generation as a background job, create-action idempotency guards. F10: OAuth refresh expiry/replay, registration limiter, audience binding, server-side pending consent, least-privilege scopes, redirect-host display; dependency upgrades/overrides leave `npm audit --omit=dev` at 0 critical / 1 high (`xlsx`, no fixed npm release) / 0 moderate. F11: `scripts/check-migrations.mjs` snapshot replay, idempotency replay, and empty-database rebuild wired into CI. F12: `midas_list_suppression` split; 35 MCP tools (15 read-only, 20 write/destructive) with split tests. Also landed newsletter dispatch guard, cart-recovery consent/idempotency, reply cold-flag, tenant ownership, personalisation order, 4 MB upload cap, and image charge-on-success fixes. CI now uses Node 22 because Vite 8, Vitest 5, and `@vercel/blob` 3 require it. |
 | I1–I6 Phase 1.5 workflow & settings IA | `DONE` | Scout limited to newsletter signup; Chief/Syndicate unlock blog + custom. Bounded repo reading (≤10 files, 20 KB/file, 60 KB total), existing MIDAS detection, authorized updates with signed 30-minute plan tokens and stale-SHA 409s, required tests when a runner exists, validation panel, isolated preview, and grouped account/settings navigation. Verified: `npm run verify` (55 files / 295 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `test:e2e` (7/7). |
 | A1–A7 Phase 1 first-hour activation | `DONE` | Live first-email checklist; Gmail App Password / SMTP+IMAP mailbox wizard with encrypted storage and test send; per-record DNS Doctor with copy/fix text; paste/upload lead intake preview and import summary; agent chat loop grounded in tool results (≤3 steps) with create-campaign outcomes and next steps; `ProductEvent` tracking and admin activation funnel. Verified: `npm run verify` (60 files / 324 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `migrations:check -- --static-only` (30 folders), `scan-ui-jargon` (0 hits), `test:e2e` (12/12). |
+| R1–R6 Phase 2 Artifacts v1 | `DONE` | Artifact limits 1/10/50 per entity and 10/50/100 MB by plan with usage meter; signed direct-to-storage upload and finalize with staging cleanup; magic-byte type checks, filename cleaning, JPEG/PNG metadata strip and fail-closed external scanning (only CLEAN sendable); link-only cold campaigns, ≤5 MB MIME attachments for newsletters/broadcasts, video link-only; `/r/<token>` reader/click/download pages with VIEW/CLICK/DOWNLOAD events mirrored to lead activity and friendly 410 pages; Insert artifact picker in drafts and newsletter composer; registry/docs/MCP updated (35 tools, 296 routes). Verified: `npm run verify` (61 files / 343 tests passed, 4 DB tests skipped), `build`, `test:smoke`, `migrations:check -- --static-only` (30 folders), `scan-ui-jargon` (0 hits), `test:e2e` (14/14). |
 | Phase 0 monitor pause | `SUPERSEDED` | The one-week green-monitor coding restraint is replaced by continuous delivery with monitor checks live in production. |
 
 ## 1. Principles
 
-1. **Stable foundation before new features.** Phase 0 is complete. Continue continuously through Phase 1.5 and Phase 1 without a fixed monitoring pause; monitor checks stay active in production.
+1. **Stable foundation before new features.** Phase 0 is complete. Continue continuously through Phase 1.5, Phase 1 and Phase 2 without a fixed monitoring pause; monitor checks stay active in production.
 2. **One source of truth.** Tools, routes, versions and labels are defined once. Documentation, discovery files and UI copy are generated or checked against that definition, never hand-copied.
 3. **Additive changes only on public contracts.** Public contracts are the MCP tools, REST routes, the embed script, the SDKs and webhook events. Add fields and tools. Never rename or remove without a deprecation window.
 4. **Tests before features.** A feature is not done without unit tests, a boot test, and a browser check of the changed screen.
@@ -187,16 +188,18 @@ Goal: shorten time from signup to a first real email.
 
 ## 5. Phase 2: Artifacts v1 (about 1 week, immediate feature)
 
-| ID | Task | Files | Tests and acceptance |
-|---|---|---|---|
-| R1 | Migration: extend `Artifact`, add `ArtifactEvent`; plan limits | `prisma/schema.prisma`, new migration, `planGuard.service.ts` | Migration runs twice; second free artifact is blocked with an upgrade message |
-| R2 | Signed direct upload and finalize endpoints; type check from file bytes; name cleaning; metadata strip; external scan | `server/routes/artifact.routes.ts`, `server/services/artifact.service.ts`, **new** `server/services/fileSafety.service.ts` | 20 MB file uploads; disguised executable rejected; unscanned file cannot be sent |
-| R3 | Smart link `/r/<token>` and reader page; events recorded; no personal data in addresses | **new** `server/routes/artifactLink.routes.ts` | View, download and click appear in lead activity |
-| R4 | UI: upload dropzone, usage meter, preview, delete | `src/components/artifacts/ArtifactsPanel.tsx` | Usage meter matches limits |
-| R5 | "Insert artifact" picker in campaign drafts and newsletter composer; attachment option for newsletters only | draft and composer components, email providers | Cold campaign hides attachment option |
-| R6 | Registry, docs and MCP tool updated for new fields | registry | `docs:check` passes |
+| ID | Task | Files | Tests and acceptance | Status |
+|---|---|---|---|---|
+| R1 | Migration: extend `Artifact`, add `ArtifactEvent`; plan limits | `prisma/schema.prisma`, new migration, `planGuard.service.ts` | Migration runs twice; second free artifact is blocked with an upgrade message | `DONE` |
+| R2 | Signed direct upload and finalize endpoints; type check from file bytes; name cleaning; metadata strip; external scan | `server/routes/artifact.routes.ts`, `server/services/artifact.service.ts`, **new** `server/services/fileSafety.service.ts` | 20 MB file uploads; disguised executable rejected; unscanned file cannot be sent | `DONE` |
+| R3 | Smart link `/r/<token>` and reader page; events recorded; no personal data in addresses | **new** `server/routes/artifactLink.routes.ts` | View, download and click appear in lead activity | `DONE` |
+| R4 | UI: upload dropzone, usage meter, preview, delete | `src/components/artifacts/ArtifactsPanel.tsx` | Usage meter matches limits | `DONE` |
+| R5 | "Insert artifact" picker in campaign drafts and newsletter composer; attachment option for newsletters only | draft and composer components, email providers | Cold campaign hides attachment option | `DONE` |
+| R6 | Registry, docs and MCP tool updated for new fields | registry | `docs:check` passes | `DONE` |
 
 **Watch out.** Existing `{{artifact:slug}}` links must keep working; old artifacts default to `STATIC`. Deleting files must not break past emails: show a friendly "no longer available" page.
+
+**Progress note (2026-12-26).** Phase 2 is complete: R1–R6 implemented and covered by `tests/artifactsV1.test.ts` (19 tests: plan limits/usage, upload tokens, 20 MB direct upload on Chief vs Scout block, staging cleanup on every validation/scan failure, disguised executable rejection, path traversal, attachment policy, scanner verdict fail-closed behavior, smart-link reader/actions/410, delete semantics) and two Playwright flows (artifact usage/preview/cold link-only/insert picker, lead engagement activity). Registry/docs/MCP refreshed for 35 tools and 296 routes. Verified on branch `vercel`: `npm run verify` (61 files / 343 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (30 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (14/14).
 
 ---
 

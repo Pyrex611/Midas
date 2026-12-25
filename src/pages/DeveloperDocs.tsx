@@ -327,7 +327,7 @@ export const DeveloperDocs: React.FC = () => {
                   <li><strong>Rate Limit Headers:</strong> Responses include <code className="font-mono">X-RateLimit-Limit</code>, <code className="font-mono">X-RateLimit-Remaining</code>, <code className="font-mono">X-RateLimit-Reset</code>, and <code className="font-mono">Retry-After</code> on <code className="font-mono">429</code>. Auth and OAuth routes fail closed with <code className="font-mono">503</code> + <code className="font-mono">Retry-After</code> if shared rate limiting is unavailable.</li>
                   <li><strong>Request Tracing:</strong> Every response carries <code className="font-mono">X-Request-Id</code>; error bodies include the same <code className="font-mono">requestId</code> for support and log lookup.</li>
                   <li><strong>Public Ingestion Limits:</strong> <code className="font-mono">/subscribe</code> 60 req/min/IP, <code className="font-mono">/capture-partial</code> 30 req/min/IP, <code className="font-mono">/track/*</code> 300 req/min/IP.</li>
-                  <li><strong>Payload Caps:</strong> Subscriber <code className="font-mono">metadata</code> max 16 KB (<code className="font-mono">413</code> if exceeded). File uploads max 10 MB (leads) / 5–50 MB (artifacts by plan).</li>
+                  <li><strong>Payload Caps:</strong> Subscriber <code className="font-mono">metadata</code> max 16 KB (<code className="font-mono">413</code> if exceeded). File uploads max 10 MB (leads) / 4 MB inline or 10–100 MB direct by plan (artifacts); MIME email attachments ≤ 5 MB on newsletters and Gongs only.</li>
                 </ul>
               </div>
             </div>
@@ -711,10 +711,14 @@ export function SubscribeCTA() {
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">REST API: Tracked Artifacts &amp; MIME Attachments</h2>
             <EndpointTable
               rows={[
-                ['GET /api/artifacts', 'List artifacts filtered by campaignId, gongId, or broadcastId'],
+                ['GET /api/artifacts', 'List artifacts filtered by campaignId, gongId, or broadcastId with kind, scanStatus and delivery mode'],
+                ['GET /api/artifacts/usage', 'Plan usage meter for a scope: used, limit, remaining and maximum upload size'],
                 ['POST /api/artifacts/link', 'Create SSRF-validated {{artifact:slug}} smart link with AI usagePrompt'],
-                ['POST /api/artifacts/upload', 'Upload file as tracked LINK or MIME_ATTACHMENT (multipart file)'],
-                ['DELETE /api/artifacts/:id', 'Delete artifact by ID'],
+                ['POST /api/artifacts/upload-url · POST /api/artifacts/finalize', 'Signed direct upload up to plan max (10/50/100 MB): PUT bytes to storage, then finalize runs type sniffing, metadata stripping and malware scan'],
+                ['POST /api/artifacts/upload', 'Legacy inline upload (≤ 4 MB multipart) as tracked LINK or MIME_ATTACHMENT (newsletters/Gongs, ≤ 5 MB)'],
+                ['GET /api/artifacts/:id/events', 'View/click/download event log for an artifact'],
+                ['GET /r/:token · /click · /download', 'Public smart-link reader page and tracked actions; no personal data in the URL, friendly 410 when removed'],
+                ['DELETE /api/artifacts/:id', 'Delete artifact and stored file; past emails show a friendly unavailable page'],
               ]}
             />
           </section>

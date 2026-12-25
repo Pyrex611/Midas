@@ -159,6 +159,39 @@ export const knowledgeAPI = {
 export const artifactAPI = {
   list: (filters?: { campaignId?: string; gongId?: string; broadcastId?: string }) =>
     api.get('/artifacts', { params: filters }),
+  getUsage: (filters?: { campaignId?: string; gongId?: string; broadcastId?: string }) =>
+    api.get('/artifacts/usage', { params: filters }),
+  createUploadUrl: (data: {
+    filename: string;
+    contentType?: string;
+    sizeBytes?: number;
+    title?: string;
+    slug?: string;
+    description?: string;
+    usagePrompt?: string;
+    attachmentMode?: 'LINK' | 'MIME_ATTACHMENT';
+    isOneTime?: boolean;
+    campaignId?: string | null;
+    gongId?: string | null;
+    broadcastId?: string | null;
+  }) => api.post('/artifacts/upload-url', data),
+  finalizeUpload: (data: {
+    uploadToken?: string;
+    storagePath?: string;
+    filename?: string;
+    contentType?: string;
+    sizeBytes?: number;
+    title?: string;
+    slug?: string;
+    description?: string;
+    usagePrompt?: string;
+    attachmentMode?: 'LINK' | 'MIME_ATTACHMENT';
+    isOneTime?: boolean;
+    campaignId?: string | null;
+    gongId?: string | null;
+    broadcastId?: string | null;
+  }) => api.post('/artifacts/finalize', data),
+  listEvents: (id: string, limit = 50) => api.get(`/artifacts/${id}/events`, { params: { limit } }),
   createLink: (data: {
     title: string;
     slug?: string;
@@ -266,6 +299,7 @@ export const leadAPI = {
   getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string, q?: string) =>
     api.get('/leads', { params: { page, pageSize, status, campaignId, q: q || undefined } }),
   get: (id: string) => api.get(`/leads/${id}`),
+  getActivity: (id: string, limit = 100) => api.get(`/leads/${id}/activity`, { params: { limit } }),
   enrich: (id: string) => api.post(`/leads/${id}/enrich`),
   update: (id: string, data: any) => api.put(`/leads/${id}`, data),
   delete: (id: string) => api.delete(`/leads/${id}`),

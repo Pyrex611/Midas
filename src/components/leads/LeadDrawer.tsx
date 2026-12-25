@@ -13,6 +13,31 @@ interface LeadDrawerProps {
   onUpdate?: () => void;
 }
 
+const ACTIVITY_LABELS: Record<string, string> = {
+  ARTIFACT_VIEW: 'Viewed artifact',
+  ARTIFACT_CLICK: 'Clicked artifact',
+  ARTIFACT_DOWNLOAD: 'Downloaded artifact',
+  OPENED: 'Opened email',
+  CLICKED: 'Clicked link',
+  REPLIED: 'Replied',
+  BOUNCED: 'Bounced',
+  UNSUBSCRIBED: 'Unsubscribed',
+  OOO_FROZEN: 'Out of office — cadence paused',
+};
+
+function parseMetadata(raw: any): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw) || {}; } catch { return {}; }
+  }
+  return typeof raw === 'object' ? raw : {};
+}
+
+function activityLabel(eventType?: string): string {
+  if (!eventType) return 'Activity';
+  return ACTIVITY_LABELS[eventType] || eventType.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+}
+
 export const LeadDrawer: React.FC<LeadDrawerProps> = ({
   isOpen,
   onClose,
@@ -23,6 +48,7 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
   const { toast } = useToast();
   const [thread, setThread] = useState<any[]>([]);
   const [scheduledEmails, setScheduledEmails] = useState<any[]>([]);
+  const [activities, setActivities] = useState<any[]>([]);
   const [replyDraft, setReplyDraft] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -42,16 +68,29 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
   const loadData = () => {
     if (!isOpen || !lead) return;
     setEnriched(lead.enrichedData || null);
-
-    if (!activeCampaignId) return;
     setLoading(true);
-    Promise.all([
-      campaignAPI.getLeadThread(activeCampaignId, lead.id),
-      campaignAPI.getReplyDraft(activeCampaignId, lead.id).catch(() => null),
-    ])
-      .then(([threadRes, draftRes]) => {
-        setThread(threadRes.data?.emails || []);
-        setScheduledEmails(threadRes.data?.scheduled || []);
+
+    const threadPromise = activeCampaignId
+      ? campaignAPI.getLeadThread(activeCampaignId, lead.id)
+      : Promise.resolve(null);
+    const draftPromise = activeCampaignId
+      ? campaignAPI.getReplyDraft(activeCampaignId, lead.id).catch(() => null)
+      : Promise.resolve(null);
+    const activityPromise = leadAPI.getActivity(lead.id).catch(() => null);
+
+    Promise.all([threadPromise, draftPromise, activityPromise])
+      .then(([threadRes, draftRes, activityRes]) => {
+        const threadData = threadRes?.data;
+        setThread(Array.isArray(threadData?.emails) ? threadData.emails : []);
+        setScheduledEmails(Array.isArray(threadData?.scheduled) ? threadData.scheduled : []);
+        const activityList = Array.isArray(activityRes?.data)
+          ? activityRes.data
+          : Array.isArray(threadData?.activities)
+          ? threadData.activities
+          : Array.isArray(threadData?.activity)
+          ? threadData.activity
+          : [];
+        setActivities(activityList);
         setReplyDraft(draftRes?.data || null);
       })
       .catch(() => {
@@ -276,6 +315,35 @@ export const LeadDrawer: React.FC<LeadDrawerProps> = ({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {activities.length > 0 && (
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-thistle-500 mb-3">Engagement Activity</h3>
+            <div className="space-y-2">
+              {activities.map((ev) => {
+                const meta = parseMetadata(ev.metadata);
+                const artifactTitle = meta.artifactTitle || meta.title || meta.artifactName || null;
+                return (
+                  <div key={ev.id} className="p-3 rounded-xl bg-thistle-50/80 border border-royal-700/10 flex items-start gap-2.5 text-xs">
+                    <span className="mt-1 w-2 h-2 rounded-full bg-royal-600 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-royal-950">
+                        {activityLabel(ev.eventType)}
+                        {artifactTitle ? ` — ${artifactTitle}` : ''}
+                      </p>
+                      {meta.slug && (
+                        <code className="text-[10px] font-mono text-royal-700">{`{{artifact:${meta.slug}}}`}</code>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-thistle-500 whitespace-nowrap">
+                      {ev.createdAt ? new Date(ev.createdAt).toLocaleString() : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

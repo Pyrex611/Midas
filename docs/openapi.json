@@ -1236,6 +1236,46 @@
         ]
       }
     },
+    "/api/artifacts/finalize": {
+      "post": {
+        "operationId": "postApiArtifactsFinalize",
+        "summary": "Finalize handler",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:write"
+        ]
+      }
+    },
     "/api/artifacts/link": {
       "post": {
         "operationId": "postApiArtifactsLink",
@@ -1313,6 +1353,116 @@
         "x-midas-auth": "user_or_api_key",
         "x-midas-scopes": [
           "campaigns:write"
+        ]
+      }
+    },
+    "/api/artifacts/upload-url": {
+      "post": {
+        "operationId": "postApiArtifactsUploadUrl",
+        "summary": "POST /api/artifacts/upload-url",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:write"
+        ]
+      }
+    },
+    "/api/artifacts/upload/complete": {
+      "post": {
+        "operationId": "postApiArtifactsUploadComplete",
+        "summary": "Finalize handler",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:write"
+        ]
+      }
+    },
+    "/api/artifacts/usage": {
+      "get": {
+        "operationId": "getApiArtifactsUsage",
+        "summary": "GET /api/artifacts/usage",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:read"
         ]
       }
     },
@@ -5352,6 +5502,36 @@
         ]
       }
     },
+    "/api/leads/{id}/activity": {
+      "get": {
+        "operationId": "getApiLeadsIdActivity",
+        "summary": "Get lead activity",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "leads:read"
+        ]
+      }
+    },
     "/api/leads/{id}/enrich": {
       "post": {
         "operationId": "postApiLeadsIdEnrich",
@@ -8716,6 +8896,44 @@
       "get": {
         "operationId": "getRToken",
         "summary": "GET /r/:token",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "signed_token"
+      }
+    },
+    "/r/{token}/click": {
+      "get": {
+        "operationId": "getRTokenClick",
+        "summary": "GET /r/:token/click",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "signed_token"
+      }
+    },
+    "/r/{token}/download": {
+      "get": {
+        "operationId": "getRTokenDownload",
+        "summary": "GET /r/:token/download",
         "responses": {
           "200": {
             "description": "Successful response",

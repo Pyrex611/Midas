@@ -20,6 +20,18 @@ router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest,
   }
 });
 
+router.get('/usage', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
+  try {
+    const campaignId = req.query.campaignId as string | undefined;
+    const gongId = req.query.gongId as string | undefined;
+    const broadcastId = req.query.broadcastId as string | undefined;
+    const usage = await artifactService.getArtifactUsage(req.user!.id, { campaignId, gongId, broadcastId });
+    res.json(usage);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 router.post('/link', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), async (req: AuthRequest, res: Response) => {
   try {
     const {
@@ -57,6 +69,90 @@ router.post('/link', requireScopeIfApiKey('campaigns:write'), idempotencyGuard()
     res.status(400).json({ error: err.message });
   }
 });
+
+router.post('/upload-url', requireScopeIfApiKey('campaigns:write'), async (req: AuthRequest, res: Response) => {
+  try {
+    const {
+      filename,
+      contentType,
+      sizeBytes,
+      title,
+      slug,
+      description,
+      usagePrompt,
+      attachmentMode,
+      isOneTime,
+      campaignId,
+      gongId,
+      broadcastId,
+    } = req.body || {};
+
+    const session = await artifactService.createSignedUpload(req.user!.id, {
+      filename,
+      contentType,
+      sizeBytes: sizeBytes !== undefined && sizeBytes !== null ? Number(sizeBytes) : undefined,
+      title,
+      slug,
+      description,
+      usagePrompt,
+      attachmentMode,
+      isOneTime,
+      campaignId: campaignId || null,
+      gongId: gongId || null,
+      broadcastId: broadcastId || null,
+    });
+    res.status(201).json(session);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+const finalizeHandler = async (req: AuthRequest, res: Response) => {
+  try {
+    const {
+      uploadToken,
+      storagePath,
+      filename,
+      contentType,
+      sizeBytes,
+      title,
+      slug,
+      description,
+      usagePrompt,
+      attachmentMode,
+      isOneTime,
+      campaignId,
+      gongId,
+      broadcastId,
+    } = req.body || {};
+
+    const artifact = await artifactService.finalizeUploadedArtifact(req.user!.id, {
+      uploadToken,
+      storagePath,
+      filename,
+      contentType,
+      sizeBytes: sizeBytes !== undefined && sizeBytes !== null ? Number(sizeBytes) : undefined,
+      title,
+      slug,
+      description,
+      usagePrompt,
+      attachmentMode,
+      isOneTime: isOneTime === true || isOneTime === 'true',
+      campaignId: campaignId || null,
+      gongId: gongId || null,
+      broadcastId: broadcastId || null,
+    });
+    res.status(201).json(artifactService.decorateArtifact(artifact));
+  } catch (err: any) {
+    if (err.code === 'P2002') {
+      return res.status(409).json({ error: 'An artifact with this token slug already exists' });
+    }
+    res.status(400).json({ error: err.message });
+  }
+};
+
+router.post('/finalize', requireScopeIfApiKey('campaigns:write'), finalizeHandler);
+router.post('/upload/complete', requireScopeIfApiKey('campaigns:write'), finalizeHandler);
 
 router.post('/upload', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), upload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
@@ -115,7 +211,9 @@ router.delete('/:id', requireScopeIfApiKey('campaigns:write'), async (req: AuthR
 
 router.use((err: any, _req: AuthRequest, res: Response, next: (e?: any) => void) => {
   if (err?.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ error: 'Files must be 4MB or smaller. Host larger files externally and add them as a tracked link artifact.' });
+    return res.status(413).json({
+      error: 'Inline uploads must be 4MB or smaller. Use direct upload for files up to your plan limit.',
+    });
   }
   return next(err);
 });

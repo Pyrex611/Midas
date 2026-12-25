@@ -5,6 +5,7 @@ import {
   importLeadIntake,
   getLeads,
   getLead,
+  getLeadActivity,
   updateLead,
   deleteLead,
   enrichLead,
@@ -29,6 +30,7 @@ router.delete('/blocklist/:id', requireScopeIfApiKey('leads:write'), deleteBlock
 
 router.get('/', requireScopeIfApiKey('leads:read'), getLeads);
 router.get('/:id', requireScopeIfApiKey('leads:read'), getLead);
+router.get('/:id/activity', requireScopeIfApiKey('leads:read'), getLeadActivity);
 router.post('/:id/enrich', requireScopeIfApiKey('leads:write'), enrichLead);
 router.put('/:id', requireScopeIfApiKey('leads:write'), updateLead);
 router.delete('/:id', requireScopeIfApiKey('leads:write'), deleteLead);

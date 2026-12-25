@@ -175,6 +175,25 @@ export const getLead = async (req: AuthRequest, res: Response, next: NextFunctio
   }
 };
 
+export const getLeadActivity = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const lead = await prisma.lead.findFirst({
+      where: { id: req.params.id as string, userId: req.user!.id },
+      select: { id: true },
+    });
+    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    const take = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+    const events = await prisma.leadActivityEvent.findMany({
+      where: { leadId: lead.id },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+    res.json(events);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const enrichLead = async (req: AuthRequest, res: Response) => {
   try {
     const updated = await enrichmentService.enrichLead(req.user!.id, req.params.id);
