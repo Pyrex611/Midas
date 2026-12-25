@@ -10,9 +10,75 @@ function generateCode(): string {
   return String(crypto.randomInt(100000, 999999));
 }
 
+export interface EspDnsRecord {
+  type: 'TXT' | 'CNAME' | 'MX';
+  name: string;
+  value: string;
+  priority?: number;
+  purpose?: string;
+}
+
+export interface EspProvisioningResult {
+  espDomainId: string | null;
+  records: EspDnsRecord[];
+  status: string;
+  verified: boolean;
+  warnings: string[];
+}
+
+function toPriority(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function resendRecordsToEsp(raw: unknown): EspDnsRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: EspDnsRecord[] = [];
+  for (const item of raw as any[]) {
+    const label = String(item?.record || item?.purpose || '').trim().toUpperCase();
+    // MIDAS owns its own branded tracking hostname; ignore Resend's link-tracking CNAME.
+    if (['TRACKING', 'CLICK', 'OPEN'].includes(label)) continue;
+    const rawType = String(item?.type || '').toUpperCase();
+    const type: EspDnsRecord['type'] = rawType === 'MX' ? 'MX' : rawType === 'CNAME' ? 'CNAME' : 'TXT';
+    const name = String(item?.name || '@').trim().toLowerCase();
+    const value = String(item?.value || '').trim();
+    if (!value || !name) continue;
+    let purpose: string | undefined = label || undefined;
+    if (type === 'MX') purpose = 'MX';
+    else if (value.toLowerCase().startsWith('v=spf1')) purpose = 'SPF';
+    else if (name.includes('_domainkey') || label === 'DKIM') purpose = 'DKIM';
+    out.push({ type, name, value, priority: toPriority(item?.priority), purpose });
+  }
+  return out;
+}
+
+function mailgunRecordsToEsp(raw: unknown): EspDnsRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: EspDnsRecord[] = [];
+  for (const item of raw as any[]) {
+    const rawType = String(item?.record_type || item?.type || '').toUpperCase();
+    const type: EspDnsRecord['type'] = rawType === 'MX' ? 'MX' : rawType === 'CNAME' ? 'CNAME' : 'TXT';
+    const name = String(item?.name || '@').trim().toLowerCase();
+    const value = String(item?.value || '').trim();
+    if (!value || !name) continue;
+    let purpose: string | undefined;
+    if (type === 'MX') purpose = 'MX';
+    else if (value.toLowerCase().startsWith('v=spf1')) purpose = 'SPF';
+    else if (name.includes('_domainkey')) purpose = 'DKIM';
+    else if (type === 'CNAME') purpose = 'ESP_CNAME';
+    out.push({ type, name, value, priority: toPriority(item?.priority), purpose });
+  }
+  return out;
+}
+
 export class DomainService {
   private baseUrlFor(region?: string | null): string {
     return region === 'eu' ? 'https://api.eu.mailgun.net/v3' : 'https://api.mailgun.net/v3';
+  }
+
+  private v4BaseUrlFor(region?: string | null): string {
+    return region === 'eu' ? 'https://api.eu.mailgun.net/v4' : 'https://api.mailgun.net/v4';
   }
 
   private authHeaderFor(mailgunApiKey: string): string {
@@ -267,6 +333,302 @@ export class DomainService {
     return data.route?.id || '';
   }
 
+  private parseMailgunRecordsPayload(data: any): { domainObj: any; rawRecords: any[] } {
+    const domainObj = data?.domain || data || {};
+    const sending =
+      data?.sending_dns_records ??
+      data?.sending_records ??
+      domainObj?.sending_dns_records ??
+      domainObj?.sending_records ??
+      [];
+    const receiving = data?.receiving_dns_records ?? domainObj?.receiving_dns_records ?? [];
+    const combined = [
+      ...(Array.isArray(sending) ? sending : []),
+      ...(Array.isArray(receiving) ? receiving : []),
+    ];
+    const seen = new Set<string>();
+    const rawRecords = combined.filter((r: any) => {
+      const key = `${String(r?.record_type || r?.type || '')}|${String(r?.name || '')}|${String(r?.value || '')}|${String(r?.priority ?? '')}`.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return { domainObj, rawRecords };
+  }
+
+  private mailgunResultFromPayload(data: any, fallbackId: string): EspProvisioningResult {
+    const { domainObj, rawRecords } = this.parseMailgunRecordsPayload(data);
+    const records = mailgunRecordsToEsp(rawRecords);
+    const state = String(domainObj?.state || domainObj?.status || 'unverified').toLowerCase();
+    const validFlags = rawRecords.map((r: any) => String(r?.valid || r?.status || '').toLowerCase());
+    const activeFlags = rawRecords.map((r: any) => r?.is_active === true);
+    const allActive = rawRecords.length > 0 && validFlags.every((v, i) => v === 'valid' || v === 'verified' || activeFlags[i]);
+    const warnings: string[] = [];
+    if (records.length === 0) {
+      warnings.push('Mailgun did not return DNS records; open the Mailgun domain settings to confirm its DNS records.');
+    }
+    return {
+      espDomainId: domainObj?.id ? String(domainObj.id) : fallbackId,
+      records,
+      status: state,
+      verified: state === 'active' || allActive,
+      warnings,
+    };
+  }
+
+  private async fetchMailgunDomain(
+    base: string,
+    auth: string,
+    domainName: string
+  ): Promise<{ ok: boolean; status: number; data: any; message: string }> {
+    const tryGet = async (url: string) => {
+      const res = await fetch(url, { headers: { Authorization: auth }, signal: AbortSignal.timeout(10_000) });
+      const data: any = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data, message: data?.message || res.statusText || `HTTP ${res.status}` };
+    };
+    const v4 = await tryGet(`${this.v4BaseUrlForFromBase(base)}/domains/${encodeURIComponent(domainName)}`);
+    if (v4.ok) return v4;
+    const v3 = await tryGet(`${base}/domains/${encodeURIComponent(domainName)}`);
+    if (v3.ok) return v3;
+    // Prefer the v4 error when both fail, except when v3 is a 404 that v4 reported differently.
+    return v4.status === 404 ? v3 : v4;
+  }
+
+  private v4BaseUrlForFromBase(v3Base: string): string {
+    return v3Base.replace(/\/v3$/, '/v4');
+  }
+
+  private async ensureResendDomain(apiKey: string, domainName: string): Promise<EspProvisioningResult> {
+    const cleanKey = apiKey.trim();
+    const auth = `Bearer ${cleanKey}`;
+    const listDomains = async (): Promise<any[]> => {
+      const res = await fetch('https://api.resend.com/domains', {
+        headers: { Authorization: auth },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.message || `Resend rejected the domain list request (${res.status})`;
+        throw new Error(`Resend API error (${res.status}): ${msg}`);
+      }
+      if (Array.isArray(data)) return data;
+      return Array.isArray(data?.data) ? data.data : [];
+    };
+
+    let domainObj: any = (await listDomains()).find(
+      (d: any) => String(d?.name || '').toLowerCase() === domainName.toLowerCase()
+    );
+
+    if (!domainObj) {
+      const createRes = await fetch('https://api.resend.com/domains', {
+        method: 'POST',
+        headers: { Authorization: auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: domainName }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data: any = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        const msg = data?.message || `Resend domain creation failed (${createRes.status})`;
+        if (createRes.status === 409 || /already exists/i.test(msg)) {
+          domainObj = (await listDomains()).find(
+            (d: any) => String(d?.name || '').toLowerCase() === domainName.toLowerCase()
+          );
+          if (!domainObj) throw new Error(`Resend domain creation failed (${createRes.status}): ${msg}`);
+        } else {
+          throw new Error(`Resend domain creation failed (${createRes.status}): ${msg}`);
+        }
+      } else {
+        domainObj = data;
+      }
+    }
+
+    let detail: any = domainObj;
+    if (domainObj?.id) {
+      try {
+        const getRes = await fetch(`https://api.resend.com/domains/${encodeURIComponent(String(domainObj.id))}`, {
+          headers: { Authorization: auth },
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (getRes.ok) {
+          const gd: any = await getRes.json().catch(() => ({}));
+          detail = { ...domainObj, ...gd };
+        }
+      } catch {}
+    }
+
+    const records = resendRecordsToEsp(detail?.records);
+    const status = String(detail?.status || 'not_started');
+    return {
+      espDomainId: detail?.id ? String(detail.id) : null,
+      records,
+      status,
+      verified: status === 'verified',
+      warnings: records.length === 0 ? ['Resend returned no DNS records for this domain yet.'] : [],
+    };
+  }
+
+  private async ensureMailgunDomain(
+    mailgunApiKey: string,
+    region: string | null,
+    domainName: string
+  ): Promise<EspProvisioningResult> {
+    const base = this.baseUrlFor(region);
+    const auth = this.authHeaderFor(mailgunApiKey);
+
+    let lookup = await this.fetchMailgunDomain(base, auth, domainName);
+
+    if (!lookup.ok && lookup.status === 404) {
+      const form = new URLSearchParams({ name: domainName });
+      const createRes = await fetch(`${base}/domains`, {
+        method: 'POST',
+        headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const createData: any = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        const msg = createData?.message || `Mailgun domain creation failed (${createRes.status})`;
+        if (createRes.status === 400 && /already exists|already in use|duplicate/i.test(msg)) {
+          lookup = await this.fetchMailgunDomain(base, auth, domainName);
+          if (!lookup.ok) throw new Error(`Mailgun rejected domain lookup (${lookup.status}): ${lookup.message}`);
+        } else {
+          throw new Error(`Mailgun rejected domain creation (${createRes.status}): ${msg}`);
+        }
+      } else {
+        const refreshed = await this.fetchMailgunDomain(base, auth, domainName);
+        lookup = refreshed.ok ? refreshed : { ok: true, status: 200, data: createData, message: 'created' };
+      }
+    } else if (!lookup.ok) {
+      throw new Error(`Mailgun rejected domain lookup (${lookup.status}): ${lookup.message}`);
+    }
+
+    let result = this.mailgunResultFromPayload(lookup.data, domainName);
+    if (result.records.length === 0) {
+      try {
+        const verifyRes = await fetch(
+          `${this.v4BaseUrlForFromBase(base)}/domains/${encodeURIComponent(domainName)}/verify`,
+          {
+            method: 'PUT',
+            headers: { Authorization: auth },
+            signal: AbortSignal.timeout(10_000),
+          }
+        );
+        if (verifyRes.ok) {
+          const verifyData: any = await verifyRes.json().catch(() => ({}));
+          const verifiedResult = this.mailgunResultFromPayload(verifyData, domainName);
+          if (verifiedResult.records.length > 0) result = verifiedResult;
+        }
+      } catch {}
+    }
+    return result;
+  }
+
+  private async verifyResendDomain(domain: any): Promise<EspProvisioningResult> {
+    if (!domain.mailgunApiKeyEncrypted) throw new Error('No Resend API key is stored for this domain.');
+    const key = tryDecrypt(domain.mailgunApiKeyEncrypted);
+    if (!key) throw new Error('Could not decrypt the stored Resend key (ENCRYPTION_KEY may have changed) — please reconnect this domain.');
+    const auth = `Bearer ${key.trim()}`;
+    let espDomainId: string | null = domain.espDomainId || null;
+
+    if (!espDomainId) {
+      const ensured = await this.ensureResendDomain(key, domain.domainName);
+      espDomainId = ensured.espDomainId;
+    }
+    if (!espDomainId) {
+      return { espDomainId: null, records: [], status: 'not_started', verified: false, warnings: ['Resend domain id is missing; reconnect Resend to create it automatically.'] };
+    }
+
+    try {
+      await fetch(`https://api.resend.com/domains/${encodeURIComponent(espDomainId)}/verify`, {
+        method: 'POST',
+        headers: { Authorization: auth, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {}
+
+    const getRes = await fetch(`https://api.resend.com/domains/${encodeURIComponent(espDomainId)}`, {
+      headers: { Authorization: auth },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data: any = await getRes.json().catch(() => ({}));
+    if (!getRes.ok) {
+      throw new Error(`Resend domain verification failed (${getRes.status}): ${data?.message || 'Could not read domain status'}`);
+    }
+    const records = resendRecordsToEsp(data?.records);
+    const status = String(data?.status || 'not_started');
+    return {
+      espDomainId,
+      records,
+      status,
+      verified: status === 'verified',
+      warnings: records.length === 0 ? ['Resend returned no DNS records for this domain yet.'] : [],
+    };
+  }
+
+  private async verifyMailgunDomain(domain: any): Promise<EspProvisioningResult> {
+    if (!domain.mailgunApiKeyEncrypted) throw new Error('No Mailgun API key is stored for this domain.');
+    const key = tryDecrypt(domain.mailgunApiKeyEncrypted);
+    if (!key) throw new Error('Could not decrypt the stored Mailgun key (ENCRYPTION_KEY may have changed) — please reconnect this domain.');
+    const base = this.baseUrlFor(domain.mailgunRegion);
+    const auth = this.authHeaderFor(key);
+    const verifyRes = await fetch(
+      `${this.v4BaseUrlForFromBase(base)}/domains/${encodeURIComponent(domain.domainName)}/verify`,
+      {
+        method: 'PUT',
+        headers: { Authorization: auth },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (verifyRes.ok) {
+      const data: any = await verifyRes.json().catch(() => ({}));
+      return this.mailgunResultFromPayload(data, domain.espDomainId || domain.domainName);
+    }
+    const lookup = await this.fetchMailgunDomain(base, auth, domain.domainName);
+    if (!lookup.ok) {
+      throw new Error(`Mailgun domain verification failed (${verifyRes.status}): ${lookup.message}`);
+    }
+    return this.mailgunResultFromPayload(lookup.data, domain.espDomainId || domain.domainName);
+  }
+
+  /** Ensures the ESP-side domain exists and returns the DNS records it requires. */
+  async getEspProvisioning(domain: any): Promise<EspProvisioningResult> {
+    const provider = String(domain?.espProvider || 'mailgun').toLowerCase();
+    if (provider === 'resend') {
+      if (!domain.mailgunApiKeyEncrypted) throw new Error('No Resend API key is stored for this domain.');
+      const key = tryDecrypt(domain.mailgunApiKeyEncrypted);
+      if (!key) throw new Error('Could not decrypt the stored Resend key (ENCRYPTION_KEY may have changed) — please reconnect this domain.');
+      return this.ensureResendDomain(key, domain.domainName);
+    }
+    if (provider === 'mailgun') {
+      const rawKey = domain.mailgunApiKeyEncrypted
+        ? tryDecrypt(domain.mailgunApiKeyEncrypted)
+        : process.env.MAILGUN_API_KEY?.trim() || null;
+      if (!rawKey) {
+        throw new Error(
+          domain.mailgunApiKeyEncrypted
+            ? 'Could not decrypt the stored Mailgun key (ENCRYPTION_KEY may have changed) — please reconnect this domain.'
+            : 'No Mailgun API key is stored for this domain.'
+        );
+      }
+      return this.ensureMailgunDomain(rawKey, domain.mailgunRegion || null, domain.domainName);
+    }
+    return {
+      espDomainId: null,
+      records: [],
+      status: 'manual',
+      verified: false,
+      warnings: ['Custom SMTP domains have no ESP domain API; add DKIM records or provide a DKIM selector value to auto-provision.'],
+    };
+  }
+
+  /** Triggers ESP-side verification and returns the ESP's view of DNS requirements. */
+  async verifyEspDomain(domain: any): Promise<EspProvisioningResult> {
+    const provider = String(domain?.espProvider || 'mailgun').toLowerCase();
+    if (provider === 'resend') return this.verifyResendDomain(domain);
+    if (provider === 'mailgun') return this.verifyMailgunDomain(domain);
+    return { espDomainId: null, records: [], status: 'manual', verified: false, warnings: [] };
+  }
+
   async connectWithKey(
     userId: string,
     domainName: string,
@@ -299,6 +661,25 @@ export class DomainService {
       },
     });
 
+    try {
+      const provisioning = await this.getEspProvisioning(domain);
+      await prisma.domain.update({
+        where: { id: domain.id },
+        data: {
+          espDomainId: provisioning.espDomainId,
+          dnsRecords: JSON.stringify({
+            source: 'esp',
+            espStatus: provisioning.status,
+            warnings: provisioning.warnings,
+            records: provisioning.records,
+            updatedAt: new Date().toISOString(),
+          }),
+        },
+      });
+    } catch (err: any) {
+      logger.warn({ err: err?.message, domainId: domain.id }, 'Automatic Mailgun domain setup failed during connect');
+    }
+
     const updated = await this.runSendTest(userId, domain.id, testRecipientEmail);
     return this.sanitize(updated);
   }
@@ -318,9 +699,19 @@ export class DomainService {
     const existing = await prisma.domain.findFirst({ where: { userId, domainName: cleanDomain } });
     if (existing) throw new Error('This domain is already connected to your account');
 
+    let esp: EspProvisioningResult | null = null;
+    let provisioningWarning: string | null = null;
+
     if (input.espProvider === 'resend') {
       if (!input.apiKey?.trim()) throw new Error('Resend API Key is required');
-      await this.verifyResendKey(input.apiKey.trim());
+      const cleanKey = input.apiKey.trim();
+      await this.verifyResendKey(cleanKey);
+      try {
+        esp = await this.ensureResendDomain(cleanKey, cleanDomain);
+      } catch (err: any) {
+        provisioningWarning = err?.message || 'Automatic Resend domain creation failed';
+        logger.warn({ err: err?.message, domainName: cleanDomain }, 'Automatic Resend domain creation failed during connect');
+      }
     }
 
     if (input.espProvider === 'smtp') {
@@ -337,15 +728,26 @@ export class DomainService {
         userId,
         domainName: cleanDomain,
         espProvider: input.espProvider,
-        status: 'active',
-        sendTestPassedAt: new Date(),
+        // Domains stay pending_setup until DNS records + ESP verification (or a send test) succeed.
+        status: 'pending_setup',
         dmarcPolicy: dmarcCheck.policy,
         mailgunApiKeyEncrypted: input.apiKey?.trim() ? encrypt(input.apiKey.trim()) : null,
         smtpConfigEncrypted: input.smtpConfig ? encrypt(JSON.stringify(input.smtpConfig)) : null,
+        espDomainId: esp?.espDomainId || null,
+        dnsRecords: esp
+          ? JSON.stringify({
+              source: 'esp',
+              espStatus: esp.status,
+              warnings: esp.warnings,
+              records: esp.records,
+              updatedAt: new Date().toISOString(),
+            })
+          : null,
       },
     });
 
-    return this.sanitize(domain);
+    const sanitized = this.sanitize(domain);
+    return provisioningWarning ? { ...sanitized, provisioningWarning } : sanitized;
   }
 
   async runSendTest(userId: string, domainId: string, testRecipientEmail: string) {

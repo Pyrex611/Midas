@@ -81,10 +81,15 @@ const envSchema = z.object({
   SANDBOX_REGION: z.enum(['us', 'eu']).default('us'),
   SANDBOX_DAILY_LIMIT: z.string().default('15').transform((v) => Math.max(1, Number(v) || 15)),
 
-  // Cloudflare for SaaS Tracking Custom Hostnames
+  // Cloudflare for SaaS Tracking Custom Hostnames + DNS zone automation
   CLOUDFLARE_API_TOKEN: z.string().optional(),
   CLOUDFLARE_ZONE_ID: z.string().optional(),
   CLOUDFLARE_SAAS_FALLBACK_ORIGIN: z.string().optional(),
+
+  // Vercel DNS records + project domain automation (tracking hostnames)
+  VERCEL_TOKEN: z.string().optional(),
+  VERCEL_PROJECT_ID: z.string().optional(),
+  VERCEL_TEAM_ID: z.string().optional(),
 
   // Automation & Cron Infrastructure
   CRON_SECRET: z.string().optional(),

@@ -91,6 +91,10 @@ model Domain {
   mxStatus                   Boolean  @default(false)
   trackingStatus             Boolean  @default(false)
   dnsRecords                 String?  @db.Text
+  espDomainId                String?  @map("esp_domain_id")
+  dnsProvider                String?  @map("dns_provider")
+  dnsProvisionedAt           DateTime? @map("dns_provisioned_at")
+  dnsLastCheckedAt           DateTime? @map("dns_last_checked_at")
   mailgunApiKeyEncrypted     String?  @db.Text @map("mailgun_api_key_encrypted")
   mailgunWebhookKeyEncrypted String?  @db.Text @map("mailgun_webhook_key_encrypted")
   resendWebhookSecretEncrypted String? @db.Text @map("resend_webhook_secret_encrypted")
