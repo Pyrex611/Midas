@@ -226,8 +226,6 @@ class ImageGenerationService {
       throw new Error('AI image generation needs GEMINI_API_KEY (or a connected Gemini key in Settings) or OPENAI_API_KEY.');
     }
 
-    await planGuardService.consumeAiCredits(userId, IMAGE_GENERATION_CREDITS, true);
-
     const attempts: Array<{ provider: 'gemini' | 'openai'; run: () => Promise<{ buffer: Buffer; mimeType: string; model: string }> }> = [];
     if (canGemini) attempts.push({ provider: 'gemini', run: () => this.generateWithGemini(prompt, userId) });
     if (canOpenAI) attempts.push({ provider: 'openai', run: () => this.generateWithOpenAI(prompt, normalized.aspectRatio) });
@@ -258,6 +256,8 @@ class ImageGenerationService {
     const digest = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24);
     const storagePath = `ai-images/${userId}/${digest}.${inspected.extension}`;
     const url = await blobService.uploadFile(storagePath, bytes);
+    // Charge only once an image exists and is stored, so provider failures cost nothing.
+    await planGuardService.consumeAiCredits(userId, IMAGE_GENERATION_CREDITS, true);
 
     return {
       url,

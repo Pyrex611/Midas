@@ -1,0 +1,9 @@
+{
+  "name": "auth-valid",
+  "authorization": "Bearer midas_oat_fixture_valid_token",
+  "grantState": "valid",
+  "expected": {
+    "status": 200,
+    "protocolVersion": "2026-07-28"
+  }
+}

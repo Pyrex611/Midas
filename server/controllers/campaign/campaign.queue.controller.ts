@@ -4,6 +4,7 @@ import { emailQueueService } from '../../services/emailQueue.service';
 import { reconcileCampaignQueue } from '../../services/queueReconciliation.service';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
+import { withCronLock } from '../../lib/cronLock';
 
 export { reconcileCampaignQueue };
 
@@ -252,7 +253,7 @@ export const dispatchCampaignNow = async (req: CampaignRequest, res: Response, n
     const id = req.params.id as string;
     const ownerId = req.campaign?.userId || req.user!.id;
     await reconcileCampaignQueue(id, ownerId);
-    const summary = await emailQueueService.processQueue();
+    const summary = await withCronLock('queue', () => emailQueueService.processQueue());
     res.json({ success: true, summary });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to dispatch campaign queue' });

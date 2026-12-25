@@ -114,7 +114,7 @@ describe('Sprint 3: Anti-Slop Skills & MCP v2 Safety Confirmation Gates', () => 
       'synergy',
     ]);
 
-    mocks.prismaMock.campaign.findUnique.mockResolvedValue({
+    mocks.prismaMock.campaign.findFirst.mockResolvedValue({
       id: 'camp_1',
       userId: '00000000-0000-0000-0000-000000000001',
       name: 'Q4 Outreach',

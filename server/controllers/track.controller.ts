@@ -8,20 +8,8 @@ import {
   isBotScanner,
 } from '../lib/tracking';
 import { webhookDispatchService } from '../services/webhookDispatch.service';
+import { safeWaitUntil } from '../lib/waitUntil';
 
-function safeWaitUntil(promise: Promise<any>): void {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const vercel = require('@vercel/functions');
-    if (typeof vercel.waitUntil === 'function') {
-      vercel.waitUntil(promise);
-      return;
-    }
-  } catch {}
-  promise.catch((err) => {
-    logger.warn({ err: err?.message || err }, '[TRACKING] Background telemetry write failed');
-  });
-}
 
 export const trackOpen = async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'image/gif');

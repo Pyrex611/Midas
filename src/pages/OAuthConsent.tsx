@@ -25,11 +25,12 @@ export const OAuthConsent: React.FC = () => {
   const [searchParams] = useSearchParams();
 
   const [clientInfo, setClientInfo] = useState<any>(null);
-  const [selectedScopes, setSelectedScopes] = useState<string[]>(['*']);
+  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [loadingClient, setLoadingClient] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const consentId = clientInfo?.consentId || '';
   const clientId = searchParams.get('client_id') || '';
   const redirectUri = searchParams.get('redirect_uri') || '';
   const codeChallenge = searchParams.get('code_challenge') || '';
@@ -55,8 +56,8 @@ export const OAuthConsent: React.FC = () => {
       })
       .then((res) => {
         setClientInfo(res.data);
-        const scopes: string[] = res.data?.requestedScopes || ['*'];
-        setSelectedScopes(scopes.length > 0 ? scopes : ['*']);
+        const scopes: string[] = res.data?.requestedScopes || [];
+        setSelectedScopes(scopes);
       })
       .catch((err) => {
         setError(getErrorMessage(err, 'Invalid or expired OAuth authorization request'));
@@ -83,12 +84,8 @@ export const OAuthConsent: React.FC = () => {
     try {
       const res = await oauthAPI.approve({
         decision,
-        clientId,
-        redirectUri,
-        codeChallenge,
+        consentId,
         scopes: selectedScopes,
-        resource: resource || undefined,
-        state: state || undefined,
       });
       if (res.data?.redirectTo) {
         window.location.href = res.data.redirectTo;
@@ -101,13 +98,13 @@ export const OAuthConsent: React.FC = () => {
 
   const toggleScope = (scope: string) => {
     if (scope === '*') {
-      setSelectedScopes(['*']);
+      setSelectedScopes(selectedScopes.includes('*') ? [] : ['*']);
       return;
     }
     const next = selectedScopes.filter((s) => s !== '*');
     if (next.includes(scope)) next.splice(next.indexOf(scope), 1);
     else next.push(scope);
-    setSelectedScopes(next.length > 0 ? next : ['*']);
+    setSelectedScopes(next);
   };
 
   return (
@@ -154,7 +151,7 @@ export const OAuthConsent: React.FC = () => {
             <div className="space-y-2">
               <p className="text-[10px] font-black uppercase tracking-wider text-thistle-500">Requested Workspace Scopes</p>
               <div className="space-y-2 max-h-60 overflow-y-auto p-3 bg-thistle-50/70 border border-royal-700/10 rounded-2xl text-xs">
-                {Array.from(new Set<string>([...(clientInfo.requestedScopes || ['*']), '*'])).map((sc) => (
+                {Array.from(new Set<string>(clientInfo.requestedScopes || [])).map((sc) => (
                   <label key={sc} className="flex items-start gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"

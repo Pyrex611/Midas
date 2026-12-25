@@ -1,0 +1,11 @@
+{
+  "name": "auth-db-error",
+  "authorization": "Bearer midas_oat_fixture_db_error_token",
+  "grantState": "db_error",
+  "expected": {
+    "status": 503,
+    "headers": {
+      "retry-after": "5"
+    }
+  }
+}

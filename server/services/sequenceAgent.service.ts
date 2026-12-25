@@ -285,7 +285,7 @@ export class SequenceAgentService {
       activeSender.displayName || campaign.senderName || null,
       inboundEmail.messageId,
       unsubscribeUrl,
-      { leadId: lead.id, campaignId: campaign.id },
+      { leadId: lead.id, campaignId: campaign.id, isReply: true },
       {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,

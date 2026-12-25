@@ -4,6 +4,12 @@ import { requireAuth, AuthRequest } from './auth.middleware';
 import { requireApiKey, requireApiKeyScope, ApiKeyRequest } from './apiKeyAuth.middleware';
 import { oauthService } from '../services/oauth.service';
 import { logger } from '../config/logger';
+import {
+  resolveMcpResource,
+  sendAuthInfrastructureError,
+  setMcpAuthChallenge,
+  isMcpRequest,
+} from '../lib/mcpAuthChallenge';
 
 /**
  * Unified Multi-Plane Authentication Middleware:
@@ -17,6 +23,7 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
   const authHeader = req.headers.authorization || '';
 
   if (authHeader.startsWith('Bearer midas_pk_')) {
+    setMcpAuthChallenge(req, res, { error: 'insufficient_scope' });
     return res.status(403).json({
       error: 'Forbidden: Publishable keys (midas_pk_) are strictly restricted to public Town Crier subscription embeds.',
     });
@@ -25,8 +32,12 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
   if (authHeader.startsWith('Bearer midas_oat_')) {
     const rawToken = authHeader.replace(/^Bearer\s+/i, '').trim();
     try {
-      const verified = await oauthService.verifyAccessToken(rawToken);
+      const verified = await oauthService.verifyAccessToken(
+        rawToken,
+        isMcpRequest(req) ? { resource: resolveMcpResource(req) } : undefined
+      );
       if (!verified) {
+        setMcpAuthChallenge(req, res, { error: 'invalid_token' });
         return res.status(401).json({ error: 'Unauthorized: OAuth token is invalid, expired, or revoked' });
       }
       (req as AuthRequest).user = verified.user;
@@ -39,7 +50,7 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
       return next();
     } catch (err: any) {
       logger.error({ err: err?.message }, '[DUAL-AUTH] OAuth access token verification failed');
-      return res.status(500).json({ error: 'Authentication failure' });
+      return sendAuthInfrastructureError(res);
     }
   }
 
@@ -53,6 +64,7 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
         const apiReq = req as ApiKeyRequest;
         const userId = apiReq.apiUser?.id;
         if (!userId) {
+          setMcpAuthChallenge(req, res, { error: 'invalid_token' });
           return res.status(401).json({ error: 'Unauthorized: Missing API key identity' });
         }
 
@@ -62,6 +74,7 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
         });
 
         if (!user) {
+          setMcpAuthChallenge(req, res, { error: 'invalid_token' });
           return res.status(401).json({ error: 'Unauthorized: API key owner no longer exists' });
         }
 
@@ -74,7 +87,7 @@ export const requireAuthOrApiKey = async (req: Request, res: Response, next: Nex
         next();
       } catch (err: any) {
         logger.error({ err: err?.message }, '[DUAL-AUTH] Failed to hydrate API key user');
-        res.status(500).json({ error: 'Authentication failure' });
+        sendAuthInfrastructureError(res);
       }
     });
   }

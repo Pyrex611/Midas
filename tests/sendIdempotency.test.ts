@@ -135,6 +135,54 @@ describe('Send idempotency (emailQueue)', () => {
     );
   });
 
+  it('falls through to the rotation loop when the preferred sender is full or cooling down', async () => {
+    const row = pendingRow();
+    const fullPreferred = { ...sender, id: 'sender_pref', localPart: 'full', dailyLimit: 10, sentCountToday: 10 };
+    const freeOther = { ...sender, id: 'sender_other', localPart: 'other', dailyLimit: 10, sentCountToday: 0 };
+    row.preferredSender = fullPreferred as any;
+    (row.campaign as any).senderLinks = [{ sender: fullPreferred }, { sender: freeOther }];
+    mocks.prismaMock.pendingEmail.findMany.mockResolvedValue([row]);
+    mocks.ensureResetMock.mockImplementation(async (id: string) => (id === 'sender_pref' ? fullPreferred : freeOther));
+    mocks.prismaMock.$queryRaw.mockResolvedValue([{ id: 'sender_other' }]);
+
+    const res = await new EmailQueueService().processQueue();
+
+    expect(res.sent).toBe(1);
+    expect(mocks.ensureResetMock).toHaveBeenCalledWith('sender_pref');
+    expect(mocks.ensureResetMock).toHaveBeenCalledWith('sender_other');
+    expect(mocks.sendEmailNowMock).toHaveBeenCalledWith(
+      expect.objectContaining({ senderLocalPart: 'other' }),
+      'l1@test.com', expect.any(String), expect.any(String), expect.any(String),
+      'oe_1', expect.any(String), null, expect.any(String), expect.any(Object), expect.any(Object)
+    );
+  });
+
+  it('releases the sender slot when the pending row was already moved out of PROCESSING', async () => {
+    mocks.prismaMock.pendingEmail.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const res = await new EmailQueueService().processQueue();
+
+    expect(res.sent).toBe(0);
+    expect(mocks.sendEmailNowMock).not.toHaveBeenCalled();
+    expect(mocks.prismaMock.sender.update).toHaveBeenCalledWith({
+      where: { id: 'sender_1' },
+      data: { sentCountToday: { decrement: 1 } },
+    });
+  });
+
+  it('releases the sender slot exactly once when the ESP rejects the send', async () => {
+    mocks.sendEmailNowMock.mockResolvedValue({ success: false, error: 'ESP rejected the message' });
+
+    const res = await new EmailQueueService().processQueue();
+
+    expect(res.failed).toBe(1);
+    expect(mocks.prismaMock.sender.update).toHaveBeenCalledTimes(1);
+    expect(mocks.prismaMock.sender.update).toHaveBeenCalledWith({
+      where: { id: 'sender_1' },
+      data: { sentCountToday: { decrement: 1 } },
+    });
+  });
+
   it('writes the claim key inside the claim transaction', async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'pe_1' }]),

@@ -3,35 +3,23 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
 import { requireAuthOrApiKey } from '../middleware/dualAuth.middleware';
 import { mcpService } from '../services/mcp.service';
-import { env } from '../config/env';
-import { MCP_SERVER_INFO, negotiateProtocolVersion } from '../registry';
+import { MCP_SERVER_INFO, MCP_TOOLS, negotiateProtocolVersion } from '../registry';
+import { buildMcpAuthChallenge, resolveMcpBaseUrl } from '../lib/mcpAuthChallenge';
 
 const router = Router();
 
-function resolveBaseUrl(req: Request): string {
-  if (env.PUBLIC_APP_URL) return env.PUBLIC_APP_URL.replace(/\/$/, '');
-  if (env.APP_URL) return env.APP_URL.replace(/\/$/, '');
-  const host = req.get('x-forwarded-host') || req.get('host');
-  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
-  return host ? `${proto}://${host}` : 'https://midas.pyrexxai.com';
-}
-
-function setWwwAuthenticateChallenge(res: Response, baseUrl: string, isOAuthFirstMount: boolean) {
-  const prmPath = isOAuthFirstMount
-    ? `${baseUrl}/.well-known/oauth-protected-resource/mcp`
-    : `${baseUrl}/.well-known/oauth-protected-resource/api/mcp`;
-
-  res.setHeader(
-    'WWW-Authenticate',
-    `Bearer realm="midas-mcp", resource_metadata="${prmPath}", scope="campaigns:read campaigns:write town_crier:read town_crier:write events:write"`
-  );
+function setWwwAuthenticateChallenge(
+  req: Request,
+  res: Response,
+  options: { error?: 'invalid_token' | 'insufficient_scope'; scope?: string; firstMount?: boolean } = {}
+) {
+  res.setHeader('WWW-Authenticate', buildMcpAuthChallenge(req, options));
 }
 
 router.get('/', (req: Request, res: Response) => {
-  const baseUrl = resolveBaseUrl(req);
   const isOAuthFirstMount = req.baseUrl === '/mcp';
   if (isOAuthFirstMount && !req.headers.authorization) {
-    setWwwAuthenticateChallenge(res, baseUrl, true);
+    setWwwAuthenticateChallenge(req, res, { firstMount: true });
     return res.status(401).json({ error: 'Authentication required for MIDAS MCP' });
   }
   res.setHeader('Allow', 'POST');
@@ -50,14 +38,14 @@ router.post('/', async (req: Request, res: Response) => {
     });
   }
 
-  const baseUrl = resolveBaseUrl(req);
+  const baseUrl = resolveMcpBaseUrl(req);
   const isOAuthFirstMount = req.baseUrl === '/mcp';
   const { id, method, params } = payload;
 
   // Interactive AI Clients connecting to /mcp receive a 401 + RFC 9728 PRM challenge on unauthenticated requests
   // so Claude, ChatGPT, Gemini, Cursor & Codex immediately detect OAuth 2.1 and launch browser sign-in.
   if (isOAuthFirstMount && !req.headers.authorization) {
-    setWwwAuthenticateChallenge(res, baseUrl, true);
+    setWwwAuthenticateChallenge(req, res, { firstMount: true });
     return res.status(401).json({
       jsonrpc: '2.0',
       id: id ?? null,
@@ -129,7 +117,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     case 'tools/call': {
       if (!req.headers.authorization) {
-        setWwwAuthenticateChallenge(res, baseUrl, isOAuthFirstMount);
+        setWwwAuthenticateChallenge(req, res, { firstMount: isOAuthFirstMount });
       }
 
       return requireAuthOrApiKey(req, res, async () => {
@@ -137,7 +125,7 @@ router.post('/', async (req: Request, res: Response) => {
 
         const authReq = req as AuthRequest & ApiKeyRequest;
         if (!authReq.user) {
-          setWwwAuthenticateChallenge(res, baseUrl, isOAuthFirstMount);
+          setWwwAuthenticateChallenge(req, res, { error: 'invalid_token', firstMount: isOAuthFirstMount });
           return res.status(401).json({
             jsonrpc: '2.0',
             id: id ?? null,
@@ -152,6 +140,23 @@ router.post('/', async (req: Request, res: Response) => {
             jsonrpc: '2.0',
             id: id ?? null,
             error: { code: -32602, message: 'Missing params.name for tools/call' },
+          });
+        }
+
+        const toolDef = MCP_TOOLS.find((tool) => tool.name === toolName);
+        if (toolDef && !mcpService.hasToolPermission(toolName, authReq.apiUser?.scopes)) {
+          setWwwAuthenticateChallenge(req, res, {
+            error: 'insufficient_scope',
+            scope: toolDef.requiredScope,
+            firstMount: isOAuthFirstMount,
+          });
+          return res.status(403).json({
+            jsonrpc: '2.0',
+            id: id ?? null,
+            error: {
+              code: -32001,
+              message: `Forbidden: credentials lack required scope "${toolDef.requiredScope}".`,
+            },
           });
         }
 

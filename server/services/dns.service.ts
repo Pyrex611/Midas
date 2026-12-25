@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { safePublicFetch } from '../lib/ssrfGuard';
 import { planGuardService } from './billing/planGuard.service';
+import { isHostUnderDomain, verifyDomainOwnership } from '../lib/domainOwnership';
 
 export interface DnsInspectionReport {
   domainName: string;
@@ -323,6 +324,15 @@ export class DnsService {
     const cleanHost = rawHostname.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
     if (!cleanHost || !cleanHost.includes('.')) {
       throw new Error('Provide a valid subdomain hostname, e.g. track.yourdomain.com');
+    }
+    if (!isHostUnderDomain(domain.domainName, cleanHost)) {
+      throw new Error(`Tracking hostname must be ${domain.domainName} or a subdomain of it.`);
+    }
+    const ownership = await verifyDomainOwnership(domain);
+    if (!ownership.verified) {
+      throw new Error(
+        `Prove you control ${domain.domainName} first: add the TXT record ${ownership.recordName} = ${ownership.recordValue}, then try again.`
+      );
     }
 
     let cfStatus: string = 'pending';

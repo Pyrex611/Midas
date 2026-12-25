@@ -14,6 +14,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v6
         with:
@@ -31,6 +33,9 @@ jobs:
 
       - name: Check version sync and generated docs
         run: npm run version:check && npm run docs:check
+
+      - name: Check changelog for route and tool changes
+        run: npm run changelog:check
 
       - name: Typecheck server & client
         run: npm run typecheck

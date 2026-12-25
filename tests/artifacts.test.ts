@@ -17,7 +17,8 @@ import { PLAN_TIERS } from '../server/services/billing/plans';
 import { PlanGuardService, planGuardService } from '../server/services/billing/planGuard.service';
 import { createArtifactToken, verifyArtifactToken, hashIp } from '../server/lib/artifactLinks';
 import { inspectUploadBytes, stripImageMetadata, cleanUploadFilename } from '../server/services/fileSafety.service';
-import { ArtifactService } from '../server/services/artifact.service';
+import { ArtifactService, MAX_ARTIFACT_UPLOAD_BYTES } from '../server/services/artifact.service';
+import { articleService } from '../server/services/article.service';
 import {
   imageGenerationService,
   buildImagePrompt,
@@ -114,6 +115,42 @@ describe('Artifact smart-link tokens', () => {
     expect(hashIp('')).toBeNull();
   });
 
+  it('verifies links signed with older rotation keys and requires an explicit secret in production', () => {
+    const saved = {
+      nodeEnv: process.env.NODE_ENV,
+      secret: process.env.ARTIFACT_LINK_SECRET,
+      secrets: process.env.ARTIFACT_LINK_SECRETS,
+      enc: process.env.ENCRYPTION_KEY,
+    };
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.ARTIFACT_LINK_SECRET;
+      delete process.env.ARTIFACT_LINK_SECRETS;
+      expect(() => createArtifactToken({ artifactId: 'art_prod' })).toThrow(/ARTIFACT_LINK_SECRET/);
+
+      process.env.ARTIFACT_LINK_SECRET = 'new-secret';
+      const oldToken = (() => {
+        delete process.env.ARTIFACT_LINK_SECRET;
+        process.env.ARTIFACT_LINK_SECRETS = 'old-secret';
+        return createArtifactToken({ artifactId: 'art_old' });
+      })();
+
+      process.env.ARTIFACT_LINK_SECRET = 'new-secret';
+      process.env.ARTIFACT_LINK_SECRETS = 'old-secret';
+      const newToken = createArtifactToken({ artifactId: 'art_new' });
+      expect(verifyArtifactToken(newToken)).toMatchObject({ a: 'art_new' });
+      expect(verifyArtifactToken(oldToken)).toMatchObject({ a: 'art_old' });
+    } finally {
+      process.env.NODE_ENV = saved.nodeEnv;
+      if (saved.secret === undefined) delete process.env.ARTIFACT_LINK_SECRET;
+      else process.env.ARTIFACT_LINK_SECRET = saved.secret;
+      if (saved.secrets === undefined) delete process.env.ARTIFACT_LINK_SECRETS;
+      else process.env.ARTIFACT_LINK_SECRETS = saved.secrets;
+      if (saved.enc === undefined) delete process.env.ENCRYPTION_KEY;
+      else process.env.ENCRYPTION_KEY = saved.enc;
+    }
+  });
+
   it('rewrites artifact maps to per-recipient /r links when ids exist', () => {
     const service = new ArtifactService();
     const tracked = service.trackArtifactMap(
@@ -167,6 +204,24 @@ describe('Upload file safety', () => {
   it('cleans unsafe filenames', () => {
     expect(cleanUploadFilename('../evil/..\\path\\report<>:"?.pdf')).toBe('report.pdf');
     expect(cleanUploadFilename('')).toBe('file');
+  });
+
+  it('rejects oversize uploads before touching storage', async () => {
+    const service = new ArtifactService();
+    const capacity = vi.spyOn(planGuardService, 'assertArtifactCapacity');
+    try {
+      await expect(
+        service.uploadFileArtifact(
+          'user_1',
+          { size: MAX_ARTIFACT_UPLOAD_BYTES + 1, buffer: Buffer.from('%PDF-1.7'), originalname: 'big.pdf' } as Express.Multer.File,
+          {}
+        )
+      ).rejects.toThrow(/4MB/);
+      expect(capacity).not.toHaveBeenCalled();
+      expect(mocks.uploadFile).not.toHaveBeenCalled();
+    } finally {
+      capacity.mockRestore();
+    }
   });
 });
 
@@ -257,5 +312,38 @@ describe('Context-aware AI image generation', () => {
     mocks.resolveGeminiKey.mockResolvedValue(null);
     await expect(imageGenerationService.generate('user_1', { title: 'No provider' })).rejects.toThrow(/GEMINI_API_KEY/);
     expect(consumeAiCredits).not.toHaveBeenCalled();
+  });
+
+  it('does not charge credits when the provider fails to produce an image', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: 'blocked' } }), { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(imageGenerationService.generate('user_1', { title: 'Blocked prompt' })).rejects.toThrow(/Image generation failed/);
+    expect(consumeAiCredits).not.toHaveBeenCalled();
+    expect(mocks.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it('only generates AI images for article drafts when explicitly requested', async () => {
+    const genSpy = vi.spyOn(imageGenerationService, 'generate').mockResolvedValue({
+      url: 'https://cdn.example.com/ai.png',
+      alt: 'AI image',
+      prompt: 'p',
+      provider: 'gemini',
+      model: 'm',
+      style: 'editorial-photo',
+      aspectRatio: '16:9',
+      mimeType: 'image/png',
+      bytes: 10,
+      creditsUsed: IMAGE_GENERATION_CREDITS,
+    });
+    try {
+      delete process.env.UNSPLASH_ACCESS_KEY;
+      expect(await articleService.suggestImages(['topic'], { userId: 'user_1' })).toEqual([]);
+      expect(genSpy).not.toHaveBeenCalled();
+      const images = await articleService.suggestImages(['topic'], { userId: 'user_1', generateImage: true });
+      expect(images[0]).toMatchObject({ url: 'https://cdn.example.com/ai.png', creditsUsed: IMAGE_GENERATION_CREDITS });
+      expect(genSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      genSpy.mockRestore();
+    }
   });
 });

@@ -39,3 +39,36 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 - **CSV recipient import moved** from the wildcard-CORS public prefix to `POST /api/town-crier/recipients/import`, requiring a dashboard session or API key with `town_crier:write`. The response adds `processedRows` and `insertedCount` aliases for API-key clients. `POST /api/public/town-crier/recipients/import` is removed.
 - ESP provider timeouts reduced to 8s (4s for Mailgun tracking disable) so a stalled provider cannot hold a worker past the request budget.
 
+### Phase 0 hardening — MCP contract, OAuth refresh, DNS ownership, release gates
+
+#### Fixed
+- **MCP authentication challenges are complete and consistent.** Every 401/403 on `/mcp` and `/api/mcp` now carries `WWW-Authenticate` with `error="invalid_token"` or `error="insufficient_scope"` plus the mount-specific `resource_metadata` URL. Authentication infrastructure failures (token verification errors, database failures, missing auth configuration, unset `CRON_SECRET`) return `503` with `Retry-After` instead of `500`.
+- **MCP tool scope checks happen before execution.** A credential without the tool's required scope gets HTTP `403` with an `insufficient_scope` challenge naming the required scope.
+- **OAuth access tokens are bound to their resource.** Tokens presented to `/mcp` or `/api/mcp` must match the grant's `resource` audience (trailing-slash/case normalized).
+- **Refresh tokens now expire and rotation is single-use.** Grants receive a 30-day refresh expiry; `rotateRefreshToken` uses an atomic compare-and-swap, records retired refresh hashes, and revokes the grant when a retired token is replayed or a concurrent rotation loses the claim.
+- **Dynamic client registration is rate limited** to 15 attempts per 10 minutes per IP, failing closed when shared storage is unreachable.
+- **Automated DNS writes require proof of domain ownership.** Provisioning and tracking-hostname attachment require the deterministic `_midas-verify.<domain>` TXT record, constrain tracking hostnames to the domain, reject apex or protected DMARC/DKIM/verification custom records, and leave existing apex SPF records untouched (Resend SPF lives on the send subdomain).
+- **Artifact smart links require an explicit signing secret in production** and support zero-downtime rotation with `ARTIFACT_LINK_SECRETS`; `/r/*` is rewritten to the Express function in `vercel.json`.
+- Long-running request timeout guard now includes `/api/domains` provisioning paths.
+
+#### Added
+- Idempotent migration `prisma/migrations/20261228000000_oauth_refresh_hardening` adding `refresh_expires_at` and `rotated_refresh_token_hashes`.
+- MCP protocol and auth fixture suites (`tests/fixtures/mcp/`, `tests/mcpContract.test.ts`), OAuth refresh/replay tests (`tests/oauthRefreshReplay.test.ts`), registration limiter test (`tests/oauthRegistrationLimit.test.ts`), cron auth tests (`tests/cronAuth.test.ts`), and canonical UI labels (`src/lib/labels.ts`, `tests/labels.test.ts`).
+- Pull-request template, `scripts/check-changelog.js` + `npm run changelog:check` wired into CI, and CI checkout now fetches full history for changelog comparisons.
+
+### Phase 0 hardening — delivery safety, consent, privacy, and consistency
+
+#### Fixed
+- **Newsletter double-sends are blocked.** Publishing atomically claims `DRAFT`/`SCHEDULED → QUEUED` inside a transaction with the queue rows; each item moves `PROCESSING → DISPATCHING` with a provider idempotency key, pre-provider `PROCESSING` rows are safely requeued, stale `DISPATCHING` rows are marked `FAILED` for review, orphaned broadcasts are finalized, sender slots are released exactly once, and newsletter sweeps run under `withCronLock('newsletter', …)`.
+- **Cart recovery cannot bypass consent or double-complete.** Blocklisted, unsubscribed, bounced, and prior-unsubscribe addresses are suppressed; double opt-in stores `PENDING_CONFIRMATION` and sends the confirmation link; the recovery page `GET` only renders while completion is `POST /recover/:resumeToken/complete`; completion claims the session atomically (`COMPLETING`) so repeated or concurrent requests cannot resend DOI/welcome mail.
+- **Replies are never classified as cold outreach.** `sendEmailNow` skips cold classification when `trackingContext.isReply` is set, and every campaign/inbox/sequence/MCP reply path marks replies accordingly.
+- **OAuth consent requests are server-side and least-privilege.** `/client-info` persists the validated request (10-minute TTL) and `/approve` reads redirect URI, PKCE challenge, resource, and scopes from that row; a missing scope defaults to `campaigns:read`, unsupported scopes are rejected instead of widening to `*`, and the consent UI cannot submit scopes the client did not request.
+- **Tenant ownership checks were closed across secondary paths.** Event rules/trigger targets, skill portfolios, campaign queue reconciliation, and event-trigger lookups now scope by `userId`.
+- **Personalisation resolves variables before Spintax.** Single-brace variables are interpolated before pipe-delimited Spintax so generated braces cannot corrupt template order.
+- **Billing and quotas behave predictably at limits.** Image credits are charged only after generation and storage succeed; article image suggestions only call AI image generation when `generateImage === true`; artifact uploads are capped at 4 MB to fit the Vercel body limit, with the UI surfacing the limit error.
+- **Queue drains use `withCronLock`** in campaign controllers and the MCP queue tool, and shared Upstash rate limiting uses one atomic `INCR`+`PEXPIRE` EVAL script with failure backoff and prefers `x-vercel-forwarded-for`/right-most `X-Forwarded-For`.
+- Removed dead `error.middleware.ts` and unused `bcryptjs`, `jsonwebtoken`, and `serverless-http` dependencies; added shared `safeWaitUntil`.
+
+#### Added
+- Idempotent migrations `prisma/migrations/20261229000000_newsletter_dispatch_guard` (`idempotency_key`, `updated_at`, index) and `prisma/migrations/20261230000000_oauth_pending_consent` (`McpOAuthConsentRequest`).
+- Tests: `tests/cartRecovery.test.ts`, `tests/newsletterDoubleSend.test.ts`, `tests/ownership.test.ts`, `tests/replyColdFlag.test.ts`, `tests/oauthConsentScopes.test.ts`, `tests/oauthStrictScopes.test.ts`, plus expanded coverage in `tests/sendIdempotency.test.ts`, `tests/safePersonalisation.test.ts`, `tests/domainProvisioning.test.ts`, `tests/artifacts.test.ts`, and `tests/rateLimitFailClosed.test.ts`.

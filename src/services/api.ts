@@ -81,12 +81,8 @@ export const oauthAPI = {
   getClientInfo: (params: Record<string, string>) => api.get('/oauth/client-info', { params }),
   approve: (data: {
     decision: 'allow' | 'deny';
-    clientId: string;
-    redirectUri: string;
-    codeChallenge: string;
+    consentId: string;
     scopes: string[];
-    resource?: string;
-    state?: string;
   }) => api.post('/oauth/approve', data),
   listGrants: () => api.get('/oauth/grants'),
   revokeGrant: (id: string) => api.delete(`/oauth/grants/${id}`),

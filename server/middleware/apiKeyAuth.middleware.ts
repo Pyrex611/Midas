@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../lib/prisma';
 import { verifyApiKey } from '../lib/apiKeys';
 import { logger } from '../config/logger';
+import { sendAuthInfrastructureError, setMcpAuthChallenge } from '../lib/mcpAuthChallenge';
 
 export interface ApiKeyRequest extends Request {
   apiUser?: {
@@ -48,18 +49,21 @@ export function isOriginAllowed(req: Request, allowedOrigins: string[]): boolean
 export async function requireApiKey(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader) {
+    setMcpAuthChallenge(req, res, { error: 'invalid_token' });
     return res.status(401).json({
       error: 'Unauthorized: Missing API Key. Expected Bearer midas_live_... or Bearer tc_live_...',
     });
   }
 
   if (authHeader.startsWith('Bearer midas_pk_')) {
+    setMcpAuthChallenge(req, res, { error: 'insufficient_scope' });
     return res.status(403).json({
       error: 'Forbidden: Publishable keys (midas_pk_) are restricted strictly to public Town Crier signup endpoints.',
     });
   }
 
   if (!authHeader.startsWith('Bearer midas_live_') && !authHeader.startsWith('Bearer tc_live_')) {
+    setMcpAuthChallenge(req, res, { error: 'invalid_token' });
     return res.status(401).json({
       error: 'Unauthorized: Invalid or missing API Key. Expected Bearer midas_live_... or Bearer tc_live_...',
     });
@@ -74,6 +78,7 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
     });
 
     if (!keyRecord || !verifyApiKey(rawKey, keyRecord.keyHash)) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: API Key not found or invalid' });
     }
 
@@ -94,7 +99,7 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
     next();
   } catch (error) {
     logger.error({ error }, 'API key authentication failure');
-    res.status(500).json({ error: 'API key authentication failed' });
+    sendAuthInfrastructureError(res);
   }
 }
 
@@ -148,7 +153,7 @@ export async function requirePublishableOrApiKey(req: Request, res: Response, ne
       return next();
     } catch (error) {
       logger.error({ error }, 'Publishable key verification failure');
-      return res.status(500).json({ error: 'Authentication verification failed' });
+      return sendAuthInfrastructureError(res, 'Authentication verification failed');
     }
   }
 
@@ -159,6 +164,7 @@ export function requireApiKeyScope(requiredScope: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     const apiReq = req as ApiKeyRequest;
     if (!apiReq.apiUser) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Authentication required' });
     }
 
@@ -172,6 +178,7 @@ export function requireApiKeyScope(requiredScope: string) {
       return next();
     }
 
+    setMcpAuthChallenge(req, res, { error: 'insufficient_scope', scope: requiredScope });
     return res.status(403).json({
       error: `Forbidden: API Key lacks required permission "${requiredScope}"`,
       requiredScope,

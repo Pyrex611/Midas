@@ -430,6 +430,10 @@
           "targetWords": {
             "type": "number",
             "description": "600 to 2500. Default 1200."
+          },
+          "generateImage": {
+            "type": "boolean",
+            "description": "Also generate one AI image for the article (costs 5 extra AI credits). Default false."
           }
         }
       }

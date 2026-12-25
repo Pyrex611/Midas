@@ -11,6 +11,23 @@ export interface ComplianceOptions {
   recipient?: any;
 }
 
+const DEFAULT_FALLBACKS: Record<string, string> = {
+  name: 'there',
+  fullname: 'there',
+  firstname: 'there',
+  first_name: 'there',
+  lastname: '',
+  last_name: '',
+  company: 'your company',
+  companyname: 'your company',
+  company_name: 'your company',
+  position: 'your role',
+  role: 'your role',
+  title: 'your role',
+  sendername: 'The Team',
+  sender_name: 'The Team',
+};
+
 export class PersonalisationService {
   /** Small seeded generator: the same lead and draft always pick the same wording, so a preview matches what is sent. */
   private rng(seed: string): () => number {
@@ -116,24 +133,21 @@ export class PersonalisationService {
     return output;
   }
 
-  private resolveAllVariables(text: string, ctx: NormalizedProspectContext, missing?: Set<string>): string {
-    const defaultFallbacks: Record<string, string> = {
-      name: 'there',
-      fullname: 'there',
-      firstname: 'there',
-      first_name: 'there',
-      lastname: '',
-      last_name: '',
-      company: 'your company',
-      companyname: 'your company',
-      company_name: 'your company',
-      position: 'your role',
-      role: 'your role',
-      title: 'your role',
-      sendername: 'The Team',
-      sender_name: 'The Team',
-    };
+  /** Single-brace compatibility ({name|there}, {company}) must run before Spintax, or `|` reads it as a choice. */
+  private resolveSingleBraceVariables(text: string, ctx: NormalizedProspectContext): string {
+    const held: string[] = [];
+    let output = text.replace(/\{\{[^}]*\}\}/g, (m) => `\u0001${held.push(m) - 1}\u0002`);
+    for (const [k, def] of Object.entries(DEFAULT_FALLBACKS)) {
+      const singlePipe = new RegExp(`\\{${k}\\|([^}]+)\\}`, 'gi');
+      output = output.replace(singlePipe, (_m, fb) => this.lookupPathValue(ctx, k) || String(fb).trim());
 
+      const singlePlain = new RegExp(`\\{${k}\\}`, 'gi');
+      output = output.replace(singlePlain, () => this.lookupPathValue(ctx, k) ?? def);
+    }
+    return output.replace(/\u0001(\d+)\u0002/g, (_m, i) => held[Number(i)]);
+  }
+
+  private resolveAllVariables(text: string, ctx: NormalizedProspectContext, missing?: Set<string>): string {
     let output = text;
 
     // 1. {{var|fallback}}
@@ -147,19 +161,10 @@ export class PersonalisationService {
       if (key.toLowerCase().startsWith('artifact:')) return _m;
       const val = this.lookupPathValue(ctx, key);
       if (val !== null) return val;
-      const fallback = defaultFallbacks[key.toLowerCase()];
+      const fallback = DEFAULT_FALLBACKS[key.toLowerCase()];
       if (fallback === undefined) missing?.add(key); // no value and no default: the caller can hold the send
       return fallback ?? '';
     });
-
-    // 3. Single-brace known variable compatibility ({name|there}, {company}) without breaking Spintax {A|B}
-    for (const [k, def] of Object.entries(defaultFallbacks)) {
-      const singlePipe = new RegExp(`\\{${k}\\|([^}]+)\\}`, 'gi');
-      output = output.replace(singlePipe, (_m, fb) => this.lookupPathValue(ctx, k) || String(fb).trim());
-
-      const singlePlain = new RegExp(`\\{${k}\\}`, 'gi');
-      output = output.replace(singlePlain, () => this.lookupPathValue(ctx, k) ?? def);
-    }
 
     return output;
   }
@@ -196,8 +201,10 @@ export class PersonalisationService {
     let pSubject = this.evaluateConditionals(subject, ctx);
     let pBody = this.evaluateConditionals(body, ctx);
 
-    // Wording choices come first and use a seeded generator, so lead data can never be read as template syntax
-    // and a preview matches what is sent.
+    pSubject = this.resolveSingleBraceVariables(pSubject, ctx);
+    pBody = this.resolveSingleBraceVariables(pBody, ctx);
+
+    // Wording choices use a seeded generator, so a preview matches what is sent.
     const rand = this.rng(`${lead?.id || lead?.email || ''}|${subject}|${body.length}`);
     pSubject = this.resolveSpintax(pSubject, rand);
     pBody = this.resolveSpintax(pBody, rand);

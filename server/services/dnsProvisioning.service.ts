@@ -5,6 +5,7 @@ import { logger } from '../config/logger';
 import { domainService, EspDnsRecord } from './domain.service';
 import { dnsService, DnsInspectionReport } from './dns.service';
 import { planGuardService } from './billing/planGuard.service';
+import { isHostUnderDomain, verifyDomainOwnership } from '../lib/domainOwnership';
 
 export type DnsRecordType = 'TXT' | 'CNAME' | 'MX';
 export type DnsRecordPurpose = 'SPF' | 'DKIM' | 'DMARC' | 'MX' | 'TRACKING' | 'CUSTOM';
@@ -59,6 +60,7 @@ export interface ProvisioningMeta {
   records: DnsRecordResult[];
   tracking: TrackingHostnameResult | null;
   dkimSelector: string | null;
+  ownership?: { verified: boolean; recordName: string; recordValue: string };
   warnings: string[];
   updatedAt: string;
 }
@@ -82,6 +84,7 @@ export interface DomainProvisioningResult {
   tracking: TrackingHostnameResult | null;
   inspection: DnsInspectionReport | null;
   status: string;
+  ownership: { verified: boolean; recordName: string; recordValue: string };
   warnings: string[];
 }
 
@@ -246,6 +249,20 @@ function dedupeDesiredRecords(records: DesiredDnsRecord[]): DesiredDnsRecord[] {
   return out;
 }
 
+export function validateCustomRecords(domainName: string, customRecords: DnsProvisioningRecordInput[] = []): void {
+  const domain = String(domainName || '').trim().toLowerCase().replace(/\.$/, '');
+  for (const record of customRecords) {
+    if (!['TXT', 'CNAME', 'MX'].includes(record.type)) continue;
+    const fqdn = toFqdn(domain, record.name);
+    if (fqdn === domain) {
+      throw new Error(`Custom DNS records must target a subdomain of ${domain}, not the domain itself (${record.type} ${record.name}).`);
+    }
+    if (fqdn.startsWith('_dmarc.') || fqdn.includes('._domainkey.') || fqdn === `_midas-verify.${domain}`) {
+      throw new Error(`Custom DNS records cannot modify protected DMARC, DKIM, or verification records (${record.type} ${fqdn}).`);
+    }
+  }
+}
+
 export function buildDesiredRecords(input: {
   domainName: string;
   espProvider: string;
@@ -311,12 +328,17 @@ export function buildDesiredRecords(input: {
     if (!['TXT', 'CNAME', 'MX'].includes(custom.type)) continue;
     const name = toFqdn(domainName, custom.name);
     const purpose = inferRecordPurpose({ type: custom.type, name, value: custom.value, purpose: custom.purpose }, trackingHost);
-    // Custom records intentionally override an ESP record with the same name/type/purpose.
-    for (let i = records.length - 1; i >= 0; i--) {
-      const existing = records[i];
-      if (existing.type !== custom.type || existing.name !== name) continue;
-      if (existing.purpose === purpose || custom.type === 'CNAME') records.splice(i, 1);
-    }
+    const collidesWithDerived = records.some(
+      (existing) =>
+        existing.type === custom.type &&
+        existing.name === name &&
+        (existing.type === 'CNAME' ||
+          existing.type === 'MX' ||
+          existing.purpose === purpose ||
+          ['SPF', 'DKIM', 'DMARC', 'TRACKING'].includes(existing.purpose))
+    );
+    // Custom records only add; they never rewrite ESP-derived or tracking records.
+    if (collidesWithDerived) continue;
     pushRecord({ type: custom.type, name, value: custom.value, priority: custom.priority, purpose });
   }
 
@@ -856,13 +878,20 @@ export class DnsProvisioningService {
       if (!isValidHostname(trackingHost)) {
         throw new Error('Provide a valid tracking hostname, e.g. track.yourdomain.com');
       }
+      if (!isHostUnderDomain(domainName, trackingHost)) {
+        throw new Error(`Tracking hostname must be ${domainName} or a subdomain of it.`);
+      }
     } else {
       const candidate = normalizeTrackingHostname(domain.trackingDomain || `track.${domainName}`, domainName);
-      try {
-        await planGuardService.assertFeatureAccess(userId, 'allowCustomTrackingDomain');
-        trackingHost = candidate;
-      } catch (err: any) {
-        warnings.push(`Tracking hostname skipped: ${err?.message || 'plan does not include custom tracking hostnames'}`);
+      if (!isHostUnderDomain(domainName, candidate)) {
+        warnings.push(`Stored tracking hostname ${candidate} is outside ${domainName} and was ignored.`);
+      } else {
+        try {
+          await planGuardService.assertFeatureAccess(userId, 'allowCustomTrackingDomain');
+          trackingHost = candidate;
+        } catch (err: any) {
+          warnings.push(`Tracking hostname skipped: ${err?.message || 'plan does not include custom tracking hostnames'}`);
+        }
       }
     }
 
@@ -891,6 +920,8 @@ export class DnsProvisioningService {
       }
     }
 
+    validateCustomRecords(domainName, options.customRecords);
+
     const trackingTarget = expectedTrackingCnameTarget();
     const desired = buildDesiredRecords({
       domainName,
@@ -907,7 +938,16 @@ export class DnsProvisioningService {
       warnings.push('No DNS records could be derived for this domain. Check the ESP credentials and try again.');
     }
 
-    const { adapter, provider, reason } = await this.resolveAdapter(domainName, options.provider);
+    const ownership = await verifyDomainOwnership({ id: domain.id, domainName });
+    if (!ownership.verified) {
+      warnings.push(
+        `Prove you control ${domainName}: add the TXT record ${ownership.recordName} = ${ownership.recordValue}, then run provisioning again.`
+      );
+    }
+
+    const { adapter, provider, reason } = ownership.verified
+      ? await this.resolveAdapter(domainName, options.provider)
+      : { adapter: null, provider: 'manual' as const, reason: null };
     const results: DnsRecordResult[] = [];
 
     if (!adapter) {
@@ -918,7 +958,9 @@ export class DnsProvisioningService {
           status: 'pending',
           provider: 'manual',
           error: reason || undefined,
-          note: 'Add this record at your DNS provider (or connect a Cloudflare/Vercel DNS token) and then re-run verification.',
+          note: ownership.verified
+            ? 'Add this record at your DNS provider (or connect a Cloudflare/Vercel DNS token) and then re-run verification.'
+            : `Add the ownership TXT record ${ownership.recordName} = ${ownership.recordValue}, then re-run provisioning.`,
         });
       }
     } else {
@@ -947,7 +989,7 @@ export class DnsProvisioningService {
     if (trackingHost) {
       const trackingRecordResult = results.find((r) => r.purpose === 'TRACKING') || null;
       let attachment: Awaited<ReturnType<typeof dnsService.attachTrackingHostname>> | null = null;
-      if (options.attachHostname !== false) {
+      if (options.attachHostname !== false && ownership.verified) {
         attachment = await dnsService.attachTrackingHostname(trackingHost);
         for (const w of [attachment.cloudflareWarning, attachment.vercelWarning]) {
           if (w) warnings.push(w);
@@ -1042,6 +1084,7 @@ export class DnsProvisioningService {
       records: results,
       tracking: trackingResult,
       dkimSelector,
+      ownership,
       warnings,
       updatedAt: now.toISOString(),
     };
@@ -1063,6 +1106,7 @@ export class DnsProvisioningService {
       tracking: trackingResult,
       inspection,
       status: nextStatus,
+      ownership,
       warnings,
     };
   }

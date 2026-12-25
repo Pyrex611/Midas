@@ -14,8 +14,16 @@ const oauthIpLimiter = createRateLimiter({
   failClosed: true,
 });
 
+const oauthRegisterLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  keyPrefix: 'oauth_reg',
+  message: 'Too many client registration attempts. Please try again in a few minutes.',
+  failClosed: true,
+});
+
 // 1. Dynamic Client Registration (RFC 7591 — Gemini CLI, Cursor, Windsurf, mcp-remote)
-router.post('/register', oauthIpLimiter, async (req: Request, res: Response) => {
+router.post('/register', oauthRegisterLimiter, async (req: Request, res: Response) => {
   try {
     const client = await oauthService.registerDynamicClient(req.body || {});
     res.status(201).json(client);
@@ -71,7 +79,18 @@ router.get('/client-info', requireAuth, async (req: AuthRequest, res: Response) 
       state: q.state,
     });
 
+    const consentId = await oauthService.createPendingConsent({
+      userId: req.user!.id,
+      clientId: info.client.clientId,
+      redirectUri: info.redirectUri,
+      codeChallenge: info.codeChallenge,
+      resource: info.resource,
+      requestedScopes: info.requestedScopes,
+      state: info.state,
+    });
+
     res.json({
+      consentId,
       clientId: info.client.clientId,
       clientName: info.client.clientName,
       cimdUrl: info.client.cimdUrl || null,
@@ -92,31 +111,28 @@ router.post('/approve', requireAuth, async (req: AuthRequest, res: Response) => 
   try {
     const body = req.body || {};
     const decision = body.decision === 'deny' ? 'deny' : 'allow';
-    const redirectUri = String(body.redirectUri || '');
-    const state = body.state ? String(body.state) : undefined;
+    const requestId = String(body.consentId || '');
     const issuer = getPublicOrigin(req);
 
     if (decision === 'deny') {
-      const target = new URL(redirectUri);
+      const denied = await oauthService.denyPendingConsent(req.user!.id, requestId);
+      const target = new URL(denied.redirectUri);
       target.searchParams.set('error', 'access_denied');
       target.searchParams.set('error_description', 'User denied access in MIDAS');
-      if (state) target.searchParams.set('state', state);
+      if (denied.state) target.searchParams.set('state', denied.state);
       target.searchParams.set('iss', issuer);
       return res.json({ redirectTo: target.toString() });
     }
 
-    const code = await oauthService.issueAuthorizationCode({
+    const approved = await oauthService.approvePendingConsent({
       userId: req.user!.id,
-      clientId: String(body.clientId || ''),
-      redirectUri,
-      codeChallenge: String(body.codeChallenge || ''),
-      scopes: Array.isArray(body.scopes) ? body.scopes.map(String) : ['*'],
-      resource: body.resource ? String(body.resource) : null,
+      requestId,
+      scopes: Array.isArray(body.scopes) ? body.scopes.map(String) : undefined,
     });
 
-    const target = new URL(redirectUri);
-    target.searchParams.set('code', code);
-    if (state) target.searchParams.set('state', state);
+    const target = new URL(approved.redirectUri);
+    target.searchParams.set('code', approved.code);
+    if (approved.state) target.searchParams.set('state', approved.state);
     target.searchParams.set('iss', issuer);
 
     res.json({ redirectTo: target.toString() });

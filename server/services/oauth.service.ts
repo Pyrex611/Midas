@@ -24,8 +24,16 @@ export const SUPPORTED_MCP_SCOPES = [
   'analytics:read',
 ] as const;
 
+// Least-privilege scopes for authorization requests that omit `scope`.
+const DEFAULT_MCP_SCOPES = ['campaigns:read'] as const;
 const ACCESS_TOKEN_TTL_SEC = 3600; // 1 hour
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const CODE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CONSENT_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+function normalizeResourceUrl(value?: string | null): string {
+  return String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+}
 
 export interface ResolvedOAuthClient {
   clientId: string;
@@ -76,20 +84,29 @@ export function matchesRegisteredRedirectUri(requested: string, registeredList: 
 }
 
 function normalizeScopes(rawScope?: string | string[] | null, strict = false): string[] {
-  // strict (granting): an empty or unrecognised selection must never widen to full access
-  if (!rawScope || (strict && Array.isArray(rawScope) && rawScope.length === 0)) {
+  const isEmpty =
+    rawScope == null ||
+    (Array.isArray(rawScope) ? rawScope.length === 0 : !String(rawScope).trim());
+  if (isEmpty) {
+    // strict (granting): an empty selection must never widen to full access
     if (strict) throw new Error('invalid_scope: select at least one permission');
-    return ['*'];
+    return [...DEFAULT_MCP_SCOPES];
   }
-  const tokens = Array.isArray(rawScope)
+
+  const tokens = (Array.isArray(rawScope)
     ? rawScope.map((s) => String(s).trim())
     : String(rawScope)
         .split(/[\s,]+/)
-        .map((s) => s.trim());
+        .map((s) => s.trim())
+  ).filter(Boolean);
+  if (tokens.length === 0) {
+    if (strict) throw new Error('invalid_scope: select at least one permission');
+    return [...DEFAULT_MCP_SCOPES];
+  }
 
-  const valid = tokens.filter((s) => (SUPPORTED_MCP_SCOPES as readonly string[]).includes(s));
-  if (valid.length === 0 && strict) throw new Error('invalid_scope: select at least one permission');
-  return valid.length > 0 ? Array.from(new Set<string>(valid)) : ['*'];
+  const unsupported = tokens.find((s) => !(SUPPORTED_MCP_SCOPES as readonly string[]).includes(s));
+  if (unsupported) throw new Error(`invalid_scope: unsupported scope "${unsupported}"`);
+  return Array.from(new Set<string>(tokens));
 }
 
 export class OAuthService {
@@ -250,6 +267,74 @@ export class OAuthService {
     };
   }
 
+  public async createPendingConsent(input: {
+    userId: string;
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    resource?: string | null;
+    requestedScopes: string[];
+    state?: string | null;
+  }): Promise<string> {
+    const requestId = `midas_ocr_${crypto.randomBytes(24).toString('hex')}`;
+    await prisma.mcpOAuthConsentRequest.create({
+      data: {
+        requestId,
+        userId: input.userId,
+        clientId: input.clientId,
+        redirectUri: input.redirectUri,
+        codeChallenge: input.codeChallenge,
+        codeChallengeMethod: 'S256',
+        resource: input.resource || null,
+        scopes: normalizeScopes(input.requestedScopes, true),
+        state: input.state || null,
+        expiresAt: new Date(Date.now() + CONSENT_TTL_MS),
+      },
+    });
+    return requestId;
+  }
+
+  private async loadPendingConsent(userId: string, requestId: string) {
+    if (!requestId) throw new Error('invalid_request: consent request is required');
+    const consent = await prisma.mcpOAuthConsentRequest.findUnique({ where: { requestId } });
+    if (!consent || consent.userId !== userId || consent.consumedAt || consent.expiresAt <= new Date()) {
+      throw new Error('invalid_request: authorization request expired or not found');
+    }
+    return consent;
+  }
+
+  public async denyPendingConsent(userId: string, requestId: string) {
+    const consent = await this.loadPendingConsent(userId, requestId);
+    await prisma.mcpOAuthConsentRequest.updateMany({
+      where: { id: consent.id, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+    return { redirectUri: consent.redirectUri, state: consent.state };
+  }
+
+  public async approvePendingConsent(input: { userId: string; requestId: string; scopes?: string[] }) {
+    const consent = await this.loadPendingConsent(input.userId, input.requestId);
+    const approvedScopes = normalizeScopes(input.scopes, true);
+    const allowed = consent.scopes.includes('*') || approvedScopes.every((s) => consent.scopes.includes(s));
+    if (!allowed) throw new Error('invalid_scope: requested scope was not part of the authorization request');
+
+    const consumed = await prisma.mcpOAuthConsentRequest.updateMany({
+      where: { id: consent.id, userId: input.userId, consumedAt: null, expiresAt: { gt: new Date() } },
+      data: { consumedAt: new Date() },
+    });
+    if (consumed.count === 0) throw new Error('invalid_request: authorization request expired or already used');
+
+    const code = await this.issueAuthorizationCode({
+      userId: input.userId,
+      clientId: consent.clientId,
+      redirectUri: consent.redirectUri,
+      codeChallenge: consent.codeChallenge,
+      scopes: approvedScopes,
+      resource: consent.resource,
+    });
+    return { code, redirectUri: consent.redirectUri, state: consent.state };
+  }
+
   public async issueAuthorizationCode(input: {
     userId: string;
     clientId: string;
@@ -347,6 +432,7 @@ export class OAuthService {
         accessTokenHash: hashApiKey(accessToken),
         refreshTokenPrefix: refreshToken.slice(0, 18),
         refreshTokenHash: hashApiKey(refreshToken),
+        refreshExpiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
         expiresAt: new Date(Date.now() + ACCESS_TOKEN_TTL_SEC * 1000),
       },
     });
@@ -360,31 +446,65 @@ export class OAuthService {
     };
   }
 
+  private async detectRefreshReplay(refreshTokenHash: string): Promise<void> {
+    const replayed = await prisma.mcpOAuthGrant.findFirst({
+      where: { rotatedRefreshTokenHashes: { has: refreshTokenHash } },
+      select: { id: true },
+    });
+    if (replayed) {
+      await prisma.mcpOAuthGrant.updateMany({
+        where: { id: replayed.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new Error('invalid_grant: refresh_token reuse detected; grant revoked');
+    }
+  }
+
   public async rotateRefreshToken(input: { refreshToken: string; clientId?: string }) {
     const rHash = hashApiKey(input.refreshToken || '');
     const grant = await prisma.mcpOAuthGrant.findUnique({ where: { refreshTokenHash: rHash } });
 
     if (!grant || grant.revokedAt) {
+      if (!grant) await this.detectRefreshReplay(rHash);
       throw new Error('invalid_grant: refresh_token is invalid or revoked');
     }
     if (input.clientId && grant.clientId !== input.clientId.trim()) {
       throw new Error('invalid_grant: client_id mismatch on refresh');
     }
 
+    const now = new Date();
+    const effectiveRefreshExpiry =
+      grant.refreshExpiresAt ??
+      (grant.createdAt ? new Date(grant.createdAt.getTime() + REFRESH_TOKEN_TTL_MS) : null);
+    if (!effectiveRefreshExpiry || effectiveRefreshExpiry <= now) {
+      throw new Error('invalid_grant: refresh_token expired');
+    }
+
     const newAccessToken = `midas_oat_${crypto.randomBytes(32).toString('hex')}`;
     const newRefreshToken = `midas_ort_${crypto.randomBytes(32).toString('hex')}`;
 
-    await prisma.mcpOAuthGrant.update({
-      where: { id: grant.id },
+    // Atomic rotation: only one concurrent caller can consume the current refresh token.
+    const rotated = await prisma.mcpOAuthGrant.updateMany({
+      where: { id: grant.id, refreshTokenHash: rHash, revokedAt: null },
       data: {
         accessTokenPrefix: newAccessToken.slice(0, 18),
         accessTokenHash: hashApiKey(newAccessToken),
         refreshTokenPrefix: newRefreshToken.slice(0, 18),
         refreshTokenHash: hashApiKey(newRefreshToken),
-        expiresAt: new Date(Date.now() + ACCESS_TOKEN_TTL_SEC * 1000),
-        lastUsedAt: new Date(),
+        rotatedRefreshTokenHashes: { push: rHash },
+        expiresAt: new Date(now.getTime() + ACCESS_TOKEN_TTL_SEC * 1000),
+        refreshExpiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+        lastUsedAt: now,
       },
     });
+
+    if (rotated.count === 0) {
+      await prisma.mcpOAuthGrant.updateMany({
+        where: { id: grant.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new Error('invalid_grant: refresh_token reuse detected; grant revoked');
+    }
 
     return {
       access_token: newAccessToken,
@@ -395,7 +515,7 @@ export class OAuthService {
     };
   }
 
-  public async verifyAccessToken(rawToken: string) {
+  public async verifyAccessToken(rawToken: string, options?: { resource?: string }) {
     const tokenHash = hashApiKey(rawToken.trim());
     const grant = await prisma.mcpOAuthGrant.findUnique({
       where: { accessTokenHash: tokenHash },
@@ -404,6 +524,12 @@ export class OAuthService {
 
     if (!grant || grant.revokedAt || grant.expiresAt <= new Date() || !grant.user) {
       return null;
+    }
+
+    if (options?.resource && grant.resource) {
+      if (normalizeResourceUrl(grant.resource) !== normalizeResourceUrl(options.resource)) {
+        return null;
+      }
     }
 
     prisma.mcpOAuthGrant

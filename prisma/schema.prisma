@@ -49,6 +49,7 @@ model User {
   artifacts            Artifact[]
   mcpOAuthCodes        McpOAuthAuthorizationCode[]
   mcpOAuthGrants       McpOAuthGrant[]
+  mcpOAuthConsents     McpOAuthConsentRequest[]
   githubConnection     GitHubConnection?
   referralProfile      ReferralProfile?
 
@@ -738,7 +739,7 @@ model CaptureSession {
   clientToken    String    @map("client_token")
   email          String
   partialData    Json?     @map("partial_data")
-  status         String    @default("INCOMPLETE") // 'INCOMPLETE' | 'PROCESSING' | 'RECOVERY_SENT' | 'COMPLETED' | 'RECOVERED' | 'SUPPRESSED' | 'EXPIRED'
+  status         String    @default("INCOMPLETE") // 'INCOMPLETE' | 'PROCESSING' | 'COMPLETING' | 'RECOVERY_SENT' | 'COMPLETED' | 'RECOVERED' | 'SUPPRESSED' | 'EXPIRED'
   resumeToken    String    @unique @map("resume_token")
   recoverySentAt DateTime? @map("recovery_sent_at")
   completedAt    DateTime? @map("completed_at")
@@ -806,13 +807,16 @@ model NewsletterQueueItem {
   recipientId String              @map("recipient_id")
   userId      String              @map("user_id") @db.Uuid
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status      String              @default("PENDING")
-  error       String?
-  createdAt   DateTime            @default(now()) @map("created_at")
+  status         String              @default("PENDING")
+  idempotencyKey String?             @map("idempotency_key")
+  error          String?
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
 
   @@index([status, createdAt])
   @@index([broadcastId])
   @@index([userId])
+  @@index([idempotencyKey])
 }
 
 // --- BEHAVIORAL / TRANSACTIONAL EVENT ENGINE (PHASE 2) ---
@@ -1000,6 +1004,26 @@ model McpOAuthAuthorizationCode {
   @@index([expiresAt])
 }
 
+model McpOAuthConsentRequest {
+  id                  String    @id @default(cuid())
+  requestId           String    @unique @map("request_id")
+  userId              String    @map("user_id") @db.Uuid
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId            String    @map("client_id")
+  redirectUri         String    @map("redirect_uri")
+  codeChallenge       String    @map("code_challenge")
+  codeChallengeMethod String    @default("S256") @map("code_challenge_method")
+  resource            String?
+  scopes              String[]  @default([])
+  state               String?
+  expiresAt           DateTime  @map("expires_at")
+  consumedAt          DateTime? @map("consumed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 model McpOAuthGrant {
   id                 String    @id @default(cuid())
   userId             String    @map("user_id") @db.Uuid
@@ -1012,6 +1036,8 @@ model McpOAuthGrant {
   accessTokenHash    String    @unique @map("access_token_hash")
   refreshTokenPrefix String    @map("refresh_token_prefix")
   refreshTokenHash   String    @unique @map("refresh_token_hash")
+  refreshExpiresAt   DateTime? @map("refresh_expires_at")
+  rotatedRefreshTokenHashes String[] @default([]) @map("rotated_refresh_token_hashes")
   expiresAt          DateTime  @map("expires_at")
   revokedAt          DateTime? @map("revoked_at")
   lastUsedAt         DateTime? @map("last_used_at")

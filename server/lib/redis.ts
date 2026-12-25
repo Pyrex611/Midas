@@ -1,3 +1,5 @@
+import { logger } from '../config/logger';
+
 export function getUpstashConfig(): { baseUrl: string; token: string } | null {
   const pairs: Array<[string | undefined, string | undefined]> = [
     [process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN],
@@ -81,39 +83,77 @@ export async function redisDel(key: string): Promise<void> {
   }).catch(() => {});
 }
 
-export async function redisIncrWithWindow(
+// INCR and expiry in one atomic script: a failed/dropped second request can no longer leave a key without TTL.
+const RATE_LIMIT_INCR_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('PTTL', KEYS[1])
+if count == 1 or ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {count, ttl}
+`;
+
+const UPSTASH_FAILURE_BACKOFF_MS = 10_000;
+const UPSTASH_FAILURE_LOG_INTERVAL_MS = 60_000;
+let upstashFailureBackoffUntil = 0;
+let lastUpstashFailureLogAt = 0;
+
+function noteUpstashFailure(reason: string): void {
+  const now = Date.now();
+  upstashFailureBackoffUntil = now + UPSTASH_FAILURE_BACKOFF_MS;
+  if (now - lastUpstashFailureLogAt >= UPSTASH_FAILURE_LOG_INTERVAL_MS) {
+    lastUpstashFailureLogAt = now;
+    logger.warn({ reason }, '[REDIS] Upstash request failed; shared rate limiting is degraded');
+  }
+}
+
+export function resetUpstashBackoff(): void {
+  upstashFailureBackoffUntil = 0;
+}
+
+export async function redisRateLimitIncr(
   key: string,
-  windowSeconds: number
-): Promise<{ count: number; ttlSec: number } | null> {
+  windowMs: number
+): Promise<{ count: number; ttlMs: number } | null> {
   const cfg = getUpstashConfig();
   if (!cfg) return null;
+  if (Date.now() < upstashFailureBackoffUntil) return null;
+
+  const safeWindowMs = Math.max(1, Math.floor(windowMs));
   try {
-    const res = await fetch(`${cfg.baseUrl}/pipeline`, {
+    const res = await fetch(`${cfg.baseUrl}/eval`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${cfg.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify([
-        ['INCR', key],
-        ['TTL', key],
-      ]),
+      body: JSON.stringify([RATE_LIMIT_INCR_SCRIPT, '1', key, String(safeWindowMs)]),
       signal: AbortSignal.timeout(1_500),
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as Array<{ result: number }>;
-    const count = Number(data?.[0]?.result || 1);
-    let ttlSec = Number(data?.[1]?.result ?? -1);
-    if (ttlSec < 0) {
-      await fetch(`${cfg.baseUrl}/expire/${encodeURIComponent(key)}/${Math.max(1, windowSeconds)}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.token}` },
-        signal: AbortSignal.timeout(1_000),
-      }).catch(() => {});
-      ttlSec = windowSeconds;
+    if (!res.ok) {
+      noteUpstashFailure(`HTTP ${res.status}`);
+      return null;
     }
-    return { count, ttlSec };
-  } catch {
+    const data = (await res.json()) as { result?: [number, number] };
+    const count = Number(data?.result?.[0]);
+    const ttlMs = Number(data?.result?.[1]);
+    if (!Number.isFinite(count) || count <= 0) {
+      noteUpstashFailure('unexpected EVAL response');
+      return null;
+    }
+    return { count, ttlMs: Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : safeWindowMs };
+  } catch (err: any) {
+    noteUpstashFailure(err?.message || 'request failed');
     return null;
   }
+}
+
+export async function redisIncrWithWindow(
+  key: string,
+  windowSeconds: number
+): Promise<{ count: number; ttlSec: number } | null> {
+  const result = await redisRateLimitIncr(key, Math.max(1, windowSeconds) * 1000);
+  if (!result) return null;
+  return { count: result.count, ttlSec: Math.max(1, Math.ceil(result.ttlMs / 1000)) };
 }

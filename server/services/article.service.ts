@@ -92,12 +92,17 @@ class ArticleService {
 
   /**
    * Image suggestions for an article: stock photos from Unsplash when UNSPLASH_ACCESS_KEY is set,
-   * otherwise a context-aware AI-generated image. Failures degrade to an empty list.
+   * otherwise (only when `generateImage` is explicitly requested) a context-aware AI-generated image.
+   * Failures degrade to an empty list.
    */
   async suggestImages(
     queries: string[],
-    opts?: { userId?: string; context?: { title?: string; summary?: string; audience?: string; niche?: string; keywords?: string[]; brandColors?: string[] } }
-  ): Promise<Array<{ url: string; alt: string; credit: string; creditUrl: string }>> {
+    opts?: {
+      userId?: string;
+      generateImage?: boolean;
+      context?: { title?: string; summary?: string; audience?: string; niche?: string; keywords?: string[]; brandColors?: string[] };
+    }
+  ): Promise<Array<{ url: string; alt: string; credit: string; creditUrl: string; creditsUsed?: number }>> {
     const key = process.env.UNSPLASH_ACCESS_KEY;
     if (key && queries.length) {
       try {
@@ -109,7 +114,7 @@ class ArticleService {
         }
       } catch {}
     }
-    if (!opts?.userId) return [];
+    if (!opts?.userId || !opts?.generateImage) return [];
     try {
       const image = await imageGenerationService.generate(opts.userId, {
         title: opts.context?.title || queries[0],
@@ -120,7 +125,7 @@ class ArticleService {
         keywords: [...(opts.context?.keywords || []), ...queries].slice(0, 8),
         brandColors: opts.context?.brandColors,
       });
-      return [{ url: image.url, alt: image.alt, credit: 'AI-generated with MIDAS', creditUrl: '' }];
+      return [{ url: image.url, alt: image.alt, credit: 'AI-generated with MIDAS', creditUrl: '', creditsUsed: image.creditsUsed }];
     } catch {
       return [];
     }

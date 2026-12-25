@@ -1,0 +1,12 @@
+{
+  "name": "auth-wrong-audience",
+  "authorization": "Bearer midas_oat_fixture_wrong_audience_token",
+  "grantState": "wrong_audience",
+  "expected": {
+    "status": 401,
+    "wwwAuthenticateIncludes": [
+      "error=\"invalid_token\"",
+      "resource_metadata=\"https://midas.pyrexxai.com/.well-known/oauth-protected-resource/mcp\""
+    ]
+  }
+}

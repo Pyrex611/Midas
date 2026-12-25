@@ -14,6 +14,7 @@ import { complianceService } from './compliance.service';
 import { personalisationService } from './personalisation.service';
 import { newsletterQueueService } from './newsletterQueue.service';
 import { emailQueueService } from './emailQueue.service';
+import { withCronLock } from '../lib/cronLock';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { emailService } from './email.service';
 import { senderService } from './sender.service';
@@ -41,6 +42,12 @@ export class McpService {
       const [domain] = reqScope.split(':');
       return scopes.includes(`${domain}:*`);
     });
+  }
+
+  public hasToolPermission(toolName: string, scopes?: string[]): boolean {
+    const tool = MCP_TOOLS.find((t) => t.name === toolName);
+    if (!tool) return true;
+    return this.hasScope(scopes, tool);
   }
 
   public listTools() {
@@ -359,6 +366,7 @@ export class McpService {
           });
           const images = await articleService.suggestImages(article.imageQueries, {
             userId: actor.userId,
+            generateImage: args.generateImage === true,
             context: {
               title: article.subject,
               summary: article.excerpt,
@@ -366,7 +374,8 @@ export class McpService {
               keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : undefined,
             },
           });
-          result = { success: true, broadcast: { id: broadcast.id, subject: broadcast.subject, slug: broadcast.slug }, claimsToVerify: article.claimsToVerify, internalLinkSuggestions: article.internalLinkSuggestions, imageSuggestions: images, imageQueries: article.imageQueries, note: 'Saved as a draft. Review the flagged claims before publishing.' };
+          const imageCreditsUsed = images.reduce((sum, img) => sum + (img.creditsUsed || 0), 0);
+          result = { success: true, broadcast: { id: broadcast.id, subject: broadcast.subject, slug: broadcast.slug }, claimsToVerify: article.claimsToVerify, internalLinkSuggestions: article.internalLinkSuggestions, imageSuggestions: images, imageCreditsUsed, imageQueries: article.imageQueries, note: 'Saved as a draft. Review the flagged claims before publishing.' };
           break;
         }
 
@@ -654,7 +663,7 @@ export class McpService {
               break;
             }
             await reconcileCampaignQueue(camp.id, actor.userId);
-            const sweep = await emailQueueService.processQueue();
+            const sweep = await withCronLock('queue', () => emailQueueService.processQueue());
             result = { success: true, sweep };
             break;
           }
@@ -714,7 +723,9 @@ export class McpService {
             body,
             outbound.id,
             activeSender.displayName || lead.campaign?.senderName || null,
-            latest.messageId
+            latest.messageId,
+            undefined,
+            { isReply: true }
           );
           if (!sendRes.success) throw new Error(sendRes.error || 'Failed to send reply');
 

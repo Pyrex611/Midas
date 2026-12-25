@@ -296,7 +296,7 @@ export const sendManualReply = async (req: AuthRequest, res: Response, next: Nex
       matchedSender?.displayName || lead.campaign?.senderName || null,
       latestEmail.messageId,
       undefined,
-      { leadId: lead.id, campaignId: lead.campaignId },
+      { leadId: lead.id, campaignId: lead.campaignId, isReply: true },
       {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,

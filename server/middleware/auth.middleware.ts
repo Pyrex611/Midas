@@ -6,6 +6,7 @@ import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { notificationService } from '../services/notification.service';
+import { sendAuthInfrastructureError, setMcpAuthChallenge } from '../lib/mcpAuthChallenge';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -71,7 +72,7 @@ function decodeJwtIssuer(token: string): string {
 
 async function authenticateSupabaseToken(token: string, req: Request, res: Response, next: NextFunction) {
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    return res.status(500).json({ error: 'Supabase Auth is not configured on this server' });
+    return sendAuthInfrastructureError(res, 'Supabase Auth is not configured on this server');
   }
 
   const tokenKey = `sb:${crypto.createHash('sha256').update(token).digest('hex').slice(0, 24)}`;
@@ -91,6 +92,7 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
     });
 
     if (!supaRes.ok) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: Invalid or expired Supabase session' });
     }
 
@@ -98,6 +100,7 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
     const sbId = supaUser?.id;
     const email = supaUser?.email ? String(supaUser.email).toLowerCase().trim() : null;
     if (!sbId || !email) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: Supabase identity missing email' });
     }
 
@@ -133,7 +136,7 @@ async function authenticateSupabaseToken(token: string, req: Request, res: Respo
     next();
   } catch (err: any) {
     logger.error({ err: err?.message }, '[AUTH] Supabase session validation failed');
-    return res.status(500).json({ error: 'Authentication verification failed' });
+    return sendAuthInfrastructureError(res, 'Authentication verification failed');
   }
 }
 
@@ -152,6 +155,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
 
   if (looksLikeSupabase) {
     if (!bearerToken) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: Missing Bearer session token' });
     }
     return authenticateSupabaseToken(bearerToken, req, res, next);
@@ -159,15 +163,17 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
 
   if (!hasClerkKeys) {
     if (!bearerToken) {
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: Missing authentication token' });
     }
     logger.error('[AUTH] Neither Clerk keys nor Supabase configuration matched incoming token');
-    return res.status(500).json({ error: 'Authentication service not configured' });
+    return sendAuthInfrastructureError(res, 'Authentication service not configured');
   }
 
   getClerkHandler()(req, res, async (err: any) => {
     if (err) {
       logger.error({ err: err?.message || err }, '[AUTH] Clerk token verification failed');
+      setMcpAuthChallenge(req, res, { error: 'invalid_token' });
       return res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
     }
 
@@ -175,6 +181,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
       const authReq = req as AuthRequest;
       const clerkId = authReq.auth?.userId;
       if (!clerkId) {
+        setMcpAuthChallenge(req, res, { error: 'invalid_token' });
         return res.status(401).json({ error: 'Unauthorized: Missing User Identity' });
       }
 
@@ -224,7 +231,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
       next();
     } catch (dbErr: any) {
       logger.error({ dbErr: dbErr?.message || dbErr }, '[AUTH] Database session validation failed');
-      res.status(500).json({ error: 'Database session validation failed' });
+      sendAuthInfrastructureError(res, 'Database session validation failed');
     }
   });
 };

@@ -84,6 +84,11 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Files must be 4MB or smaller. Host larger files externally and add them as a tracked link artifact.', 'Upload Limit');
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
 
     setSaving(true);
     try {
@@ -268,7 +273,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <span>{saving ? 'Uploading...' : 'Select & Attach File'}</span>
               </button>
               <p className="text-[10px] text-thistle-500 mt-1.5">
-                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Attachments are capped at 5MB and only available on newsletters and Gongs; campaigns send tracked links.
+                PDF, Office docs, PNG/JPG/WebP/GIF or MP4. Files must be 4MB or smaller; MIME attachments are only available on newsletters and Gongs, campaigns send tracked links.
               </p>
             </div>
           )}

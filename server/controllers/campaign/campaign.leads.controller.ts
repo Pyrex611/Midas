@@ -537,7 +537,7 @@ export const sendReplyDraft = async (req: CampaignRequest, res: Response, next: 
       activeSender.displayName || campaign.senderName,
       latestIncoming?.messageId,
       undefined,
-      { leadId: lead.id, campaignId: campaign.id },
+      { leadId: lead.id, campaignId: campaign.id, isReply: true },
       {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,

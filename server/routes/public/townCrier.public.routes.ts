@@ -24,6 +24,7 @@ import { reconcileCampaignQueue } from '../../services/queueReconciliation.servi
 import { captureRecoveryService, extractEnrichedContext } from '../../services/captureRecovery.service';
 import { generatePublishableKey } from '../../lib/apiKeys';
 import { logger } from '../../config/logger';
+import { safeWaitUntil } from '../../lib/waitUntil';
 
 const router = Router();
 
@@ -57,19 +58,6 @@ const partialCaptureLimiter = createRateLimiter({
 
 router.use(cors({ origin: '*', credentials: false }));
 
-function safeWaitUntil(promise: Promise<any>): void {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const vercel = require('@vercel/functions');
-    if (typeof vercel.waitUntil === 'function') {
-      vercel.waitUntil(promise);
-      return;
-    }
-  } catch {}
-  promise.catch((err) => {
-    logger.error({ err: err?.message || err }, '[TOWN-CRIER] Background task error');
-  });
-}
 
 async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient: any) {
   if (!gong || !gong.welcomeEmailEnabled || !gong.welcomeSubject || !gong.welcomeBody) return;
@@ -1244,16 +1232,11 @@ router.post('/gongs/:identifier/beacon', partialCaptureLimiter, async (req: Requ
     const authHeader = req.headers.authorization || '';
     const identifier = decodeURIComponent(req.params.identifier || '').trim();
     const metricType = String(req.body?.type || 'impression');
-    let gong: { id: string } | null = null;
-
-    if (authHeader.startsWith('Bearer midas_pk_')) {
-      const pk = authHeader.replace(/^Bearer\s+/i, '').trim();
-      gong = await prisma.gong.findUnique({ where: { publishableKey: pk }, select: { id: true } });
-    } else if (identifier.startsWith('midas_pk_')) {
-      gong = await prisma.gong.findUnique({ where: { publishableKey: identifier }, select: { id: true } });
-    } else if (identifier && identifier !== 'default') {
-      gong = await prisma.gong.findFirst({ where: { OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] }, select: { id: true } });
-    }
+    const paramPk = identifier.startsWith('midas_pk_') ? identifier : null;
+    const bearerPk = authHeader.startsWith('Bearer midas_pk_') ? authHeader.replace(/^Bearer\s+/i, '').trim() : null;
+    const pk = paramPk || bearerPk;
+    if (!pk || (paramPk && bearerPk && paramPk !== bearerPk)) return res.status(204).send();
+    const gong = await prisma.gong.findUnique({ where: { publishableKey: pk }, select: { id: true } });
 
     if (!gong) return res.status(204).send();
     const field = metricType === 'modal_open' ? 'modal_opens' : 'impressions';
@@ -1341,27 +1324,11 @@ router.get('/confirm/:token', async (req: Request, res: Response) => {
 router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
   try {
     const { resumeToken } = req.params;
-    const completeNow = req.query.complete === '1' || req.query.complete === 'true';
 
-    const outcome = await captureRecoveryService.recoverByToken(resumeToken, completeNow);
+    // GET only renders: link scanners and prefetchers must never subscribe anyone.
+    const outcome = await captureRecoveryService.recoverByToken(resumeToken);
     if (!outcome) {
       return res.status(404).send(`<html><body style="font-family:sans-serif;text-align:center;margin:80px auto;"><h2>Recovery Link Expired</h2></body></html>`);
-    }
-
-    if (outcome.completed && 'recipient' in outcome && outcome.recipient) {
-      safeWaitUntil(dispatchWelcomeAutoresponder(outcome.session.userId, outcome.gong, outcome.recipient));
-
-      return res.send(`
-        <!DOCTYPE html>
-        <html><body style="font-family:-apple-system,sans-serif;max-width:520px;margin:80px auto;text-align:center;color:#1F1124;background:#F3EBF6;padding:24px;">
-          <div style="background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:20px;padding:36px;">
-            <div style="width:44px;height:44px;border-radius:12px;background:#4A2559;color:#F3D98B;font-weight:900;font-size:20px;line-height:44px;margin:0 auto 14px;">✓</div>
-            <h2 style="margin:0 0 8px 0;">You&apos;re Subscribed to ${escHtml(outcome.gong.name)}</h2>
-            <p style="font-size:14px;color:#33183E;margin:0 0 18px 0;">${escHtml(outcome.gong.successMessage || 'Thank you for completing your subscription!')}</p>
-            <p style="font-size:12px;color:#7A4E7A;">Confirmed for <strong>${escHtml(outcome.session.email)}</strong></p>
-          </div>
-        </body></html>
-      `);
     }
 
     const wantsHtml = (req.headers.accept || '').includes('text/html') && req.query.format !== 'json';
@@ -1387,8 +1354,21 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
       <button type="submit" style="padding:11px;border-radius:10px;border:none;background:${accent};color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Complete Subscription</button>
     </form>
     <p id="rec-ok" style="display:none;color:#059669;font-size:13px;font-weight:700;margin-top:12px;">✓ Subscription confirmed!</p>
-    <p style="margin-top:14px;font-size:12px;text-align:center;"><a href="/api/public/town-crier/recover/${escHtml(resumeToken)}?complete=1" style="color:${accent};font-weight:700;">Or finish in 1 click without editing &rarr;</a></p>
+    <p style="margin-top:14px;font-size:12px;text-align:center;"><button type="button" id="rec-oneclick" style="border:none;background:transparent;color:${accent};font-weight:700;cursor:pointer;font-size:12px;">Or finish in 1 click without editing &rarr;</button></p>
     <script>
+      document.getElementById('rec-oneclick').onclick = async function() {
+        var res = await fetch('/api/public/town-crier/recover/${encodeURIComponent(resumeToken)}/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        if (res.ok) {
+          document.getElementById('tc-recover-form').style.display = 'none';
+          document.getElementById('rec-ok').style.display = 'block';
+        } else {
+          alert('Could not complete subscription. Please confirm using the form.');
+        }
+      };
       document.getElementById('tc-recover-form').onsubmit = async function(e) {
         e.preventDefault();
         var res = await fetch('/api/public/town-crier/subscribe', {
@@ -1415,11 +1395,39 @@ router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
       gong: { id: outcome.gong.id, slug: outcome.gong.slug, name: outcome.gong.name, publishableKey: outcome.gong.publishableKey },
       email: outcome.session.email,
       partialData: outcome.session.partialData,
-      completeUrl: `/api/public/town-crier/recover/${resumeToken}?complete=1`,
+      completeUrl: `/api/public/town-crier/recover/${resumeToken}/complete`,
     });
   } catch (error: any) {
     logger.error({ error: error?.message }, '[CART-RECOVERY] Token recovery failed');
-    res.status(500).send('Unable to complete signup recovery.');
+    res.status(500).send('Unable to render signup recovery.');
+  }
+});
+
+router.post('/recover/:resumeToken/complete', async (req: Request, res: Response) => {
+  try {
+    const { resumeToken } = req.params;
+    const outcome = await captureRecoveryService.completeRecoveryByToken(resumeToken, {
+      name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+    });
+    if (!outcome) return res.status(404).json({ error: 'Recovery link expired' });
+    if (outcome.suppressed) {
+      return res.status(400).json({ error: 'This address cannot be subscribed.' });
+    }
+    if (outcome.completed && 'recipient' in outcome && outcome.recipient) {
+      if (outcome.needsConfirmation) {
+        return res.json({ success: true, needsConfirmation: true });
+      }
+      safeWaitUntil(dispatchWelcomeAutoresponder(outcome.session.userId, outcome.gong, outcome.recipient));
+      safeWaitUntil(incrementGongDailyMetric(outcome.gong.id, 'completions'));
+      return res.json({ success: true, completed: true });
+    }
+    if (outcome.completed && 'alreadyCompleted' in outcome && outcome.alreadyCompleted) {
+      return res.json({ success: true, completed: true, alreadyCompleted: true });
+    }
+    res.json({ success: true });
+  } catch (error: any) {
+    logger.error({ error: error?.message }, '[CART-RECOVERY] Token completion failed');
+    res.status(500).json({ error: 'Unable to complete signup recovery.' });
   }
 });
 
@@ -1996,33 +2004,22 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
         templateStyle: templateStyle || gong.templateStyle || 'card',
         isPublicArchive: isPublicArchive === undefined ? true : Boolean(isPublicArchive),
         tagFilter: cleanTag,
-        status: 'QUEUED',
-        queuedAt: new Date(),
+        status: 'DRAFT',
       },
     });
 
-    const recipients = await prisma.newsletterRecipient.findMany({
-      where: {
-        userId,
-        status: 'SUBSCRIBED',
-        OR: [{ gongId: gong.id }, { gongSubscriptions: { some: { gongId: gong.id, status: 'SUBSCRIBED' } } }],
-        ...(cleanTag ? { tags: { has: cleanTag } } : {}),
-      },
-      select: { id: true },
-    });
-
-    const queueItems = recipients.map((r) => ({ broadcastId: broadcast.id, recipientId: r.id, userId, status: 'PENDING' }));
-    if (queueItems.length > 0) {
-      await prisma.newsletterQueueItem.createMany({ data: queueItems });
-      safeWaitUntil(newsletterQueueService.processNewsletterQueue());
+    try {
+      const queued = await newsletterQueueService.queueBroadcast(broadcast.id, userId);
+      res.status(201).json({
+        success: true,
+        broadcastId: broadcast.id,
+        queuedSubscribers: queued.queuedCount,
+        message: `Broadcast staged into bounded queue drainer for ${queued.queuedCount} subscriber(s).`,
+      });
+    } catch (queueErr: any) {
+      await prisma.newsletterBroadcast.delete({ where: { id: broadcast.id } }).catch(() => {});
+      res.status(400).json({ error: queueErr.message || 'Failed to queue broadcast' });
     }
-
-    res.status(201).json({
-      success: true,
-      broadcastId: broadcast.id,
-      queuedSubscribers: queueItems.length,
-      message: `Broadcast staged into bounded queue drainer for ${queueItems.length} subscriber(s).`,
-    });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to publish headless broadcast' });
   }

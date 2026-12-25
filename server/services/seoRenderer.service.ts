@@ -1161,7 +1161,7 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/leads/*\` (\`leads:read|write\`)
 - \`/api/signals/ingest\` (\`events:write\` or \`leads:write\`)
 - \`/api/events/track\` & \`/api/events/rules\` (\`events:read|write\`)
-- \`/api/artifacts\` (list), \`POST /api/artifacts/link\` (SSRF-validated \`{{artifact:slug}}\` smart link), \`POST /api/artifacts/upload\` (tracked LINK or MIME attachment; PDF/Office/image/MP4; 5MB MIME attachments on newsletters and Gongs only), \`GET /api/artifacts/:id/events\` (click log)
+- \`/api/artifacts\` (list), \`POST /api/artifacts/link\` (SSRF-validated \`{{artifact:slug}}\` smart link), \`POST /api/artifacts/upload\` (tracked LINK or MIME attachment; PDF/Office/image/MP4; max 4MB per upload, MIME attachments on newsletters and Gongs only), \`GET /api/artifacts/:id/events\` (click log)
 - \`GET /r/:token\` (public HMAC-signed smart-link redirect; records the click and 302s to the artifact; 410 when deleted or expired)
 - \`POST /api/images/generate\` (\`campaigns:write\`; context-aware AI image generation from title, summary, section, audience, keywords, brand colours — returns hosted URL + alt text; 5 AI credits)
 - \`POST /api/town-crier/recipients/import\` (CSV bulk import; requires a dashboard session or API key with \`town_crier:write\`; response: \`importedCount\`, \`totalRows\`, \`processedRows\`, \`insertedCount\`)
@@ -1279,7 +1279,7 @@ ${toolLines}
           post: { summary: 'Create SSRF-validated {{artifact:slug}} smart link', responses: { '201': { description: 'Created' } } },
         },
         '/api/artifacts/upload': {
-          post: { summary: 'Upload artifact as tracked LINK or MIME_ATTACHMENT (multipart/form-data; PDF/Office/image/MP4, max 100MB per plan, 5MB attachments)', responses: { '201': { description: 'Created' }, '413': { description: 'File exceeds plan size limit' } } },
+          post: { summary: 'Upload artifact as tracked LINK or MIME_ATTACHMENT (multipart/form-data; PDF/Office/image/MP4, max 4MB per upload)', responses: { '201': { description: 'Created' }, '413': { description: 'File exceeds the 4MB upload limit' } } },
         },
         '/api/artifacts/{id}/events': {
           get: { summary: 'List click events recorded for an artifact via /r/{token} smart links', responses: { '200': { description: 'Event list' }, '404': { description: 'Artifact not found' } } },

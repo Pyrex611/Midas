@@ -15,19 +15,26 @@ export interface ArtifactTokenPayload {
 
 const DEFAULT_TTL_SECONDS = 365 * 24 * 60 * 60;
 
-function signingSecret(): string {
-  const candidates = [
-    process.env.ARTIFACT_LINK_SECRET,
-    process.env.ENCRYPTION_KEY,
-    process.env.ENCRYPTION_KEYS?.split(',')[0],
-    process.env.CRON_SECRET,
-  ];
-  const found = candidates.find((v) => typeof v === 'string' && v.trim().length > 0);
-  return (found || 'midas-artifact-link-dev-secret').trim();
+// ARTIFACT_LINK_SECRET is the signing key; ARTIFACT_LINK_SECRETS (comma-separated, newest first)
+// keeps older keys valid for verification during rotation.
+function signingSecrets(): string[] {
+  const configured = [process.env.ARTIFACT_LINK_SECRET, ...(process.env.ARTIFACT_LINK_SECRETS?.split(',') ?? [])]
+    .map((v) => v?.trim())
+    .filter((v): v is string => Boolean(v));
+  if (configured.length > 0) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'ARTIFACT_LINK_SECRET is not set — /r/ smart-link signing requires an explicit secret in production.'
+    );
+  }
+  const fallback = [process.env.ENCRYPTION_KEY, process.env.ENCRYPTION_KEYS?.split(',')[0], process.env.CRON_SECRET]
+    .map((v) => v?.trim())
+    .find(Boolean);
+  return [fallback || 'midas-artifact-link-dev-secret'];
 }
 
-function sign(body: string): string {
-  return crypto.createHmac('sha256', signingSecret()).update(body).digest('base64url');
+function sign(body: string, secret: string): string {
+  return crypto.createHmac('sha256', secret).update(body).digest('base64url');
 }
 
 export function resolvePublicBaseUrl(): string {
@@ -52,7 +59,8 @@ export function createArtifactToken(input: {
   if (input.leadId) payload.l = input.leadId;
   if (input.recipientId) payload.r = input.recipientId;
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  return `${body}.${sign(body)}`;
+  const [primary] = signingSecrets();
+  return `${body}.${sign(body, primary)}`;
 }
 
 export function verifyArtifactToken(token: string, opts?: { nowSeconds?: number }): ArtifactTokenPayload | null {
@@ -60,10 +68,16 @@ export function verifyArtifactToken(token: string, opts?: { nowSeconds?: number 
   const parts = token.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   const [body, provided] = parts;
-  const expected = sign(body);
   const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let matched = false;
+  for (const secret of signingSecrets()) {
+    const b = Buffer.from(sign(body, secret), 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      matched = true;
+      break;
+    }
+  }
+  if (!matched) return null;
 
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Partial<ArtifactTokenPayload>;
@@ -84,5 +98,12 @@ export function buildSmartLink(baseUrl: string, token: string): string {
 
 export function hashIp(ip: string | undefined | null): string | null {
   if (!ip) return null;
-  return crypto.createHmac('sha256', signingSecret()).update(ip.trim()).digest('hex').slice(0, 32);
+  let secret: string;
+  try {
+    [secret] = signingSecrets();
+  } catch {
+    // Never fail a redirect because signing is misconfigured; skip the IP hash instead.
+    return null;
+  }
+  return crypto.createHmac('sha256', secret).update(ip.trim()).digest('hex').slice(0, 32);
 }

@@ -1,0 +1,11 @@
+{
+  "name": "auth-none",
+  "authorization": null,
+  "expected": {
+    "status": 401,
+    "wwwAuthenticateIncludes": [
+      "Bearer realm=\"midas-mcp\"",
+      "resource_metadata=\"https://midas.pyrexxai.com/.well-known/oauth-protected-resource/mcp\""
+    ]
+  }
+}

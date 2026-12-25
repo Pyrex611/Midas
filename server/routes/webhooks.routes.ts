@@ -8,24 +8,11 @@ import { dodoService } from '../services/billing/dodo.service';
 import { authEmailHookService } from '../services/authEmailHook.service';
 import { logger } from '../config/logger';
 import { decrypt } from '../lib/encryption';
+import { safeWaitUntil } from '../lib/waitUntil';
 
 const router = Router();
 const upload = multer();
 
-function safeWaitUntil(promise: Promise<any>): void {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const vercel = require('@vercel/functions');
-    if (typeof vercel.waitUntil === 'function') {
-      vercel.waitUntil(promise);
-      return;
-    }
-  } catch {}
-
-  promise.catch((err) => {
-    logger.error({ err: err?.message || err }, '[BACKGROUND TASK ERROR]');
-  });
-}
 
 // 1. Mailgun Deliverability Events Webhook (Platform + Per-Domain BYO Key)
 router.post('/mailgun', async (req: Request, res: Response) => {

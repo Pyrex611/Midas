@@ -1,13 +1,14 @@
 import prisma from '../lib/prisma';
 import { emailQueueService } from './emailQueue.service';
 import { logger } from '../config/logger';
+import { withCronLock } from '../lib/cronLock';
 
 export async function reconcileCampaignQueue(
   campaignId: string,
   userId: string
 ): Promise<{ queuedCount: number; message: string }> {
-  const campaign = await prisma.campaign.findUnique({
-    where: { id: campaignId },
+  const campaign = await prisma.campaign.findFirst({
+    where: { id: campaignId, userId },
     include: {
       drafts: { where: { isActive: true }, orderBy: { createdAt: 'desc' } },
       followUpSteps: { where: { enabled: true }, orderBy: { stepNumber: 'asc' } },
@@ -24,7 +25,7 @@ export async function reconcileCampaignQueue(
   });
 
   if (!campaign) throw new Error('Campaign not found');
-  const ownerId = campaign.userId || userId;
+  const ownerId = campaign.userId;
 
   let initialDraft = campaign.drafts.find(d => d.useCase === 'initial') || campaign.drafts[0];
   if (!initialDraft) {
@@ -136,7 +137,7 @@ export async function reconcileCampaignQueue(
   }
 
   if (newlyQueued > 0) {
-    emailQueueService.processQueue().catch(err => {
+    withCronLock('queue', () => emailQueueService.processQueue()).catch(err => {
       logger.error({ err }, 'Background queue sweep trigger failed on reconcile');
     });
   }

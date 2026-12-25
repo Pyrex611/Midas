@@ -77,7 +77,8 @@ function getQStashReceiver(): any {
 export async function verifyCronRequest(req: Request, res: Response, next: NextFunction) {
   if (!process.env.CRON_SECRET) {
     logger.error('CRON_SECRET is not configured — refusing all cron requests');
-    return res.status(500).json({ error: 'Cron is not configured on this deployment' });
+    res.setHeader('Retry-After', '5');
+    return res.status(503).json({ error: 'Cron service is temporarily unavailable' });
   }
 
   const authHeader = req.headers.authorization;

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { getUpstashConfig } from '../lib/redis';
+import { getUpstashConfig, redisRateLimitIncr } from '../lib/redis';
 
 interface RateLimitOptions {
   windowMs: number;
@@ -22,58 +22,26 @@ function isUpstashConfigured(): boolean {
 }
 
 function extractClientIp(req: Request): string {
-  // x-real-ip is overwritten by the hosting proxy; XFF's left-most entry is client-controlled.
+  // Prefer headers set by the hosting proxy; XFF's left-most entry is client-controlled.
+  const vercelForwarded = req.headers['x-vercel-forwarded-for'];
+  const vercelValue = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
+  if (typeof vercelValue === 'string' && vercelValue.trim()) {
+    return vercelValue.split(',')[0].trim();
+  }
   const realIp = req.headers['x-real-ip'];
   if (typeof realIp === 'string' && realIp.trim()) {
     return realIp.trim();
   }
   const xff = req.headers['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) {
-    return xff.split(',')[0].trim();
+    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
   if (Array.isArray(xff) && xff.length > 0) {
-    return xff[0].split(',')[0].trim();
+    const parts = xff[xff.length - 1].split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
   return req.ip || req.socket?.remoteAddress || 'unknown';
-}
-
-async function checkUpstashRateLimit(key: string, windowMs: number, max: number): Promise<{ count: number; ttlMs: number } | null> {
-  const cfg = getUpstashConfig();
-  if (!cfg) return null;
-  void max;
-
-  try {
-    const res = await fetch(`${cfg.baseUrl}/pipeline`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify([
-        ['INCR', key],
-        ['PTTL', key],
-      ]),
-      signal: AbortSignal.timeout(1_500),
-    });
-
-    if (!res.ok) return null;
-    const results = (await res.json()) as Array<{ result: number }>;
-    const count = Number(results?.[0]?.result || 1);
-    let ttlMs = Number(results?.[1]?.result ?? -1);
-
-    if (ttlMs < 0) {
-      await fetch(`${cfg.baseUrl}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.token}` },
-        signal: AbortSignal.timeout(1_000),
-      }).catch(() => {});
-      ttlMs = windowMs;
-    }
-
-    return { count, ttlMs };
-  } catch {
-    return null;
-  }
 }
 
 export function createRateLimiter(options: RateLimitOptions) {
@@ -95,7 +63,7 @@ export function createRateLimiter(options: RateLimitOptions) {
     const ip = extractClientIp(req);
     const key = `midas:${keyPrefix}:${ip}`;
 
-    const upstash = await checkUpstashRateLimit(key, windowMs, max);
+    const upstash = await redisRateLimitIncr(key, windowMs);
 
     // Fail closed only when a shared store is configured but unreachable. Without shared
     // credentials (e.g. a deployment that has not connected Upstash/KV yet), degrade to the

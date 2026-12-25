@@ -6,6 +6,7 @@ import { emailQueueService } from '../../services/emailQueue.service';
 import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
+import { withCronLock } from '../../lib/cronLock';
 
 const CAMPAIGN_UPDATABLE_FIELDS = ['name', 'description', 'context', 'reference', 'senderName'] as const;
 
@@ -147,7 +148,7 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
         })),
       });
 
-      emailQueueService.processQueue().catch(err => {
+      withCronLock('queue', () => emailQueueService.processQueue()).catch(err => {
         logger.error({ err }, 'Background queue trigger failed');
       });
     }

@@ -50,4 +50,16 @@ describe('safe personalisation', () => {
     const out = render('{Hi {{firstName}}|Hello {{firstName}}}').body;
     expect(['Hi John', 'Hello John']).toContain(out);
   });
+
+  it('resolves single-brace variables before Spintax so {firstName|there} never sends the option name', () => {
+    expect(render('Hi {firstName|there},').body).toBe('Hi John,');
+    expect(render('Hi {firstName|there},', lead({ name: null })).body).toBe('Hi there,');
+    expect(render('At {company}').body).toBe('At Bright Smiles');
+    expect(render('Hi {{firstName|there}}, at {company}').body).toBe('Hi John, at Bright Smiles');
+  });
+
+  it('keeps plain Spintax choices working alongside single-brace variables', () => {
+    const out = render('{Hi|Hello} {firstName|there}').body;
+    expect(['Hi John', 'Hello John']).toContain(out);
+  });
 });

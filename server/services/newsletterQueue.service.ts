@@ -11,6 +11,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { captureRecoveryService } from './captureRecovery.service';
 import { EspAttachment } from './esp/types';
 import { env } from '../config/env';
+import { withCronLock } from '../lib/cronLock';
 
 export class NewsletterQueueService {
   private async ensureRecipientUnsubscribeToken(recipientId: string, currentToken: string | null): Promise<string> {
@@ -56,17 +57,31 @@ export class NewsletterQueueService {
         take: 3,
       });
       for (const b of dueScheduled) {
-        await this.queueBroadcast(b.id, b.userId).catch((err) => {
+        await this.queueBroadcast(b.id, b.userId, { triggerSweep: false }).catch((err) => {
           logger.warn({ err: err?.message, broadcastId: b.id }, '[NEWSLETTER] Scheduled broadcast promotion failed');
         });
       }
 
+      // Claimed but never handed to a provider: safe to return to the queue.
       await prisma.$executeRaw`
         UPDATE "NewsletterQueueItem"
-        SET status = 'PENDING'
+        SET status = 'PENDING', updated_at = NOW()
         WHERE status = 'PROCESSING'
-        AND created_at < NOW() - INTERVAL '10 minutes'
+        AND updated_at < NOW() - INTERVAL '10 minutes'
       `;
+
+      // Reached the provider call: the provider may already have accepted it. Never auto-resend;
+      // surface it for review instead so a worker crash cannot cause a duplicate newsletter.
+      await prisma.$executeRaw`
+        UPDATE "NewsletterQueueItem"
+        SET status = 'FAILED',
+            error = 'Held for review: delivery outcome unknown after a worker restart. Check sent mail before re-queuing.',
+            updated_at = NOW()
+        WHERE status = 'DISPATCHING'
+        AND updated_at < NOW() - INTERVAL '10 minutes'
+      `;
+
+      await this.finalizeOrphanedBroadcasts();
 
       let itemIds: string[] = [];
       try {
@@ -117,6 +132,15 @@ export class NewsletterQueueService {
         const publicOrigin = getPublicOrigin();
 
         for (const item of itemsToProcess) {
+          let claimedSenderId: string | null = null;
+          const releaseSenderSlot = async () => {
+            if (!claimedSenderId) return;
+            const senderId = claimedSenderId;
+            claimedSenderId = null;
+            try {
+              await prisma.sender.update({ where: { id: senderId }, data: { sentCountToday: { decrement: 1 } } });
+            } catch {}
+          };
           try {
             const recipient = await prisma.newsletterRecipient.findUnique({
               where: { id: item.recipientId },
@@ -228,6 +252,18 @@ export class NewsletterQueueService {
               summary.deferred++;
               continue;
             }
+            claimedSenderId = eligibleSender.id;
+
+            const dispatchKey = item.id;
+            // Moving to DISPATCHING is the point of no return: the recovery sweep never requeues it.
+            const dispatchMark = await prisma.newsletterQueueItem.updateMany({
+              where: { id: item.id, status: 'PROCESSING' },
+              data: { status: 'DISPATCHING', idempotencyKey: dispatchKey },
+            });
+            if (dispatchMark.count === 0) {
+              await releaseSenderSlot();
+              continue;
+            }
 
             if (!artifactMapCache.has(item.userId)) {
               artifactMapCache.set(item.userId, await artifactService.getArtifactMapForUser(item.userId));
@@ -281,7 +317,7 @@ export class NewsletterQueueService {
               eligibleSender.displayName || userSettings?.companyName || null,
               undefined,
               unsubUrl,
-              undefined,
+              { idempotencyKey: dispatchKey },
               {
                 brandName: userSettings?.companyName,
                 brandInitials: userSettings?.brandInitials,
@@ -294,6 +330,7 @@ export class NewsletterQueueService {
             );
 
             if (result.success) {
+              claimedSenderId = null;
               await prisma.newsletterQueueItem.update({
                 where: { id: item.id },
                 data: { status: 'SENT' },
@@ -301,10 +338,7 @@ export class NewsletterQueueService {
               await planGuardService.recordEmailSent(item.userId, 1);
               summary.sent++;
             } else {
-              await prisma.sender.update({
-                where: { id: eligibleSender.id },
-                data: { sentCountToday: { decrement: 1 } },
-              });
+              await releaseSenderSlot();
               await prisma.newsletterQueueItem.update({
                 where: { id: item.id },
                 data: { status: 'FAILED', error: result.error },
@@ -313,30 +347,10 @@ export class NewsletterQueueService {
             }
 
             const remaining = await prisma.newsletterQueueItem.count({
-              where: { broadcastId: item.broadcastId, status: { in: ['PENDING', 'PROCESSING'] } },
+              where: { broadcastId: item.broadcastId, status: { in: ['PENDING', 'PROCESSING', 'DISPATCHING'] } },
             });
             if (remaining === 0) {
-              const [sentCount, failedCount] = await Promise.all([
-                prisma.newsletterQueueItem.count({ where: { broadcastId: item.broadcastId, status: 'SENT' } }),
-                prisma.newsletterQueueItem.count({ where: { broadcastId: item.broadcastId, status: 'FAILED' } }),
-              ]);
-              const finalStatus = sentCount === 0 && failedCount > 0 ? 'FAILED' : 'COMPLETED';
-
-              await prisma.newsletterBroadcast.update({
-                where: { id: item.broadcastId },
-                data: { status: finalStatus },
-              });
-
-              notificationService.create({
-                userId: item.userId,
-                title: finalStatus === 'FAILED' ? 'Newsletter Broadcast Failed' : 'Newsletter Broadcast Completed',
-                message:
-                  failedCount > 0
-                    ? `"${item.broadcast.subject}" finished: ${sentCount} sent, ${failedCount} failed.`
-                    : `"${item.broadcast.subject}" has finished sending to all ${sentCount} subscriber(s).`,
-                type: finalStatus === 'FAILED' ? 'URGENT' : failedCount > 0 ? 'WARNING' : 'SUCCESS',
-                link: '/town-crier',
-              }).catch(() => {});
+              await this.finalizeBroadcast(item.broadcast);
             } else {
               await prisma.newsletterBroadcast.update({
                 where: { id: item.broadcastId },
@@ -345,6 +359,7 @@ export class NewsletterQueueService {
             }
           } catch (itemErr: any) {
             summary.failed++;
+            await releaseSenderSlot();
             await prisma.newsletterQueueItem.update({
               where: { id: item.id },
               data: { status: 'FAILED', error: itemErr.message },
@@ -361,11 +376,66 @@ export class NewsletterQueueService {
     return summary;
   }
 
-  async queueBroadcast(broadcastId: string, userId: string): Promise<{ queuedCount: number }> {
+  private async finalizeBroadcast(broadcast: { id: string; userId: string; subject: string }): Promise<void> {
+    const [sentCount, failedCount] = await Promise.all([
+      prisma.newsletterQueueItem.count({ where: { broadcastId: broadcast.id, status: 'SENT' } }),
+      prisma.newsletterQueueItem.count({ where: { broadcastId: broadcast.id, status: 'FAILED' } }),
+    ]);
+    if (sentCount === 0 && failedCount === 0) return;
+    const finalStatus = sentCount === 0 && failedCount > 0 ? 'FAILED' : 'COMPLETED';
+
+    await prisma.newsletterBroadcast.update({
+      where: { id: broadcast.id },
+      data: { status: finalStatus },
+    });
+
+    notificationService
+      .create({
+        userId: broadcast.userId,
+        title: finalStatus === 'FAILED' ? 'Newsletter Broadcast Failed' : 'Newsletter Broadcast Completed',
+        message:
+          failedCount > 0
+            ? `"${broadcast.subject}" finished: ${sentCount} sent, ${failedCount} failed.`
+            : `"${broadcast.subject}" has finished sending to all ${sentCount} subscriber(s).`,
+        type: finalStatus === 'FAILED' ? 'URGENT' : failedCount > 0 ? 'WARNING' : 'SUCCESS',
+        link: '/town-crier',
+      })
+      .catch(() => {});
+  }
+
+  private async finalizeOrphanedBroadcasts(): Promise<void> {
+    try {
+      const stuck = await prisma.newsletterBroadcast.findMany({
+        where: {
+          status: { in: ['QUEUED', 'SENDING'] },
+          queueItems: { none: { status: { in: ['PENDING', 'PROCESSING', 'DISPATCHING'] } } },
+        },
+        select: { id: true, userId: true, subject: true },
+        take: 20,
+      });
+      for (const broadcast of stuck) {
+        await this.finalizeBroadcast(broadcast).catch((err) =>
+          logger.warn({ err: err?.message, broadcastId: broadcast.id }, '[NEWSLETTER] Finalizing orphaned broadcast failed')
+        );
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message }, '[NEWSLETTER] Orphaned broadcast check failed');
+    }
+  }
+
+  async queueBroadcast(
+    broadcastId: string,
+    userId: string,
+    opts?: { triggerSweep?: boolean }
+  ): Promise<{ queuedCount: number; alreadyQueued?: boolean }> {
     const broadcast = await prisma.newsletterBroadcast.findFirst({
       where: { id: broadcastId, userId },
     });
     if (!broadcast) throw new Error('Broadcast not found');
+    // Only a never-sent draft/scheduled issue may be queued; re-publishing must never add duplicate queue rows.
+    if (broadcast.status !== 'DRAFT' && broadcast.status !== 'SCHEDULED') {
+      return { queuedCount: 0, alreadyQueued: true };
+    }
 
     const cleanTag = broadcast.tagFilter?.trim() || null;
 
@@ -395,30 +465,34 @@ export class NewsletterQueueService {
     }
 
     const CHUNK_SIZE = 500;
-    let inserted = 0;
-
-    for (let i = 0; i < recipients.length; i += CHUNK_SIZE) {
-      const batch = recipients.slice(i, i + CHUNK_SIZE).map(r => ({
-        broadcastId: broadcast.id,
-        recipientId: r.id,
-        userId,
-        status: 'PENDING',
-      }));
-
-      await prisma.newsletterQueueItem.createMany({
-        data: batch,
+    const inserted = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.newsletterBroadcast.updateMany({
+        where: { id: broadcast.id, userId, status: { in: ['DRAFT', 'SCHEDULED'] } },
+        data: { status: 'QUEUED', queuedAt: new Date() },
       });
-      inserted += batch.length;
+      if (claimed.count === 0) return 0;
+
+      let count = 0;
+      for (let i = 0; i < recipients.length; i += CHUNK_SIZE) {
+        const batch = recipients.slice(i, i + CHUNK_SIZE).map(r => ({
+          broadcastId: broadcast.id,
+          recipientId: r.id,
+          userId,
+          status: 'PENDING',
+        }));
+        await tx.newsletterQueueItem.createMany({ data: batch });
+        count += batch.length;
+      }
+      return count;
+    }, { maxWait: 5000, timeout: 30000 });
+
+    if (inserted === 0) return { queuedCount: 0, alreadyQueued: true };
+
+    if (opts?.triggerSweep !== false) {
+      withCronLock('newsletter', () => this.processNewsletterQueue()).catch(err => {
+        logger.error({ err }, 'Opportunistic newsletter queue sweep failed');
+      });
     }
-
-    await prisma.newsletterBroadcast.update({
-      where: { id: broadcast.id },
-      data: { status: 'QUEUED', queuedAt: new Date() },
-    });
-
-    this.processNewsletterQueue().catch(err => {
-      logger.error({ err }, 'Opportunistic newsletter queue sweep failed');
-    });
 
     return { queuedCount: inserted };
   }

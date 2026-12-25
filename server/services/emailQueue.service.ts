@@ -150,6 +150,15 @@ export class EmailQueueService {
         };
 
         for (const pending of emailsToProcess) {
+          let claimedSenderId: string | null = null;
+          const releaseClaimedSender = async () => {
+            if (!claimedSenderId) return;
+            const senderId = claimedSenderId;
+            claimedSenderId = null;
+            try {
+              await prisma.sender.update({ where: { id: senderId }, data: { sentCountToday: { decrement: 1 } } });
+            } catch {}
+          };
           try {
             const campaign = pending.campaign;
             const lead = pending.lead;
@@ -232,13 +241,27 @@ export class EmailQueueService {
             let selectedOffset = 0;
             let hadCapacityAvailable = false;
 
+            const isCooledDown = (sender: any) => {
+              const msSinceLast = sender.lastDispatchedAt
+                ? Date.now() - new Date(sender.lastDispatchedAt).getTime()
+                : Infinity;
+              return msSinceLast >= cooldownSeconds * 1000;
+            };
+
+            // Preferred sender first; when it is full or cooling down, fall through to the rotation loop.
             if (
               pending.preferredSender &&
               pending.preferredSender.status === 'active' &&
               pending.preferredSender.domain.status === 'active'
             ) {
-              selectedSender = await getFreshSender(pending.preferredSender.id);
-            } else {
+              const preferred = await getFreshSender(pending.preferredSender.id);
+              if (preferred && preferred.sentCountToday < preferred.dailyLimit) {
+                hadCapacityAvailable = true;
+                if (isCooledDown(preferred)) selectedSender = preferred;
+              }
+            }
+
+            if (!selectedSender) {
               const baseIdx = campaignIndexMap.get(campaign.id) || 0;
               for (let offset = 0; offset < activeSenders.length; offset++) {
                 const candidateRaw = activeSenders[(baseIdx + offset) % activeSenders.length];
@@ -247,10 +270,7 @@ export class EmailQueueService {
 
                 if (candidate.sentCountToday < candidate.dailyLimit) {
                   hadCapacityAvailable = true;
-                  const msSinceLast = candidate.lastDispatchedAt
-                    ? Date.now() - new Date(candidate.lastDispatchedAt).getTime()
-                    : Infinity;
-                  if (msSinceLast >= cooldownSeconds * 1000) {
+                  if (isCooledDown(candidate)) {
                     selectedSender = candidate;
                     selectedOffset = offset;
                     break;
@@ -279,18 +299,6 @@ export class EmailQueueService {
               continue;
             }
 
-            if (selectedSender.lastDispatchedAt) {
-              const msSinceLast = Date.now() - new Date(selectedSender.lastDispatchedAt).getTime();
-              if (msSinceLast < cooldownSeconds * 1000) {
-                await prisma.pendingEmail.update({
-                  where: { id: pending.id },
-                  data: { status: 'PENDING', scheduledAt: new Date(Date.now() + 25_000) },
-                });
-                summary.deferred++;
-                continue;
-              }
-            }
-
             const claimResult = await prisma.$queryRaw<{ id: string }[]>`
               UPDATE "Sender"
               SET "sent_count_today" = "sent_count_today" + 1,
@@ -315,6 +323,7 @@ export class EmailQueueService {
 
             selectedSender.sentCountToday += 1;
             selectedSender.lastDispatchedAt = new Date();
+            claimedSenderId = selectedSender.id;
             campaignIndexMap.set(campaign.id, (campaignIndexMap.get(campaign.id) || 0) + selectedOffset + 1);
 
             if (!userSettingsCache.has(pending.userId)) {
@@ -376,7 +385,7 @@ export class EmailQueueService {
             // Never send an email with a missing value. Release the sender's slot and hold it for the user to fix.
             if (unresolved.length > 0) {
               selectedSender.sentCountToday = Math.max(0, selectedSender.sentCountToday - 1);
-              await prisma.sender.update({ where: { id: selectedSender.id }, data: { sentCountToday: { decrement: 1 } } });
+              await releaseClaimedSender();
               throw new Error(`Held for review: no value for ${unresolved.join(', ')}. Add it to the lead, or use a fallback such as {{${unresolved[0]}|your team}}.`);
             }
 
@@ -388,7 +397,10 @@ export class EmailQueueService {
               where: { id: pending.id, status: 'PROCESSING' },
               data: { status: 'DISPATCHING', idempotencyKey: dispatchKey },
             });
-            if (dispatchMark.count === 0) continue;
+            if (dispatchMark.count === 0) {
+              await releaseClaimedSender();
+              continue;
+            }
 
             const outboundRecord = await prisma.outboundEmail.create({
               data: {
@@ -460,6 +472,8 @@ export class EmailQueueService {
                   : []),
                 prisma.pendingEmail.delete({ where: { id: pending.id } }),
               ]);
+              // The provider accepted the message, so the sender's daily slot is now permanently consumed.
+              claimedSenderId = null;
 
               await planGuardService.recordEmailSent(pending.userId, 1);
 
@@ -471,10 +485,6 @@ export class EmailQueueService {
               logger.info({ leadId: pending.leadId, sender: fromEmail }, 'Email Sent Successfully');
             } else {
               selectedSender.sentCountToday = Math.max(0, selectedSender.sentCountToday - 1);
-              await prisma.sender.update({
-                where: { id: selectedSender.id },
-                data: { sentCountToday: { decrement: 1 } },
-              });
               await prisma.outboundEmail.update({
                 where: { id: outboundRecord.id },
                 data: { status: 'FAILED', error: result.error },
@@ -482,6 +492,7 @@ export class EmailQueueService {
               throw new Error(result.error);
             }
           } catch (error: any) {
+            await releaseClaimedSender();
             const errMsg = error?.message || 'Unknown send failure';
             const isTransient = /\b429\b|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(errMsg);
             const match = String(pending.error || '').match(/^\[retry:(\d+)\]/);

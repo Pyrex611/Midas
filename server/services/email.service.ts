@@ -98,7 +98,7 @@ export class EmailService {
     senderName?: string | null,
     inReplyTo?: string | null,
     unsubscribeUrl?: string | null,
-    trackingContext?: { leadId: string; campaignId?: string | null; idempotencyKey?: string },
+    trackingContext?: { leadId?: string; campaignId?: string | null; idempotencyKey?: string; isReply?: boolean },
     brandOptions?: BrandEnvelopeOptions,
     attachments?: EspAttachment[]
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
@@ -122,7 +122,8 @@ export class EmailService {
         );
       }
 
-      const isColdOutreach = !outboundEmailId.startsWith('tc_');
+      // Explicit reply flag: campaign reply threads share a cold domain but are not cold outreach.
+      const isColdOutreach = !trackingContext?.isReply && !outboundEmailId.startsWith('tc_');
 
       const result = await espRouter.send({
         domain,

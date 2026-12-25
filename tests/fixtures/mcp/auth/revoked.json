@@ -1,0 +1,12 @@
+{
+  "name": "auth-revoked",
+  "authorization": "Bearer midas_oat_fixture_revoked_token",
+  "grantState": "revoked",
+  "expected": {
+    "status": 401,
+    "wwwAuthenticateIncludes": [
+      "error=\"invalid_token\"",
+      "resource_metadata=\"https://midas.pyrexxai.com/.well-known/oauth-protected-resource/mcp\""
+    ]
+  }
+}

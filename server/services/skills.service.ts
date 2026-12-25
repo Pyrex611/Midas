@@ -161,10 +161,12 @@ ${samples.map((s, i) => `--- Sample ${i + 1} ---\n${s.slice(0, 1500)}`).join('\n
       deliverabilityScore: number;
     }>;
   }> {
-    const campaign = await prisma.campaign.findUnique({ where: { id: options.campaignId } });
+    const campaign = await prisma.campaign.findFirst({
+      where: { id: options.campaignId, userId: options.userId },
+    });
     if (!campaign) throw new Error('Campaign not found');
 
-    const ownerId = campaign.userId || options.userId;
+    const ownerId = campaign.userId;
     const [coverage, skillCfg, kbContext, artifactContext] = await Promise.all([
       contextResolverService.analyzeCampaignCoverage(campaign.id),
       this.getWorkspaceSkillSettings(ownerId),

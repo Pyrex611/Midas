@@ -54,6 +54,7 @@ import {
   detectDkimSelector,
 } from '../server/services/dnsProvisioning.service';
 import type { DnsInspectionReport } from '../server/services/dns.service';
+import { domainOwnershipRecord } from '../server/lib/domainOwnership';
 
 type FetchCall = { url: string; method: string; body: any; auth: string | null };
 
@@ -168,6 +169,15 @@ function makeDomain(overrides: Record<string, any> = {}) {
 
 let currentDomain: any;
 
+function verifyOwnershipForTest(domain: { id: string; domainName: string }) {
+  const record = domainOwnershipRecord(domain);
+  mocks.resolveTxt.mockImplementation(async (host: string) => {
+    if (host === record.recordName) return [[record.recordValue]];
+    throw new Error('ENOTFOUND');
+  });
+  return record;
+}
+
 function setDomain(overrides: Record<string, any> = {}) {
   currentDomain = makeDomain(overrides);
   mocks.prisma.domain.findFirst.mockResolvedValue(currentDomain);
@@ -257,7 +267,7 @@ describe('DNS record helpers', () => {
     expect(normalizeTrackingHostname('links.mail.example.com', 'example.com')).toBe('links.mail.example.com');
   });
 
-  it('builds Resend desired records with DMARC, tracking CNAME, and custom overrides', () => {
+  it('builds Resend desired records with DMARC, tracking CNAME, and additive custom records', () => {
     const records = buildDesiredRecords({
       domainName: 'example.com',
       espProvider: 'resend',
@@ -271,20 +281,23 @@ describe('DNS record helpers', () => {
       trackingTarget: 'midas-aem.vercel.app',
       customRecords: [
         { type: 'TXT', name: 'send', value: 'v=spf1 include:amazonses.com include:custom.example ~all', purpose: 'SPF' },
+        { type: 'TXT', name: 'hello', value: 'custom-txt-value', purpose: 'CUSTOM' },
       ],
     });
 
     expect(records.map((r) => `${r.type}:${r.name}:${r.purpose}`)).toEqual([
       'TXT:resend._domainkey.example.com:DKIM',
       'MX:send.example.com:MX',
-      'TXT:_dmarc.example.com:DMARC',
       'TXT:send.example.com:SPF',
+      'TXT:_dmarc.example.com:DMARC',
+      'TXT:hello.example.com:CUSTOM',
       'CNAME:track.example.com:TRACKING',
     ]);
     expect(records.filter((r) => r.type === 'TXT' && r.name === 'send.example.com')).toHaveLength(1);
     expect(records.find((r) => r.name === 'send.example.com' && r.purpose === 'SPF')?.value).toBe(
-      'v=spf1 include:amazonses.com include:custom.example ~all'
+      'v=spf1 include:amazonses.com ~all'
     );
+    expect(records.find((r) => r.name === 'hello.example.com')?.value).toBe('custom-txt-value');
     expect(records.find((r) => r.purpose === 'DMARC')?.value).toBe(
       'v=DMARC1; p=none; rua=mailto:dmarc@example.com; fo=1'
     );
@@ -529,6 +542,7 @@ describe('DnsProvisioningService.provisionDomain', () => {
     env.CLOUDFLARE_API_TOKEN = 'cf_test_token';
     env.CLOUDFLARE_ZONE_ID = 'zone_1';
     setDomain({ espDomainId: 'dom_esp_1' });
+    verifyOwnershipForTest({ id: 'dom_1', domainName: 'example.com' });
 
     vi.spyOn(domainService, 'getEspProvisioning').mockResolvedValue({
       espDomainId: 'dom_esp_1',
@@ -587,16 +601,13 @@ describe('DnsProvisioningService.provisionDomain', () => {
       throw new Error(`Unexpected CF fetch ${method} ${url.toString()}`);
     });
 
-    const result = await dnsProvisioningService.provisionDomain('user_1', 'dom_1', {
-      customRecords: [
-        { type: 'TXT', name: 'example.com', value: 'v=spf1 include:amazonses.com ~all', purpose: 'SPF' },
-      ],
-    });
+    const result = await dnsProvisioningService.provisionDomain('user_1', 'dom_1');
 
     expect(result.dnsProvider).toBe('cloudflare');
     expect(result.espDomainId).toBe('dom_esp_1');
     expect(result.warnings).toEqual([]);
     expect(result.status).toBe('pending_setup');
+    expect(result.ownership.verified).toBe(true);
 
     const byKey = (type: string, name: string, purpose: string) =>
       result.records.find((r) => r.type === type && r.name === name && r.purpose === purpose);
@@ -614,27 +625,14 @@ describe('DnsProvisioningService.provisionDomain', () => {
       status: 'unchanged',
       note: 'Existing DMARC record kept.',
     });
-    expect(byKey('TXT', 'example.com', 'SPF')).toMatchObject({
-      status: 'updated',
-      value: 'v=spf1 include:_spf.google.com include:amazonses.com ~all',
-    });
+    expect(byKey('TXT', 'example.com', 'SPF')).toBeUndefined();
     expect(byKey('CNAME', 'track.example.com', 'TRACKING')).toMatchObject({
       status: 'created',
       value: 'midas-aem.vercel.app',
     });
 
-    expect(updated).toEqual([
-      {
-        id: 'rec_spf',
-        body: {
-          type: 'TXT',
-          name: 'example.com',
-          content: 'v=spf1 include:_spf.google.com include:amazonses.com ~all',
-          ttl: 1,
-          proxied: false,
-        },
-      },
-    ]);
+    // Existing apex SPF is left alone because Resend's SPF lives on the send subdomain.
+    expect(updated).toEqual([]);
     expect(created.some((r) => r.name === '_dmarc.example.com' || r.name === 'example.com')).toBe(false);
     expect(created.find((r) => r.type === 'MX' && r.name === 'send.example.com')).toMatchObject({
       content: 'feedback-smtp.us-east-1.amazonses.com',
@@ -671,7 +669,8 @@ describe('DnsProvisioningService.provisionDomain', () => {
     expect(meta.provider).toBe('cloudflare');
     expect(meta.dkimSelector).toBe('resend');
     expect(meta.espStatus).toBe('not_started');
-    expect(meta.records).toHaveLength(6);
+    expect(meta.records).toHaveLength(5);
+    expect(meta.ownership.verified).toBe(true);
     expect(meta.tracking.status).toBe('active');
     expect(updates[updates.length - 1].dnsLastCheckedAt).toBeInstanceOf(Date);
   });
@@ -682,6 +681,7 @@ describe('DnsProvisioningService.provisionDomain', () => {
       mailgunApiKeyEncrypted: null,
       espDomainId: null,
     });
+    verifyOwnershipForTest({ id: 'dom_1', domainName: 'example.com' });
 
     mocks.dnsService.inspectDomainDns.mockResolvedValue(
       makeInspection({
@@ -750,6 +750,7 @@ describe('DnsProvisioningService.provisionDomain', () => {
       mailgunApiKeyEncrypted: null,
       espDomainId: null,
     });
+    verifyOwnershipForTest({ id: 'dom_1', domainName: 'example.com' });
 
     vi.spyOn(domainService, 'getEspProvisioning').mockResolvedValue({
       espDomainId: null,
@@ -847,6 +848,7 @@ describe('DnsProvisioningService.provisionDomain', () => {
 
   it('skips tracking automation when the plan does not include custom tracking domains', async () => {
     setDomain({ espProvider: 'mailgun', espDomainId: 'mg_dom_1' });
+    verifyOwnershipForTest({ id: 'dom_1', domainName: 'example.com' });
     mocks.planGuard.assertFeatureAccess.mockRejectedValue(new Error('Custom tracking domains require Syndicate.'));
 
     vi.spyOn(domainService, 'getEspProvisioning').mockResolvedValue({
@@ -875,6 +877,68 @@ describe('DnsProvisioningService.provisionDomain', () => {
     expect(updates[0].trackingDomain).toBeUndefined();
     const meta = JSON.parse(updates[updates.length - 1].dnsRecords);
     expect(meta.tracking).toBeNull();
+  });
+
+  it('refuses automated DNS writes until the ownership TXT record is published', async () => {
+    env.CLOUDFLARE_API_TOKEN = 'cf_test_token';
+    env.CLOUDFLARE_ZONE_ID = 'zone_1';
+    setDomain({ espProvider: 'smtp', mailgunApiKeyEncrypted: null, espDomainId: null });
+
+    vi.spyOn(domainService, 'getEspProvisioning').mockResolvedValue({
+      espDomainId: null,
+      records: [{ type: 'TXT', name: 's1._domainkey', value: 'p=XYZ', purpose: 'DKIM' }],
+      status: 'manual',
+      verified: false,
+      warnings: [],
+    });
+    const { calls } = installFetch(() => {
+      throw new Error('No DNS provider calls are allowed before ownership proof');
+    });
+
+    const result = await dnsProvisioningService.provisionDomain('user_1', 'dom_1', { provider: 'cloudflare' });
+
+    expect(result.ownership.verified).toBe(false);
+    expect(result.ownership.recordName).toBe('_midas-verify.example.com');
+    expect(result.ownership.recordValue).toMatch(/^midas-verify=[a-f0-9]{32}$/);
+    expect(result.dnsProvider).toBe('manual');
+    expect(result.records.every((r) => r.status === 'pending' && r.provider === 'manual')).toBe(true);
+    expect(result.warnings.some((w) => w.includes('_midas-verify.example.com'))).toBe(true);
+    expect(result.tracking?.status).toBe('manual');
+    expect(calls).toHaveLength(0);
+    expect(mocks.dnsService.attachTrackingHostname).not.toHaveBeenCalled();
+  });
+
+  it('rejects tracking hostnames outside the domain and protected or apex custom records', async () => {
+    setDomain();
+    vi.spyOn(domainService, 'getEspProvisioning').mockResolvedValue({
+      espDomainId: 'dom_esp_1',
+      records: [],
+      status: 'not_started',
+      verified: false,
+      warnings: [],
+    });
+
+    await expect(
+      dnsProvisioningService.provisionDomain('user_1', 'dom_1', { trackingDomain: 'track.attacker.example' })
+    ).rejects.toThrow(/subdomain/);
+
+    await expect(
+      dnsProvisioningService.provisionDomain('user_1', 'dom_1', {
+        customRecords: [{ type: 'MX', name: '@', value: 'mail.attacker.example' }],
+      })
+    ).rejects.toThrow(/subdomain of example.com/);
+
+    await expect(
+      dnsProvisioningService.provisionDomain('user_1', 'dom_1', {
+        customRecords: [{ type: 'TXT', name: '_dmarc', value: 'v=DMARC1; p=none' }],
+      })
+    ).rejects.toThrow(/protected/);
+
+    await expect(
+      dnsProvisioningService.provisionDomain('user_1', 'dom_1', {
+        customRecords: [{ type: 'TXT', name: 'resend._domainkey', value: 'p=ATTACKER' }],
+      })
+    ).rejects.toThrow(/protected/);
   });
 });
 

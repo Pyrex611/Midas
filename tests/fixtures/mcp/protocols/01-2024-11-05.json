@@ -1,0 +1,20 @@
+{
+  "name": "initialize-2024-11-05",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+      "protocolVersion": "2024-11-05",
+      "capabilities": {},
+      "clientInfo": {
+        "name": "fixture-client",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "expected": {
+    "status": 200,
+    "protocolVersion": "2024-11-05"
+  }
+}

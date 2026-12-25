@@ -91,6 +91,15 @@ router.post('/rules', checkEventScope('events:write', 'campaigns:write'), async 
     }
 
     const d = parsed.data;
+    const [sender, targetCampaign, targetGong] = await Promise.all([
+      d.senderId ? prisma.sender.findFirst({ where: { id: d.senderId, userId }, select: { id: true } }) : null,
+      d.targetCampaignId ? prisma.campaign.findFirst({ where: { id: d.targetCampaignId, userId }, select: { id: true } }) : null,
+      d.targetGongId ? prisma.gong.findFirst({ where: { id: d.targetGongId, userId }, select: { id: true } }) : null,
+    ]);
+    if (d.senderId && !sender) return res.status(400).json({ error: 'Sender not found' });
+    if (d.targetCampaignId && !targetCampaign) return res.status(400).json({ error: 'Target campaign not found' });
+    if (d.targetGongId && !targetGong) return res.status(400).json({ error: 'Target gong not found' });
+
     const rule = await prisma.eventTriggerRule.create({
       data: {
         userId,

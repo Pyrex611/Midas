@@ -209,6 +209,11 @@ export class EventTriggerService {
       if (!this.matchesConditions(input.properties, rule.conditionsJson)) continue;
 
       if (rule.actionType === 'ENROLL_CAMPAIGN' && rule.targetCampaignId) {
+        const ownedCampaign = await prisma.campaign.findFirst({
+          where: { id: rule.targetCampaignId, userId },
+          select: { id: true },
+        });
+        if (!ownedCampaign) continue;
         await prisma.lead.upsert({
           where: { userId_email: { userId, email: cleanEmail } },
           update: { campaignId: rule.targetCampaignId, outreachStatus: 'PENDING' },
@@ -224,6 +229,11 @@ export class EventTriggerService {
         reconcileCampaignQueue(rule.targetCampaignId, userId).catch(() => {});
         actionsTriggered++;
       } else if (rule.actionType === 'SUBSCRIBE_GONG' && rule.targetGongId) {
+        const ownedGong = await prisma.gong.findFirst({
+          where: { id: rule.targetGongId, userId },
+          select: { id: true },
+        });
+        if (!ownedGong) continue;
         const existingSub = await prisma.newsletterRecipient.findUnique({
           where: { userId_email: { userId, email: cleanEmail } },
           select: { id: true },

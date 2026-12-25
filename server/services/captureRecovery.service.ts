@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Request } from 'express';
 import prisma from '../lib/prisma';
 import { isEmailBlocked } from '../lib/blocklist';
-import { getPublicOrigin } from '../lib/urls';
+import { getInfraOrigin, getPublicOrigin } from '../lib/urls';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
 import { senderService } from './sender.service';
@@ -165,7 +165,7 @@ export class CaptureRecoveryService {
     }
   }
 
-  public async recoverByToken(resumeToken: string, completeNow: boolean) {
+  public async recoverByToken(resumeToken: string) {
     const session = await prisma.captureSession.findUnique({
       where: { resumeToken },
       include: {
@@ -179,87 +179,175 @@ export class CaptureRecoveryService {
 
     if (!session) return null;
 
-    if (!completeNow) {
-      return {
-        completed: false,
-        session,
-        gong: session.gong,
-      };
+    return {
+      completed: false,
+      session,
+      gong: session.gong,
+    };
+  }
+
+  public async completeRecoveryByToken(resumeToken: string, opts?: { name?: string }) {
+    const session = await prisma.captureSession.findUnique({
+      where: { resumeToken },
+      include: {
+        gong: {
+          include: {
+            dedicatedSender: { include: { domain: true } },
+          },
+        },
+      },
+    });
+
+    if (!session) return null;
+
+    if (session.status === 'RECOVERED' || session.status === 'COMPLETED') {
+      return { completed: true, alreadyCompleted: true, session, gong: session.gong };
     }
 
+    const cleanEmail = session.email.trim().toLowerCase();
     const partial = (session.partialData as Record<string, any>) || {};
-    const name = typeof partial.name === 'string' && partial.name.trim() ? partial.name.trim() : null;
+    const providedName = typeof opts?.name === 'string' ? opts.name.trim() : '';
+    const name = providedName || (typeof partial.name === 'string' && partial.name.trim() ? partial.name.trim() : null);
     const cadence = typeof partial.cadence === 'string' ? partial.cadence : session.gong.cadence || 'weekly';
 
-    const cleanTags = Array.from(
-      new Set<string>([
-        ...(session.gong.tags || []),
-        `gong:${session.gong.slug}`,
-        'cart_recovered',
-      ])
-    );
+    const [blocklist, existingSub, lead] = await Promise.all([
+      prisma.blocklist.findMany({ where: { userId: session.userId } }),
+      prisma.newsletterRecipient.findUnique({
+        where: { userId_email: { userId: session.userId, email: cleanEmail } },
+        select: { id: true, unsubscribeToken: true, status: true, tags: true },
+      }),
+      prisma.lead.findUnique({
+        where: { userId_email: { userId: session.userId, email: cleanEmail } },
+        select: { status: true },
+      }),
+    ]);
 
-    const existingSub = await prisma.newsletterRecipient.findUnique({
-      where: { userId_email: { userId: session.userId, email: session.email } },
-      select: { id: true, unsubscribeToken: true },
-    });
+    // Reuse the normal subscribe suppression rules: recovery must never revive opted-out or blocked addresses.
+    const suppressed =
+      isEmailBlocked(cleanEmail, blocklist) ||
+      existingSub?.status === 'UNSUBSCRIBED' ||
+      existingSub?.status === 'BOUNCED' ||
+      lead?.status === 'UNSUBSCRIBED' ||
+      lead?.status === 'BOUNCED';
+    if (suppressed) {
+      return { completed: false, suppressed: true, session, gong: session.gong };
+    }
 
     if (!existingSub) {
       await planGuardService.assertSubscriberCapacity(session.userId, 1);
     }
 
-    const unsubToken = existingSub?.unsubscribeToken || crypto.randomBytes(16).toString('hex');
-
-    const recipient = await prisma.newsletterRecipient.upsert({
-      where: { userId_email: { userId: session.userId, email: session.email } },
-      update: {
-        ...(name ? { name } : {}),
-        cadence,
-        status: 'SUBSCRIBED',
-        gongId: session.gongId,
-        metadata: partial,
-      },
-      create: {
-        userId: session.userId,
-        email: session.email,
-        name,
-        cadence,
-        gongId: session.gongId,
-        source: 'cart_recovery',
-        status: 'SUBSCRIBED',
-        tags: cleanTags,
-        metadata: partial,
-        unsubscribeToken: unsubToken,
-      },
+    // Atomic claim: only one completion request may apply side effects or send welcome/DOI mail.
+    const claimed = await prisma.captureSession.updateMany({
+      where: { id: session.id, status: session.status },
+      data: { status: 'COMPLETING', lastTouchedAt: new Date() },
     });
+    if (claimed.count === 0) {
+      return { completed: true, alreadyCompleted: true, session, gong: session.gong };
+    }
 
-    await prisma.gongSubscription.upsert({
-      where: {
-        gongId_recipientId: { gongId: session.gongId, recipientId: recipient.id },
-      },
-      update: { cadence, status: 'SUBSCRIBED' },
-      create: {
-        gongId: session.gongId,
-        recipientId: recipient.id,
-        cadence,
-        status: 'SUBSCRIBED',
-      },
-    });
+    try {
+      const gongTags = Array.isArray(session.gong.tags) ? session.gong.tags : [];
+      const cleanTags = Array.from(
+        new Set<string>([
+          ...(existingSub?.tags || []),
+          ...gongTags,
+          `gong:${session.gong.slug}`,
+          'cart_recovered',
+        ])
+      );
 
-    await prisma.captureSession.update({
-      where: { id: session.id },
-      data: {
-        status: 'RECOVERED',
-        completedAt: new Date(),
-      },
-    });
+      const needsDoi = Boolean(session.gong.doubleOptInEnabled);
+      const confirmToken = needsDoi ? crypto.randomBytes(16).toString('hex') : null;
+      const initialStatus = needsDoi ? 'PENDING_CONFIRMATION' : 'SUBSCRIBED';
 
-    return {
-      completed: true,
-      session,
-      gong: session.gong,
-      recipient,
-    };
+      const unsubToken = existingSub?.unsubscribeToken || crypto.randomBytes(16).toString('hex');
+
+      const recipient = await prisma.newsletterRecipient.upsert({
+        where: { userId_email: { userId: session.userId, email: cleanEmail } },
+        update: {
+          ...(name ? { name } : {}),
+          cadence,
+          status: initialStatus,
+          ...(confirmToken ? { confirmationToken: confirmToken } : {}),
+          gongId: session.gongId,
+          tags: cleanTags,
+          metadata: partial,
+        },
+        create: {
+          userId: session.userId,
+          email: cleanEmail,
+          name,
+          cadence,
+          gongId: session.gongId,
+          source: 'cart_recovery',
+          status: initialStatus,
+          tags: cleanTags,
+          metadata: partial,
+          unsubscribeToken: unsubToken,
+          confirmationToken: confirmToken,
+        },
+      });
+
+      await prisma.gongSubscription.upsert({
+        where: {
+          gongId_recipientId: { gongId: session.gongId, recipientId: recipient.id },
+        },
+        update: { cadence, status: 'SUBSCRIBED' },
+        create: {
+          gongId: session.gongId,
+          recipientId: recipient.id,
+          cadence,
+          status: 'SUBSCRIBED',
+        },
+      });
+
+      await prisma.captureSession.update({
+        where: { id: session.id },
+        data: {
+          status: 'RECOVERED',
+          completedAt: new Date(),
+        },
+      });
+
+      if (needsDoi && confirmToken) {
+        const confirmUrl = `${getInfraOrigin()}/api/public/town-crier/confirm/${confirmToken}`;
+        const doiBody = `Hi ${recipient.name || 'there'},\n\nPlease confirm your subscription to ${session.gong.name} by clicking below:\n\n${confirmUrl}`;
+        const activeDoiSender =
+          session.gong.dedicatedSender?.status === 'active'
+            ? session.gong.dedicatedSender
+            : await prisma.sender.findFirst({ where: { userId: session.userId, status: 'active', domain: { status: 'active' } }, include: { domain: true } });
+        if (activeDoiSender) {
+          await emailService
+            .sendEmailNow(
+              { ...activeDoiSender.domain, senderLocalPart: activeDoiSender.localPart },
+              cleanEmail,
+              `Confirm your subscription to ${session.gong.name}`,
+              doiBody.replace(/\n/g, '<br>'),
+              doiBody,
+              `tc_doi_${recipient.id}`,
+              activeDoiSender.displayName || session.gong.name
+            )
+            .catch((err) => logger.warn({ err: err?.message }, '[CART-RECOVERY] DOI confirmation dispatch failed'));
+        }
+      }
+
+      return {
+        completed: true,
+        needsConfirmation: needsDoi,
+        session,
+        gong: session.gong,
+        recipient,
+      };
+    } catch (err) {
+      await prisma.captureSession
+        .updateMany({
+          where: { id: session.id, status: 'COMPLETING' },
+          data: { status: session.status },
+        })
+        .catch(() => {});
+      throw err;
+    }
   }
 
   private async resolveEligibleSender(userId: string, gong: any): Promise<any | null> {
@@ -303,7 +391,7 @@ export class CaptureRecoveryService {
       await prisma.$executeRaw`
         UPDATE "CaptureSession"
         SET status = 'INCOMPLETE'
-        WHERE status = 'PROCESSING'
+        WHERE status IN ('PROCESSING', 'COMPLETING')
         AND last_touched_at < NOW() - INTERVAL '10 minutes'
       `;
 

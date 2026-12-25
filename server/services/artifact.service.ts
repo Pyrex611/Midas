@@ -6,6 +6,9 @@ import { EspAttachment } from './esp/types';
 import { inspectUploadBytes, stripImageMetadata, cleanUploadFilename } from './fileSafety.service';
 import { buildSmartLink, createArtifactToken, resolvePublicBaseUrl, verifyArtifactToken } from '../lib/artifactLinks';
 
+// shortcut: inline upload cap under Vercel's 4.5MB request-body limit; move to direct-to-blob signed uploads to honor the 10/50/100MB plan ladder.
+export const MAX_ARTIFACT_UPLOAD_BYTES = 4 * 1024 * 1024;
+
 export interface ArtifactMapEntry {
   id?: string;
   url: string;
@@ -177,6 +180,9 @@ export class ArtifactService {
       broadcastId?: string | null;
     }
   ) {
+    if (file.size > MAX_ARTIFACT_UPLOAD_BYTES) {
+      throw new Error('Files must be 4MB or smaller. Host larger files externally and add them as a tracked link artifact.');
+    }
     await planGuardService.assertArtifactCapacity(
       userId,
       {
@@ -197,8 +203,8 @@ export class ArtifactService {
       if (inspected.kind === 'VIDEO') {
         throw new Error('Video files are link-only and cannot be attached to emails.');
       }
-      if (payload.length > 5 * 1024 * 1024) {
-        throw new Error('Email attachments must be 5MB or smaller. Host larger files as a tracked link instead.');
+      if (payload.length > MAX_ARTIFACT_UPLOAD_BYTES) {
+        throw new Error('Email attachments must be 4MB or smaller. Host larger files as a tracked link instead.');
       }
     }
 
@@ -271,7 +277,7 @@ export class ArtifactService {
     });
 
     return rows
-      .filter((r) => (r.sizeBytes || 0) <= 5 * 1024 * 1024 && r.mimeType !== 'video/mp4' && r.scanStatus === 'CLEAN')
+      .filter((r) => (r.sizeBytes || 0) <= MAX_ARTIFACT_UPLOAD_BYTES && r.mimeType !== 'video/mp4' && r.scanStatus === 'CLEAN')
       .map((r) => {
       const extMatch = r.url.split('?')[0].match(/\.([a-z0-9]+)$/i);
       const ext = extMatch ? `.${extMatch[1]}` : '';

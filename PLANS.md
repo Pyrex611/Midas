@@ -1,6 +1,6 @@
 # MIDAS Development Plan (PLANS.md)
 
-Last updated: 18 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history.
+Last updated: 25 December 2026. This file supersedes the sequencing in `PLAN.md`. `PLAN.md` stays as the product history.
 
 **How to use this file.** Work top to bottom. Phase 0 must be finished before any feature phase starts. Every task has an ID, the files it touches (**new** means the file does not exist yet), tests, and an acceptance check. Update the status column in the same pull request that does the work.
 
@@ -8,19 +8,19 @@ Status: `OPEN` not started, `WIP` in progress, `DONE` merged and verified. Prior
 
 ---
 
-## 0. Status snapshot (2026-12-25, branch `qoder`)
+## 0. Status snapshot (2026-12-25, branch `vercel`)
 
 | Item | Status | Notes |
 |---|---|---|
 | F1 Registry + generator | `DONE` (core) | `server/registry/mcp.json` + `index.ts`; `docs:generate`/`docs:check`; `docs/REGISTRY.md` and `src/generated/registry.ts`; MCP routes, `.well-known/mcp.json`, OpenAPI, `/docs.md`, `/llms.txt`, `/llms-full.txt`, and DeveloperDocs read from it. Route manifest generator still pending. |
-| F2 MCP contract hardening | `WIP` | Protocol list adds `2024-11-05`; negotiation echoes supported, clamps newer→newest and older→oldest; `/mcp` requires OAuth/Bearer on `initialize`. Missing: contract fixtures/tests for revoked token 401 header and DB-failure 503. |
+| F2 MCP contract hardening | `DONE` | Protocol list adds `2024-11-05`; negotiation clamps newer→newest and older→oldest; `/mcp` requires OAuth/Bearer on `initialize`; every 401/403 carries the mount-specific `WWW-Authenticate` challenge for invalid_token/insufficient_scope; auth infrastructure failures return 503 + Retry-After; tool scope pre-checks return 403 insufficient_scope. Fixtures: `tests/fixtures/mcp/` + `tests/mcpContract.test.ts`. |
 | F3 Single version source | `DONE` | Root `package.json` `3.4.0`; `version:sync`/`version:check` over `server.json`, `packages/client`, `packages/python`. |
-| F4 Docs/UI drift guards | `WIP` | `CHANGELOG.md` and CI `version:check && docs:check` added. Missing: PR template, changelog guard, `labels.ts`. |
+| F4 Docs/UI drift guards | `WIP` | Added PR template, `scripts/check-changelog.js` + CI job, `src/lib/labels.ts` + `tests/labels.test.ts`, `CHANGELOG.md`/docs checks. Remaining: replacing legacy jargon across existing screens (held pending joint UI review; labels test does not yet sweep all `src/` strings). |
 | F5 CI completion | `OPEN` | No DB-backed integration or browser tests yet. |
 | F6 Cold-send gate | `DEFERRED` | ADR-08 conflicts with the existing Mailgun-for-cold flow; needs a product decision before enforcing. |
 | F7 `midas-web` claim cleanup | `OPEN` | Not started. |
 | F8 Uptime MCP check | `DONE` | `frequent-scheduler.yml` verifies `initialize` on oldest/newest protocol versions and `tools/list` count/names against `server/registry/mcp.json`. |
-| F9–F12 | `OPEN` | Not started. |
+| F9–F12 | `WIP` | F10 OAuth hardening done (refresh expiry/replay, registration limiter, audience binding, server-side pending consent, least-privilege default scopes, consent redirect-host display); dependency audit open. Also landed newsletter dispatch guard, cart-recovery consent/idempotency, reply cold-flag, tenant ownership, personalisation order, 4 MB upload cap, and image charge-on-success fixes. F9/F11/F12 remain. |
 
 ## 1. Principles
 
@@ -132,6 +132,8 @@ Each decision lists the reason, the choice, what to watch for, and when to revis
 | F10 | Security: OAuth refresh expiry and replay detection; registration rate limit; show redirect host on consent; dependency fixes | `server/services/oauth.service.ts`, `src/pages/OAuthConsent.tsx`, `package.json` | Replay test fails closed; no critical findings in audit | M | P1 |
 | F11 | Migration safety: replay test from a saved snapshot; idempotency check | `scripts/*`, CI | Empty database rebuilds in CI | M | P1 |
 | F12 | Read and write tool split | registry, `mcp.service.ts` | Review criteria checklist passes | S | P2 |
+
+**Progress note (2026-12-25).** F2 and F10 OAuth hardening are implemented with tests, including server-side pending consent, least-privilege default scopes, atomic newsletter dispatch, and idempotent cart-recovery completion. `npm audit --omit=dev` still reports 3 critical / 21 high / 5 moderate (direct: `@clerk/clerk-sdk-node`, `@vercel/blob`, `axios`, `nodemailer`, `papaparse`, `prisma`, `react-router-dom`, `vite`, `xlsx`, `zod`); `npm audit fix --omit=dev` resolves none, so upgrades need separate compatibility work. F4 UI jargon sweep stays intentionally paused until the joint UI review; F5, F7, F9, F11 and F12 remain open. Production `midas.pyrexxai.com` still returns Next.js 404 for `/.well-known/*` because `midas-web` does not rewrite all OAuth discovery paths to the backend; tracked as an owner repo fix.
 
 **Exit criteria.** `npm run verify` and CI pass; regenerating docs changes nothing; a recorded old-client handshake succeeds; the monitor is green for a week; no unproven number on the site.
 

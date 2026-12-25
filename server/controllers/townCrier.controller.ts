@@ -16,6 +16,7 @@ import { senderService } from '../services/sender.service';
 import { artifactService } from '../services/artifact.service';
 import { sandboxService } from '../services/sandbox.service';
 import { skillsService } from '../services/skills.service';
+import { withCronLock } from '../lib/cronLock';
 import { logger } from '../config/logger';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
@@ -484,7 +485,9 @@ export const queueBroadcast = async (req: AuthRequest, res: Response) => {
     const result = await newsletterQueueService.queueBroadcast(req.params.id, req.user!.id);
     res.json({
       success: true,
-      message: `Broadcast queued successfully with ${result.queuedCount} recipient(s). Sends will dispatch via bounded queue sweeps.`,
+      message: result.alreadyQueued
+        ? 'Broadcast was already queued or sent; nothing new was queued.'
+        : `Broadcast queued successfully with ${result.queuedCount} recipient(s). Sends will dispatch via bounded queue sweeps.`,
       queuedCount: result.queuedCount,
     });
   } catch (error: any) {
@@ -538,7 +541,7 @@ export const toggleFavoriteBroadcast = async (req: AuthRequest, res: Response, n
 
 export const triggerNewsletterSweep = async (_req: AuthRequest, res: Response) => {
   try {
-    const summary = await newsletterQueueService.processNewsletterQueue();
+    const summary = await withCronLock('newsletter', () => newsletterQueueService.processNewsletterQueue());
     res.json({ success: true, summary });
   } catch (error: any) {
     res.status(400).json({ error: error.message });

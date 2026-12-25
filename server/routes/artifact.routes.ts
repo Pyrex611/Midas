@@ -2,10 +2,10 @@ import { Router, Response } from 'express';
 import multer from 'multer';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
-import { artifactService } from '../services/artifact.service';
+import { artifactService, MAX_ARTIFACT_UPLOAD_BYTES } from '../services/artifact.service';
 
 const router = Router();
-const upload = multer({ limits: { fileSize: 100 * 1024 * 1024 } });
+const upload = multer({ limits: { fileSize: MAX_ARTIFACT_UPLOAD_BYTES } });
 
 router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
   try {
@@ -114,7 +114,7 @@ router.delete('/:id', requireScopeIfApiKey('campaigns:write'), async (req: AuthR
 
 router.use((err: any, _req: AuthRequest, res: Response, next: (e?: any) => void) => {
   if (err?.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ error: 'File exceeds the 100MB per-file limit for your plan.' });
+    return res.status(413).json({ error: 'Files must be 4MB or smaller. Host larger files externally and add them as a tracked link artifact.' });
   }
   return next(err);
 });
