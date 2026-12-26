@@ -4,6 +4,27 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Integration auth, MCP website integration and live platform harness
+
+#### Added
+- **Scope-guarded dual auth for Town Crier REST.** `/api/town-crier/*` now accepts a dashboard session or secret API key (`midas_live_`/`tc_live_`/OAuth), with per-route scopes: reads require `town_crier:read`, edits and sequence management require `town_crier:write`, and queue/test/sweep sends require `town_crier:send`. `midas_pk_` keys remain rejected.
+- **API-key GitHub planning and job retrieval.** `/api/github/status`, `/api/github/repos`, `/api/github/plan-pr` and new `GET /api/github/jobs/:id` accept dashboard sessions or scoped keys (`integrations:read` / `integrations:write`). Connecting GitHub accounts, disconnecting, and REST `/api/github/open-pr` stay dashboard-session only via `requireSessionOnly`.
+- **AI website integration through MCP (38 tools total).** New tools `midas_github_integration_status`, `midas_plan_website_integration` (bounded repo inspection, plan persistence, file metadata/diffs and validation) and `midas_open_website_integration_pr` (approval-gated PR opening using the saved plan). Plans are stored in the existing `AgentJob` record; no schema migration was required.
+- **Live platform harness (`npm run test:live`).** Added `scripts/live-platform-check.mjs`, which refuses local/loopback and plain-HTTP targets, loads `.env.local` without printing secrets, defaults to read-only checks, and gates draft, publish, plan and real PR stages behind explicit flags. It exercises Town Crier REST, GitHub planning, MCP discovery/tools, AI campaign creation, newsletter drafts, blog article drafts, WEB_ONLY publishing, session-only rejection, and both session and MCP approval PR flows.
+
+#### Changed
+- Added `integrations:read` and `integrations:write` to OAuth/MCP supported scopes, API-key scope UI, OAuth consent labels, MCP auth challenge defaults and developer docs; generated registry/docs refreshed to 38 tools and 310 routes.
+- GitHub integration hardening: PAT connection now validates `selectedRepo` as `owner/repo` before calling GitHub, App installation verification checks repository access, GitHub API errors preserve HTTP status for job reporting, and every PR open now requires a signed plan token (including create-only plans).
+- Route manifest now resolves scope-prefix aliases and records session-only GitHub routes as `user` auth.
+
+#### Security
+- REST PR creation and GitHub account changes cannot be performed with API keys or OAuth tokens; MCP PR opening requires `confirmSend: true` plus a person's approval in the dashboard for the exact saved plan.
+- Outbound requests from the live harness only target HTTPS non-local hosts and never print token values.
+
+#### Verified
+- `npm run verify` (69 files / 417 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (31 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), and `npm run test:e2e` (15/15).
+- Live harness safety verified locally: `npm run test:live -- --help`, localhost/plain-HTTP refusal, and `tests/liveHarness.test.ts` (9 tests). No live run was executed because no production `MIDAS_API_KEY` is present in the workspace.
+
 ### Phase 3 — Adaptive templates, sequences, scoped suppression, consent audit trail and event catalogue (S1–S5)
 
 #### Added

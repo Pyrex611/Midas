@@ -475,6 +475,23 @@ describe('GitHub integration plan generation', () => {
     ).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/changed in the repository/) });
   });
 
+  it('requires a signed plan token even for create-only pull requests', async () => {
+    (githubAppService as any).ghFetch.mockImplementation(async (_token: string, path: string) => {
+      if (path === '/repos/Pyrex611/midas-web') return { default_branch: 'main' };
+      throw new Error(`Unexpected GitHub path ${path}`);
+    });
+    await expect(
+      githubAppService.openIntegrationPullRequest({
+        userId: 'u_1',
+        repoFullName: 'Pyrex611/midas-web',
+        preset: 'newsletter_modal',
+        prTitle: 'feat: add newsletter',
+        prBody: '',
+        files: [{ path: 'components/MidasSignup.tsx', description: 'Signup', operation: 'create', code: 'export default function X() { return null; }' }],
+      })
+    ).rejects.toThrow(/plan token is required/i);
+  });
+
   it('rejects modified update code or missing plan tokens', async () => {
     const plannedCode = 'export default function RootLayout() { return <main />; }';
     const planToken = signIntegrationPlan({

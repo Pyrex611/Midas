@@ -4861,6 +4861,36 @@
         "x-midas-auth": "user"
       }
     },
+    "/api/github/jobs/{id}": {
+      "get": {
+        "operationId": "getApiGithubJobsId",
+        "summary": "Get github job",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
+        ]
+      }
+    },
     "/api/github/open-pr": {
       "post": {
         "operationId": "postApiGithubOpenPr",
@@ -4902,6 +4932,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -4926,7 +4959,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:write"
+        ]
       }
     },
     "/api/github/repos": {
@@ -4936,6 +4972,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -4950,7 +4989,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
+        ]
       }
     },
     "/api/github/status": {
@@ -4960,6 +5002,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -4974,7 +5019,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
+        ]
       }
     },
     "/api/health": {
@@ -7356,6 +7404,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7370,7 +7421,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       }
     },
     "/api/town-crier/broadcasts": {
@@ -7380,6 +7434,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7394,7 +7451,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       },
       "post": {
         "operationId": "postApiTownCrierBroadcasts",
@@ -7402,6 +7462,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7426,7 +7489,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/broadcasts/{id}": {
@@ -7436,6 +7502,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7450,7 +7519,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/broadcasts/{id}/favorite": {
@@ -7460,6 +7532,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7484,7 +7559,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/broadcasts/{id}/queue": {
@@ -7494,6 +7572,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7518,7 +7599,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
+        ]
       }
     },
     "/api/town-crier/broadcasts/generate-variants": {
@@ -7528,6 +7612,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7552,7 +7639,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/capture-sessions": {
@@ -7562,6 +7652,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7576,7 +7669,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       }
     },
     "/api/town-crier/consent-records": {
@@ -7586,6 +7682,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7600,7 +7699,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       }
     },
     "/api/town-crier/gongs": {
@@ -7610,6 +7712,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7624,7 +7729,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       },
       "post": {
         "operationId": "postApiTownCrierGongs",
@@ -7632,6 +7740,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7656,7 +7767,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/gongs/{gongId}/sequences": {
@@ -7666,6 +7780,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7680,7 +7797,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       },
       "post": {
         "operationId": "postApiTownCrierGongsGongIdSequences",
@@ -7688,6 +7808,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7712,7 +7835,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/gongs/{gongId}/sequences/reorder": {
@@ -7722,6 +7848,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7746,7 +7875,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/gongs/{id}": {
@@ -7756,6 +7888,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7780,7 +7915,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       },
       "delete": {
         "operationId": "deleteApiTownCrierGongsId",
@@ -7788,6 +7926,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7802,7 +7943,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/gongs/{id}/rotate-key": {
@@ -7812,6 +7956,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7836,7 +7983,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/recipients": {
@@ -7846,6 +7996,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7860,7 +8013,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       },
       "post": {
         "operationId": "postApiTownCrierRecipients",
@@ -7868,6 +8024,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -7892,7 +8051,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/recipients/{id}": {
@@ -7902,6 +8064,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7916,7 +8081,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/recipients/export": {
@@ -7926,6 +8094,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -7940,7 +8111,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:read"
+        ]
       }
     },
     "/api/town-crier/recipients/import": {
@@ -7990,6 +8164,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -8014,7 +8191,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       },
       "delete": {
         "operationId": "deleteApiTownCrierSequencesId",
@@ -8022,6 +8202,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -8036,7 +8219,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
       }
     },
     "/api/town-crier/sequences/sweep": {
@@ -8046,6 +8232,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -8070,7 +8259,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
+        ]
       }
     },
     "/api/town-crier/sequences/test": {
@@ -8080,6 +8272,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -8104,7 +8299,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
+        ]
       }
     },
     "/api/town-crier/sweep": {
@@ -8114,6 +8312,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -8138,7 +8339,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
+        ]
       }
     },
     "/api/town-crier/test-preview": {
@@ -8148,6 +8352,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -8172,7 +8379,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
+        ]
       }
     },
     "/api/track/click/{token}": {

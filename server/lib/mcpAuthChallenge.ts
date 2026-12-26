@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { env } from '../config/env';
 
-const DEFAULT_MCP_SCOPE = 'campaigns:read campaigns:write town_crier:read town_crier:write events:write';
+const DEFAULT_MCP_SCOPE = 'campaigns:read campaigns:write town_crier:read town_crier:write events:write integrations:read integrations:write';
 
 export function resolveMcpBaseUrl(req: Request): string {
   if (env.PUBLIC_APP_URL) return env.PUBLIC_APP_URL.replace(/\/$/, '');

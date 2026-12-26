@@ -12,7 +12,7 @@
 
 | Capability | Architectural Implementation |
 | :--- | :--- |
-| **Native MCP Server** | Stateless Streamable HTTP (`POST https://midas.pyrexxai.com/api/mcp`) + stdio bridge (`npx @midas-aem/client mcp`) exposing 7 scoped tools (`midas_create_gong_channel`, `midas_get_embed_snippet`, `midas_subscribe_contact`, `midas_track_event`, `midas_send_sandbox_test`, `midas_get_campaign_health`, `midas_create_artifact`). |
+| **Native MCP Server** | Stateless Streamable HTTP (`POST https://midas.pyrexxai.com/api/mcp`) + stdio bridge (`npx @midas-aem/client mcp`) exposing 38 scoped tools for campaigns, Town Crier newsletters, artifacts, webhooks and GitHub website integration (`midas_plan_website_integration`, `midas_open_website_integration_pr`, and more). |
 | **Shadow DOM Embeds (No Iframes)** | Universal `<script>` (`widget.js`) + `@midas-aem/client/react` + 1-line Next.js App Router proxy (`@midas-aem/client/next`), write-only `midas_pk_` keys, dynamic `match-host` color extraction, and Cart Recovery. |
 | **Bounded Outbound Pacing** | `Domain` (DNS/BIMI/ESP credentials) decoupled from `Sender` (mailbox warmup & daily cap); `CronLock` + PostgreSQL `FOR UPDATE SKIP LOCKED` draining `≤ 5` emails per tick with `20s` per-sender cooldowns. |
 | **Multi-ESP & Circuit Breakers** | Encrypted BYO **Mailgun** (with per-domain webhook signing keys), **Resend** (guarded for opt-in newsletters/events), and **Custom SMTP**; auto-pauses domains at `≥ 5.0%` bounce or `≥ 0.3%` complaint rate. |
@@ -87,6 +87,34 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+### Live platform verification (`npm run test:live`)
+
+The live harness calls the deployed HTTPS platform; it never boots a local server and refuses localhost/loopback or plain-HTTP targets. Put credentials in an untracked `.env.local` (or the environment):
+
+```env
+MIDAS_BASE_URL=https://midas.pyrexxai.com
+MIDAS_API_KEY=midas_live_...
+# optional for session-only checks and PR opening:
+MIDAS_SESSION_TOKEN=...
+# required for --stage=plan / --stage=pr:
+MIDAS_TEST_REPO=your-org/test-repo
+MIDAS_TEST_PRESET=newsletter_modal
+# optional: use an existing Gong for draft checks (otherwise a temporary Gong is created and removed)
+MIDAS_TEST_GONG_ID=...
+```
+
+Stages are deliberately opt-in:
+
+| Command | Live effect |
+| :--- | :--- |
+| `npm run test:live` | Read-only health, API-key reads for Town Crier/campaigns/leads/GitHub status, MCP discovery/read tools, and session-only rejection checks. |
+| `npm run test:live -- --stage=draft` | Creates a temporary AI campaign, newsletter draft and blog article draft via MCP, verifies them via REST, then removes them (unless `--keep`). Uses AI credits; sends no email. |
+| `npm run test:live -- --stage=publish` | Draft stage plus a `WEB_ONLY` newsletter publish (no email), verifies the public archive, then cleans up. |
+| `npm run test:live -- --stage=plan` | Runs GitHub integration planning through both the API-key REST job endpoint and the MCP tool against `MIDAS_TEST_REPO`; opens no PR. |
+| `npm run test:live -- --stage=pr --confirm-pr` | Opens a real pull request to `MIDAS_TEST_REPO`. Uses the dashboard-session REST flow by default, or `--open-via=mcp` to exercise the human approval flow in MIDAS Approvals. |
+
+Secret values are never printed. The harness reports missing scopes, plan limits and API failures with actionable names (for example `integrations:read`, `town_crier:send`, or Chief-plan blog requirements).
 
 ### Google OAuth activation
 

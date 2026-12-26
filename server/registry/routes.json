@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 309,
+  "routeCount": 310,
   "routes": [
     {
       "method": "GET",
@@ -2384,6 +2384,23 @@
       "handler": "[inline]"
     },
     {
+      "method": "GET",
+      "path": "/api/github/jobs/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get github job",
+      "source": "server/routes/github.routes.ts",
+      "handler": "getGithubJob"
+    },
+    {
       "method": "POST",
       "path": "/api/github/open-pr",
       "auth": "user",
@@ -2401,8 +2418,10 @@
     {
       "method": "POST",
       "path": "/api/github/plan-pr",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -2416,8 +2435,10 @@
     {
       "method": "GET",
       "path": "/api/github/repos",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -2431,8 +2452,10 @@
     {
       "method": "GET",
       "path": "/api/github/status",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3660,8 +3683,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/analytics",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3675,8 +3700,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/broadcasts",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3690,8 +3717,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/broadcasts",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3705,8 +3734,10 @@
     {
       "method": "DELETE",
       "path": "/api/town-crier/broadcasts/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3720,8 +3751,10 @@
     {
       "method": "PATCH",
       "path": "/api/town-crier/broadcasts/:id/favorite",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3735,8 +3768,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/broadcasts/:id/queue",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3750,8 +3785,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/broadcasts/generate-variants",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3765,8 +3802,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/capture-sessions",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3780,8 +3819,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/consent-records",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3795,8 +3836,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/gongs",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3810,8 +3853,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/gongs",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3825,8 +3870,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/gongs/:gongId/sequences",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3840,8 +3887,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/gongs/:gongId/sequences",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3855,8 +3904,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/gongs/:gongId/sequences/reorder",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3870,8 +3921,10 @@
     {
       "method": "PUT",
       "path": "/api/town-crier/gongs/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3885,8 +3938,10 @@
     {
       "method": "DELETE",
       "path": "/api/town-crier/gongs/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3900,8 +3955,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/gongs/:id/rotate-key",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3915,8 +3972,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/recipients",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3930,8 +3989,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/recipients",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3945,8 +4006,10 @@
     {
       "method": "DELETE",
       "path": "/api/town-crier/recipients/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3960,8 +4023,10 @@
     {
       "method": "GET",
       "path": "/api/town-crier/recipients/export",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -3992,8 +4057,10 @@
     {
       "method": "PUT",
       "path": "/api/town-crier/sequences/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -4007,8 +4074,10 @@
     {
       "method": "DELETE",
       "path": "/api/town-crier/sequences/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -4022,8 +4091,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/sequences/sweep",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -4037,8 +4108,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/sequences/test",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -4052,8 +4125,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/sweep",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -4067,8 +4142,10 @@
     {
       "method": "POST",
       "path": "/api/town-crier/test-preview",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
       "requestSchema": {
         "type": "object"
       },

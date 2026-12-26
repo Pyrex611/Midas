@@ -22,6 +22,7 @@ import {
 } from '../lib/repoContext';
 import { integrationCodeHash, signIntegrationPlan, verifyIntegrationPlan } from '../lib/integrationPlanToken';
 import { buildLineDiff } from '../lib/textDiff';
+import { normalizeRepoFullName } from '../lib/githubRepo';
 
 const INTEGRATION_MAX_OUTPUT_TOKENS = 4096;
 const INTEGRATION_FILE_CONCURRENCY = 3;
@@ -121,7 +122,9 @@ export class GitHubAppService {
     );
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok || !data.token) {
-      throw new Error(data.message || `GitHub App token exchange failed (${res.status})`);
+      const err = new Error(data.message || `GitHub App token exchange failed (${res.status})`) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
     }
     return data.token;
   }
@@ -160,7 +163,9 @@ export class GitHubAppService {
     let data: any = {};
     try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
     if (!res.ok) {
-      throw new Error(data.message || `GitHub API error (${res.status})`);
+      const err = new Error(data.message || `GitHub API error (${res.status})`) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
@@ -184,7 +189,11 @@ export class GitHubAppService {
     if (verify && conn) {
       try {
         const { token } = await this.resolveTokenForUser(userId);
-        if (conn.authType !== 'APP_INSTALLATION') await this.ghFetch(token, '/user');
+        if (conn.authType === 'APP_INSTALLATION') {
+          await this.ghFetch(token, '/installation/repositories?per_page=1');
+        } else {
+          await this.ghFetch(token, '/user');
+        }
         tokenStatus = 'valid';
       } catch (err: any) {
         tokenStatus = 'invalid';
@@ -219,11 +228,18 @@ export class GitHubAppService {
     await planGuardService.assertIntegrationPresetAccess(userId, 'newsletter_modal');
 
     const cleanToken = tokenInput.trim();
+    if (!cleanToken) throw new Error('GitHub token is required');
+    let normalizedRepo: string | undefined;
+    if (selectedRepo !== undefined && String(selectedRepo).trim() !== '') {
+      const normalized = normalizeRepoFullName(selectedRepo);
+      if (!normalized) throw new Error('selectedRepo must be in owner/repo format');
+      normalizedRepo = normalized;
+    }
     const userInfo = await this.ghFetch(cleanToken, '/user');
 
     let defaultBranch: string | null = null;
-    if (selectedRepo?.trim()) {
-      const repoData = await this.ghFetch(cleanToken, `/repos/${selectedRepo.trim()}`);
+    if (normalizedRepo) {
+      const repoData = await this.ghFetch(cleanToken, `/repos/${normalizedRepo}`);
       defaultBranch = repoData.default_branch || 'main';
     }
 
@@ -233,7 +249,7 @@ export class GitHubAppService {
         authType: 'PERSONAL_TOKEN',
         tokenEncrypted: encrypt(cleanToken),
         accountLogin: userInfo.login,
-        ...(selectedRepo?.trim() ? { selectedRepo: selectedRepo.trim() } : {}),
+        ...(normalizedRepo ? { selectedRepo: normalizedRepo } : {}),
         ...(defaultBranch ? { defaultBranch } : {}),
       },
       create: {
@@ -241,7 +257,7 @@ export class GitHubAppService {
         authType: 'PERSONAL_TOKEN',
         tokenEncrypted: encrypt(cleanToken),
         accountLogin: userInfo.login,
-        selectedRepo: selectedRepo?.trim() || null,
+        selectedRepo: normalizedRepo || null,
         defaultBranch,
       },
     });
@@ -877,23 +893,19 @@ ${context.testRunner ? `- This repository uses ${context.testRunner}; if this ta
     const { token } = await this.resolveTokenForUser(options.userId);
     const repoMeta = await this.ghFetch(token, `/repos/${options.repoFullName}`);
     const baseBranch = repoMeta.default_branch || 'main'; // never trust a client-supplied base
-    const hasUpdates = files.some((f) => f.operation === 'update');
-    let updatablePaths: string[] = [];
-    if (hasUpdates || options.planToken) {
-      const verified = verifyIntegrationPlan(options.planToken || '', {
-        userId: options.userId,
-        repoFullName: options.repoFullName,
-        baseBranch,
-        preset,
-        files: files.map((f) => ({
-          path: f.path,
-          operation: f.operation,
-          baseSha: f.baseSha,
-          code: f.code,
-        })),
-      });
-      updatablePaths = verified.files.filter((f) => f.operation === 'update').map((f) => f.path);
-    }
+    const verified = verifyIntegrationPlan(options.planToken || '', {
+      userId: options.userId,
+      repoFullName: options.repoFullName,
+      baseBranch,
+      preset,
+      files: files.map((f) => ({
+        path: f.path,
+        operation: f.operation,
+        baseSha: f.baseSha,
+        code: f.code,
+      })),
+    });
+    const updatablePaths = verified.files.filter((f) => f.operation === 'update').map((f) => f.path);
 
     const newBranch = `midas/auto-integrate-${Date.now()}`;
 

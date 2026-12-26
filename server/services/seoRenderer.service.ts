@@ -1184,7 +1184,9 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`GET /r/:token\` (public signed smart-link reader page; no personal data in the URL; records VIEW, or 410 with a friendly unavailable page when deleted/expired), \`GET /r/:token/click\` and \`GET /r/:token/download\` (record CLICK/DOWNLOAD and redirect; events also appear in lead activity)
 - \`GET /api/leads/:id/activity\` (lead activity timeline including ARTIFACT_VIEW, ARTIFACT_CLICK and ARTIFACT_DOWNLOAD)
 - \`POST /api/images/generate\` (\`campaigns:write\`; context-aware AI image generation from title, summary, section, audience, keywords, brand colours — returns hosted URL + alt text; 5 AI credits)
+- \`/api/town-crier/*\` (dual auth: dashboard session or secret API key; reads require \`town_crier:read\`, edits/sequences require \`town_crier:write\`, test/queue/sweep sends require \`town_crier:send\`)
 - \`POST /api/town-crier/recipients/import\` (CSV bulk import; requires a dashboard session or API key with \`town_crier:write\`; response: \`importedCount\`, \`totalRows\`, \`processedRows\`, \`insertedCount\`)
+- \`GET /api/github/status\`, \`GET /api/github/repos\`, \`POST /api/github/plan-pr\`, \`GET /api/github/jobs/:id\` (dual auth; \`integrations:read\` for status/repos/job polling, \`integrations:write\` for planning). Connecting GitHub accounts and opening pull requests via REST stay dashboard-session only; MCP PR opening is approval-gated.
 - \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
 
 ## 3. Errors & Tracing

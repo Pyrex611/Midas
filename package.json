@@ -21,7 +21,8 @@
     "migrations:check": "node scripts/check-migrations.mjs",
     "version:sync": "node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check",
-    "verify": "npm run typecheck && npm run version:check && npm run docs:check && npm run check:deps && npm run test"
+    "verify": "npm run typecheck && npm run version:check && npm run docs:check && npm run check:deps && npm run test",
+    "test:live": "node scripts/live-platform-check.mjs"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.0.0",

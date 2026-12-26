@@ -217,6 +217,7 @@ export const ApiKeySettings: React.FC = () => {
               {[
                 ['*', 'Super Admin (* - Full Workspace API Access)'],
                 ['campaigns:*', 'Outreach Campaigns, Artifacts & Sandbox'],
+                ['integrations:*', 'GitHub Website Integrations (Status, Repo Planning & MCP)'],
                 ['leads:*', 'Leads Management (Read/Upload/Enrich/Delete)'],
                 ['town_crier:*', 'Town Crier newsletters, channels & preferences'],
                 ['events:*', 'Behavioral Events Tracking & Trigger Rules'],

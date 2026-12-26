@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 309
+- Routes: 310
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -152,10 +152,11 @@
 | POST | `/api/github/connect-installation` | user | — | POST /api/github/connect-installation | `server/routes/github.routes.ts` |
 | POST | `/api/github/connect-pat` | user | — | POST /api/github/connect-pat | `server/routes/github.routes.ts` |
 | DELETE | `/api/github/disconnect` | user | — | DELETE /api/github/disconnect | `server/routes/github.routes.ts` |
+| GET | `/api/github/jobs/:id` | user_or_api_key | `integrations:read` | Get github job | `server/routes/github.routes.ts` |
 | POST | `/api/github/open-pr` | user | — | Start github open pr | `server/routes/github.routes.ts` |
-| POST | `/api/github/plan-pr` | user | — | Start github plan pr | `server/routes/github.routes.ts` |
-| GET | `/api/github/repos` | user | — | GET /api/github/repos | `server/routes/github.routes.ts` |
-| GET | `/api/github/status` | user | — | GET /api/github/status | `server/routes/github.routes.ts` |
+| POST | `/api/github/plan-pr` | user_or_api_key | `integrations:write` | Start github plan pr | `server/routes/github.routes.ts` |
+| GET | `/api/github/repos` | user_or_api_key | `integrations:read` | GET /api/github/repos | `server/routes/github.routes.ts` |
+| GET | `/api/github/status` | user_or_api_key | `integrations:read` | GET /api/github/status | `server/routes/github.routes.ts` |
 | GET | `/api/health` | public | — | GET /api/health | `server/app.ts` |
 | POST | `/api/images/generate` | user_or_api_key | `campaigns:write` | POST /api/images/generate | `server/routes/image.routes.ts` |
 | GET | `/api/inbox` | user_or_api_key | `inbox:read` | Get unified inbox | `server/routes/inbox.routes.ts` |
@@ -232,34 +233,34 @@
 | POST | `/api/signals/ingest` | user_or_api_key | — | POST /api/signals/ingest | `server/routes/signal.routes.ts` |
 | POST | `/api/support/chat` | user | — | POST /api/support/chat | `server/routes/support.routes.ts` |
 | POST | `/api/support/ticket` | user | — | POST /api/support/ticket | `server/routes/support.routes.ts` |
-| GET | `/api/town-crier/analytics` | user | — | Get town crier analytics | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/broadcasts` | user | — | List broadcasts | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/broadcasts` | user | — | Create broadcast | `server/routes/townCrier.routes.ts` |
-| DELETE | `/api/town-crier/broadcasts/:id` | user | — | Delete broadcast | `server/routes/townCrier.routes.ts` |
-| PATCH | `/api/town-crier/broadcasts/:id/favorite` | user | — | Toggle favorite broadcast | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/broadcasts/:id/queue` | user | — | Queue broadcast | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/broadcasts/generate-variants` | user | — | Generate broadcast variants | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/capture-sessions` | user | — | List capture sessions | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/consent-records` | user | — | List consent records | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/gongs` | user | — | List gongs | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/gongs` | user | — | Create gong | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/gongs/:gongId/sequences` | user | — | List sequence steps | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/gongs/:gongId/sequences` | user | — | Create sequence step | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/gongs/:gongId/sequences/reorder` | user | — | Reorder sequence steps | `server/routes/townCrier.routes.ts` |
-| PUT | `/api/town-crier/gongs/:id` | user | — | Update gong | `server/routes/townCrier.routes.ts` |
-| DELETE | `/api/town-crier/gongs/:id` | user | — | Delete gong | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/gongs/:id/rotate-key` | user | — | Rotate gong publishable key | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/recipients` | user | — | List recipients | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/recipients` | user | — | Add recipient | `server/routes/townCrier.routes.ts` |
-| DELETE | `/api/town-crier/recipients/:id` | user | — | Delete recipient | `server/routes/townCrier.routes.ts` |
-| GET | `/api/town-crier/recipients/export` | user | — | Export recipients | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/analytics` | user_or_api_key | `town_crier:read` | Get town crier analytics | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/broadcasts` | user_or_api_key | `town_crier:read` | List broadcasts | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/broadcasts` | user_or_api_key | `town_crier:write` | Create broadcast | `server/routes/townCrier.routes.ts` |
+| DELETE | `/api/town-crier/broadcasts/:id` | user_or_api_key | `town_crier:write` | Delete broadcast | `server/routes/townCrier.routes.ts` |
+| PATCH | `/api/town-crier/broadcasts/:id/favorite` | user_or_api_key | `town_crier:write` | Toggle favorite broadcast | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/broadcasts/:id/queue` | user_or_api_key | `town_crier:send` | Queue broadcast | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/broadcasts/generate-variants` | user_or_api_key | `town_crier:write` | Generate broadcast variants | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/capture-sessions` | user_or_api_key | `town_crier:read` | List capture sessions | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/consent-records` | user_or_api_key | `town_crier:read` | List consent records | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/gongs` | user_or_api_key | `town_crier:read` | List gongs | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs` | user_or_api_key | `town_crier:write` | Create gong | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/gongs/:gongId/sequences` | user_or_api_key | `town_crier:read` | List sequence steps | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs/:gongId/sequences` | user_or_api_key | `town_crier:write` | Create sequence step | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs/:gongId/sequences/reorder` | user_or_api_key | `town_crier:write` | Reorder sequence steps | `server/routes/townCrier.routes.ts` |
+| PUT | `/api/town-crier/gongs/:id` | user_or_api_key | `town_crier:write` | Update gong | `server/routes/townCrier.routes.ts` |
+| DELETE | `/api/town-crier/gongs/:id` | user_or_api_key | `town_crier:write` | Delete gong | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs/:id/rotate-key` | user_or_api_key | `town_crier:write` | Rotate gong publishable key | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/recipients` | user_or_api_key | `town_crier:read` | List recipients | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/recipients` | user_or_api_key | `town_crier:write` | Add recipient | `server/routes/townCrier.routes.ts` |
+| DELETE | `/api/town-crier/recipients/:id` | user_or_api_key | `town_crier:write` | Delete recipient | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/recipients/export` | user_or_api_key | `town_crier:read` | Export recipients | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/recipients/import` | user_or_api_key | `town_crier:write` | Import recipients | `server/app.ts` |
-| PUT | `/api/town-crier/sequences/:id` | user | — | Update sequence step | `server/routes/townCrier.routes.ts` |
-| DELETE | `/api/town-crier/sequences/:id` | user | — | Delete sequence step | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/sequences/sweep` | user | — | Trigger sequence sweep | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/sequences/test` | user | — | Send sequence test | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/sweep` | user | — | Trigger newsletter sweep | `server/routes/townCrier.routes.ts` |
-| POST | `/api/town-crier/test-preview` | user | — | Send preview to self | `server/routes/townCrier.routes.ts` |
+| PUT | `/api/town-crier/sequences/:id` | user_or_api_key | `town_crier:write` | Update sequence step | `server/routes/townCrier.routes.ts` |
+| DELETE | `/api/town-crier/sequences/:id` | user_or_api_key | `town_crier:write` | Delete sequence step | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/sequences/sweep` | user_or_api_key | `town_crier:send` | Trigger sequence sweep | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/sequences/test` | user_or_api_key | `town_crier:send` | Send sequence test | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/sweep` | user_or_api_key | `town_crier:send` | Trigger newsletter sweep | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/test-preview` | user_or_api_key | `town_crier:send` | Send preview to self | `server/routes/townCrier.routes.ts` |
 | GET | `/api/track/click/:token` | public_token | — | Track click | `server/routes/track.routes.ts` |
 | GET | `/api/track/open/:token` | public_token | — | Track open | `server/routes/track.routes.ts` |
 | GET | `/api/unsubscribe/:token` | public_token | — | Unsubscribe page | `server/routes/unsubscribe.routes.ts` |

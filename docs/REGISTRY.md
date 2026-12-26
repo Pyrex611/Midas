@@ -5,7 +5,7 @@
 - Client SDK version: `3.4.0`
 - Default MCP protocol version: `2026-07-28`
 - Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
-- MCP tools: 35 (read-only: 15, write/destructive: 20)
+- MCP tools: 38 (read-only: 16, write/destructive: 22)
 
 ## MCP tools
 
@@ -46,6 +46,9 @@
 | `midas_get_campaign_analytics` | read | `analytics:read` | Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health. |
 | `midas_get_town_crier_analytics` | read | `analytics:read` | Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources. |
 | `midas_generate_image` | write | `campaigns:write` | Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits. |
+| `midas_github_integration_status` | read | `integrations:read` | Confirm whether the workspace GitHub account is connected, whether the token or app installation can access repositories, and which integration presets the current plan allows. |
+| `midas_plan_website_integration` | write | `integrations:write` | Inspect a GitHub repository with bounded context, detect existing MIDAS code, and generate a reviewed blog, newsletter capture or custom integration plan. The plan is saved for approval and does not modify the repository or open a pull request. |
+| `midas_open_website_integration_pr` | destructive | `integrations:write` | Open a GitHub pull request from a saved integration plan. Requires confirmSend: true and a person's approval in MIDAS Approvals; the REST open-pr route stays dashboard-session only. |
 
 ## Webhook events
 

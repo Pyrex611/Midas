@@ -1244,6 +1244,100 @@
           "title"
         ]
       }
+    },
+    {
+      "name": "midas_github_integration_status",
+      "title": "Check GitHub Website Integration Connection",
+      "description": "Confirm whether the workspace GitHub account is connected, whether the token or app installation can access repositories, and which integration presets the current plan allows.",
+      "requiredScope": "integrations:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "verify": {
+            "type": "boolean",
+            "description": "Verify credentials live against GitHub. Defaults to true."
+          }
+        }
+      }
+    },
+    {
+      "name": "midas_plan_website_integration",
+      "title": "Plan a MIDAS Website, Blog & Newsletter Integration",
+      "description": "Inspect a GitHub repository with bounded context, detect existing MIDAS code, and generate a reviewed blog, newsletter capture or custom integration plan. The plan is saved for approval and does not modify the repository or open a pull request.",
+      "requiredScope": "integrations:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repoFullName": {
+            "type": "string",
+            "description": "GitHub repository in owner/repo format."
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "newsletter_modal",
+              "blog_with_newsletter",
+              "custom"
+            ],
+            "description": "Integration preset. Scout supports newsletter_modal; Chief and Syndicate also allow blog_with_newsletter and custom."
+          },
+          "goal": {
+            "type": "string",
+            "description": "Optional custom goal, such as adding a /blog page with newsletter signup."
+          },
+          "gongSlug": {
+            "type": "string",
+            "description": "Optional Town Crier Gong slug or ID to wire into the integration."
+          }
+        },
+        "required": [
+          "repoFullName"
+        ]
+      }
+    },
+    {
+      "name": "midas_open_website_integration_pr",
+      "title": "Open Approved Website Integration Pull Request",
+      "description": "Open a GitHub pull request from a saved integration plan. Requires confirmSend: true and a person's approval in MIDAS Approvals; the REST open-pr route stays dashboard-session only.",
+      "requiredScope": "integrations:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "description": "The planId returned by midas_plan_website_integration."
+          },
+          "confirmSend": {
+            "type": "boolean",
+            "description": "MUST be true to request opening the pull request."
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "Approval ID returned after the account owner approves in the MIDAS Approvals page."
+          }
+        },
+        "required": [
+          "planId"
+        ]
+      }
     }
   ]
 }

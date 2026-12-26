@@ -18,6 +18,8 @@ const SCOPE_LABELS: Record<string, string> = {
   'events:write': 'Track Behavioral Events & Triggers',
   'domains:read': 'Inspect Sending Domains & Mailboxes',
   'analytics:read': 'Read Workspace Analytics',
+  'integrations:read': 'Check GitHub Connection & Website Integration Plans',
+  'integrations:write': 'Plan Website Integration Pull Requests (approval required to open)',
 };
 
 export const OAuthConsent: React.FC = () => {

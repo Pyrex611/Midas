@@ -2,8 +2,13 @@ import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { notificationService } from './notification.service';
 
-/** Tools that send real email. An outside agent may request them, but only a person can approve. */
-export const APPROVAL_TOOLS = new Set(['midas_publish_newsletter_issue', 'midas_control_campaign', 'midas_reply_inbox_thread']);
+/** Tools that send real email or change an external repository. An outside agent may request them, but only a person can approve. */
+export const APPROVAL_TOOLS = new Set([
+  'midas_publish_newsletter_issue',
+  'midas_control_campaign',
+  'midas_reply_inbox_thread',
+  'midas_open_website_integration_pr',
+]);
 const TTL_MS = 30 * 60 * 1000;
 
 export function hashArgs(tool: string, args: Record<string, any>): string {

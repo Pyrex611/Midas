@@ -3,18 +3,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
+  findFirst: vi.fn(),
   generate: vi.fn(),
   open: vi.fn(),
   waits: [] as Promise<any>[],
 }));
 
-vi.mock('../server/lib/prisma', () => ({ default: { agentJob: { create: m.create, update: m.update } } }));
+vi.mock('../server/lib/prisma', () => ({ default: { agentJob: { create: m.create, update: m.update, findFirst: m.findFirst } } }));
 vi.mock('../server/lib/waitUntil', () => ({ safeWaitUntil: (p: Promise<any>) => m.waits.push(p) }));
 vi.mock('../server/services/githubApp.service', () => ({
   githubAppService: { generateIntegrationFiles: m.generate, openIntegrationPullRequest: m.open },
 }));
 
-import { startGithubPlanPr, startGithubOpenPr } from '../server/controllers/github.controller';
+import { getGithubJob, startGithubPlanPr, startGithubOpenPr } from '../server/controllers/github.controller';
 
 const res = () => {
   const r: any = { statusCode: 200 };
@@ -82,6 +83,45 @@ describe('GitHub integration jobs', () => {
         files,
       })
     );
+  });
+
+  it('requires a signed plan token before queuing a pull request', async () => {
+    const r = res();
+    await startGithubOpenPr(
+      req({ repoFullName: 'acme/site', preset: 'newsletter_modal', files: [{ path: 'MidasSignup.tsx', code: 'export default () => null;' }] }),
+      r
+    );
+    expect(r.statusCode).toBe(400);
+    expect(r.body.error).toMatch(/plan token/i);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it('serves GitHub job status only for the owning user and GitHub job kinds', async () => {
+    m.findFirst.mockResolvedValueOnce({
+      id: 'job_gh_1',
+      status: 'DONE',
+      input: { kind: 'github_plan_pr', repoFullName: 'acme/site' },
+      result: { files: [] },
+      error: null,
+      updatedAt: new Date(),
+    });
+    const ok = res();
+    await getGithubJob({ params: { id: 'job_gh_1' }, user: { id: 'u1' } } as any, ok, vi.fn());
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toMatchObject({ id: 'job_gh_1', status: 'DONE' });
+    expect(m.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'job_gh_1', userId: 'u1' } }));
+
+    m.findFirst.mockResolvedValueOnce({
+      id: 'job_other',
+      status: 'DONE',
+      input: { kind: 'agent_chat' },
+      result: { secret: true },
+      error: null,
+      updatedAt: new Date(),
+    });
+    const hidden = res();
+    await getGithubJob({ params: { id: 'job_other' }, user: { id: 'u1' } } as any, hidden, vi.fn());
+    expect(hidden.statusCode).toBe(404);
   });
 
   it('rejects unknown integration presets before queuing', async () => {

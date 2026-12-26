@@ -5,9 +5,9 @@ export const MIDAS_REGISTRY = {
   clientVersion: "3.4.0",
   protocolVersions: ["2026-07-28","2025-06-18","2025-03-26","2024-11-05"],
   defaultProtocolVersion: "2026-07-28",
-  toolCount: 35,
-  readOnlyToolCount: 15,
-  writeToolCount: 20,
+  toolCount: 38,
+  readOnlyToolCount: 16,
+  writeToolCount: 22,
   tools: [
     { name: "midas_list_gongs", title: "List Town Crier Gong Channels", description: "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.", scope: "town_crier:read", readOnly: true },
     { name: "midas_list_broadcasts", title: "List Newsletter Broadcasts & Essays", description: "List draft, scheduled, queued, and published newsletter issues or web essays across Gongs.", scope: "town_crier:read", readOnly: true },
@@ -44,5 +44,8 @@ export const MIDAS_REGISTRY = {
     { name: "midas_get_campaign_analytics", title: "Get Detailed Cold Campaign Analytics", description: "Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health.", scope: "analytics:read", readOnly: true },
     { name: "midas_get_town_crier_analytics", title: "Get Town Crier Audience & Embed ECR Analytics", description: "Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources.", scope: "analytics:read", readOnly: true },
     { name: "midas_generate_image", title: "Generate Context-Aware AI Image", description: "Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits.", scope: "campaigns:write", readOnly: false },
+    { name: "midas_github_integration_status", title: "Check GitHub Website Integration Connection", description: "Confirm whether the workspace GitHub account is connected, whether the token or app installation can access repositories, and which integration presets the current plan allows.", scope: "integrations:read", readOnly: true },
+    { name: "midas_plan_website_integration", title: "Plan a MIDAS Website, Blog & Newsletter Integration", description: "Inspect a GitHub repository with bounded context, detect existing MIDAS code, and generate a reviewed blog, newsletter capture or custom integration plan. The plan is saved for approval and does not modify the repository or open a pull request.", scope: "integrations:write", readOnly: false },
+    { name: "midas_open_website_integration_pr", title: "Open Approved Website Integration Pull Request", description: "Open a GitHub pull request from a saved integration plan. Requires confirmSend: true and a person's approval in MIDAS Approvals; the REST open-pr route stays dashboard-session only.", scope: "integrations:write", readOnly: false },
   ],
 } as const;

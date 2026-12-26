@@ -22,6 +22,9 @@ import { approvalService } from './approval.service';
 import { articleService } from './article.service';
 import { imageGenerationService } from './imageGeneration.service';
 import { sequenceService } from './sequence.service';
+import { githubAppService } from './githubApp.service';
+import { isIntegrationPreset } from './billing/plans';
+import { normalizeRepoFullName } from '../lib/githubRepo';
 import { logger } from '../config/logger';
 import { MCP_TOOLS, McpToolDef } from '../registry';
 
@@ -71,6 +74,28 @@ export class McpService {
     });
   }
 
+  private async loadIntegrationPlanJob(userId: string, planId: unknown) {
+    const id = typeof planId === 'string' ? planId.trim() : '';
+    if (!id) return null;
+    const job = await prisma.agentJob.findFirst({ where: { id, userId } });
+    if (!job || job.status !== 'DONE' || !job.result) return null;
+    const input = job.input && typeof job.input === 'object' ? (job.input as Record<string, any>) : {};
+    if (input.kind !== 'github_plan_pr') return null;
+    const plan = job.result as any;
+    if (
+      !plan ||
+      typeof plan !== 'object' ||
+      typeof plan.planToken !== 'string' ||
+      !Array.isArray(plan.files) ||
+      plan.files.length === 0
+    ) {
+      return null;
+    }
+    const repoFullName = normalizeRepoFullName(input.repoFullName);
+    if (!repoFullName) return null;
+    return { job, input: { ...input, repoFullName }, plan };
+  }
+
   public async callTool(name: string, args: Record<string, any> = {}, actor: McpActor) {
     const tool = MCP_TOOLS.find((t) => t.name === name);
     if (!tool) return { isError: true, content: [{ type: 'text', text: `Unknown MCP tool "${name}"` }] };
@@ -78,11 +103,21 @@ export class McpService {
       return { isError: true, content: [{ type: 'text', text: `Forbidden: credentials lack required scope "${tool.requiredScope}".` }] };
     }
 
-    // Outside agents cannot approve their own sends: a person must approve in the dashboard first.
+    // Outside agents cannot approve their own sends or repository changes: a person must approve in the dashboard first.
     const needsApproval = args.confirmSend === true && !actor.humanConfirmed
-      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread');
+      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread' || name === 'midas_open_website_integration_pr');
+    let preloadedGithubPlan: { job: any; input: any; plan: any } | null = null;
     if (needsApproval) {
-      const check = await approvalService.check(actor.userId, name, args, `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`);
+      let summary = `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`;
+      if (name === 'midas_open_website_integration_pr') {
+        preloadedGithubPlan = await this.loadIntegrationPlanJob(actor.userId, args.planId);
+        if (!preloadedGithubPlan) {
+          return { isError: true, content: [{ type: 'text', text: 'Integration plan not found, not ready, or not owned by this workspace. Run midas_plan_website_integration first.' }] };
+        }
+        const planPreset = preloadedGithubPlan.plan.preset || preloadedGithubPlan.input.preset || 'integration';
+        summary = `open a GitHub pull request for ${preloadedGithubPlan.input.repoFullName} (${planPreset}, ${preloadedGithubPlan.plan.files.length} file(s), plan ${String(args.planId).slice(0, 32)})`;
+      }
+      const check = await approvalService.check(actor.userId, name, args, summary);
       if (check.ok === false) {
         return { isError: false, content: [{ type: 'text', text: check.message }], structuredContent: { requiresApproval: true, approvalId: check.approvalId } };
       }
@@ -964,6 +999,96 @@ export class McpService {
               ecrPct: viewsBase > 0 ? Number(((completions / viewsBase) * 100).toFixed(1)) : 0,
             },
           };
+          break;
+        }
+
+        case 'midas_github_integration_status': {
+          const status = await githubAppService.getStatus(actor.userId, args.verify !== false);
+          result = { success: true, ...status };
+          break;
+        }
+
+        case 'midas_plan_website_integration': {
+          const repoFullName = normalizeRepoFullName(args.repoFullName);
+          if (!repoFullName) throw new Error('repoFullName must be in owner/repo format (for example acme/website)');
+          const preset = args.preset ?? 'newsletter_modal';
+          if (!isIntegrationPreset(preset)) throw new Error('Invalid integration preset');
+          if (args.goal !== undefined && (typeof args.goal !== 'string' || args.goal.length > 4000)) {
+            throw new Error('goal must be a string up to 4000 characters');
+          }
+          if (args.gongSlug !== undefined && (typeof args.gongSlug !== 'string' || args.gongSlug.length > 100)) {
+            throw new Error('gongSlug must be a string up to 100 characters');
+          }
+          const goal = typeof args.goal === 'string' ? args.goal.trim() : undefined;
+          const gongSlug = typeof args.gongSlug === 'string' ? args.gongSlug.trim() : undefined;
+          const job = await prisma.agentJob.create({
+            data: { userId: actor.userId, input: { kind: 'github_plan_pr', repoFullName, preset, goal, gongSlug, source: 'mcp' } as any },
+          });
+          try {
+            await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } });
+            const plan = await githubAppService.generateIntegrationFiles({
+              userId: actor.userId,
+              repoFullName,
+              preset,
+              goal,
+              gongSlug,
+            });
+            await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'DONE', result: plan as any } });
+            result = {
+              success: true,
+              planId: job.id,
+              repoFullName,
+              framework: plan.framework,
+              baseBranch: plan.baseBranch,
+              preset: plan.preset,
+              prTitle: plan.prTitle,
+              prBody: plan.prBody,
+              files: plan.files.map((f) => ({
+                path: f.path,
+                description: f.description,
+                operation: f.operation || 'create',
+                bytes: f.code.length,
+                ...(f.diff ? { diff: f.diff } : {}),
+                preview: f.code.slice(0, 300),
+              })),
+              validation: plan.validation,
+              repoContext: plan.repoContext,
+              nextStep: 'Call midas_open_website_integration_pr with this planId and confirmSend: true. A person must approve the request in the MIDAS Approvals page before the pull request opens.',
+            };
+            break;
+          } catch (err: any) {
+            await prisma.agentJob.update({
+              where: { id: job.id },
+              data: { status: 'FAILED', error: String(err?.message || 'GitHub integration plan failed').slice(0, 500) },
+            }).catch(() => {});
+            throw err;
+          }
+        }
+
+        case 'midas_open_website_integration_pr': {
+          if (args.confirmSend !== true) {
+            result = {
+              requiresConfirmation: true,
+              message: 'CONFIRMATION REQUIRED: Opening a pull request changes your GitHub repository. Ask the user to confirm, then call again with the same planId and confirmSend: true. A person must also approve the request in the MIDAS Approvals page before anything is opened.',
+              planId: args.planId || null,
+            };
+            break;
+          }
+          const planContext = preloadedGithubPlan || (await this.loadIntegrationPlanJob(actor.userId, args.planId));
+          if (!planContext) throw new Error('Integration plan not found or not ready. Run midas_plan_website_integration first.');
+          const plan = planContext.plan;
+          const planPreset = plan.preset || planContext.input.preset;
+          if (!isIntegrationPreset(planPreset)) throw new Error('Integration plan has an invalid preset. Re-run the plan.');
+          const opened = await githubAppService.openIntegrationPullRequest({
+            userId: actor.userId,
+            repoFullName: planContext.input.repoFullName,
+            preset: planPreset,
+            planToken: plan.planToken,
+            prTitle: plan.prTitle,
+            prBody: plan.prBody,
+            files: plan.files,
+          });
+          result = { ...opened, success: true };
           break;
         }
 

@@ -105,3 +105,13 @@ export const requireScopeIfApiKey = (requiredScope: string) => {
     return scopeGuard(req, res, next);
   };
 };
+
+/** Keeps sensitive account and repository actions limited to a signed-in dashboard session. */
+export const requireSessionOnly = (req: Request, res: Response, next: NextFunction) => {
+  if ((req as ApiKeyRequest).apiUser) {
+    return res.status(403).json({
+      error: 'Forbidden: This action requires a signed-in MIDAS dashboard session. API keys and OAuth tokens cannot connect repositories or open pull requests directly.',
+    });
+  }
+  return next();
+};

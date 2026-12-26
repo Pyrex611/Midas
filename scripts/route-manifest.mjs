@@ -44,13 +44,14 @@ function callName(node) {
   return null;
 }
 
-function collectChain(nodes) {
+function collectChain(nodes, scopeAliases) {
   const names = [];
   const scopes = [];
   for (const node of nodes) {
     if (!node) continue;
     if (ts.isIdentifier(node)) {
       names.push(node.text);
+      if (scopeAliases?.has(node.text)) scopes.push(scopeAliases.get(node.text));
       continue;
     }
     if (ts.isCallExpression(node)) {
@@ -103,6 +104,7 @@ function combinePath(prefix, routePath) {
 function classifyAuth({ prefix, mountChain, routerAuth, routeChain, method, routePath }) {
   const all = [...mountChain, ...routerAuth, ...routeChain];
   const roles = [];
+  if (all.includes('requireSessionOnly')) return 'user';
   if (all.includes('requireAdmin')) roles.push('admin');
   if (all.includes('requireAuthOrApiKey')) roles.push('user_or_api_key');
   if (all.includes('requireAuth') && !roles.includes('admin')) roles.push('user');
@@ -213,6 +215,17 @@ export function extractRoutes(rootDir = process.cwd()) {
     }
     const sf = parseFile(mount.routerFile);
     const relSource = path.relative(rootDir, mount.routerFile).replace(/\\/g, '/');
+    const scopeAliases = new Map();
+    for (const stmt of sf.statements) {
+      if (!ts.isVariableStatement(stmt)) continue;
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer || !ts.isCallExpression(decl.initializer)) continue;
+        const initializerName = callName(decl.initializer.expression);
+        if (initializerName !== 'requireScopeIfApiKey' && initializerName !== 'requireApiKeyScope') continue;
+        const scope = stringValues(decl.initializer.arguments[0])[0];
+        if (scope) scopeAliases.set(decl.name.text, scope);
+      }
+    }
     const useEvents = [];
     const routeCalls = [];
 
@@ -247,7 +260,7 @@ export function extractRoutes(rootDir = process.cwd()) {
       const last = rest[rest.length - 1];
       const handler = describeHandler(last);
       const middlewareNodes = rest.length > 0 ? rest.slice(0, -1) : [];
-      const chain = collectChain(middlewareNodes);
+      const chain = collectChain(middlewareNodes, scopeAliases);
       const callLine = sf.getLineAndCharacterOfPosition(call.getStart(sf)).line;
       const routerAuth = useEvents.filter((e) => e.line < callLine).flatMap((e) => e.names);
       const method = prop.toUpperCase();

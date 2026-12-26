@@ -44,6 +44,25 @@ describe('route manifest (ADR-01, F1)', () => {
     }
   });
 
+  it('documents scope-guarded Town Crier routes and session-only GitHub actions', () => {
+    const find = (method: string, routePath: string) =>
+      manifest.routes.find((r: any) => r.method === method && r.path === routePath);
+    expect(find('GET', '/api/town-crier/analytics')).toMatchObject({ auth: 'user_or_api_key', scopes: ['town_crier:read'] });
+    expect(find('GET', '/api/town-crier/consent-records')).toMatchObject({ scopes: ['town_crier:read'] });
+    expect(find('POST', '/api/town-crier/gongs')).toMatchObject({ scopes: ['town_crier:write'] });
+    expect(find('POST', '/api/town-crier/gongs/:gongId/sequences')).toMatchObject({ scopes: ['town_crier:write'] });
+    expect(find('POST', '/api/town-crier/broadcasts/:id/queue')).toMatchObject({ scopes: ['town_crier:send'] });
+    expect(find('POST', '/api/town-crier/test-preview')).toMatchObject({ scopes: ['town_crier:send'] });
+    expect(find('POST', '/api/town-crier/sweep')).toMatchObject({ scopes: ['town_crier:send'] });
+
+    expect(find('GET', '/api/github/status')).toMatchObject({ auth: 'user_or_api_key', scopes: ['integrations:read'] });
+    expect(find('GET', '/api/github/jobs/:id')).toMatchObject({ auth: 'user_or_api_key', scopes: ['integrations:read'] });
+    expect(find('POST', '/api/github/plan-pr')).toMatchObject({ auth: 'user_or_api_key', scopes: ['integrations:write'] });
+    expect(find('POST', '/api/github/open-pr')).toMatchObject({ auth: 'user', scopes: [] });
+    expect(find('POST', '/api/github/connect-pat')).toMatchObject({ auth: 'user', scopes: [] });
+    expect(find('DELETE', '/api/github/disconnect')).toMatchObject({ auth: 'user', scopes: [] });
+  });
+
   it('ships the generated static OpenAPI document with the same paths', () => {
     const staticSpec = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'openapi.json'), 'utf8'));
     expect(staticSpec.openapi).toBe('3.1.0');

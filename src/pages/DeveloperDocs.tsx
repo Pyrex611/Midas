@@ -292,7 +292,7 @@ export const DeveloperDocs: React.FC = () => {
                   <tr>
                     <td className="py-3 px-4 font-bold text-royal-800">Secret API Key</td>
                     <td className="py-3 px-4 font-mono">Bearer midas_live_...</td>
-                    <td className="py-3 px-4 font-mono text-[11px]">/api/public/town-crier/*, /api/town-crier/recipients/import (town_crier:write), /api/campaigns/*, /api/leads/*, /api/artifacts/*, /api/sandbox/*, /api/domains/*, /api/knowledge/*, /api/inbox/*, /api/events/*, /api/mcp</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">/api/public/town-crier/*, /api/town-crier/* (scope-guarded), /api/campaigns/*, /api/leads/*, /api/artifacts/*, /api/sandbox/*, /api/domains/*, /api/knowledge/*, /api/inbox/*, /api/events/*, /api/github/* planning & jobs only (integrations:*), /api/mcp</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-4 font-bold text-royal-800">Dashboard Session</td>
@@ -314,6 +314,7 @@ export const DeveloperDocs: React.FC = () => {
                 <ul className="space-y-1 font-mono text-[11px] text-royal-950/80">
                   <li><strong>*</strong> — Full workspace API access (default)</li>
                   <li><strong>campaigns:read | write | *</strong> — Outreach, Artifacts &amp; Sandbox</li>
+                  <li><strong>integrations:read | write | *</strong> — GitHub connection status, repository planning &amp; approval-gated PRs via MCP</li>
                   <li><strong>leads:read | write | *</strong> — Leads, CSV jobs, enrichment &amp; blocklist</li>
                   <li><strong>town_crier:read | write | send | *</strong> — Gongs, broadcasts &amp; preferences</li>
                   <li><strong>events:read | write | *</strong> — Behavioral event tracking &amp; rules</li>

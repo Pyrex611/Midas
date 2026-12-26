@@ -4,18 +4,9 @@ import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { githubAppService } from '../services/githubApp.service';
 import { isIntegrationPreset } from '../services/billing/plans';
+import { normalizeRepoFullName } from '../lib/githubRepo';
 
 type GithubJobKind = 'github_plan_pr' | 'github_open_pr';
-
-const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-
-function normalizeRepoFullName(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (trimmed.length === 0 || trimmed.length > 200 || !REPO_FULL_NAME.test(trimmed)) return null;
-  if (trimmed.split('/').some((part) => part === '.' || part === '..')) return null;
-  return trimmed;
-}
 
 async function enqueueJob(
   req: AuthRequest,
@@ -47,6 +38,26 @@ async function enqueueJob(
   res.status(202).json({ jobId: job.id, status: 'QUEUED' });
 }
 
+export const getGithubJob = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const job = await prisma.agentJob.findFirst({
+      where: { id: String(req.params.id || ''), userId: req.user!.id },
+      select: { id: true, status: true, input: true, result: true, error: true, updatedAt: true },
+    });
+    if (!job) return res.status(404).json({ error: 'GitHub job not found' });
+    const input = job.input && typeof job.input === 'object' ? (job.input as Record<string, unknown>) : {};
+    if (!String(input.kind || '').startsWith('github_')) {
+      return res.status(404).json({ error: 'GitHub job not found' });
+    }
+    if ((job.status === 'RUNNING' || job.status === 'QUEUED') && Date.now() - job.updatedAt.getTime() > 330_000) {
+      return res.json({ id: job.id, status: 'FAILED', error: 'This took too long and was stopped. Nothing further will run; please re-run the plan.' });
+    }
+    res.json({ id: job.id, status: job.status, result: job.result, error: job.error, updatedAt: job.updatedAt });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const startGithubPlanPr = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const { repoFullName, preset = 'newsletter_modal', goal, gongSlug } = req.body || {};
@@ -54,11 +65,17 @@ export const startGithubPlanPr = async (req: AuthRequest, res: Response, next: N
     if (!repoFullName) return res.status(400).json({ error: 'repoFullName (owner/repo) is required' });
     if (!normalizedRepo) return res.status(400).json({ error: 'repoFullName must be in owner/repo format' });
     if (!isIntegrationPreset(preset)) return res.status(400).json({ error: 'Invalid integration preset' });
+    if (goal !== undefined && (typeof goal !== 'string' || goal.length > 4000)) {
+      return res.status(400).json({ error: 'goal must be a string up to 4000 characters' });
+    }
+    if (gongSlug !== undefined && (typeof gongSlug !== 'string' || gongSlug.length > 100)) {
+      return res.status(400).json({ error: 'gongSlug must be a string up to 100 characters' });
+    }
     const input = {
       repoFullName: normalizedRepo,
       preset,
-      goal,
-      gongSlug,
+      goal: typeof goal === 'string' ? goal.trim() : undefined,
+      gongSlug: typeof gongSlug === 'string' ? gongSlug.trim() : undefined,
     };
     await enqueueJob(req, res, 'github_plan_pr', input, () =>
       githubAppService.generateIntegrationFiles({ userId: req.user!.id, ...input })
@@ -70,19 +87,21 @@ export const startGithubPlanPr = async (req: AuthRequest, res: Response, next: N
 
 export const startGithubOpenPr = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { repoFullName, baseBranch, branchName, prTitle, prBody, files, preset = 'newsletter_modal', planToken } = req.body || {};
+    const { repoFullName, baseBranch, prTitle, prBody, files, preset = 'newsletter_modal', planToken } = req.body || {};
     if (!repoFullName || !Array.isArray(files)) {
       return res.status(400).json({ error: 'repoFullName and files[] are required' });
     }
     const normalizedRepo = normalizeRepoFullName(repoFullName);
     if (!normalizedRepo) return res.status(400).json({ error: 'repoFullName must be in owner/repo format' });
     if (!isIntegrationPreset(preset)) return res.status(400).json({ error: 'Invalid integration preset' });
+    if (typeof planToken !== 'string' || !planToken.trim()) {
+      return res.status(400).json({ error: 'A signed integration plan token is required. Re-run the plan before opening a pull request.' });
+    }
     const input = {
       repoFullName: normalizedRepo,
       baseBranch,
-      branchName,
       preset,
-      planToken: typeof planToken === 'string' ? planToken : undefined,
+      planToken: planToken.trim(),
       prTitle: String(prTitle || 'feat: integrate MIDAS'),
       prBody: String(prBody || ''),
       files,

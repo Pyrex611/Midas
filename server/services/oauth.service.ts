@@ -22,6 +22,8 @@ export const SUPPORTED_MCP_SCOPES = [
   'inbox:read',
   'inbox:write',
   'analytics:read',
+  'integrations:read',
+  'integrations:write',
 ] as const;
 
 // Least-privilege scopes for authorization requests that omit `scope`.

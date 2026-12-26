@@ -1,11 +1,14 @@
 import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { requireScopeIfApiKey, requireSessionOnly } from '../middleware/dualAuth.middleware';
 import { githubAppService } from '../services/githubApp.service';
-import { startGithubOpenPr, startGithubPlanPr } from '../controllers/github.controller';
+import { getGithubJob, startGithubOpenPr, startGithubPlanPr } from '../controllers/github.controller';
 
 const router = Router();
+const read = requireScopeIfApiKey('integrations:read');
+const write = requireScopeIfApiKey('integrations:write');
 
-router.get('/status', async (req: AuthRequest, res: Response) => {
+router.get('/status', read, async (req: AuthRequest, res: Response) => {
   try {
     const status = await githubAppService.getStatus(req.user!.id, req.query.verify === '1');
     res.json(status);
@@ -14,7 +17,7 @@ router.get('/status', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/connect-pat', async (req: AuthRequest, res: Response) => {
+router.post('/connect-pat', requireSessionOnly, async (req: AuthRequest, res: Response) => {
   try {
     const { token, selectedRepo } = req.body || {};
     if (!token || typeof token !== 'string') {
@@ -27,7 +30,7 @@ router.post('/connect-pat', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/connect-installation', async (req: AuthRequest, res: Response) => {
+router.post('/connect-installation', requireSessionOnly, async (req: AuthRequest, res: Response) => {
   try {
     const { installationId } = req.body || {};
     if (!installationId) return res.status(400).json({ error: 'installationId is required' });
@@ -38,12 +41,12 @@ router.post('/connect-installation', async (req: AuthRequest, res: Response) => 
   }
 });
 
-router.delete('/disconnect', async (req: AuthRequest, res: Response) => {
+router.delete('/disconnect', requireSessionOnly, async (req: AuthRequest, res: Response) => {
   await githubAppService.disconnect(req.user!.id);
   res.json({ success: true });
 });
 
-router.get('/repos', async (req: AuthRequest, res: Response) => {
+router.get('/repos', read, async (req: AuthRequest, res: Response) => {
   try {
     const repos = await githubAppService.listRepos(req.user!.id);
     res.json(repos);
@@ -52,8 +55,11 @@ router.get('/repos', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/plan-pr', startGithubPlanPr);
+router.post('/plan-pr', write, startGithubPlanPr);
 
-router.post('/open-pr', startGithubOpenPr);
+router.get('/jobs/:id', read, getGithubJob);
+
+// Pull requests change a user's repository, so only a signed-in dashboard session can open them here.
+router.post('/open-pr', requireSessionOnly, startGithubOpenPr);
 
 export default router;

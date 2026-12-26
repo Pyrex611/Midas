@@ -239,7 +239,7 @@ app.use('/api/inbox', requireAuthOrApiKey, inboxRoutes);
 app.use('/api/knowledge', requireAuthOrApiKey, knowledgeRoutes);
 app.use('/api/events', requireAuthOrApiKey, eventRoutes);
 app.use('/api/signals', requireAuthOrApiKey, signalRoutes);
-app.use('/api/github', requireAuth, githubRoutes);
+app.use('/api/github', requireAuthOrApiKey, githubRoutes);
 app.use('/api/migrator', requireAuth, migratorRoutes);
 app.use('/api/referrals', requireAuth, referralRoutes);
 
@@ -251,7 +251,7 @@ app.use('/api/onboarding', requireAuth, onboardingRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);
 app.use('/api/user/webhooks', requireAuth, webhookSubscriptionRoutes);
 app.use('/api/diagnostics', requireAuth, diagnosticRoutes);
-app.use('/api/town-crier', requireAuth, townCrierRoutes);
+app.use('/api/town-crier', requireAuthOrApiKey, townCrierRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/support', supportRoutes);

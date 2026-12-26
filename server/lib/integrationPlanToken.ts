@@ -74,7 +74,7 @@ export function verifyIntegrationPlan(
   now = Date.now()
 ): IntegrationPlanPayload {
   if (!token || typeof token !== 'string' || !token.includes('.')) {
-    throw tokenError('A valid integration plan token is required to modify existing files. Re-run the plan.');
+    throw tokenError('A valid integration plan token is required to open a pull request. Re-run the plan.', 400);
   }
   const [body, sig] = token.split('.');
   const expectedSig = crypto.createHmac('sha256', signingSecret()).update(body).digest('base64url');
