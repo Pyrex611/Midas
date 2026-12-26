@@ -18,6 +18,8 @@ import { sandboxService } from '../services/sandbox.service';
 import { skillsService } from '../services/skills.service';
 import { withCronLock } from '../lib/cronLock';
 import { logger } from '../config/logger';
+import { sequenceService } from '../services/sequence.service';
+import { consentService } from '../services/consent.service';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
 const VALID_TEMPLATE_STYLES = ['card', 'editorial', 'minimal', 'plain'] as const;
@@ -56,6 +58,7 @@ const GongInputSchema = z.object({
   subheadline: z.string().max(400).optional(),
   buttonText: z.string().max(80).optional(),
   successMessage: z.string().max(400).optional(),
+  consentText: z.string().max(4000).optional().nullable(),
 });
 
 const BroadcastInputSchema = z.object({
@@ -240,6 +243,17 @@ export const listRecipients = async (req: AuthRequest, res: Response, next: Next
   } catch (error) { next(error); }
 };
 
+export const listConsentRecords = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined;
+    const offset = typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined;
+    const email = typeof req.query.email === 'string' ? req.query.email : undefined;
+    const gongId = typeof req.query.gongId === 'string' ? req.query.gongId : undefined;
+    const result = await consentService.listConsentRecords(req.user!.id, { email, gongId, limit, offset });
+    res.json({ success: true, ...result });
+  } catch (error) { next(error); }
+};
+
 export const addRecipient = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
@@ -248,6 +262,11 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
     const cleanEmail = (typeof email === 'string' ? email : '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'A valid email address is required' });
+    }
+
+    const blocklist = await prisma.blocklist.findMany({ where: { userId } });
+    if (isEmailBlocked(cleanEmail, blocklist, 'newsletter')) {
+      return res.status(400).json({ error: 'This email is suppressed for newsletter delivery.' });
     }
 
     const existing = await prisma.newsletterRecipient.findUnique({
@@ -300,6 +319,9 @@ export const addRecipient = async (req: AuthRequest, res: Response, next: NextFu
         update: { status: 'SUBSCRIBED', cadence: recipient.cadence },
         create: { gongId: resolvedGongId, recipientId: recipient.id, cadence: recipient.cadence, status: 'SUBSCRIBED' },
       });
+      await sequenceService
+        .enrolForGongRecipient(userId, resolvedGongId, recipient.id)
+        .catch((err) => logger.warn({ err: err?.message, gongId: resolvedGongId, recipientId: recipient.id }, '[SEQUENCES] Enrolment on manual add failed'));
     }
 
     res.status(201).json(recipient);
@@ -335,7 +357,7 @@ export const importRecipients = [
         const rowTags = tagsKey && row[tagsKey] ? String(row[tagsKey]).split(/[,;]/).map(t => t.trim()).filter(Boolean) : defaultTag;
 
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
-        if (isEmailBlocked(email, blocklist)) continue;
+        if (isEmailBlocked(email, blocklist, 'newsletter')) continue;
 
         validRecipients.push({
           email, name: name || null, userId, source: 'import', status: 'SUBSCRIBED',
@@ -682,7 +704,7 @@ const GONG_WRITABLE_FIELDS = [
   'welcomeEmailEnabled', 'welcomeSubject', 'welcomeBody',
   'cartRecoveryEnabled', 'cartRecoveryMode', 'cartRecoveryDelayMinutes', 'cartRecoverySubject', 'cartRecoveryBody',
   'embedTheme', 'themeMode', 'accentColor', 'bgColor', 'textColor', 'buttonTextColor',
-  'headline', 'subheadline', 'buttonText', 'successMessage',
+  'headline', 'subheadline', 'buttonText', 'successMessage', 'consentText',
 ] as const;
 
 function cleanSlug(raw: string): string {

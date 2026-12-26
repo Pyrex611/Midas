@@ -4,6 +4,28 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Phase 3 — Adaptive templates, sequences, scoped suppression, consent audit trail and event catalogue (S1–S5)
+
+#### Added
+- **Adaptive templates and reader pages (S1).** Adaptive artifacts support `MARKDOWN` and `HTML` templates with variable fallbacks and `{{#if}}` conditionals (including comparison operators and alias fields) reusing the email resolver. `POST /api/artifacts/adaptive`, `PUT /api/artifacts/adaptive/:id`, `POST /api/artifacts/adaptive/:id/preview`, and the `/r/<token>` reader render per-recipient pages with an LRU render cache and store the rendered snapshot, values and hash on the view event. Missing values fall back without leaving literal tags; existing static `{{artifact:slug}}` links keep working.
+- **Sequence builder, due-list and bounded sweep (S2).** `GongSequenceStep` and `SequenceDelivery` power cumulative-delay subscriber sequences with a timeline builder in the channel drawer, test sends, per-step opens, clicks and unsubscribes, and a bounded `FOR UPDATE SKIP LOCKED` sweep on the cron endpoint. Enrolment is idempotent, double opt-in pending recipients are not enrolled, quiet hours respect recipient time zones, replies and unsubscribes stop pending steps, and step edits/deletes shift or skip only pending deliveries. Opens and clicks use delivery-aware tracking tokens without requiring legacy outbound email rows.
+- **Scoped suppression (S3).** Blocklist rules now carry `scope` (`all`, `cold_outreach`, `newsletter`) and an optional reason. Cold outreach and newsletter sweeps, imports, public signup and unsubscribe paths apply channel-appropriate scope; existing rules default to `all`. MCP suppression tools and registry schemas expose the scope.
+- **Consent audit trail (S4).** New `ConsentRecord` table and `Gong.consentText` field capture the wording shown, timestamp, hashed IP, source, phone and sanitized form fields on public subscribe, double opt-in confirmation and cart-recovery completion. The Gong drawer can edit consent text and inspect the audit trail; `GET /api/town-crier/consent-records` lists records scoped to the workspace. Wording is presented as an audit trail, not a compliance determination.
+- **Webhook event catalogue (S5).** Added a single-source catalogue at `server/registry/events.json` covering 13 outbound events, including `magnet.captured`, `magnet.completed` and `email.delivered`. `npm run docs:generate` now produces `docs/EVENTS.md` and `src/generated/events.ts`, adds an event table to `docs/REGISTRY.md`, and feeds examples into `/docs.md`, `/docs/events-and-webhooks`, DeveloperDocs and Webhook settings. New dispatches fire `magnet.captured` on partial capture, `magnet.completed` on immediate subscribe, double opt-in confirmation and cart recovery, and `email.delivered` for cold, sequence, newsletter, welcome, double opt-in and recovery deliveries when the ESP reports delivery.
+
+#### Changed
+- Webhook subscription creation validates requested event names against the catalogue (wildcard `*` still accepted) and rejects unknown names with a 400 error.
+- Added sequence, consent-record and adaptive artifact endpoints; generated registry/docs refreshed to 35 MCP tools, 13 webhook events and 309 routes.
+- Added idempotent migration `prisma/migrations/20261232000000_phase3_adaptive_sequences_suppression` for adaptive artifact fields, sequence tables, consent records, Gong consent text and scoped suppression.
+
+#### Security
+- Adaptive templates reject script tags, inline event handlers, unsafe tags, script/data URLs and CSS expressions at save and render time; inserted values are HTML-escaped and rendered output is checked again.
+- Consent IP values are hashed (HMAC-SHA256 with `CONSENT_IP_HASH_SECRET` or `ENCRYPTION_KEY`, otherwise SHA-256) and never stored in plaintext; reserved internal fields are excluded from recorded form fields.
+- Sequence sends are idempotent per delivery, stop for replies/unsubscribes after enrolment, and respect quiet hours; webhook subscriptions reject unknown event names.
+
+#### Verified
+- `npm run verify` (65 files / 388 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (31 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), `npm run docs:check`, and `npm run test:e2e` (15/15).
+
 ### Phase 2 — Artifacts v1 (R1–R6)
 
 #### Added

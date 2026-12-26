@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 296
+- Routes: 309
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -47,6 +47,9 @@
 | GET | `/api/artifacts` | user_or_api_key | `campaigns:read` | GET /api/artifacts | `server/routes/artifact.routes.ts` |
 | DELETE | `/api/artifacts/:id` | user_or_api_key | `campaigns:write` | DELETE /api/artifacts/:id | `server/routes/artifact.routes.ts` |
 | GET | `/api/artifacts/:id/events` | user_or_api_key | `campaigns:read` | GET /api/artifacts/:id/events | `server/routes/artifact.routes.ts` |
+| POST | `/api/artifacts/adaptive` | user_or_api_key | `campaigns:write` | POST /api/artifacts/adaptive | `server/routes/artifact.routes.ts` |
+| PUT | `/api/artifacts/adaptive/:id` | user_or_api_key | `campaigns:write` | PUT /api/artifacts/adaptive/:id | `server/routes/artifact.routes.ts` |
+| POST | `/api/artifacts/adaptive/:id/preview` | user_or_api_key | `campaigns:read` | POST /api/artifacts/adaptive/:id/preview | `server/routes/artifact.routes.ts` |
 | POST | `/api/artifacts/finalize` | user_or_api_key | `campaigns:write` | Finalize handler | `server/routes/artifact.routes.ts` |
 | POST | `/api/artifacts/link` | user_or_api_key | `campaigns:write` | POST /api/artifacts/link | `server/routes/artifact.routes.ts` |
 | POST | `/api/artifacts/upload` | user_or_api_key | `campaigns:write` | POST /api/artifacts/upload | `server/routes/artifact.routes.ts` |
@@ -111,6 +114,8 @@
 | POST | `/api/cron/newsletter` | cron_secret | — | Newsletter | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/queue` | cron_secret | — | Queue | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/queue` | cron_secret | — | Queue | `server/routes/cron.routes.ts` |
+| GET | `/api/cron/sequences` | cron_secret | — | Sequences | `server/routes/cron.routes.ts` |
+| POST | `/api/cron/sequences` | cron_secret | — | Sequences | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/snapshots` | cron_secret | — | Snapshots | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/snapshots` | cron_secret | — | Snapshots | `server/routes/cron.routes.ts` |
 | GET | `/api/diagnostics/health/db` | user | — | GET /api/diagnostics/health/db | `server/routes/diagnostic.routes.ts` |
@@ -235,8 +240,12 @@
 | POST | `/api/town-crier/broadcasts/:id/queue` | user | — | Queue broadcast | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/broadcasts/generate-variants` | user | — | Generate broadcast variants | `server/routes/townCrier.routes.ts` |
 | GET | `/api/town-crier/capture-sessions` | user | — | List capture sessions | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/consent-records` | user | — | List consent records | `server/routes/townCrier.routes.ts` |
 | GET | `/api/town-crier/gongs` | user | — | List gongs | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/gongs` | user | — | Create gong | `server/routes/townCrier.routes.ts` |
+| GET | `/api/town-crier/gongs/:gongId/sequences` | user | — | List sequence steps | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs/:gongId/sequences` | user | — | Create sequence step | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/gongs/:gongId/sequences/reorder` | user | — | Reorder sequence steps | `server/routes/townCrier.routes.ts` |
 | PUT | `/api/town-crier/gongs/:id` | user | — | Update gong | `server/routes/townCrier.routes.ts` |
 | DELETE | `/api/town-crier/gongs/:id` | user | — | Delete gong | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/gongs/:id/rotate-key` | user | — | Rotate gong publishable key | `server/routes/townCrier.routes.ts` |
@@ -245,6 +254,10 @@
 | DELETE | `/api/town-crier/recipients/:id` | user | — | Delete recipient | `server/routes/townCrier.routes.ts` |
 | GET | `/api/town-crier/recipients/export` | user | — | Export recipients | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/recipients/import` | user_or_api_key | `town_crier:write` | Import recipients | `server/app.ts` |
+| PUT | `/api/town-crier/sequences/:id` | user | — | Update sequence step | `server/routes/townCrier.routes.ts` |
+| DELETE | `/api/town-crier/sequences/:id` | user | — | Delete sequence step | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/sequences/sweep` | user | — | Trigger sequence sweep | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/sequences/test` | user | — | Send sequence test | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/sweep` | user | — | Trigger newsletter sweep | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/test-preview` | user | — | Send preview to self | `server/routes/townCrier.routes.ts` |
 | GET | `/api/track/click/:token` | public_token | — | Track click | `server/routes/track.routes.ts` |

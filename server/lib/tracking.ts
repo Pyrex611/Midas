@@ -2,8 +2,11 @@ import crypto from 'crypto';
 
 export interface OpenTrackingPayload {
   outboundEmailId: string;
-  leadId: string;
+  leadId?: string | null;
   campaignId?: string | null;
+  deliveryId?: string;
+  recipientId?: string;
+  userId?: string;
 }
 
 export interface ClickTrackingPayload extends OpenTrackingPayload {

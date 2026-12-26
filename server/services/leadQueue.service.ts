@@ -178,7 +178,7 @@ export class LeadQueueService {
               const parsedRow = this.parseRowWithMapping(row, mappingConfig);
               if (!parsedRow) continue;
 
-              if (isEmailBlocked(parsedRow.email, blocklist)) {
+              if (isEmailBlocked(parsedRow.email, blocklist, 'cold_outreach')) {
                 blockedCount++;
                 continue;
               }

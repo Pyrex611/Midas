@@ -1,6 +1,6 @@
 import { PLAN_TIERS } from './billing/plans';
 import { emailTemplateService } from './emailTemplate.service';
-import { APP_VERSION, MCP_PROTOCOL_VERSIONS, MCP_TOOLS } from '../registry';
+import { APP_VERSION, MCP_PROTOCOL_VERSIONS, MCP_TOOLS, WEBHOOK_EVENTS, WEBHOOK_SIGNATURE_HEADER, buildWebhookExampleEnvelope } from '../registry';
 import routeManifest from '../registry/routes.json';
 
 function esc(str: string): string {
@@ -974,6 +974,10 @@ export function SubscribeCTA() {
   }
 
   public renderDocsEventsHtml(baseUrl: string): string {
+    const webhookEventHtml = WEBHOOK_EVENTS.map((event) => {
+      const envelope = buildWebhookExampleEnvelope(event.name);
+      return `<details style="margin:10px 0;"><summary><code>${esc(event.name)}</code> — ${esc(event.label)}</summary><p>${esc(event.description)}</p><pre>${esc(JSON.stringify(envelope, null, 2))}</pre></details>`;
+    }).join('\n');
     return this.wrapPage({
       baseUrl,
       path: '/docs/events-and-webhooks',
@@ -1014,6 +1018,9 @@ export async function POST(req: Request) {
   }
   return Response.json({ received: true, payload: JSON.parse(rawBody) });
 }</pre>
+          <h2>3. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)</h2>
+          <p>Every delivery includes <code>${esc(WEBHOOK_SIGNATURE_HEADER)}</code>, <code>X-Midas-Event</code>, and <code>X-Midas-Attempt</code>. Endpoints may subscribe to <code>*</code> or any event below; unknown event names are rejected when an endpoint is created. Delivery is SSRF-protected with redirects blocked and up to 3 attempts.</p>
+          ${webhookEventHtml}
         </section>
       `,
     });
@@ -1129,6 +1136,17 @@ ${staticUrls
 
   public buildDocsMarkdown(baseUrl: string): string {
     const toolLines = MCP_TOOLS.map((t) => `- \`${t.name}\` (\`${t.requiredScope}\`, ${t.annotations.readOnlyHint ? 'read-only' : 'write'}) — ${t.description}`).join('\n');
+    const webhookEventLines = WEBHOOK_EVENTS.map((event) => {
+      const envelope = buildWebhookExampleEnvelope(event.name);
+      return [
+        `### \`${event.name}\` — ${event.label} (${event.category})`,
+        event.description,
+        '',
+        '\`\`\`json',
+        JSON.stringify(envelope, null, 2),
+        '\`\`\`',
+      ].join('\n');
+    }).join('\n\n');
     return `# MIDAS Developer Manual (v${APP_VERSION})
 
 Base URL: \`${baseUrl}\`
@@ -1178,6 +1196,14 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - Protocol negotiation: echo requested version when supported; newer requests clamp to \`${MCP_PROTOCOL_VERSIONS[0]}\`, older to \`${MCP_PROTOCOL_VERSIONS[MCP_PROTOCOL_VERSIONS.length - 1]}\`.
 
 ${toolLines}
+
+## 5. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)
+- Signature header: \`${WEBHOOK_SIGNATURE_HEADER}: t=<unix_sec>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw_body>">\`
+- Additional headers: \`X-Midas-Event\`, \`X-Midas-Attempt\`, \`User-Agent: Midas-Webhook-Dispatcher/1.0\`
+- Subscriptions accept wildcard \`*\` or any event name below; unknown names are rejected when creating an endpoint.
+- Delivery is SSRF-protected with redirects blocked and up to 3 attempts. Reject timestamps older than 5 minutes.
+
+${webhookEventLines}
 `;
   }
 

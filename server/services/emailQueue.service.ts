@@ -11,6 +11,7 @@ import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../lib/unsubscribe'
 import { contextResolverService } from './contextResolver.service';
 import { env } from '../config/env';
 import { checkColdSendPreflight, checkColdSendProvider } from './compliance.service';
+import { isEmailBlocked } from '../lib/blocklist';
 
 export class EmailQueueService {
   private checkTimezone(timezone: string | null, startHour: number | null, endHour: number | null): boolean {
@@ -66,6 +67,7 @@ export class EmailQueueService {
 
     const userRemainingLimitCache = new Map<string, number>();
     const planLimitCache = new Map<string, boolean>();
+    const blocklistCache = new Map<string, Array<{ pattern: string; scope?: string | null }>>();
     const userSettingsCache = new Map<string, any>();
     const artifactMapCache = new Map<string, Record<string, { id?: string; url: string; type: string; title: string }>>();
     const campaignIndexMap = new Map<string, number>();
@@ -174,6 +176,15 @@ export class EmailQueueService {
             }
 
             if (lead.status === 'UNSUBSCRIBED' || lead.status === 'BOUNCED') {
+              await prisma.pendingEmail.delete({ where: { id: pending.id } });
+              summary.skippedUnsubscribed++;
+              continue;
+            }
+
+            if (!blocklistCache.has(pending.userId)) {
+              blocklistCache.set(pending.userId, await prisma.blocklist.findMany({ where: { userId: pending.userId } }));
+            }
+            if (isEmailBlocked(lead.email, blocklistCache.get(pending.userId) || [], 'cold_outreach')) {
               await prisma.pendingEmail.delete({ where: { id: pending.id } });
               summary.skippedUnsubscribed++;
               continue;

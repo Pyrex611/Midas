@@ -192,6 +192,36 @@ export const artifactAPI = {
     broadcastId?: string | null;
   }) => api.post('/artifacts/finalize', data),
   listEvents: (id: string, limit = 50) => api.get(`/artifacts/${id}/events`, { params: { limit } }),
+  createAdaptive: (data: {
+    title: string;
+    slug?: string;
+    description?: string;
+    usagePrompt?: string;
+    templateBody: string;
+    format?: 'MARKDOWN' | 'HTML';
+    defaults?: Record<string, string> | null;
+    url?: string | null;
+    isOneTime?: boolean;
+    campaignId?: string | null;
+    gongId?: string | null;
+    broadcastId?: string | null;
+  }) => api.post('/artifacts/adaptive', data),
+  updateAdaptive: (
+    id: string,
+    data: {
+      title?: string;
+      slug?: string;
+      description?: string | null;
+      usagePrompt?: string | null;
+      templateBody?: string;
+      format?: 'MARKDOWN' | 'HTML';
+      defaults?: Record<string, string> | null;
+      url?: string | null;
+      isOneTime?: boolean;
+    }
+  ) => api.put(`/artifacts/adaptive/${id}`, data),
+  previewAdaptive: (id: string, sample?: Record<string, unknown>) =>
+    api.post(`/artifacts/adaptive/${id}/preview`, sample ? { sample } : {}),
   createLink: (data: {
     title: string;
     slug?: string;
@@ -294,7 +324,8 @@ export const leadAPI = {
       ? api.post('/leads/intake/import', data, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
       : api.post('/leads/intake/import', data, { timeout: 120000 }),
   getBlocklist: () => api.get('/leads/blocklist'),
-  addBlocklist: (pattern: string) => api.post('/leads/blocklist', { pattern }),
+  addBlocklist: (pattern: string, scope: 'all' | 'cold_outreach' | 'newsletter' = 'all', reason?: string) =>
+    api.post('/leads/blocklist', { pattern, scope, reason: reason?.trim() || undefined }),
   deleteBlocklist: (id: string) => api.delete(`/leads/blocklist/${id}`),
   getAll: (page = 1, pageSize = 20, status?: string, campaignId?: string, q?: string) =>
     api.get('/leads', { params: { page, pageSize, status, campaignId, q: q || undefined } }),
@@ -481,6 +512,43 @@ export const townCrierAPI = {
   deleteGong: (id: string) => api.delete(`/town-crier/gongs/${id}`),
   rotateGongKey: (id: string) => api.post(`/town-crier/gongs/${id}/rotate-key`),
 
+  getSequenceSteps: (gongId: string) => api.get(`/town-crier/gongs/${gongId}/sequences`),
+  createSequenceStep: (
+    gongId: string,
+    data: {
+      subject: string;
+      body: string;
+      delayHours: number;
+      templateStyle?: string | null;
+      artifactId?: string | null;
+      enabled?: boolean;
+    }
+  ) => api.post(`/town-crier/gongs/${gongId}/sequences`, data),
+  updateSequenceStep: (
+    stepId: string,
+    data: {
+      subject?: string;
+      body?: string;
+      delayHours?: number;
+      templateStyle?: string | null;
+      artifactId?: string | null;
+      enabled?: boolean;
+    }
+  ) => api.put(`/town-crier/sequences/${stepId}`, data),
+  deleteSequenceStep: (stepId: string) => api.delete(`/town-crier/sequences/${stepId}`),
+  reorderSequenceSteps: (gongId: string, stepIds: string[]) =>
+    api.post(`/town-crier/gongs/${gongId}/sequences/reorder`, { stepIds }),
+  sendSequenceTest: (data: {
+    gongId?: string;
+    stepId?: string;
+    subject?: string;
+    body?: string;
+    delayHours?: number;
+    templateStyle?: string | null;
+    artifactId?: string | null;
+  }) => api.post('/town-crier/sequences/test', data),
+  triggerSequenceSweep: () => api.post('/town-crier/sequences/sweep'),
+
   getBroadcasts: () => api.get('/town-crier/broadcasts'),
   createBroadcast: (data: {
     subject: string;
@@ -518,6 +586,8 @@ export const townCrierAPI = {
   }) => api.post('/town-crier/test-preview', data),
 
   getCaptureSessions: () => api.get('/town-crier/capture-sessions'),
+  getConsentRecords: (params?: { email?: string; gongId?: string; limit?: number; offset?: number }) =>
+    api.get('/town-crier/consent-records', { params }),
   getRecipients: (page = 1, pageSize = 20, status?: string, tag?: string, gongId?: string) =>
     api.get('/town-crier/recipients', { params: { page, pageSize, status, tag, gongId } }),
   addRecipient: (email: string, name?: string, tags?: string[], gongId?: string) =>

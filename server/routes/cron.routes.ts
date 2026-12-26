@@ -3,6 +3,7 @@ import { emailQueueService } from '../services/emailQueue.service';
 import { followUpService } from '../services/followUp.service';
 import { leadQueueService } from '../services/leadQueue.service';
 import { newsletterQueueService } from '../services/newsletterQueue.service';
+import { sequenceService } from '../services/sequence.service';
 import { snapshotService } from '../services/snapshot.service';
 import { imapSyncService } from '../services/imapSync.service';
 import { withCronLock } from '../lib/cronLock';
@@ -27,6 +28,10 @@ const handlers = {
     const result = await withCronLock('newsletter', () => newsletterQueueService.processNewsletterQueue());
     res.json({ success: true, ...result });
   },
+  sequences: async (_req: any, res: any) => {
+    const result = await withCronLock('sequences', () => sequenceService.processDueSequences());
+    res.json({ success: true, ...result });
+  },
   snapshots: async (_req: any, res: any) => {
     const result = await withCronLock('snapshots', () => snapshotService.captureDailySnapshots());
     res.json({ success: true, ...result });
@@ -48,6 +53,9 @@ router.post('/leads', verifyCronRequest, handlers.leads);
 
 router.get('/newsletter', verifyCronRequest, handlers.newsletter);
 router.post('/newsletter', verifyCronRequest, handlers.newsletter);
+
+router.get('/sequences', verifyCronRequest, handlers.sequences);
+router.post('/sequences', verifyCronRequest, handlers.sequences);
 
 router.get('/snapshots', verifyCronRequest, handlers.snapshots);
 router.post('/snapshots', verifyCronRequest, handlers.snapshots);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
 import { MIDAS_REGISTRY } from '../generated/registry';
+import { WEBHOOK_EVENTS, buildWebhookExampleEnvelope } from '../generated/events';
 import { StatusPill } from '../components/ui/primitives';
 
 type EnvelopeStyle = 'card' | 'editorial' | 'minimal' | 'plain';
@@ -95,6 +96,8 @@ export const DeveloperDocs: React.FC = () => {
   const [activeId, setActiveId] = useState('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [previewEnvelope, setPreviewEnvelope] = useState<EnvelopeStyle>('card');
+  const [selectedWebhookEvent, setSelectedWebhookEvent] = useState<string>(WEBHOOK_EVENTS[0]?.name || '');
+  const selectedWebhookEventDef = WEBHOOK_EVENTS.find((event) => event.name === selectedWebhookEvent) || WEBHOOK_EVENTS[0];
 
   const origin =
     typeof window !== 'undefined' && !window.location.hostname.endsWith('.vercel.app')
@@ -799,7 +802,7 @@ export function SubscribeCTA() {
           <section id="webhooks" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Outbound CRM Webhooks, Payloads &amp; HMAC Verification</h2>
             <p className="text-xs text-royal-950/80 leading-relaxed">
-              Every delivery signs the JSON body with your <code className="font-mono">whsec_...</code> secret using <code className="font-mono">X-Midas-Signature: t=&lt;unix_sec&gt;,v1=&lt;hmac_sha256_hex&gt;</code> (with a 5-minute timestamp replay window and up to 3 retry attempts). Active events: <code className="font-mono">*</code>, <code className="font-mono">lead.replied</code>, <code className="font-mono">gong.subscribed</code>, <code className="font-mono">gong.abandoned</code>, <code className="font-mono">event.tracked</code>, <code className="font-mono">deliverability.circuit_tripped</code>, and <code className="font-mono">deal.booked</code>.
+              Every delivery signs the JSON body with your <code className="font-mono">whsec_...</code> secret using <code className="font-mono">X-Midas-Signature: t=&lt;unix_sec&gt;,v1=&lt;hmac_sha256_hex&gt;</code>, plus <code className="font-mono">X-Midas-Event</code> and <code className="font-mono">X-Midas-Attempt</code> headers. Receivers should reject timestamps older than 5 minutes and compare signatures in constant time. Each endpoint gets up to 3 delivery attempts (no redirects, SSRF-protected). Subscribe to <code className="font-mono">*</code> or any of the {WEBHOOK_EVENTS.length} catalogue events below.
             </p>
             <CodeBlock
               id="wh-verify"
@@ -820,22 +823,37 @@ export async function POST(req: Request) {
 # Python
 # verify_webhook_signature(raw_body, request.headers.get("X-Midas-Signature"), secret)`}
             />
+            <div className="rounded-2xl border border-royal-700/10 bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-thistle-500">Event catalogue ({WEBHOOK_EVENTS.length} events)</p>
+                <Link to="/profile?tab=webhooks" className="text-[11px] font-bold text-royal-700 hover:underline">Manage endpoints in Webhooks settings</Link>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {WEBHOOK_EVENTS.map((event) => (
+                  <button
+                    key={event.name}
+                    type="button"
+                    onClick={() => setSelectedWebhookEvent(event.name)}
+                    className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold transition-colors ${
+                      selectedWebhookEventDef?.name === event.name
+                        ? 'bg-royal-700 text-white border-royal-700'
+                        : 'bg-thistle-50 text-royal-800 border-royal-700/10 hover:bg-thistle-100'
+                    }`}
+                  >
+                    {event.name}
+                  </button>
+                ))}
+              </div>
+              {selectedWebhookEventDef && (
+                <p className="text-xs text-royal-950/80 leading-relaxed">
+                  <strong>{selectedWebhookEventDef.label}</strong> <span className="text-thistle-500">({selectedWebhookEventDef.category})</span>: {selectedWebhookEventDef.description}
+                </p>
+              )}
+            </div>
             <CodeBlock
               id="wh-payloads"
-              filename="Webhook Event Payloads"
-              code={`// lead.replied
-{
-  "id": "evt_1731560000_ab12cd",
-  "event": "lead.replied",
-  "timestamp": 1731560000,
-  "data": { "leadId": "cm2...", "leadEmail": "sarah@acme.com", "campaignId": "cm1...", "subject": "Re: Quick question", "snippet": "Send calendar link." }
-}
-
-// gong.subscribed | gong.abandoned
-{
-  "event": "gong.subscribed",
-  "data": { "recipientId": "cm3...", "email": "alex@co.com", "gongSlug": "weekly-alpha", "cadence": "weekly", "metadata": { "country": "US", "deviceType": "Desktop" } }
-}`}
+              filename={`Webhook Event Example — ${selectedWebhookEventDef?.name || ''}`}
+              code={JSON.stringify(buildWebhookExampleEnvelope(selectedWebhookEvent), null, 2)}
             />
           </section>
 

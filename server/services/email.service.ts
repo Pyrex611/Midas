@@ -16,10 +16,16 @@ export class EmailService {
   private instrumentHtmlTracking(
     html: string,
     outboundEmailId: string,
-    leadId: string,
-    campaignId?: string | null,
+    tracking: {
+      leadId?: string | null;
+      campaignId?: string | null;
+      deliveryId?: string;
+      recipientId?: string;
+      userId?: string;
+    },
     domain?: any
   ): string {
+    const { leadId, campaignId, deliveryId, recipientId, userId } = tracking;
     const baseUrl = this.trackingBaseUrl(domain);
 
     const parts = html.split(/(<[^>]+>)/g);
@@ -63,8 +69,11 @@ export class EmailService {
 
         const clickToken = encodeClickToken({
           outboundEmailId,
-          leadId,
+          leadId: leadId || undefined,
           campaignId,
+          ...(deliveryId ? { deliveryId } : {}),
+          ...(recipientId ? { recipientId } : {}),
+          ...(userId ? { userId } : {}),
           targetUrl: cleanUrl,
         });
 
@@ -75,8 +84,11 @@ export class EmailService {
 
     const openToken = encodeOpenToken({
       outboundEmailId,
-      leadId,
+      leadId: leadId || undefined,
       campaignId,
+      ...(deliveryId ? { deliveryId } : {}),
+      ...(recipientId ? { recipientId } : {}),
+      ...(userId ? { userId } : {}),
     });
     const pixelUrl = `${baseUrl}/api/track/open/${openToken}`;
     const pixelTag = `<img src="${pixelUrl}" width="1" height="1" style="display:none!important;max-height:0;max-width:0;opacity:0;overflow:hidden" alt="" />`;
@@ -98,7 +110,15 @@ export class EmailService {
     senderName?: string | null,
     inReplyTo?: string | null,
     unsubscribeUrl?: string | null,
-    trackingContext?: { leadId?: string; campaignId?: string | null; idempotencyKey?: string; isReply?: boolean },
+    trackingContext?: {
+      leadId?: string | null;
+      campaignId?: string | null;
+      deliveryId?: string;
+      recipientId?: string;
+      userId?: string;
+      idempotencyKey?: string;
+      isReply?: boolean;
+    },
     brandOptions?: BrandEnvelopeOptions,
     attachments?: EspAttachment[]
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
@@ -112,14 +132,8 @@ export class EmailService {
         finalHtml = emailTemplateService.wrapInBrandTemplate(html, brandOptions);
       }
 
-      if (trackingContext?.leadId) {
-        finalHtml = this.instrumentHtmlTracking(
-          finalHtml,
-          outboundEmailId,
-          trackingContext.leadId,
-          trackingContext.campaignId,
-          domain
-        );
+      if (trackingContext?.leadId || trackingContext?.deliveryId) {
+        finalHtml = this.instrumentHtmlTracking(finalHtml, outboundEmailId, trackingContext, domain);
       }
 
       // Explicit reply flag: campaign reply threads share a cold domain but are not cold outreach.

@@ -9,6 +9,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { webhookDispatchService } from './webhookDispatch.service';
 import { logger } from '../config/logger';
+import { sequenceService } from './sequence.service';
 
 export class EventTriggerService {
   private matchesConditions(properties: Record<string, any> | undefined, conditions: any): boolean {
@@ -194,7 +195,7 @@ export class EventTriggerService {
     ]);
 
     if (
-      isEmailBlocked(cleanEmail, blocklist) ||
+      isEmailBlocked(cleanEmail, blocklist, 'all') ||
       unsubLead?.status === 'UNSUBSCRIBED' ||
       unsubLead?.status === 'BOUNCED' ||
       unsubRec?.status === 'UNSUBSCRIBED' ||
@@ -209,6 +210,7 @@ export class EventTriggerService {
       if (!this.matchesConditions(input.properties, rule.conditionsJson)) continue;
 
       if (rule.actionType === 'ENROLL_CAMPAIGN' && rule.targetCampaignId) {
+        if (isEmailBlocked(cleanEmail, blocklist, 'cold_outreach')) continue;
         const ownedCampaign = await prisma.campaign.findFirst({
           where: { id: rule.targetCampaignId, userId },
           select: { id: true },
@@ -229,6 +231,7 @@ export class EventTriggerService {
         reconcileCampaignQueue(rule.targetCampaignId, userId).catch(() => {});
         actionsTriggered++;
       } else if (rule.actionType === 'SUBSCRIBE_GONG' && rule.targetGongId) {
+        if (isEmailBlocked(cleanEmail, blocklist, 'newsletter')) continue;
         const ownedGong = await prisma.gong.findFirst({
           where: { id: rule.targetGongId, userId },
           select: { id: true },
@@ -257,6 +260,9 @@ export class EventTriggerService {
             update: { status: 'SUBSCRIBED' },
             create: { gongId: rule.targetGongId, recipientId: rec.id, status: 'SUBSCRIBED' },
           });
+          await sequenceService
+            .enrolForGongRecipient(userId, rule.targetGongId, rec.id)
+            .catch((err) => logger.warn({ err: err?.message, gongId: rule.targetGongId, recipientId: rec.id }, '[SEQUENCES] Enrolment on event trigger failed'));
           actionsTriggered++;
         }
       } else if (rule.actionType === 'SEND_TRANSACTIONAL') {

@@ -3,7 +3,7 @@ import { logger } from '../config/logger';
 
 const STALE_LOCK_MINUTES = 10;
 
-export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'snapshots' | 'imap';
+export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'sequences' | 'snapshots' | 'imap';
 
 /**
  * Claims the named job lock in one atomic statement. Fails CLOSED: if the

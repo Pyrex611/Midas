@@ -215,6 +215,8 @@ Goal: shorten time from signup to a first real email.
 
 **Watch out.** Idempotency on every sequence send; time zones; never send a step to someone who unsubscribed after enrolment.
 
+**Progress note (2026-12-26).** Phase 3 is complete: S1–S5 implemented and covered by `tests/phase3Adaptive.test.ts` (15 tests: resolver conditionals/fallbacks, HTML escaping, unsafe markup/URL rejection, safe Markdown rendering, adaptive create/update/preview/cache, smart-link resolution, reader snapshots), `tests/phase3Sequences.test.ts` (14 tests: idempotent enrolment, cumulative due dates, edit/delete shifts, quiet hours/time zones, bounded sweep, reply/unsubscribe stops, tracking), `tests/phase3Consent.test.ts` (9 tests: IP hashing, wording resolution, sanitized fields, audit records, list pagination, subscribe/confirm/recovery capture), and `tests/webhookEvents.test.ts` (7 tests: catalogue integrity/generated drift, subscription validation, `magnet.captured` and `email.delivered` payloads). Added the event catalogue to generated docs and Webhook settings/DeveloperDocs, with a Playwright catalogue check. Verified on branch `vercel`: `npm run verify` (65 files / 388 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (31 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), `npm run docs:check`, and `npm run test:e2e` (15/15).
+
 ---
 
 ## 7. Phase 4: Content Studio and images (about 2 weeks)

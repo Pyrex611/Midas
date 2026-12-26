@@ -11,6 +11,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { webhookDispatchService } from './webhookDispatch.service';
 import { logger } from '../config/logger';
 import { env } from '../config/env';
+import { sequenceService } from './sequence.service';
 
 const RECOVERY_COOLDOWN_DAYS = 14;
 
@@ -64,7 +65,7 @@ export class CaptureRecoveryService {
       }),
     ]);
 
-    if (isEmailBlocked(cleanEmail, blocklist)) {
+    if (isEmailBlocked(cleanEmail, blocklist, 'newsletter')) {
       return { status: 'SUPPRESSED' };
     }
 
@@ -127,6 +128,21 @@ export class CaptureRecoveryService {
         lastTouchedAt: new Date(),
       },
     });
+
+    webhookDispatchService
+      .dispatch({
+        userId: options.userId,
+        event: 'magnet.captured',
+        payload: {
+          captureSessionId: session.id,
+          email: cleanEmail,
+          gongId: options.gongId,
+          status: session.status,
+          partialData: mergedPartialData,
+          capturedAt: new Date().toISOString(),
+        },
+      })
+      .catch(() => {});
 
     return {
       status: session.status,
@@ -228,7 +244,7 @@ export class CaptureRecoveryService {
 
     // Reuse the normal subscribe suppression rules: recovery must never revive opted-out or blocked addresses.
     const suppressed =
-      isEmailBlocked(cleanEmail, blocklist) ||
+      isEmailBlocked(cleanEmail, blocklist, 'newsletter') ||
       existingSub?.status === 'UNSUBSCRIBED' ||
       existingSub?.status === 'BOUNCED' ||
       lead?.status === 'UNSUBSCRIBED' ||
@@ -305,6 +321,11 @@ export class CaptureRecoveryService {
           status: 'SUBSCRIBED',
         },
       });
+      if (!needsDoi) {
+        await sequenceService
+          .enrolForGongRecipient(session.userId, session.gongId, recipient.id)
+          .catch((err) => logger.warn({ err: err?.message, gongId: session.gongId, recipientId: recipient.id }, '[SEQUENCES] Enrolment on recovery failed'));
+      }
 
       await prisma.captureSession.update({
         where: { id: session.id },
@@ -465,7 +486,7 @@ export class CaptureRecoveryService {
             planGuardService.isOverMonthlyEmailLimit(sess.userId),
           ]);
 
-          if (isEmailBlocked(sess.email, blocklist) || recentRecovery) {
+          if (isEmailBlocked(sess.email, blocklist, 'newsletter') || recentRecovery) {
             await prisma.captureSession.update({
               where: { id: sess.id },
               data: { status: 'SUPPRESSED' },

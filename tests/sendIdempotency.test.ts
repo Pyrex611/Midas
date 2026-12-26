@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     sender: { update: vi.fn() },
     user: { findUnique: vi.fn() },
     subscription: { upsert: vi.fn(), update: vi.fn() },
+    blocklist: { findMany: vi.fn().mockResolvedValue([]) },
   },
   sendEmailNowMock: vi.fn(),
   ensureResetMock: vi.fn(),
@@ -84,6 +85,7 @@ function primeHappyPath() {
   mocks.prismaMock.pendingEmail.update.mockResolvedValue({});
   mocks.prismaMock.pendingEmail.updateMany.mockResolvedValue({ count: 1 });
   mocks.prismaMock.pendingEmail.delete.mockResolvedValue({});
+  mocks.prismaMock.blocklist.findMany.mockResolvedValue([]);
   mocks.ensureResetMock.mockResolvedValue({ ...sender });
   mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
   mocks.prismaMock.subscription.upsert.mockResolvedValue({

@@ -68,7 +68,7 @@ export class RefugeeMigratorService {
           skippedInvalid++;
           continue;
         }
-        if (isEmailBlocked(email, blocklist)) {
+        if (isEmailBlocked(email, blocklist, 'cold_outreach')) {
           suppressedCount++;
           continue;
         }
@@ -147,7 +147,7 @@ export class RefugeeMigratorService {
         skippedInvalid++;
         continue;
       }
-      if (isEmailBlocked(email, blocklist)) {
+      if (isEmailBlocked(email, blocklist, 'newsletter')) {
         suppressedCount++;
         continue;
       }

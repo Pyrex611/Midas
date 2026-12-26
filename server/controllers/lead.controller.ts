@@ -8,6 +8,7 @@ import { LeadUpdateSchema } from '../types/lead.types';
 import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { logger } from '../config/logger';
+import { normalizeSuppressionScope } from '../lib/blocklist';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -76,19 +77,28 @@ export const getUploadJobs = async (req: AuthRequest, res: Response, next: NextF
 
 export const getBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const list = await prisma.blocklist.findMany({ where: { userId: req.user!.id } });
-    res.json(list);
+    const list = await prisma.blocklist.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(list.map((row) => ({ ...row, scope: normalizeSuppressionScope(row.scope) })));
   } catch (error) { next(error); }
 };
 
 export const addBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { pattern } = req.body;
+    const { pattern, scope, reason } = req.body || {};
     if (!pattern || typeof pattern !== 'string' || !pattern.trim()) {
       return res.status(400).json({ error: 'Pattern is required' });
     }
-    const block = await prisma.blocklist.create({
-      data: { userId: req.user!.id, pattern: pattern.toLowerCase().trim() },
+    const cleanPattern = pattern.toLowerCase().trim().replace(/^\*@?/, '').replace(/^@/, '');
+    if (!cleanPattern) return res.status(400).json({ error: 'Pattern is required' });
+    const cleanScope = normalizeSuppressionScope(scope);
+    const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : null;
+    const block = await prisma.blocklist.upsert({
+      where: { userId_pattern_scope: { userId: req.user!.id, pattern: cleanPattern, scope: cleanScope } },
+      update: { reason: cleanReason },
+      create: { userId: req.user!.id, pattern: cleanPattern, scope: cleanScope, reason: cleanReason },
     });
     res.status(201).json(block);
   } catch (error) { next(error); }

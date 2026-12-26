@@ -22,6 +22,8 @@ import { webhookDispatchService } from '../../services/webhookDispatch.service';
 import { notificationService } from '../../services/notification.service';
 import { reconcileCampaignQueue } from '../../services/queueReconciliation.service';
 import { captureRecoveryService, extractEnrichedContext } from '../../services/captureRecovery.service';
+import { sequenceService } from '../../services/sequence.service';
+import { consentService, resolveConsentText, DEFAULT_CONSENT_TEXT } from '../../services/consent.service';
 import { generatePublishableKey } from '../../lib/apiKeys';
 import { logger } from '../../config/logger';
 import { safeWaitUntil } from '../../lib/waitUntil';
@@ -593,6 +595,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
     var endpoint = options.endpoint || (defaultBackend + '/api/public/town-crier/subscribe');
     var headline = escapeHtml(options.headline || (remoteCfg && remoteCfg.headline) || 'Join Our Newsletter');
     var subheadline = escapeHtml(options.subheadline || (remoteCfg && remoteCfg.subheadline) || 'Get high-signal insights and product updates delivered to your inbox.');
+    var consentText = escapeHtml(options.consentText || (remoteCfg && remoteCfg.consentText) || "By subscribing, you agree to receive email updates. You can unsubscribe at any time.");
     var radius = options.radius || '20px';
     var btnText = escapeHtml(options.buttonText || (remoteCfg && remoteCfg.buttonText) || 'Subscribe');
     var redirectUrl = options.redirectUrl || '';
@@ -650,6 +653,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       .tc-typo { display: none; font-size: 11px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 6px 10px; border-radius: 8px; margin-bottom: 10px; }
       .tc-error { display: none; padding: 10px 12px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; color: #9f1239; font-size: 12px; font-weight: 600; margin-top: 10px; }
       .tc-success { display: none; padding: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; text-align: center; color: #065f46; font-size: 13px; font-weight: 700; margin-top: 10px; }
+      .tc-consent { font-size: 11px; opacity: 0.74; margin-bottom: 10px; line-height: 1.45; }
       .tc-powered { margin-top: 14px; text-align: center; font-size: 10px; opacity: 0.65; }
       .tc-powered a { color: inherit; text-decoration: none; font-weight: 700; }
     \`;
@@ -668,6 +672,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
           <input type="text" id="tc-hp-trap" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />
           <div id="tc-step-1">\${step1Html}</div>
           <div id="tc-step-2" style="\${useProgressiveSteps ? 'display:none;' : ''}">\${step2Html}</div>
+          <div class="tc-consent" id="tc-consent">\${consentText}</div>
           \${useProgressiveSteps
             ? '<button type="button" class="tc-btn" id="btn-continue">Continue →</button><button type="submit" class="tc-btn" id="btn-submit" style="display:none;">' + btnText + '</button>'
             : '<button type="submit" class="tc-btn" id="btn-submit">' + btnText + '</button>'
@@ -875,6 +880,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
       var btnText = escapeHtml(el.getAttribute('data-button') || (remoteCfg && remoteCfg.buttonText) || 'Subscribe');
       var headline = escapeHtml(el.getAttribute('data-headline') || (remoteCfg && remoteCfg.headline) || 'Join our newsletter');
       var subheadline = escapeHtml(el.getAttribute('data-subheadline') || (remoteCfg && remoteCfg.subheadline) || 'Get updates in your inbox.');
+      var consentText = escapeHtml(el.getAttribute('data-consent') || (remoteCfg && remoteCfg.consentText) || "By subscribing, you agree to receive email updates. You can unsubscribe at any time.");
       var redirectUrl = el.getAttribute('data-redirect-url') || '';
       var rawTags = el.getAttribute('data-tags');
       var tags = rawTags ? rawTags.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : ['embed_inline'];
@@ -912,6 +918,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
         .tc-bool-expand.open { max-height: 80px; }
         .tc-typo { display: none; font-size: 11px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 6px 10px; border-radius: 8px; width: 100%; }
         .tc-error { display: none; padding: 8px 10px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; color: #9f1239; font-size: 11px; font-weight: 600; margin-top: 6px; }
+        .tc-consent { font-size: 11px; opacity: 0.74; margin: 2px 0 6px 0; line-height: 1.45; width: 100%; }
         .tc-powered { margin-top: 10px; font-size: 10px; opacity: 0.65; }
         .tc-powered a { color: inherit; text-decoration: none; font-weight: 700; }
       \`;
@@ -928,6 +935,7 @@ router.get('/widget.js', (_req: Request, res: Response) => {
           <form class="\${isHorizontal ? 'tc-form-row' : 'tc-form-col'}" id="tc-form">
             <input type="text" id="tc-hp-trap" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />
             \${fieldsMarkup}
+            <div class="tc-consent">\${consentText}</div>
             <button type="submit" class="tc-btn-sub">\${btnText}</button>
           </form>
           <div class="tc-error" id="tc-err"></div>
@@ -1115,6 +1123,7 @@ router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
         buttonText: true,
         showMidasBranding: true,
         cartRecoveryEnabled: true,
+        consentText: true,
       },
       });
     } else {
@@ -1138,6 +1147,7 @@ router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
           buttonText: true,
           showMidasBranding: true,
           cartRecoveryEnabled: true,
+          consentText: true,
         },
       });
     }
@@ -1145,7 +1155,7 @@ router.get('/gongs/:identifier/config', async (req: Request, res: Response) => {
     if (!gong) return res.status(404).json({ error: 'Gong configuration not found' });
 
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.json(gong);
+    res.json({ ...gong, consentText: resolveConsentText(gong) });
   } catch {
     res.status(500).json({ error: 'Could not load Gong configuration' });
   }
@@ -1311,7 +1321,47 @@ router.get('/confirm/:token', async (req: Request, res: Response) => {
         update: { status: 'SUBSCRIBED', cadence: rec.cadence },
         create: { gongId: rec.gongId, recipientId: rec.id, cadence: rec.cadence, status: 'SUBSCRIBED' },
       });
+      await sequenceService
+        .enrolForGongRecipient(rec.userId, rec.gongId, rec.id)
+        .catch((err) => logger.warn({ err: err?.message, gongId: rec.gongId, recipientId: rec.id }, '[SEQUENCES] Enrolment on confirmation failed'));
     }
+    try {
+      await consentService.recordConsent({
+        userId: rec.userId,
+        gongId: rec.gongId || null,
+        recipientId: rec.id,
+        email: rec.email,
+        phone: consentService.extractPhone({ metadata: rec.metadata }),
+        consentText: resolveConsentText(rec.gong),
+        source: 'double_opt_in_confirmed',
+        formFields: consentService.buildConsentFormFields({
+          metadata: rec.metadata,
+          name: rec.name,
+          cadence: rec.cadence,
+        }),
+        ip: consentService.extractRequestIp(req),
+        userAgent: consentService.extractRequestUserAgent(req),
+      });
+    } catch (consentErr: any) {
+      logger.warn({ err: consentErr?.message, recipientId: rec.id }, '[CONSENT] Failed to record consent on confirmation');
+    }
+    safeWaitUntil(
+      webhookDispatchService.dispatch({
+        userId: rec.userId,
+        event: 'magnet.completed',
+        payload: {
+          recipientId: rec.id,
+          email: rec.email,
+          name: rec.name,
+          cadence: rec.cadence,
+          gongId: rec.gongId || null,
+          gongSlug: rec.gong?.slug || null,
+          source: 'double_opt_in_confirmed',
+          status: 'SUBSCRIBED',
+          tags: rec.tags,
+        },
+      })
+    );
     if (rec.gong?.welcomeEmailEnabled) {
       safeWaitUntil(dispatchWelcomeAutoresponder(rec.userId, rec.gong, rec));
     }
@@ -1414,9 +1464,47 @@ router.post('/recover/:resumeToken/complete', async (req: Request, res: Response
       return res.status(400).json({ error: 'This address cannot be subscribed.' });
     }
     if (outcome.completed && 'recipient' in outcome && outcome.recipient) {
+      try {
+        const partialData = (outcome.session.partialData as Record<string, any>) || {};
+        await consentService.recordConsent({
+          userId: outcome.session.userId,
+          gongId: outcome.gong.id,
+          recipientId: outcome.recipient.id,
+          email: outcome.recipient.email,
+          phone: consentService.extractPhone({ partialData, metadata: partialData }),
+          consentText: resolveConsentText(outcome.gong),
+          source: 'cart_recovery',
+          formFields: consentService.buildConsentFormFields({
+            partialData,
+            name: outcome.recipient.name,
+            cadence: outcome.recipient.cadence,
+          }),
+          ip: consentService.extractRequestIp(req),
+          userAgent: consentService.extractRequestUserAgent(req),
+        });
+      } catch (consentErr: any) {
+        logger.warn({ err: consentErr?.message, recipientId: outcome.recipient.id }, '[CONSENT] Failed to record consent on recovery completion');
+      }
       if (outcome.needsConfirmation) {
         return res.json({ success: true, needsConfirmation: true });
       }
+      safeWaitUntil(
+        webhookDispatchService.dispatch({
+          userId: outcome.session.userId,
+          event: 'magnet.completed',
+          payload: {
+            recipientId: outcome.recipient.id,
+            email: outcome.recipient.email,
+            name: outcome.recipient.name,
+            cadence: outcome.recipient.cadence,
+            gongId: outcome.gong.id,
+            gongSlug: outcome.gong.slug || null,
+            source: 'cart_recovery',
+            status: outcome.recipient.status,
+            tags: outcome.recipient.tags,
+          },
+        })
+      );
       safeWaitUntil(dispatchWelcomeAutoresponder(outcome.session.userId, outcome.gong, outcome.recipient));
       safeWaitUntil(incrementGongDailyMetric(outcome.gong.id, 'completions'));
       return res.json({ success: true, completed: true });
@@ -1442,6 +1530,9 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
       await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
       await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
       await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
+      await sequenceService
+        .cancelPendingForRecipient(recipient.id, 'unsubscribed')
+        .catch((err) => logger.warn({ err: err?.message, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on unsubscribe failed'));
       safeWaitUntil(
         webhookDispatchService.dispatch({
           userId: recipient.userId,
@@ -1472,6 +1563,9 @@ router.post('/recipients/unsubscribe/:token', async (req: Request, res: Response
     await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
     await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
     await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
+    await sequenceService
+      .cancelPendingForRecipient(recipient.id, 'unsubscribed')
+      .catch((err) => logger.warn({ err: err?.message, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on unsubscribe failed'));
     res.status(200).send('OK');
   } catch {
     res.status(500).send('Error');
@@ -1539,7 +1633,7 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
             unsubscribeToken: crypto.randomBytes(16).toString('hex'),
           };
         })
-        .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist));
+        .filter((s: BulkSubscriberRow) => Boolean(s.email) && s.email.includes('@') && !isEmailBlocked(s.email, blocklist, 'newsletter'));
 
       const uniqueEmails: string[] = Array.from(new Set<string>(validSubscribers.map((s) => s.email)));
       const existingRows = uniqueEmails.length > 0
@@ -1580,7 +1674,7 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
       return res.status(400).json({ error: 'A valid email address is required' });
     }
 
-    if (isEmailBlocked(cleanEmail, blocklist)) {
+    if (isEmailBlocked(cleanEmail, blocklist, 'newsletter')) {
       return res.status(400).json({ error: 'This email is suppressed by workspace blocklist rules.' });
     }
 
@@ -1661,6 +1755,11 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
         update: { cadence: requestedCadence, status: 'SUBSCRIBED' },
         create: { gongId: targetGong.id, recipientId: recipient.id, cadence: requestedCadence, status: 'SUBSCRIBED' },
       });
+      if (!needsDoi) {
+        await sequenceService
+          .enrolForGongRecipient(userId, targetGong.id, recipient.id)
+          .catch((err) => logger.warn({ err: err?.message, gongId: targetGong.id, recipientId: recipient.id }, '[SEQUENCES] Enrolment on subscribe failed'));
+      }
 
       await captureRecoveryService.markCompletedForSubscription(
         targetGong.id,
@@ -1669,6 +1768,36 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
         typeof payload.captureSessionToken === 'string' ? payload.captureSessionToken : undefined
       );
       safeWaitUntil(incrementGongDailyMetric(targetGong.id, 'completions'));
+    }
+
+    const subscribeSource =
+      typeof payload.source === 'string' && payload.source.trim()
+        ? payload.source.trim().slice(0, 80)
+        : isPublishableKey
+        ? 'publishable_embed'
+        : 'website_form';
+
+    try {
+      const consentFields = consentService.buildConsentFormFields({
+        ...payload,
+        name: recipient.name,
+        cadence: recipient.cadence,
+        metadata: enrichedMeta,
+      });
+      await consentService.recordConsent({
+        userId,
+        gongId: targetGong?.id || null,
+        recipientId: recipient.id,
+        email: recipient.email,
+        phone: consentService.extractPhone(payload) || consentService.extractPhone({ metadata: enrichedMeta }),
+        consentText: resolveConsentText(targetGong),
+        source: subscribeSource,
+        formFields: consentFields,
+        ip: consentService.extractRequestIp(req),
+        userAgent: consentService.extractRequestUserAgent(req),
+      });
+    } catch (consentErr: any) {
+      logger.warn({ err: consentErr?.message, userId, gongId: targetGong?.id || null }, '[CONSENT] Failed to record consent on subscribe');
     }
 
     if (needsDoi && confirmToken && targetGong) {
@@ -1758,6 +1887,26 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
         },
       })
     );
+
+    if (!needsDoi) {
+      safeWaitUntil(
+        webhookDispatchService.dispatch({
+          userId,
+          event: 'magnet.completed',
+          payload: {
+            recipientId: recipient.id,
+            email: recipient.email,
+            name: recipient.name,
+            cadence: recipient.cadence,
+            gongId: targetGong?.id || null,
+            gongSlug: targetGong?.slug || null,
+            source: subscribeSource,
+            status: recipient.status,
+            tags: recipient.tags,
+          },
+        })
+      );
+    }
 
     if (targetGong?.id) safeWaitUntil(notificationService.notifyNewSubscriber(userId, targetGong.id, targetGong.name || 'your newsletter', recipient.email));
 
@@ -1887,6 +2036,15 @@ router.patch('/subscribers/preferences', requireApiKeyScope('town_crier:write'),
         update: { status: st, cadence: cleanCadence },
         create: { gongId: g.id, recipientId: recipient.id, status: st, cadence: cleanCadence },
       });
+      if (st === 'SUBSCRIBED') {
+        await sequenceService
+          .enrolForGongRecipient(userId, g.id, recipient.id)
+          .catch((err) => logger.warn({ err: err?.message, gongId: g.id, recipientId: recipient.id }, '[SEQUENCES] Enrolment on preference update failed'));
+      } else {
+        await sequenceService
+          .cancelPendingForGong(recipient.id, g.id, 'unsubscribed')
+          .catch((err) => logger.warn({ err: err?.message, gongId: g.id, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on preference update failed'));
+      }
     }
   }
 

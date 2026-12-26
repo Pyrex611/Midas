@@ -885,7 +885,7 @@
     {
       "name": "midas_list_suppression",
       "title": "List Workspace Blocklist / Suppression Rules",
-      "description": "List email and domain suppression rules enforced across CSV imports, public signups and campaign sends. Read-only.",
+      "description": "List workspace suppression rules with their scope (all, cold_outreach, newsletter) and optional reason. Read-only.",
       "requiredScope": "leads:read",
       "annotations": {
         "readOnlyHint": true,
@@ -902,7 +902,7 @@
     {
       "name": "midas_manage_suppression",
       "title": "Manage Workspace Blocklist / Suppression Rules",
-      "description": "List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups.",
+      "description": "List, add, or remove scoped email/domain suppression rules. Scope defaults to all; use newsletter or cold_outreach to suppress only one channel.",
       "requiredScope": "leads:write",
       "annotations": {
         "readOnlyHint": false,
@@ -924,6 +924,15 @@
           "pattern": {
             "type": "string",
             "description": "Domain or email pattern (e.g. competitor.com)."
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["all", "cold_outreach", "newsletter"],
+            "description": "Suppression scope. Defaults to all. For remove, omit to remove across every scope."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Optional internal note explaining why the rule exists."
           }
         },
         "required": [

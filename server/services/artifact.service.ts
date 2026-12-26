@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { blobService } from './blob.service';
 import { planGuardService } from './billing/planGuard.service';
@@ -18,6 +19,15 @@ import {
   verifyArtifactToken,
   verifyArtifactUploadToken,
 } from '../lib/artifactLinks';
+import { personalisationService } from './personalisation.service';
+import {
+  AdaptiveFormat,
+  assertSafeRenderedHtml,
+  escapeHtml,
+  normalizeAdaptiveFormat,
+  renderMarkdownToHtml,
+  validateAdaptiveTemplate,
+} from '../lib/adaptiveTemplates';
 
 // Legacy inline route cap under Vercel's 4.5MB request-body limit. Larger files use signed direct uploads.
 export const MAX_ARTIFACT_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -58,6 +68,38 @@ export interface ArtifactScope {
   broadcastId?: string | null;
 }
 
+export interface AdaptiveRenderResult {
+  contentHtml: string;
+  contentText: string;
+  values: Record<string, string>;
+  unresolved: string[];
+  renderedHash: string;
+  format: AdaptiveFormat;
+  version: number;
+  cached: boolean;
+}
+
+interface AdaptiveCacheEntry {
+  contentHtml: string;
+  contentText: string;
+  values: Record<string, string>;
+  unresolved: string[];
+  renderedHash: string;
+  format: AdaptiveFormat;
+}
+
+const ADAPTIVE_RENDER_CACHE_MAX = 250;
+const ARTIFACT_EVENT_CONTENT_MAX = 20_000;
+const adaptiveRenderCache = new Map<string, AdaptiveCacheEntry>();
+
+function sanitizeRenderValues(values: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values).slice(0, 100)) {
+    out[String(key).slice(0, 80)] = String(value ?? '').slice(0, 500);
+  }
+  return out;
+}
+
 export class ArtifactService {
   public decorateArtifact<T extends { id: string }>(artifact: T, baseUrl = resolvePublicBaseUrl()) {
     return {
@@ -85,6 +127,7 @@ export class ArtifactService {
   /** Verifies a /r/<token> link and checks the artifact still exists. Returns null when the link is dead. */
   async resolveSmartLink(token: string): Promise<{
     artifactId: string;
+    userId: string;
     url: string;
     leadId?: string;
     recipientId?: string;
@@ -97,6 +140,11 @@ export class ArtifactService {
     sizeBytes: number | null;
     attachmentMode: string;
     scanStatus: string;
+    mode: 'STATIC' | 'ADAPTIVE';
+    templateBody: string | null;
+    defaults: Record<string, unknown> | null;
+    format: string;
+    version: number;
   } | null> {
     const payload = verifyArtifactToken(token);
     if (!payload) return null;
@@ -104,6 +152,7 @@ export class ArtifactService {
       where: { id: payload.a },
       select: {
         id: true,
+        userId: true,
         url: true,
         title: true,
         description: true,
@@ -114,30 +163,52 @@ export class ArtifactService {
         sizeBytes: true,
         attachmentMode: true,
         scanStatus: true,
+        mode: true,
+        templateBody: true,
+        defaults: true,
+        format: true,
+        version: true,
       },
     });
     if (!artifact) return null;
-    try {
-      const parsed = new URL(artifact.url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-      return {
-        artifactId: artifact.id,
-        url: parsed.toString(),
-        leadId: payload.l,
-        recipientId: payload.r,
-        title: artifact.title,
-        description: artifact.description,
-        kind: artifact.kind,
-        type: artifact.type,
-        slug: artifact.slug,
-        mimeType: artifact.mimeType,
-        sizeBytes: artifact.sizeBytes,
-        attachmentMode: artifact.attachmentMode,
-        scanStatus: artifact.scanStatus,
-      };
-    } catch {
-      return null;
+    const mode: 'STATIC' | 'ADAPTIVE' = artifact.mode === 'ADAPTIVE' ? 'ADAPTIVE' : 'STATIC';
+    const rawUrl = String(artifact.url || '').trim();
+    let normalizedUrl = '';
+    if (rawUrl) {
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        normalizedUrl = parsed.toString();
+      } catch {
+        return null;
+      }
     }
+    if (mode === 'STATIC' && !normalizedUrl) return null;
+    if (mode === 'ADAPTIVE' && !artifact.templateBody) return null;
+    return {
+      artifactId: artifact.id,
+      userId: artifact.userId,
+      url: normalizedUrl,
+      leadId: payload.l,
+      recipientId: payload.r,
+      title: artifact.title,
+      description: artifact.description,
+      kind: artifact.kind,
+      type: artifact.type,
+      slug: artifact.slug,
+      mimeType: artifact.mimeType,
+      sizeBytes: artifact.sizeBytes,
+      attachmentMode: artifact.attachmentMode,
+      scanStatus: artifact.scanStatus,
+      mode,
+      templateBody: artifact.templateBody || null,
+      defaults:
+        artifact.defaults && typeof artifact.defaults === 'object' && !Array.isArray(artifact.defaults)
+          ? (artifact.defaults as Record<string, unknown>)
+          : null,
+      format: artifact.format || 'WEB',
+      version: artifact.version || 1,
+    };
   }
 
   async recordEvent(input: {
@@ -147,6 +218,11 @@ export class ArtifactService {
     recipientId?: string | null;
     ipHash?: string | null;
     userAgent?: string | null;
+    render?: {
+      hash: string;
+      content: string;
+      values: Record<string, string>;
+    } | null;
   }) {
     await prisma.artifactEvent.create({
       data: {
@@ -156,6 +232,13 @@ export class ArtifactService {
         recipientId: input.recipientId || null,
         ipHash: input.ipHash || null,
         userAgent: input.userAgent ? input.userAgent.slice(0, 300) : null,
+        ...(input.render
+          ? {
+              renderHash: input.render.hash,
+              renderedContent: input.render.content.slice(0, ARTIFACT_EVENT_CONTENT_MAX),
+              renderValues: sanitizeRenderValues(input.render.values),
+            }
+          : {}),
       },
     });
 
@@ -704,6 +787,357 @@ export class ArtifactService {
           contentType: r.mimeType || undefined,
         };
       });
+  }
+
+  private normalizeAdaptiveDefaults(raw: unknown): Record<string, string> | null {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('Template defaults must be a JSON object of variable names to fallback values.');
+    }
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length > 50) throw new Error('Template defaults can contain at most 50 entries.');
+    const out: Record<string, string> = {};
+    for (const [rawKey, rawValue] of entries) {
+      const key = String(rawKey).trim();
+      if (!/^[A-Za-z0-9_.-]{1,80}$/.test(key)) {
+        throw new Error(`Invalid default variable name: ${key || '(empty)'}`);
+      }
+      if (rawValue === null || rawValue === undefined) continue;
+      if (typeof rawValue === 'object') {
+        throw new Error(`Default value for ${key} must be text, a number or a boolean.`);
+      }
+      out[key] = String(rawValue).slice(0, 1000);
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  private normalizeAdaptiveUrlInput(raw: unknown): Promise<string> {
+    const value = String(raw ?? '').trim();
+    if (!value) return Promise.resolve('');
+    return assertSafePublicUrl(value).then((url) => url.toString());
+  }
+
+  async createAdaptiveArtifact(
+    userId: string,
+    input: {
+      title: string;
+      slug?: string;
+      description?: string;
+      usagePrompt?: string;
+      templateBody: string;
+      format?: string;
+      defaults?: Record<string, unknown> | null;
+      url?: string | null;
+      isOneTime?: boolean;
+      campaignId?: string | null;
+      gongId?: string | null;
+      broadcastId?: string | null;
+    }
+  ) {
+    const title = String(input.title ?? '').trim();
+    if (!title) throw new Error('Title is required');
+    if (title.length > 200) throw new Error('Title must be 200 characters or fewer.');
+    const format = normalizeAdaptiveFormat(input.format);
+    const templateBody = validateAdaptiveTemplate(input.templateBody, format);
+    const defaults = this.normalizeAdaptiveDefaults(input.defaults);
+    const url = await this.normalizeAdaptiveUrlInput(input.url);
+
+    await planGuardService.assertArtifactCapacity(userId, {
+      campaignId: input.campaignId,
+      gongId: input.gongId,
+      broadcastId: input.broadcastId,
+    });
+
+    return prisma.artifact.create({
+      data: {
+        userId,
+        campaignId: input.campaignId || null,
+        gongId: input.gongId || null,
+        broadcastId: input.broadcastId || null,
+        title,
+        slug: this.cleanSlug(input.slug || title),
+        description: input.description?.trim() || null,
+        usagePrompt: input.usagePrompt?.trim() || null,
+        type: 'DOCUMENT',
+        attachmentMode: 'LINK',
+        isOneTime: Boolean(input.isOneTime),
+        url,
+        kind: 'TEMPLATE',
+        mode: 'ADAPTIVE',
+        templateBody,
+        ...(defaults ? { defaults: defaults as any } : {}),
+        format,
+        scanStatus: 'CLEAN',
+        version: 1,
+      },
+    });
+  }
+
+  async updateAdaptiveArtifact(
+    userId: string,
+    artifactId: string,
+    input: {
+      title?: string;
+      slug?: string;
+      description?: string | null;
+      usagePrompt?: string | null;
+      templateBody?: string;
+      format?: string;
+      defaults?: Record<string, unknown> | null;
+      url?: string | null;
+      isOneTime?: boolean;
+    }
+  ) {
+    const existing = await prisma.artifact.findFirst({
+      where: { id: artifactId, userId },
+      select: {
+        id: true,
+        mode: true,
+        title: true,
+        slug: true,
+        description: true,
+        usagePrompt: true,
+        templateBody: true,
+        format: true,
+        defaults: true,
+        url: true,
+        isOneTime: true,
+        version: true,
+      },
+    });
+    if (!existing) throw new Error('Artifact not found');
+    if (existing.mode !== 'ADAPTIVE') {
+      throw new Error('Only adaptive reader artifacts can be edited. Replace static links or upload a new file instead.');
+    }
+
+    const nextFormat = input.format !== undefined ? normalizeAdaptiveFormat(input.format) : normalizeAdaptiveFormat(existing.format);
+    const nextTemplateRaw = input.templateBody !== undefined ? input.templateBody : existing.templateBody;
+    if (!nextTemplateRaw) throw new Error('Template content is required.');
+    const templateBody = validateAdaptiveTemplate(nextTemplateRaw, nextFormat);
+    const nextDefaults =
+      input.defaults !== undefined
+        ? this.normalizeAdaptiveDefaults(input.defaults)
+        : existing.defaults && typeof existing.defaults === 'object' && !Array.isArray(existing.defaults)
+        ? (existing.defaults as Record<string, unknown>)
+        : null;
+    const nextUrl = input.url !== undefined ? await this.normalizeAdaptiveUrlInput(input.url) : existing.url;
+    const title = input.title !== undefined ? String(input.title).trim() : existing.title;
+    if (!title) throw new Error('Title is required');
+    if (title.length > 200) throw new Error('Title must be 200 characters or fewer.');
+
+    return prisma.artifact.update({
+      where: { id: existing.id },
+      data: {
+        title,
+        slug: input.slug !== undefined ? this.cleanSlug(input.slug || title) : existing.slug,
+        description: input.description !== undefined ? input.description?.trim() || null : existing.description,
+        usagePrompt: input.usagePrompt !== undefined ? input.usagePrompt?.trim() || null : existing.usagePrompt,
+        templateBody,
+        format: nextFormat,
+        ...(input.defaults !== undefined ? { defaults: nextDefaults ? (nextDefaults as any) : Prisma.DbNull } : {}),
+        url: nextUrl,
+        ...(input.isOneTime !== undefined ? { isOneTime: Boolean(input.isOneTime) } : {}),
+        version: { increment: 1 },
+      },
+    });
+  }
+
+  private adaptiveCacheKey(
+    artifact: { id: string; version: number; templateBody: string | null; format?: string | null; defaults?: unknown },
+    values: Record<string, string>,
+    format: AdaptiveFormat
+  ): string {
+    const sortedValues = Object.keys(values)
+      .sort()
+      .map((key) => [key, values[key]]);
+    return crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          artifactId: artifact.id,
+          version: artifact.version,
+          format,
+          templateBody: artifact.templateBody || '',
+          defaults: artifact.defaults || null,
+          values: sortedValues,
+        })
+      )
+      .digest('hex');
+  }
+
+  private renderAdaptiveTemplateFor(
+    artifact: { id: string; version: number; templateBody: string | null; format?: string | null; defaults?: unknown },
+    lead: any,
+    recipient?: any,
+    allowCache = true
+  ): Omit<AdaptiveRenderResult, 'cached'> & { cacheable: boolean } {
+    if (!artifact.templateBody) throw new Error('This adaptive artifact has no template content.');
+    const format = normalizeAdaptiveFormat(artifact.format);
+    const defaults =
+      artifact.defaults && typeof artifact.defaults === 'object' && !Array.isArray(artifact.defaults)
+        ? (artifact.defaults as Record<string, unknown>)
+        : null;
+    const template = validateAdaptiveTemplate(artifact.templateBody, format);
+    const rendered = personalisationService.renderTemplate(lead || {}, template, {
+      format,
+      defaults,
+      recipient,
+    });
+    const contentText = rendered.content;
+    let contentHtml = contentText;
+    if (format === 'MARKDOWN') {
+      contentHtml = renderMarkdownToHtml(contentText);
+    } else if (!contentHtml.trim()) {
+      contentHtml = `<p>${escapeHtml(contentText)}</p>`;
+    }
+    assertSafeRenderedHtml(contentHtml);
+    const renderedHash = crypto
+      .createHash('sha256')
+      .update(`${artifact.id}:${artifact.version}:${format}:${contentHtml}`)
+      .digest('hex');
+
+    if (allowCache) {
+      const key = this.adaptiveCacheKey(artifact, rendered.values, format);
+      adaptiveRenderCache.delete(key);
+      adaptiveRenderCache.set(key, {
+        contentHtml,
+        contentText,
+        values: rendered.values,
+        unresolved: rendered.unresolved,
+        renderedHash,
+        format,
+      });
+      if (adaptiveRenderCache.size > ADAPTIVE_RENDER_CACHE_MAX) {
+        const oldest = adaptiveRenderCache.keys().next().value;
+        if (oldest) adaptiveRenderCache.delete(oldest);
+      }
+    }
+
+    return {
+      contentHtml,
+      contentText,
+      values: rendered.values,
+      unresolved: rendered.unresolved,
+      renderedHash,
+      format,
+      version: artifact.version || 1,
+      cacheable: allowCache,
+    };
+  }
+
+  async renderAdaptiveArtifact(
+    artifact: {
+      id: string;
+      userId?: string;
+      version: number;
+      templateBody: string | null;
+      format?: string | null;
+      defaults?: unknown;
+      leadId?: string | null;
+      recipientId?: string | null;
+    },
+    opts?: { leadId?: string | null; recipientId?: string | null }
+  ): Promise<AdaptiveRenderResult> {
+    if (!artifact.templateBody) throw new Error('This adaptive artifact has no template content.');
+    const format = normalizeAdaptiveFormat(artifact.format);
+    const leadId = opts?.leadId ?? artifact.leadId ?? null;
+    const recipientId = opts?.recipientId ?? artifact.recipientId ?? null;
+    const [lead, recipient] = await Promise.all([
+      leadId ? prisma.lead.findUnique({ where: { id: leadId } }).catch(() => null) : Promise.resolve(null),
+      recipientId
+        ? prisma.newsletterRecipient.findUnique({ where: { id: recipientId } }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const previewKey = this.adaptiveCacheKey(artifact, {}, format);
+    const snapshot = this.renderAdaptiveTemplateFor(artifact, lead, recipient, false);
+    // Recompute the key from the values that actually rendered so identical recipient contexts reuse cached HTML.
+    const cacheKey = this.adaptiveCacheKey(artifact, snapshot.values, format);
+    const cached = adaptiveRenderCache.get(cacheKey);
+    if (cached && cached.renderedHash === snapshot.renderedHash) {
+      adaptiveRenderCache.delete(cacheKey);
+      adaptiveRenderCache.set(cacheKey, cached);
+      return { ...cached, version: snapshot.version, cached: true };
+    }
+    adaptiveRenderCache.delete(previewKey);
+    adaptiveRenderCache.set(cacheKey, {
+      contentHtml: snapshot.contentHtml,
+      contentText: snapshot.contentText,
+      values: snapshot.values,
+      unresolved: snapshot.unresolved,
+      renderedHash: snapshot.renderedHash,
+      format: snapshot.format,
+    });
+    if (adaptiveRenderCache.size > ADAPTIVE_RENDER_CACHE_MAX) {
+      const oldest = adaptiveRenderCache.keys().next().value;
+      if (oldest) adaptiveRenderCache.delete(oldest);
+    }
+    return { ...snapshot, cached: false };
+  }
+
+  async previewAdaptiveArtifact(
+    userId: string,
+    artifactId: string,
+    sample?: Record<string, any> | null
+  ): Promise<Omit<AdaptiveRenderResult, 'cached'>> {
+    const artifact = await prisma.artifact.findFirst({
+      where: { id: artifactId, userId },
+      select: {
+        id: true,
+        mode: true,
+        version: true,
+        templateBody: true,
+        format: true,
+        defaults: true,
+      },
+    });
+    if (!artifact) throw new Error('Artifact not found');
+    if (artifact.mode !== 'ADAPTIVE' || !artifact.templateBody) {
+      throw new Error('Only adaptive reader artifacts can be previewed.');
+    }
+    const input = sample && typeof sample === 'object' && !Array.isArray(sample) ? sample : {};
+    const customAttributes: Record<string, any> = {
+      ...(input.customAttributes && typeof input.customAttributes === 'object' ? input.customAttributes : {}),
+    };
+    if (input.niche !== undefined) customAttributes.niche = input.niche;
+    if (input.industry !== undefined) customAttributes.industry = input.industry;
+    if (input.company !== undefined) customAttributes.company = input.company;
+    const signalData: Record<string, any> = {
+      ...(input.signalData && typeof input.signalData === 'object' ? input.signalData : {}),
+    };
+    if (input.niche !== undefined) signalData.niche = input.niche;
+    if (input.industry !== undefined) signalData.industry = input.industry;
+    const enrichedData: Record<string, any> = {
+      ...(input.enrichedData && typeof input.enrichedData === 'object' ? input.enrichedData : {}),
+    };
+    if (input.industry !== undefined) enrichedData.industry = input.industry;
+    const pseudoLead = {
+      id: 'preview',
+      email: input.email || 'preview@example.com',
+      name: input.name || input.fullName || '',
+      firstName: input.firstName || undefined,
+      company: input.company || undefined,
+      position: input.position || input.role || undefined,
+      timezone: input.timezone || undefined,
+      customAttributes,
+      signalData,
+      enrichedData,
+    };
+    const result = this.renderAdaptiveTemplateFor(
+      artifact,
+      pseudoLead,
+      input.recipient && typeof input.recipient === 'object' ? input.recipient : undefined,
+      false
+    );
+    return {
+      contentHtml: result.contentHtml,
+      contentText: result.contentText,
+      values: result.values,
+      unresolved: result.unresolved,
+      renderedHash: result.renderedHash,
+      format: result.format,
+      version: result.version,
+    };
   }
 
   async buildArtifactsPromptContext(

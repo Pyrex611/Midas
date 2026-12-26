@@ -41,6 +41,7 @@ function formatBytes(bytes?: number | null): string {
 }
 
 function artifactLabel(a: any): string {
+  if (a.mode === 'ADAPTIVE' || a.kind === 'TEMPLATE') return 'PAGE';
   if (a.kind === 'FILE') {
     const ext = String(a.mimeType || '').split('/')[1] || String(a.url || '').split('?')[0].split('.').pop() || 'FILE';
     return ext.slice(0, 4).toUpperCase();
@@ -49,6 +50,7 @@ function artifactLabel(a: any): string {
 }
 
 function artifactTypeClass(a: any): string {
+  if (a.mode === 'ADAPTIVE' || a.kind === 'TEMPLATE') return 'bg-indigo-50 text-indigo-700';
   if (a.kind !== 'FILE') return 'bg-gold-100 text-amber-800';
   if (String(a.mimeType || '').startsWith('image/')) return 'bg-sky-50 text-sky-700';
   if (String(a.mimeType || '').startsWith('video/')) return 'bg-indigo-50 text-indigo-700';
@@ -78,7 +80,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [usage, setUsage] = useState<UsageInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<'LINK' | 'UPLOAD'>('LINK');
+  const [mode, setMode] = useState<'LINK' | 'UPLOAD' | 'ADAPTIVE'>('LINK');
 
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
@@ -87,6 +89,16 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const [attachmentMode, setAttachmentMode] = useState<'LINK' | 'MIME_ATTACHMENT'>('LINK');
   const [isOneTime, setIsOneTime] = useState(Boolean(broadcastId));
   const [linkUrl, setLinkUrl] = useState('');
+  const [adaptiveFormat, setAdaptiveFormat] = useState<'MARKDOWN' | 'HTML'>('MARKDOWN');
+  const [templateBody, setTemplateBody] = useState('');
+  const [adaptiveDefaults, setAdaptiveDefaults] = useState('');
+  const [adaptivePreview, setAdaptivePreview] = useState<{
+    loading: boolean;
+    html?: string;
+    values?: Record<string, string>;
+    unresolved?: string[];
+    error?: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -138,6 +150,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
 
   const resetForm = () => {
     setTitle(''); setSlug(''); setDescription(''); setUsagePrompt(''); setLinkUrl('');
+    setTemplateBody(''); setAdaptiveDefaults(''); setAdaptiveFormat('MARKDOWN');
   };
 
   const handleAddLink = async (e: React.FormEvent) => {
@@ -166,6 +179,81 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleAddAdaptive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !templateBody.trim()) return;
+    let defaults: Record<string, string> | null = null;
+    if (adaptiveDefaults.trim()) {
+      try {
+        const parsed = JSON.parse(adaptiveDefaults);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Defaults must be a JSON object.');
+        }
+        defaults = Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v ?? '')]));
+      } catch {
+        toast.error('Default values must be valid JSON, for example {"niche": "your industry"}.', 'Template Defaults');
+        return;
+      }
+    }
+    setSaving(true);
+    try {
+      await artifactAPI.createAdaptive({
+        title: title.trim(),
+        slug: slug.trim() || undefined,
+        description: description.trim() || undefined,
+        usagePrompt: usagePrompt.trim() || undefined,
+        templateBody,
+        format: adaptiveFormat,
+        defaults,
+        url: linkUrl.trim() || null,
+        isOneTime,
+        campaignId: campaignId || null,
+        gongId: gongId || null,
+        broadcastId: broadcastId || null,
+      });
+      toast.success('Adaptive page saved', 'Artifact Added');
+      resetForm();
+      await fetchAll();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to save adaptive page'), 'Artifact');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openPreview = (artifact: any) => {
+    setPreview(artifact);
+    setAdaptivePreview(null);
+    if (artifact.mode === 'ADAPTIVE' || artifact.kind === 'TEMPLATE') {
+      setAdaptivePreview({ loading: true });
+      artifactAPI
+        .previewAdaptive(artifact.id, {
+          name: 'Alex Morgan',
+          firstName: 'Alex',
+          company: 'Bright Smiles Dental',
+          niche: 'Dental',
+          email: 'alex@brightsmiles.example',
+        })
+        .then((res) => {
+          const data = res.data || {};
+          setAdaptivePreview({
+            loading: false,
+            html: data.contentHtml || '',
+            values: data.values || {},
+            unresolved: data.unresolved || [],
+          });
+        })
+        .catch((err: any) => {
+          setAdaptivePreview({ loading: false, error: getErrorMessage(err, 'Could not render preview') });
+        });
+    }
+  };
+
+  const closePreview = () => {
+    setPreview(null);
+    setAdaptivePreview(null);
   };
 
   const handleFileUpload = async (file: File) => {
@@ -407,6 +495,13 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               >
                 Upload File
               </button>
+              <button
+                type="button"
+                onClick={() => { setMode('ADAPTIVE'); setAttachmentMode('LINK'); }}
+                className={`px-3 py-1 font-bold rounded-lg ${mode === 'ADAPTIVE' ? 'bg-royal-700 text-white' : 'text-royal-800'}`}
+              >
+                Adaptive Page
+              </button>
             </div>
 
             {mode === 'UPLOAD' && (
@@ -487,6 +582,59 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               >
                 {saving ? '...' : 'Save Link'}
               </button>
+            </div>
+          ) : mode === 'ADAPTIVE' ? (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <select
+                  value={adaptiveFormat}
+                  onChange={(e) => setAdaptiveFormat(e.target.value as 'MARKDOWN' | 'HTML')}
+                  aria-label="Adaptive template format"
+                  className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-bold"
+                >
+                  <option value="MARKDOWN">Markdown (recommended)</option>
+                  <option value="HTML">HTML body</option>
+                </select>
+                <input
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="Optional CTA URL (https://...)"
+                  aria-label="Optional adaptive resource URL"
+                  className="sm:col-span-2 px-3 py-1.5 bg-white border border-royal-700/10 rounded-lg font-mono"
+                />
+              </div>
+              <textarea
+                value={templateBody}
+                onChange={(e) => setTemplateBody(e.target.value)}
+                rows={7}
+                placeholder={adaptiveFormat === 'MARKDOWN'
+                  ? '# Hello {{name | "there"}}\n\n{{#if niche == "Dental"}}A note for dental teams.{{else}}A note for your team.{{/if}}'
+                  : '<h2>Hello {{name | "there"}}</h2>\n<p>Written for {{company | "your company"}}.</p>'}
+                aria-label="Adaptive template content"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px] leading-relaxed"
+              />
+              <textarea
+                value={adaptiveDefaults}
+                onChange={(e) => setAdaptiveDefaults(e.target.value)}
+                rows={2}
+                placeholder='Fallback defaults JSON (optional): {"niche": "your industry", "company": "your company"}'
+                aria-label="Adaptive template defaults"
+                className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-lg font-mono text-[11px]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] text-thistle-500 max-w-md">
+                  Values are HTML-escaped per recipient. Use {'{{name | "there"}}'}, {'{{company}}'}, {'{{niche}}'} and {'{{#if niche == "Dental"}}'}...{'{{else}}'}...{'{{/if}}'}. Script tags and event handlers are rejected.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAddAdaptive}
+                  disabled={saving || atCapacity || !title.trim() || !templateBody.trim()}
+                  className="px-4 py-1.5 btn-royal rounded-lg font-bold disabled:opacity-50"
+                >
+                  {saving ? '...' : 'Save Adaptive Page'}
+                </button>
+              </div>
             </div>
           ) : (
             <div>
@@ -576,11 +724,13 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-bold text-royal-950 truncate">{a.title}</span>
                     <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
-                      a.attachmentMode === 'MIME_ATTACHMENT'
+                      a.mode === 'ADAPTIVE'
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        : a.attachmentMode === 'MIME_ATTACHMENT'
                         ? 'bg-royal-700 text-gold-300 border-royal-700/12'
                         : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     }`}>
-                      {a.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
+                      {a.mode === 'ADAPTIVE' ? 'ADAPTIVE' : a.attachmentMode === 'MIME_ATTACHMENT' ? 'MIME FILE' : 'SMART LINK'}
                     </span>
                     {a.kind === 'FILE' && (
                       <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
@@ -602,6 +752,11 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                       Hosted file · {formatBytes(a.sizeBytes)} · {a.mimeType || 'file'}
                     </p>
                   )}
+                  {(a.mode === 'ADAPTIVE' || a.kind === 'TEMPLATE') && (
+                    <p className="text-[10px] text-thistle-500">
+                      Adaptive page · {a.format || 'MARKDOWN'} · v{a.version || 1}
+                    </p>
+                  )}
                   <code className="text-[10px] font-mono text-royal-700 block truncate">{`{{artifact:${a.slug}}}`}</code>
                   {a.usagePrompt && <p className="text-[10px] text-thistle-500 line-clamp-1">AI rule: {a.usagePrompt}</p>}
                   {a.description && <p className="text-[10px] text-thistle-500 line-clamp-1">{a.description}</p>}
@@ -612,7 +767,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   <div className="flex items-center gap-1.5 flex-wrap pt-1">
                     <button
                       type="button"
-                      onClick={() => setPreview(a)}
+                      onClick={() => openPreview(a)}
                       className="px-2 py-1 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-lg text-[10px] font-bold flex items-center gap-1"
                     >
                       <Icons.Eye className="text-gold-600" />
@@ -649,7 +804,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
         </div>
       )}
 
-      <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title || 'Artifact preview'} wide>
+      <Dialog open={Boolean(preview)} onClose={closePreview} title={preview?.title || 'Artifact preview'} wide>
         {preview && (
           <div className="space-y-4 text-xs">
             <div className="flex items-start gap-3">
@@ -671,6 +826,8 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                 <p className="text-[10px] text-thistle-500 mt-1">
                   {preview.kind === 'FILE'
                     ? `${preview.mimeType || 'file'} · ${formatBytes(preview.sizeBytes)} · scan ${preview.scanStatus || 'CLEAN'}`
+                    : preview.mode === 'ADAPTIVE'
+                    ? `Adaptive reader page · ${preview.format || 'MARKDOWN'} · v${preview.version || 1}`
                     : `Destination: ${preview.url}`}
                 </p>
               </div>
@@ -684,6 +841,27 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
             {isPdfPreview && (
               <div className="rounded-xl border border-royal-700/10 overflow-hidden bg-thistle-50">
                 <iframe src={preview.url} title={preview.title} className="w-full h-72" />
+              </div>
+            )}
+            {(preview.mode === 'ADAPTIVE' || preview.kind === 'TEMPLATE') && (
+              <div className="rounded-xl border border-royal-700/10 bg-white p-4 text-xs leading-relaxed [&_h2]:text-base [&_h2]:font-black [&_h2]:text-royal-950 [&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-royal-950 [&_h4]:text-xs [&_h4]:font-bold [&_p]:mb-2 [&_p]:text-royal-900 [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_pre]:bg-thistle-50 [&_pre]:p-2 [&_pre]:rounded [&_blockquote]:border-l-2 [&_blockquote]:border-royal-700/20 [&_blockquote]:pl-3 [&_blockquote]:text-thistle-600">
+                {adaptivePreview?.loading ? (
+                  <p className="text-thistle-500">Rendering sample preview...</p>
+                ) : adaptivePreview?.error ? (
+                  <p className="text-rose-600 font-semibold">{adaptivePreview.error}</p>
+                ) : (
+                  <div dangerouslySetInnerHTML={{ __html: adaptivePreview?.html || '' }} />
+                )}
+              </div>
+            )}
+            {(preview.mode === 'ADAPTIVE' || preview.kind === 'TEMPLATE') && adaptivePreview?.values && Object.keys(adaptivePreview.values).length > 0 && (
+              <div className="p-2.5 rounded-xl bg-thistle-50 border border-royal-700/10">
+                <span className="text-[9px] font-black uppercase tracking-wider text-thistle-500 block">Sample values used</span>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {Object.entries(adaptivePreview.values).map(([k, v]) => (
+                    <code key={k} className="text-[10px] font-mono text-royal-800 bg-white border border-royal-700/10 rounded px-1.5 py-0.5">{k}: {v || '(blank)'}</code>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -715,14 +893,16 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   Copy smart link
                 </button>
               )}
-              <a
-                href={preview.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 btn-royal rounded-lg font-bold"
-              >
-                Open asset
-              </a>
+              {(preview.smartLink || preview.url) && (
+                <a
+                  href={preview.mode === 'ADAPTIVE' || preview.kind === 'TEMPLATE' ? preview.smartLink : preview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 btn-royal rounded-lg font-bold"
+                >
+                  {preview.mode === 'ADAPTIVE' || preview.kind === 'TEMPLATE' ? 'Open reader page' : 'Open asset'}
+                </a>
+              )}
             </div>
           </div>
         )}

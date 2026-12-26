@@ -53,6 +53,8 @@ export const Home: React.FC = () => {
   const [summary, setSummary] = useState<any>(null);
   const [blocklist, setBlocklist] = useState<any[]>([]);
   const [newBlock, setNewBlock] = useState('');
+  const [newBlockScope, setNewBlockScope] = useState<'all' | 'cold_outreach' | 'newsletter'>('all');
+  const [newBlockReason, setNewBlockReason] = useState('');
   const [systemAlerts, setSystemAlerts] = useState<SystemAlert[]>([]);
   const [checklist, setChecklist] = useState<any | null>(null);
   const [dismissingChecklist, setDismissingChecklist] = useState(false);
@@ -348,9 +350,10 @@ export const Home: React.FC = () => {
     if (!cleanPattern) return;
 
     try {
-      await leadAPI.addBlocklist(cleanPattern);
+      await leadAPI.addBlocklist(cleanPattern, newBlockScope, newBlockReason);
       toast.success(`Suppression rule added for "${cleanPattern}"`, 'Rule Created');
       setNewBlock('');
+      setNewBlockReason('');
       await fetchBlocklist();
     } catch {
       toast.error('Failed to add suppression pattern', 'Error');
@@ -828,18 +831,37 @@ export const Home: React.FC = () => {
           <div className="pb-3 border-b border-royal-700/10">
             <h3 className="text-base font-black text-royal-950 tracking-tight">Global Suppression Rules (Blocklist)</h3>
             <p className="text-xs text-thistle-500 mt-0.5">
-              Emails or domains matching these patterns are discarded automatically across CSV/Excel ingestion and public signups.
+              Emails or domains matching these patterns are discarded for the chosen scope. <strong>All</strong> applies to cold outreach and newsletters; scoped rules only affect that channel.
             </p>
           </div>
 
-          <form onSubmit={handleAddBlock} className="flex flex-col sm:flex-row gap-3">
+          <form onSubmit={handleAddBlock} className="flex flex-col lg:flex-row gap-3">
             <input
               type="text"
               value={newBlock}
               onChange={(e) => setNewBlock(e.target.value)}
               placeholder="e.g. competitor.com, agency.io, or ceo@target.com"
+              aria-label="Suppression pattern"
               className="flex-1 px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-mono text-royal-950 focus:outline-none focus:border-gold-500"
               required
+            />
+            <select
+              value={newBlockScope}
+              onChange={(e) => setNewBlockScope(e.target.value as 'all' | 'cold_outreach' | 'newsletter')}
+              aria-label="Suppression scope"
+              className="px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 focus:outline-none focus:border-gold-500"
+            >
+              <option value="all">All channels</option>
+              <option value="cold_outreach">Cold outreach only</option>
+              <option value="newsletter">Newsletter only</option>
+            </select>
+            <input
+              type="text"
+              value={newBlockReason}
+              onChange={(e) => setNewBlockReason(e.target.value)}
+              placeholder="Reason (optional)"
+              aria-label="Suppression reason"
+              className="px-4 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl text-xs text-royal-950 focus:outline-none focus:border-gold-500"
             />
             <button
               type="submit"
@@ -862,7 +884,13 @@ export const Home: React.FC = () => {
                     key={b.id}
                     className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl flex items-center justify-between text-xs glow-gold-hover"
                   >
-                    <span className="font-mono font-bold text-royal-950">{b.pattern}</span>
+                    <span className="min-w-0">
+                      <span className="block font-mono font-bold text-royal-950 truncate">{b.pattern}</span>
+                      <span className="block text-[10px] text-thistle-500 mt-0.5">
+                        {b.scope === 'cold_outreach' ? 'Cold outreach only' : b.scope === 'newsletter' ? 'Newsletter only' : 'All channels'}
+                        {b.reason ? ` · ${b.reason}` : ''}
+                      </span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => handleDeleteBlock(b.id)}

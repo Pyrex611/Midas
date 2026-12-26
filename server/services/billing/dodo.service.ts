@@ -4,6 +4,7 @@ import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { PlanTier } from './plans';
 import { referralService } from '../referral.service';
+import { sequenceService } from '../sequence.service';
 
 export class DodoService {
   private getMode(): 'test_mode' | 'live_mode' {
@@ -266,6 +267,9 @@ export class DodoService {
         update: { status: 'SUBSCRIBED' },
         create: { gongId: String(metadata.gongId), recipientId: rec.id, status: 'SUBSCRIBED' },
       });
+      await sequenceService
+        .enrolForGongRecipient(gongOwnerId, String(metadata.gongId), rec.id)
+        .catch((err) => logger.warn({ err: err?.message, gongId: String(metadata.gongId), recipientId: rec.id }, '[SEQUENCES] Enrolment on paid gong failed'));
       return;
     }
 

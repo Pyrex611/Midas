@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sheet } from '../../common/Sheet';
 import { TokenTextarea } from '../../common/TokenTextarea';
-import { townCrierAPI, senderAPI, domainAPI, knowledgeAPI, getErrorMessage } from '../../../services/api';
+import { townCrierAPI, senderAPI, domainAPI, knowledgeAPI, artifactAPI, getErrorMessage } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { Icons } from '../../../lib/icons';
 
@@ -61,6 +61,9 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
   const [headline, setHeadline] = useState('Join our newsletter');
   const [subheadline, setSubheadline] = useState('Get the latest updates delivered directly to your inbox.');
   const [buttonText, setButtonText] = useState('Subscribe');
+  const [consentText, setConsentText] = useState('');
+  const [consentRecords, setConsentRecords] = useState<any[]>([]);
+  const [consentLoading, setConsentLoading] = useState(false);
 
   const [activeSenders, setActiveSenders] = useState<any[]>([]);
   const [selectedSenderId, setSelectedSenderId] = useState('');
@@ -74,6 +77,30 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
 
   const [sendingPreviewFor, setSendingPreviewFor] = useState<'welcome' | 'recovery' | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const [sequenceSteps, setSequenceSteps] = useState<any[]>([]);
+  const [sequenceSummary, setSequenceSummary] = useState<any | null>(null);
+  const [sequenceArtifacts, setSequenceArtifacts] = useState<any[]>([]);
+  const [sequenceLoading, setSequenceLoading] = useState(false);
+  const [sequenceError, setSequenceError] = useState('');
+  const [sequenceSaving, setSequenceSaving] = useState(false);
+  const [sequenceSweeping, setSequenceSweeping] = useState(false);
+  const [sequenceTestingKey, setSequenceTestingKey] = useState<string | null>(null);
+  const [newSequenceStep, setNewSequenceStep] = useState({
+    subject: '',
+    body: '',
+    delayHours: 24,
+    templateStyle: '',
+    artifactId: '',
+  });
+  const [editingSequenceStep, setEditingSequenceStep] = useState<{
+    id: string;
+    subject: string;
+    body: string;
+    delayHours: number;
+    templateStyle: string;
+    artifactId: string;
+  } | null>(null);
 
   const loadDrawerMetadata = async () => {
     try {
@@ -130,6 +157,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         setHeadline(editingGong.headline || 'Join our newsletter');
         setSubheadline(editingGong.subheadline || 'Get the latest updates delivered directly to your inbox.');
         setButtonText(editingGong.buttonText || 'Subscribe');
+        setConsentText(editingGong.consentText || '');
         setSelectedSenderId(editingGong.dedicatedSenderId || '');
       } else {
         setName('');
@@ -165,10 +193,184 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         setHeadline('Join our newsletter');
         setSubheadline('Get the latest updates delivered directly to your inbox.');
         setButtonText('Subscribe');
+        setConsentText('');
+        setConsentRecords([]);
         setSelectedSenderId('');
       }
     }
   }, [isOpen, editingGong]);
+
+  useEffect(() => {
+    if (!isOpen || !editingGong?.id) {
+      setSequenceSteps([]);
+      setSequenceSummary(null);
+      setSequenceError('');
+      setEditingSequenceStep(null);
+      return;
+    }
+    artifactAPI
+      .list()
+      .then((res) => setSequenceArtifacts(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setSequenceArtifacts([]));
+    loadSequenceData(editingGong.id);
+    loadConsentRecords(editingGong.id);
+  }, [isOpen, editingGong?.id]);
+
+  const loadConsentRecords = async (gongId?: string) => {
+    const targetGongId = gongId || editingGong?.id;
+    if (!targetGongId) return;
+    setConsentLoading(true);
+    try {
+      const res = await townCrierAPI.getConsentRecords({ gongId: targetGongId, limit: 10 });
+      setConsentRecords(Array.isArray(res.data?.records) ? res.data.records : []);
+    } catch {
+      setConsentRecords([]);
+    } finally {
+      setConsentLoading(false);
+    }
+  };
+
+  const loadSequenceData = async (gongId?: string) => {
+    const targetGongId = gongId || editingGong?.id;
+    if (!targetGongId) return;
+    setSequenceLoading(true);
+    setSequenceError('');
+    try {
+      const res = await townCrierAPI.getSequenceSteps(targetGongId);
+      setSequenceSteps(Array.isArray(res.data?.steps) ? res.data.steps : []);
+      setSequenceSummary(res.data?.summary || null);
+    } catch (err: any) {
+      setSequenceError(getErrorMessage(err, 'Could not load the follow-up sequence'));
+    } finally {
+      setSequenceLoading(false);
+    }
+  };
+
+  const handleAddSequenceStep = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGong?.id) return;
+    if (!newSequenceStep.subject.trim() || !newSequenceStep.body.trim()) {
+      return toast.warning('Subject and body are required before adding a sequence step', 'Validation');
+    }
+    setSequenceSaving(true);
+    try {
+      await townCrierAPI.createSequenceStep(editingGong.id, {
+        subject: newSequenceStep.subject.trim(),
+        body: newSequenceStep.body.trim(),
+        delayHours: Number(newSequenceStep.delayHours) || 0,
+        templateStyle: newSequenceStep.templateStyle || null,
+        artifactId: newSequenceStep.artifactId || null,
+      });
+      toast.success('Sequence step added and will apply to new subscribers', 'Step Saved');
+      setNewSequenceStep({ subject: '', body: '', delayHours: 24, templateStyle: '', artifactId: '' });
+      await loadSequenceData(editingGong.id);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not add sequence step'), 'Error');
+    } finally {
+      setSequenceSaving(false);
+    }
+  };
+
+  const handleStartEditSequenceStep = (step: any) => {
+    setEditingSequenceStep({
+      id: step.id,
+      subject: step.subject || '',
+      body: step.body || '',
+      delayHours: Number(step.delayHours ?? 24),
+      templateStyle: step.templateStyle || '',
+      artifactId: step.artifactId || '',
+    });
+  };
+
+  const handleSaveSequenceStepEdit = async () => {
+    if (!editingSequenceStep || !editingGong?.id) return;
+    if (!editingSequenceStep.subject.trim() || !editingSequenceStep.body.trim()) {
+      return toast.warning('Subject and body are required', 'Validation');
+    }
+    setSequenceSaving(true);
+    try {
+      await townCrierAPI.updateSequenceStep(editingSequenceStep.id, {
+        subject: editingSequenceStep.subject.trim(),
+        body: editingSequenceStep.body.trim(),
+        delayHours: Number(editingSequenceStep.delayHours) || 0,
+        templateStyle: editingSequenceStep.templateStyle || null,
+        artifactId: editingSequenceStep.artifactId || null,
+      });
+      toast.success('Sequence step updated. Pending deliveries were rescheduled; sent steps were untouched.', 'Step Updated');
+      setEditingSequenceStep(null);
+      await loadSequenceData(editingGong.id);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not update sequence step'), 'Error');
+    } finally {
+      setSequenceSaving(false);
+    }
+  };
+
+  const handleDeleteSequenceStep = async (stepId: string, index: number) => {
+    if (!editingGong?.id) return;
+    if (typeof window !== 'undefined' && !window.confirm(`Delete step #${index + 1}? Its pending deliveries will be skipped.`)) return;
+    setSequenceSaving(true);
+    try {
+      await townCrierAPI.deleteSequenceStep(stepId);
+      toast.success('Sequence step deleted; pending deliveries skipped', 'Step Deleted');
+      await loadSequenceData(editingGong.id);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not delete sequence step'), 'Error');
+    } finally {
+      setSequenceSaving(false);
+    }
+  };
+
+  const handleMoveSequenceStep = async (index: number, direction: -1 | 1) => {
+    if (!editingGong?.id) return;
+    const target = index + direction;
+    if (target < 0 || target >= sequenceSteps.length) return;
+    const ids = sequenceSteps.map((step) => step.id as string);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(target, 0, moved);
+    setSequenceSaving(true);
+    try {
+      await townCrierAPI.reorderSequenceSteps(editingGong.id, ids);
+      await loadSequenceData(editingGong.id);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not reorder sequence steps'), 'Error');
+    } finally {
+      setSequenceSaving(false);
+    }
+  };
+
+  const handleSequenceTest = async (key: string, payload: Record<string, any>) => {
+    if (!editingGong?.id && !payload.stepId) return;
+    setSequenceTestingKey(key);
+    try {
+      const res = await townCrierAPI.sendSequenceTest({
+        gongId: editingGong?.id,
+        ...payload,
+      });
+      toast.success(`Test sent to ${res.data?.to || 'your inbox'} via ${res.data?.via || 'email'}`, 'Test Sent');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not send sequence test'), 'Test Failed');
+    } finally {
+      setSequenceTestingKey(null);
+    }
+  };
+
+  const handleSequenceSweep = async () => {
+    setSequenceSweeping(true);
+    try {
+      const res = await townCrierAPI.triggerSequenceSweep();
+      const summary = res.data?.summary || {};
+      toast.success(
+        `Sweep complete: ${summary.sent ?? 0} sent, ${summary.deferred ?? 0} deferred, ${summary.skipped ?? 0} skipped`,
+        'Sequence Sweep'
+      );
+      if (editingGong?.id) await loadSequenceData(editingGong.id);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Sequence sweep failed'), 'Error');
+    } finally {
+      setSequenceSweeping(false);
+    }
+  };
 
   const handleInPlaceCreateSender = async () => {
     if (!newMailboxDomainId || !newMailboxLocalPart.trim()) {
@@ -265,6 +467,7 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
         headline: headline.trim(),
         subheadline: subheadline.trim(),
         buttonText: buttonText.trim(),
+        consentText: consentText.trim() || null,
         dedicatedSenderId: selectedSenderId || null,
       };
 
@@ -586,6 +789,347 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
           )}
         </div>
 
+        {/* Follow-up Sequence Timeline */}
+        <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">
+                  Follow-up Sequence Timeline
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-gold-200 text-royal-950 border border-royal-700/10">
+                  WELCOME STEP ZERO + DRIP
+                </span>
+              </div>
+              <p className="text-[11px] text-thistle-500 mt-0.5">
+                The welcome autoresponder stays step zero. These steps start after signup, respect each subscriber&apos;s quiet hours (21:00–08:00 local time), and stop on unsubscribe or reply.
+              </p>
+            </div>
+            {editingGong?.id && (
+              <button
+                type="button"
+                onClick={handleSequenceSweep}
+                disabled={sequenceSweeping}
+                className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-lg text-[11px] font-bold whitespace-nowrap"
+              >
+                {sequenceSweeping ? 'Sweeping...' : 'Run Due Sweep'}
+              </button>
+            )}
+          </div>
+
+          {!editingGong?.id ? (
+            <p className="p-3 bg-white border border-royal-700/10 rounded-xl text-[11px] text-thistle-500">
+              Save this Newsletter Channel first, then reopen it to build its follow-up sequence.
+            </p>
+          ) : (
+            <>
+              {sequenceSummary && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    ['Sent', sequenceSummary.sent || 0],
+                    ['Pending', sequenceSummary.pending || 0],
+                    ['Opened', sequenceSummary.opened || 0],
+                    ['Clicked', sequenceSummary.clicked || 0],
+                  ].map(([label, value]) => (
+                    <div key={label as string} className="p-2 bg-white border border-royal-700/10 rounded-xl">
+                      <p className="text-[9px] font-bold uppercase text-thistle-500">{label as string}</p>
+                      <p className="text-sm font-black text-royal-950">{value as number}</p>
+                    </div>
+                  ))}
+                  {sequenceSummary.nextDueAt && (
+                    <p className="col-span-2 sm:col-span-4 text-[10px] text-thistle-500">
+                      Next due delivery: {new Date(sequenceSummary.nextDueAt).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {sequenceError && (
+                <p className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-[11px] text-red-700">{sequenceError}</p>
+              )}
+
+              {sequenceLoading ? (
+                <p className="text-[11px] text-thistle-500">Loading sequence steps...</p>
+              ) : sequenceSteps.length === 0 ? (
+                <p className="p-3 bg-white border border-royal-700/10 rounded-xl text-[11px] text-thistle-500">
+                  No drip steps yet. Add the first follow-up below; it will be scheduled for new subscribers from signup.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {sequenceSteps.map((step, index) => {
+                    const metrics = step.metrics || {};
+                    const isEditing = editingSequenceStep?.id === step.id;
+                    return (
+                      <div key={step.id} className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-royal-700 text-white text-[10px] font-black">
+                              {index + 1}
+                            </span>
+                            <span className="text-xs font-bold text-royal-950">{step.subject}</span>
+                            <span className="text-[10px] font-mono text-thistle-500">
+                              waits {step.delayHours}h {index === 0 ? 'after signup' : 'after previous step'}
+                            </span>
+                            {!step.enabled && (
+                              <span className="px-1.5 py-0.5 rounded bg-thistle-100 text-thistle-600 text-[9px] font-bold uppercase">
+                                paused
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleSequenceTest(step.id, { stepId: step.id })}
+                              disabled={sequenceTestingKey === step.id}
+                              className="px-2 py-1 bg-thistle-50 hover:bg-thistle-100 border border-royal-700/10 rounded-lg text-[10px] font-bold text-royal-800"
+                            >
+                              {sequenceTestingKey === step.id ? 'Sending...' : 'Test'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveSequenceStep(index, -1)}
+                              disabled={index === 0 || sequenceSaving}
+                              aria-label={`Move step ${index + 1} up`}
+                              className="px-2 py-1 bg-thistle-50 hover:bg-thistle-100 border border-royal-700/10 rounded-lg text-[10px] font-bold text-royal-800 disabled:opacity-40"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveSequenceStep(index, 1)}
+                              disabled={index === sequenceSteps.length - 1 || sequenceSaving}
+                              aria-label={`Move step ${index + 1} down`}
+                              className="px-2 py-1 bg-thistle-50 hover:bg-thistle-100 border border-royal-700/10 rounded-lg text-[10px] font-bold text-royal-800 disabled:opacity-40"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => (isEditing ? setEditingSequenceStep(null) : handleStartEditSequenceStep(step))}
+                              className="px-2 py-1 bg-thistle-50 hover:bg-thistle-100 border border-royal-700/10 rounded-lg text-[10px] font-bold text-royal-800"
+                            >
+                              {isEditing ? 'Close' : 'Edit'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSequenceStep(step.id, index)}
+                              disabled={sequenceSaving}
+                              className="px-2 py-1 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg text-[10px] font-bold text-red-700"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+
+                        {!isEditing && (
+                          <>
+                            <p className="text-[11px] text-royal-900/80 whitespace-pre-wrap line-clamp-2">{step.body}</p>
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-thistle-500 font-mono">
+                              <span>sent {metrics.sent ?? 0}</span>
+                              <span>pending {metrics.pending ?? 0}</span>
+                              <span>opened {metrics.opened ?? 0}</span>
+                              <span>clicked {metrics.clicked ?? 0}</span>
+                              <span>unsubscribed {metrics.unsubscribed ?? 0}</span>
+                              <span>skipped {metrics.skipped ?? 0}</span>
+                              {metrics.failed ? <span className="text-red-600">failed {metrics.failed}</span> : null}
+                              {step.artifact?.title && <span>artifact: {step.artifact.title}</span>}
+                            </div>
+                          </>
+                        )}
+
+                        {isEditing && editingSequenceStep && (
+                          <div className="space-y-2 pt-2 border-t border-royal-700/10">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <div className="sm:col-span-2">
+                                <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Subject</label>
+                                <input
+                                  type="text"
+                                  value={editingSequenceStep.subject}
+                                  onChange={(e) => setEditingSequenceStep({ ...editingSequenceStep, subject: e.target.value })}
+                                  className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Wait (hours)</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={8760}
+                                  value={editingSequenceStep.delayHours}
+                                  onChange={(e) =>
+                                    setEditingSequenceStep({ ...editingSequenceStep, delayHours: Number(e.target.value) })
+                                  }
+                                  className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg font-mono text-xs font-bold"
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Layout</label>
+                                <select
+                                  value={editingSequenceStep.templateStyle}
+                                  onChange={(e) =>
+                                    setEditingSequenceStep({ ...editingSequenceStep, templateStyle: e.target.value })
+                                  }
+                                  className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                                >
+                                  <option value="">Channel default</option>
+                                  <option value="card">Card Envelope</option>
+                                  <option value="editorial">Editorial</option>
+                                  <option value="minimal">Clean Minimal</option>
+                                  <option value="plain">Conversational</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Artifact</label>
+                                <select
+                                  value={editingSequenceStep.artifactId}
+                                  onChange={(e) =>
+                                    setEditingSequenceStep({ ...editingSequenceStep, artifactId: e.target.value })
+                                  }
+                                  className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                                >
+                                  <option value="">None</option>
+                                  {sequenceArtifacts.map((artifact) => (
+                                    <option key={artifact.id} value={artifact.id}>
+                                      {artifact.title || artifact.slug}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+                            <TokenTextarea
+                              rows={4}
+                              value={editingSequenceStep.body}
+                              onChange={(value) => setEditingSequenceStep({ ...editingSequenceStep, body: value })}
+                              gongId={editingGong?.id}
+                              gongName={name || 'Newsletter'}
+                              placeholder="Hi {{firstName|there}}, ..."
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSequenceStep(null)}
+                                className="px-3 py-1.5 text-thistle-500 font-bold text-[11px]"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveSequenceStepEdit}
+                                disabled={sequenceSaving}
+                                className="px-3 py-1.5 btn-royal rounded-lg text-[11px] font-bold"
+                              >
+                                {sequenceSaving ? 'Saving...' : 'Save Step'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <form onSubmit={handleAddSequenceStep} className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">
+                    Add Step #{sequenceSteps.length + 1}
+                  </span>
+                  <span className="text-[10px] text-thistle-500">Delay is cumulative from signup.</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Subject</label>
+                    <input
+                      type="text"
+                      value={newSequenceStep.subject}
+                      onChange={(e) => setNewSequenceStep({ ...newSequenceStep, subject: e.target.value })}
+                      placeholder="A quick follow-up for {{firstName|there}}"
+                      className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Wait (hours)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={8760}
+                      value={newSequenceStep.delayHours}
+                      onChange={(e) => setNewSequenceStep({ ...newSequenceStep, delayHours: Number(e.target.value) })}
+                      className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg font-mono text-xs font-bold"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Layout</label>
+                    <select
+                      value={newSequenceStep.templateStyle}
+                      onChange={(e) => setNewSequenceStep({ ...newSequenceStep, templateStyle: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                    >
+                      <option value="">Channel default</option>
+                      <option value="card">Card Envelope</option>
+                      <option value="editorial">Editorial</option>
+                      <option value="minimal">Clean Minimal</option>
+                      <option value="plain">Conversational</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-bold uppercase text-thistle-500 mb-1">Artifact</label>
+                    <select
+                      value={newSequenceStep.artifactId}
+                      onChange={(e) => setNewSequenceStep({ ...newSequenceStep, artifactId: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs font-semibold"
+                    >
+                      <option value="">None</option>
+                      {sequenceArtifacts.map((artifact) => (
+                        <option key={artifact.id} value={artifact.id}>
+                          {artifact.title || artifact.slug}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <TokenTextarea
+                  rows={4}
+                  value={newSequenceStep.body}
+                  onChange={(value) => setNewSequenceStep({ ...newSequenceStep, body: value })}
+                  gongId={editingGong?.id}
+                  gongName={name || 'Newsletter'}
+                  placeholder="Hi {{firstName|there}}, just checking you saw this..."
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSequenceTest('new', {
+                        subject: newSequenceStep.subject,
+                        body: newSequenceStep.body,
+                        delayHours: newSequenceStep.delayHours,
+                        templateStyle: newSequenceStep.templateStyle || null,
+                        artifactId: newSequenceStep.artifactId || null,
+                      })
+                    }
+                    disabled={sequenceTestingKey === 'new' || !newSequenceStep.subject.trim() || !newSequenceStep.body.trim()}
+                    className="px-3 py-1.5 bg-white hover:bg-thistle-100 border border-royal-700/10 text-royal-800 rounded-lg text-[11px] font-bold disabled:opacity-40"
+                  >
+                    {sequenceTestingKey === 'new' ? 'Sending...' : 'Send Test to Me'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sequenceSaving || !newSequenceStep.subject.trim() || !newSequenceStep.body.trim()}
+                    className="px-3 py-1.5 btn-royal rounded-lg text-[11px] font-bold disabled:opacity-40"
+                  >
+                    {sequenceSaving ? 'Saving...' : 'Add Sequence Step'}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+        </div>
+
         {/* Progressive Profiling Partial Capture & Cart Recovery */}
         <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -785,6 +1329,23 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             />
           </div>
 
+          <div className="pt-3 border-t border-royal-700/10 space-y-1.5">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-royal-700">
+              Consent Text Shown on Forms
+            </label>
+            <textarea
+              value={consentText}
+              onChange={(e) => setConsentText(e.target.value)}
+              rows={2}
+              maxLength={4000}
+              placeholder="By subscribing, you agree to receive emails from this channel. You can unsubscribe at any time."
+              className="w-full px-3 py-2 bg-white border border-royal-700/10 rounded-xl text-xs resize-y"
+            />
+            <p className="text-[11px] text-thistle-500">
+              Shown on your embed forms and saved with each subscriber&apos;s consent audit trail alongside the time, source, hashed IP, phone and submitted form fields. Leave blank to use the default wording.
+            </p>
+          </div>
+
           <div className="flex flex-wrap gap-4 pt-2 border-t border-royal-700/10 text-[11px]">
             <label className="flex items-center gap-2 cursor-pointer font-semibold text-royal-950">
               <input
@@ -815,6 +1376,50 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
             </label>
           </div>
         </div>
+
+        {editingGong?.id && (
+          <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700">Consent Audit Trail</span>
+                <p className="text-[11px] text-thistle-500 mt-0.5">
+                  What each subscriber saw and submitted, with time, source, hashed IP, phone and form fields. An audit trail for your records, not a compliance determination.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadConsentRecords(editingGong.id)}
+                disabled={consentLoading}
+                className="px-3 py-1.5 bg-white border border-royal-700/10 rounded-xl font-bold text-royal-800 hover:border-royal-700/30 disabled:opacity-50"
+              >
+                {consentLoading ? 'Loading...' : 'Refresh'}
+              </button>
+            </div>
+            {consentRecords.length === 0 ? (
+              <p className="text-[11px] text-thistle-500">{consentLoading ? 'Loading consent records...' : 'No consent records yet. New form submissions will appear here.'}</p>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                {consentRecords.map((rec) => (
+                  <div key={rec.id} className="p-3 bg-white border border-royal-700/10 rounded-xl space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-royal-950">{rec.email}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-thistle-500">{rec.source}</span>
+                    </div>
+                    <div className="text-[11px] text-thistle-500">
+                      {rec.createdAt ? new Date(rec.createdAt).toLocaleString() : ''}
+                      {rec.phone ? ` · Phone: ${rec.phone}` : ''}
+                      {rec.ipHash ? ` · IP hash: ${String(rec.ipHash).slice(0, 12)}...` : ''}
+                    </div>
+                    {rec.consentText && <p className="text-[11px] text-royal-950/80">&ldquo;{rec.consentText}&rdquo;</p>}
+                    {rec.formFields && (
+                      <p className="text-[10px] text-thistle-500 font-mono break-words">{JSON.stringify(rec.formFields)}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="pt-3 border-t border-royal-700/10 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-thistle-500 font-bold hover:text-royal-950">

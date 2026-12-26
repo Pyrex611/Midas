@@ -784,3 +784,19 @@ test('lead drawer shows artifact engagement activity recorded from smart links',
   await expect(page.getByText('{{artifact:pitch-deck}}').last()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Conversation Stream' })).toBeVisible();
 });
+
+test('webhook settings and developer docs render the event catalogue', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  await page.goto('/profile?tab=webhooks');
+  await expect(page.getByRole('heading', { name: /Bi-Directional CRM/ })).toBeVisible();
+  await expect(page.getByText('Lead capture started')).toBeVisible();
+  await expect(page.getByText('Email delivered')).toBeVisible();
+
+  await page.goto('/docs#webhooks');
+  await expect(page.getByRole('heading', { name: /Outbound CRM Webhooks/ })).toBeVisible();
+  await page.getByRole('button', { name: 'email.delivered', exact: true }).click();
+  await expect(page.getByText('Webhook Event Example — email.delivered')).toBeVisible();
+  await expect(page.getByText('"sequenceDeliveryId": "cm_seqdelivery_example"')).toBeVisible();
+});

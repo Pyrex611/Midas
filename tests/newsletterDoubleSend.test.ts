@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
       newsletterRecipient: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
       newsletterQueueItem: { createMany: vi.fn(), updateMany: vi.fn(), update: vi.fn(), count: vi.fn(), findMany: vi.fn() },
       sender: { findMany: vi.fn(), update: vi.fn() },
+      blocklist: { findMany: vi.fn() },
       userSettings: { findUnique: vi.fn() },
       $executeRaw: vi.fn(),
       $queryRaw: vi.fn(),
@@ -58,6 +59,7 @@ describe('Newsletter queue double-send protection', () => {
     vi.clearAllMocks();
     service = new NewsletterQueueService();
     mocks.prisma.$executeRaw.mockResolvedValue(undefined);
+    mocks.prisma.blocklist.findMany.mockResolvedValue([]);
     mocks.prisma.$queryRaw.mockResolvedValue([{ id: 'sender_1' }]);
     mocks.prisma.$transaction.mockImplementation(async (cb: any) => cb(mocks.tx));
     mocks.prisma.newsletterBroadcast.findMany.mockResolvedValue([]);

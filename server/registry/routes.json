@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 296,
+  "routeCount": 309,
   "routes": [
     {
       "method": "GET",
@@ -639,6 +639,57 @@
         "type": "object"
       },
       "description": "GET /api/artifacts/:id/events",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/adaptive",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/artifacts/adaptive",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/artifacts/adaptive/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "PUT /api/artifacts/adaptive/:id",
+      "source": "server/routes/artifact.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "POST",
+      "path": "/api/artifacts/adaptive/:id/preview",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "campaigns:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/artifacts/adaptive/:id/preview",
       "source": "server/routes/artifact.routes.ts",
       "handler": "[inline]"
     },
@@ -1697,6 +1748,36 @@
       "description": "Queue",
       "source": "server/routes/cron.routes.ts",
       "handler": "handlers.queue"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/sequences",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Sequences",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.sequences"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/sequences",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Sequences",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.sequences"
     },
     {
       "method": "GET",
@@ -3698,6 +3779,21 @@
     },
     {
       "method": "GET",
+      "path": "/api/town-crier/consent-records",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List consent records",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listConsentRecords"
+    },
+    {
+      "method": "GET",
       "path": "/api/town-crier/gongs",
       "auth": "user",
       "scopes": [],
@@ -3725,6 +3821,51 @@
       "description": "Create gong",
       "source": "server/routes/townCrier.routes.ts",
       "handler": "createGong"
+    },
+    {
+      "method": "GET",
+      "path": "/api/town-crier/gongs/:gongId/sequences",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List sequence steps",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "listSequenceSteps"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/gongs/:gongId/sequences",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create sequence step",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "createSequenceStep"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/gongs/:gongId/sequences/reorder",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Reorder sequence steps",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "reorderSequenceSteps"
     },
     {
       "method": "PUT",
@@ -3847,6 +3988,66 @@
       "description": "Import recipients",
       "source": "server/app.ts",
       "handler": "importRecipients"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/town-crier/sequences/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update sequence step",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "updateSequenceStep"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/town-crier/sequences/:id",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete sequence step",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "deleteSequenceStep"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/sequences/sweep",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Trigger sequence sweep",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "triggerSequenceSweep"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/sequences/test",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send sequence test",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "sendSequenceTest"
     },
     {
       "method": "POST",

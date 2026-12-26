@@ -211,7 +211,7 @@ interface PreparedRows {
   emails: string[];
 }
 
-function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappingInput: IntakeMapping | null | undefined, blocklist: Array<{ pattern: string }>): PreparedRows {
+function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappingInput: IntakeMapping | null | undefined, blocklist: Array<{ pattern: string; scope?: string | null }>): PreparedRows {
   const mapping = normalizeMapping(mappingInput, columns);
   if (!mapping.email) {
     throw new Error('Choose which column holds the email address before checking this list.');
@@ -231,7 +231,7 @@ function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappin
       invalidRows++;
       continue;
     }
-    if (isEmailBlocked(parsed.email, blocklist as any)) {
+    if (isEmailBlocked(parsed.email, blocklist, 'cold_outreach')) {
       blocked++;
       continue;
     }

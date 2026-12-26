@@ -12,6 +12,7 @@ import { captureRecoveryService } from './captureRecovery.service';
 import { EspAttachment } from './esp/types';
 import { env } from '../config/env';
 import { withCronLock } from '../lib/cronLock';
+import { isEmailBlocked } from '../lib/blocklist';
 
 export class NewsletterQueueService {
   private async ensureRecipientUnsubscribeToken(recipientId: string, currentToken: string | null): Promise<string> {
@@ -42,6 +43,7 @@ export class NewsletterQueueService {
     const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
     const planLimitCache = new Map<string, boolean>();
+    const blocklistCache = new Map<string, Array<{ pattern: string; scope?: string | null }>>();
     const artifactMapCache = new Map<string, Record<string, { id?: string; url: string; type: string; title: string }>>();
     const attachmentsCache = new Map<string, EspAttachment[]>();
 
@@ -150,6 +152,18 @@ export class NewsletterQueueService {
               await prisma.newsletterQueueItem.update({
                 where: { id: item.id },
                 data: { status: 'FAILED', error: 'Recipient is unsubscribed or removed' },
+              });
+              summary.failed++;
+              continue;
+            }
+
+            if (!blocklistCache.has(item.userId)) {
+              blocklistCache.set(item.userId, await prisma.blocklist.findMany({ where: { userId: item.userId } }));
+            }
+            if (isEmailBlocked(recipient.email, blocklistCache.get(item.userId) || [], 'newsletter')) {
+              await prisma.newsletterQueueItem.update({
+                where: { id: item.id },
+                data: { status: 'FAILED', error: 'Recipient is suppressed for newsletter delivery' },
               });
               summary.failed++;
               continue;

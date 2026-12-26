@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generates registry-backed reference files from the single source of truth
- * (server/registry/mcp.json + package.json). `--check` fails when committed
+ * (server/registry/mcp.json, server/registry/events.json + package.json). `--check` fails when committed
  * files are stale, so tools, counts and versions cannot drift.
  */
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8
 const pkg = readJson('package.json');
 const clientPkg = readJson('packages/client/package.json');
 const registry = readJson('server/registry/mcp.json');
+const webhookEventCatalog = readJson('server/registry/events.json');
 
 const version = pkg.version;
 if (clientPkg.version !== version) {
@@ -42,6 +43,40 @@ for (const tool of tools) {
   seen.add(tool.name);
 }
 
+const signatureHeader = webhookEventCatalog?.signatureHeader;
+const signatureScheme = webhookEventCatalog?.signatureScheme;
+const webhookEvents = webhookEventCatalog?.events;
+if (typeof signatureHeader !== 'string' || !signatureHeader.trim()) throw new Error('events: signatureHeader is required');
+if (typeof signatureScheme !== 'string' || !signatureScheme.trim()) throw new Error('events: signatureScheme is required');
+if (!Array.isArray(webhookEvents) || webhookEvents.length === 0) throw new Error('events: events must be a non-empty array');
+
+const seenEvents = new Set();
+for (const event of webhookEvents) {
+  for (const field of ['name', 'label', 'category', 'description']) {
+    if (typeof event[field] !== 'string' || !event[field].trim()) {
+      throw new Error(`events: event "${event.name || '(unnamed)'}" is missing ${field}`);
+    }
+  }
+  if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/.test(event.name)) {
+    throw new Error(`events: invalid event name "${event.name}" (expected dot-separated lowercase, e.g. lead.replied)`);
+  }
+  if (event.description.trim().length < 10) throw new Error(`events: "${event.name}" needs a real description`);
+  if (!event.example || typeof event.example !== 'object' || Array.isArray(event.example) || Object.keys(event.example).length === 0) {
+    throw new Error(`events: "${event.name}" needs a non-empty example payload`);
+  }
+  if (seenEvents.has(event.name)) throw new Error(`events: duplicate webhook event "${event.name}"`);
+  seenEvents.add(event.name);
+}
+
+const webhookExampleTimestamp = 1768478400;
+const webhookExampleId = `evt_${webhookExampleTimestamp}_ab12cd34`;
+const buildEventExampleEnvelope = (event) => ({
+  id: webhookExampleId,
+  event: event.name,
+  timestamp: webhookExampleTimestamp,
+  data: event.example,
+});
+
 const accessOf = (tool) => (tool.annotations.destructiveHint ? 'destructive' : tool.annotations.readOnlyHint ? 'read' : 'write');
 const readOnlyCount = tools.filter((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint).length;
 const writeCount = tools.filter((t) => !t.annotations.readOnlyHint || t.annotations.destructiveHint).length;
@@ -63,6 +98,15 @@ const registryMd = [
   '| Tool | Access | Required scope | Description |',
   '| --- | --- | --- | --- |',
   ...tools.map((t) => `| \`${t.name}\` | ${accessOf(t)} | \`${t.requiredScope}\` | ${mdEscape(t.description)} |`),
+  '',
+  '## Webhook events',
+  '',
+  `- Events: ${webhookEvents.length}`,
+  `- Signature header: \`${signatureHeader}\``,
+  '',
+  '| Event | Category | Description |',
+  '| --- | --- | --- |',
+  ...webhookEvents.map((event) => `| \`${event.name}\` | ${mdEscape(event.category)} | ${mdEscape(event.description)} |`),
   '',
 ].join('\n');
 
@@ -86,6 +130,77 @@ const registryTs = [
   '',
 ].join('\n');
 
+
+const webhookEventsTs = [
+  '// GENERATED. DO NOT EDIT. Run `npm run docs:generate`.',
+  '// Source: server/registry/events.json',
+  '',
+  'export interface WebhookEventDefinition {',
+  '  readonly name: string;',
+  '  readonly label: string;',
+  '  readonly category: string;',
+  '  readonly description: string;',
+  '  readonly example: Record<string, unknown>;',
+  '}',
+  '',
+  `export const WEBHOOK_SIGNATURE_HEADER = ${JSON.stringify(signatureHeader)};`,
+  `export const WEBHOOK_SIGNATURE_SCHEME = ${JSON.stringify(signatureScheme)};`,
+  `export const WEBHOOK_EVENT_EXAMPLE_TIMESTAMP = ${webhookExampleTimestamp};`,
+  `export const WEBHOOK_EVENT_EXAMPLE_ID = ${JSON.stringify(webhookExampleId)};`,
+  'export const WEBHOOK_EVENTS: readonly WebhookEventDefinition[] = [',
+  ...webhookEvents.map((event) => [
+    '  {',
+    `    name: ${JSON.stringify(event.name)},`,
+    `    label: ${JSON.stringify(event.label)},`,
+    `    category: ${JSON.stringify(event.category)},`,
+    `    description: ${JSON.stringify(event.description)},`,
+    `    example: ${JSON.stringify(event.example)},`,
+    '  },',
+  ].join('\n')),
+  '];',
+  '',
+  'export const WEBHOOK_EVENT_NAMES: readonly string[] = WEBHOOK_EVENTS.map((event) => event.name);',
+  '',
+  'export function buildWebhookExampleEnvelope(eventName: string) {',
+  '  const event = WEBHOOK_EVENTS.find((candidate) => candidate.name === eventName);',
+  '  if (!event) return null;',
+  '  return {',
+  '    id: WEBHOOK_EVENT_EXAMPLE_ID,',
+  '    event: event.name,',
+  '    timestamp: WEBHOOK_EVENT_EXAMPLE_TIMESTAMP,',
+  '    data: event.example,',
+  '  };',
+  '}',
+  '',
+].join('\n');
+
+const webhookEventsMd = [
+  '<!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/registry/events.json -->',
+  '# MIDAS Webhook Event Catalogue',
+  '',
+  `- Events: ${webhookEvents.length}`,
+  `- Signature header: \`${signatureHeader}\``,
+  `- Signature format: \`${signatureScheme}\``,
+  `- Example envelope: \`{ "id": "${webhookExampleId}", "event": "<event>", "timestamp": ${webhookExampleTimestamp}, "data": { ... } }\``,
+  '- Retries: up to 3 delivery attempts with SSRF protection and no redirects.',
+  '',
+  '| Event | Category | Label | Description |',
+  '| --- | --- | --- | --- |',
+  ...webhookEvents.map((event) => `| \`${event.name}\` | ${mdEscape(event.category)} | ${mdEscape(event.label)} | ${mdEscape(event.description)} |`),
+  '',
+  '## Event examples',
+  '',
+  ...webhookEvents.flatMap((event) => [
+    `### \`${event.name}\``,
+    '',
+    `${event.label} — ${event.description}`,
+    '',
+    '\`\`\`json',
+    JSON.stringify(buildEventExampleEnvelope(event), null, 2),
+    '\`\`\`',
+    '',
+  ]),
+].join('\n');
 
 const UI_SCREENS = [
   { route: '/login', file: 'src/pages/Login.tsx', purpose: 'Sign in to an existing workspace account.', tests: ['tests/authProviders.test.ts', 'tests/rateLimitFailClosed.test.ts'] },
@@ -220,6 +335,8 @@ const openApiJson = JSON.stringify({
 const outputs = new Map([
   ['docs/REGISTRY.md', registryMd],
   ['src/generated/registry.ts', registryTs],
+  ['docs/EVENTS.md', webhookEventsMd],
+  ['src/generated/events.ts', webhookEventsTs],
   ['docs/ui-inventory.md', uiInventoryMd],
   ['server/registry/routes.json', routeManifestJson],
   ['docs/ROUTES.md', routesMd],
@@ -244,4 +361,4 @@ if (check && stale.length > 0) {
   process.exit(1);
 }
 
-console.log(check ? `Docs match the registry (${tools.length} tools, ${routeManifest.routes.length} routes, v${version}).` : `Generated ${outputs.size} files from the registry (${tools.length} tools, ${routeManifest.routes.length} routes, v${version}).`);
+console.log(check ? `Docs match the registry (${tools.length} tools, ${webhookEvents.length} webhook events, ${routeManifest.routes.length} routes, v${version}).` : `Generated ${outputs.size} files from the registry (${tools.length} tools, ${webhookEvents.length} webhook events, ${routeManifest.routes.length} routes, v${version}).`);

@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
     },
+    blocklist: { findMany: vi.fn().mockResolvedValue([]) },
   },
   sendEmailNowMock: vi.fn(),
   ensureResetMock: vi.fn(),
@@ -102,6 +103,7 @@ describe('Timezone Inference & Compliance Permutations', () => {
 describe('EmailQueueService Multi-Sender Rotation & PlanGuard Atomicity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.prismaMock.blocklist.findMany.mockResolvedValue([]);
     mocks.prismaMock.pendingEmail.update.mockResolvedValue({});
     mocks.prismaMock.pendingEmail.updateMany.mockResolvedValue({ count: 1 });
     mocks.prismaMock.pendingEmail.delete.mockResolvedValue({});

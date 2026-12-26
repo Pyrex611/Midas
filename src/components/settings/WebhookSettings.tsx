@@ -3,6 +3,7 @@ import { webhookAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icons } from '../../lib/icons';
+import { WEBHOOK_EVENTS } from '../../generated/events';
 
 interface WebhookSub {
   id: string;
@@ -165,15 +166,16 @@ export const WebhookSettings: React.FC = () => {
             <label className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Subscribed Events</label>
             <div className="flex flex-wrap gap-2 pt-1">
               {[
-                ['*', 'All Events (*)'],
-                ['lead.replied', 'Prospect Replied'],
-                ['gong.subscribed', 'Newsletter channel subscribed'],
-                ['deliverability.circuit_tripped', 'Circuit Breaker Alert'],
-                ['deal.booked', 'Deal Booked / CTA Clicked'],
-              ].map(([ev, label]) => {
+                { name: '*', label: 'All Events (*)', description: 'Subscribe to every event in the catalogue.' },
+                ...WEBHOOK_EVENTS.map((event) => ({
+                  name: event.name,
+                  label: event.label,
+                  description: `${event.category} · ${event.description}`,
+                })),
+              ].map(({ name: ev, label, description }) => {
                 const checked = selectedEvents.includes(ev);
                 return (
-                  <label key={ev} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg cursor-pointer">
+                  <label key={ev} title={description} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-royal-700/10 rounded-lg cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}

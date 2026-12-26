@@ -1236,6 +1236,126 @@
         ]
       }
     },
+    "/api/artifacts/adaptive": {
+      "post": {
+        "operationId": "postApiArtifactsAdaptive",
+        "summary": "POST /api/artifacts/adaptive",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:write"
+        ]
+      }
+    },
+    "/api/artifacts/adaptive/{id}": {
+      "put": {
+        "operationId": "putApiArtifactsAdaptiveId",
+        "summary": "PUT /api/artifacts/adaptive/:id",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:write"
+        ]
+      }
+    },
+    "/api/artifacts/adaptive/{id}/preview": {
+      "post": {
+        "operationId": "postApiArtifactsAdaptiveIdPreview",
+        "summary": "POST /api/artifacts/adaptive/:id/preview",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "campaigns:read"
+        ]
+      }
+    },
     "/api/artifacts/finalize": {
       "post": {
         "operationId": "postApiArtifactsFinalize",
@@ -3413,6 +3533,62 @@
       "post": {
         "operationId": "postApiCronQueue",
         "summary": "Queue",
+        "security": [
+          {
+            "CronSecretAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "cron_secret"
+      }
+    },
+    "/api/cron/sequences": {
+      "get": {
+        "operationId": "getApiCronSequences",
+        "summary": "Sequences",
+        "security": [
+          {
+            "CronSecretAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "cron_secret"
+      },
+      "post": {
+        "operationId": "postApiCronSequences",
+        "summary": "Sequences",
         "security": [
           {
             "CronSecretAuth": []
@@ -7403,6 +7579,30 @@
         "x-midas-auth": "user"
       }
     },
+    "/api/town-crier/consent-records": {
+      "get": {
+        "operationId": "getApiTownCrierConsentRecords",
+        "summary": "List consent records",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
     "/api/town-crier/gongs": {
       "get": {
         "operationId": "getApiTownCrierGongs",
@@ -7429,6 +7629,96 @@
       "post": {
         "operationId": "postApiTownCrierGongs",
         "summary": "Create gong",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
+    "/api/town-crier/gongs/{gongId}/sequences": {
+      "get": {
+        "operationId": "getApiTownCrierGongsGongIdSequences",
+        "summary": "List sequence steps",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      },
+      "post": {
+        "operationId": "postApiTownCrierGongsGongIdSequences",
+        "summary": "Create sequence step",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
+    "/api/town-crier/gongs/{gongId}/sequences/reorder": {
+      "post": {
+        "operationId": "postApiTownCrierGongsGongIdSequencesReorder",
+        "summary": "Reorder sequence steps",
         "security": [
           {
             "OAuth2": []
@@ -7691,6 +7981,130 @@
         "x-midas-scopes": [
           "town_crier:write"
         ]
+      }
+    },
+    "/api/town-crier/sequences/{id}": {
+      "put": {
+        "operationId": "putApiTownCrierSequencesId",
+        "summary": "Update sequence step",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      },
+      "delete": {
+        "operationId": "deleteApiTownCrierSequencesId",
+        "summary": "Delete sequence step",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
+    "/api/town-crier/sequences/sweep": {
+      "post": {
+        "operationId": "postApiTownCrierSequencesSweep",
+        "summary": "Trigger sequence sweep",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
+      }
+    },
+    "/api/town-crier/sequences/test": {
+      "post": {
+        "operationId": "postApiTownCrierSequencesTest",
+        "summary": "Send sequence test",
+        "security": [
+          {
+            "OAuth2": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user"
       }
     },
     "/api/town-crier/sweep": {

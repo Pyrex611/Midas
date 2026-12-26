@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     sender: { update: vi.fn() },
     user: { findUnique: vi.fn() },
     subscription: { upsert: vi.fn(), update: vi.fn() },
+    blocklist: { findMany: vi.fn().mockResolvedValue([]) },
   },
   sendEmailNowMock: vi.fn(),
   ensureResetMock: vi.fn(),

@@ -1,4 +1,5 @@
 import { contextResolverService, NormalizedProspectContext } from './contextResolver.service';
+import { AdaptiveFormat, escapeHtml } from '../lib/adaptiveTemplates';
 
 export interface ComplianceOptions {
   companyName?: string | null;
@@ -9,6 +10,23 @@ export interface ComplianceOptions {
   eventProperties?: Record<string, any> | null;
   eventName?: string | null;
   recipient?: any;
+}
+
+export interface TemplateRenderOptions {
+  format?: AdaptiveFormat;
+  defaults?: Record<string, unknown> | null;
+  artifacts?: Record<string, { url: string; type: string; title: string }>;
+  eventProperties?: Record<string, any> | null;
+  eventName?: string | null;
+  recipient?: any;
+  senderName?: string | null;
+  companyName?: string | null;
+}
+
+export interface TemplateRenderResult {
+  content: string;
+  values: Record<string, string>;
+  unresolved: string[];
 }
 
 const DEFAULT_FALLBACKS: Record<string, string> = {
@@ -53,9 +71,60 @@ export class PersonalisationService {
     return result.replace(/\u0001(\d+)\u0002/g, (_m, i) => held[Number(i)]);
   }
 
-  private lookupPathValue(ctx: NormalizedProspectContext, rawPath: string): string | null {
+  private valueToString(value: unknown): string | null {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      return trimmed ? trimmed : null;
+    }
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value)) {
+      const parts = value.map((item) => this.valueToString(item)).filter((item): item is string => Boolean(item));
+      return parts.length ? parts.join(', ') : null;
+    }
+    return null;
+  }
+
+  private lookupRecord(record: Record<string, any> | undefined | null, key: string): unknown {
+    if (!record || typeof record !== 'object') return undefined;
+    if (Object.prototype.hasOwnProperty.call(record, key)) return record[key];
+    const lower = key.toLowerCase();
+    const match = Object.keys(record).find((k) => k.toLowerCase() === lower);
+    return match ? record[match] : undefined;
+  }
+
+  private normalizeDefaults(defaults?: Record<string, unknown> | null): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) return out;
+    for (const [key, raw] of Object.entries(defaults)) {
+      const value = this.valueToString(raw);
+      if (value !== null) out[key] = value;
+    }
+    return out;
+  }
+
+  private unquoteFallback(raw: unknown): string {
+    let text = String(raw ?? '').trim();
+    if (text.length >= 2) {
+      const first = text[0];
+      const last = text[text.length - 1];
+      if ((first === '"' || first === "'") && first === last) {
+        text = text.slice(1, -1);
+      }
+    }
+    return text.trim();
+  }
+
+  private lookupPathValue(
+    ctx: NormalizedProspectContext,
+    rawPath: string,
+    defaults?: Record<string, string>
+  ): string | null {
     const p = rawPath.trim();
     const lower = p.toLowerCase();
+    const attr = (key: string) =>
+      this.valueToString(this.lookupRecord(ctx.signals.attributes, key)) ??
+      this.valueToString(this.lookupRecord(ctx.custom, key));
 
     const directMap: Record<string, string | null | undefined> = {
       name: ctx.identity.fullName,
@@ -82,8 +151,10 @@ export class PersonalisationService {
       sendername: ctx.sender.name,
       sender_name: ctx.sender.name,
       'sender.name': ctx.sender.name,
+      niche: ctx.enrichment.industry ?? attr('niche') ?? attr('industry'),
+      industry: ctx.enrichment.industry ?? attr('industry') ?? attr('niche'),
       company_specialization: ctx.enrichment.industry || ctx.enrichment.summary,
-      'enrichment.industry': ctx.enrichment.industry,
+      'enrichment.industry': ctx.enrichment.industry ?? attr('industry') ?? attr('niche'),
       'enrichment.summary': ctx.enrichment.summary,
       personalization_hook: ctx.enrichment.personalizationHook,
       'enrichment.personalizationhook': ctx.enrichment.personalizationHook,
@@ -96,38 +167,63 @@ export class PersonalisationService {
     };
 
     if (lower in directMap) {
-      return directMap[lower] || null;
+      const mapped = directMap[lower];
+      if (mapped) return mapped;
+      const fallback = this.lookupRecord(defaults, p);
+      return this.valueToString(fallback);
     }
 
     if (lower.startsWith('signals.') || lower.startsWith('signal.') || lower.startsWith('event.') || lower.startsWith('custom.')) {
       const subKey = p.split('.').slice(1).join('.');
-      const val = ctx.signals.attributes[subKey] ?? ctx.custom[subKey];
-      if (val !== undefined && val !== null && String(val).trim() !== '') {
-        return String(val);
-      }
-      return null;
+      const val = attr(subKey);
+      if (val !== null) return val;
+      const fallback = this.lookupRecord(defaults, subKey) ?? this.lookupRecord(defaults, p);
+      return this.valueToString(fallback);
     }
 
-    const flatVal = ctx.signals.attributes[p] ?? ctx.custom[p];
-    if (flatVal !== undefined && flatVal !== null && String(flatVal).trim() !== '') {
-      return String(flatVal);
-    }
-    return null;
+    const flatVal = attr(p);
+    if (flatVal !== null) return flatVal;
+
+    const fallback = this.lookupRecord(defaults, p);
+    return this.valueToString(fallback);
   }
 
-  private evaluateConditionals(text: string, ctx: NormalizedProspectContext): string {
+  private evaluateCondition(
+    expression: string,
+    ctx: NormalizedProspectContext,
+    defaults?: Record<string, string>
+  ): boolean {
+    const expr = String(expression ?? '').trim();
+    const comparison = expr.match(/^([A-Za-z0-9_.]+)\s*(===|!==|==|!=)\s*(.+)$/);
+    if (comparison) {
+      const actual = (this.lookupPathValue(ctx, comparison[1], defaults) || '').trim().toLowerCase();
+      const expected = this.unquoteFallback(comparison[3]).toLowerCase();
+      const equal = actual === expected;
+      return comparison[2].startsWith('=') ? equal : !equal;
+    }
+    const value = this.lookupPathValue(ctx, expr, defaults);
+    return Boolean(value && value.trim());
+  }
+
+  private evaluateConditionals(
+    text: string,
+    ctx: NormalizedProspectContext,
+    defaults?: Record<string, string>
+  ): string {
     let output = text;
-    const ifElseRegex = /\{\{#if\s+([a-zA-Z0-9_.]+)\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/if\}\}/gi;
-    const ifOnlyRegex = /\{\{#if\s+([a-zA-Z0-9_.]+)\}\}([\s\S]*?)\{\{\/if\}\}/gi;
+    const ifElseRegex = /\{\{#if\s+([^}]+?)\s*\}\}([\s\S]*?)\{\{\s*else\s*\}\}([\s\S]*?)\{\{\s*\/if\s*\}\}/gi;
+    const ifOnlyRegex = /\{\{#if\s+([^}]+?)\s*\}\}([\s\S]*?)\{\{\s*\/if\s*\}\}/gi;
 
     let guard = 0;
-    while ((ifElseRegex.test(output) || ifOnlyRegex.test(output)) && guard < 15) {
-      output = output.replace(ifElseRegex, (_m, pathKey, truthyBranch, falsyBranch) => {
-        return this.lookupPathValue(ctx, pathKey) ? truthyBranch : falsyBranch;
+    while (guard < 15) {
+      const before = output;
+      output = output.replace(ifElseRegex, (_m, condition, truthyBranch, falsyBranch) => {
+        return this.evaluateCondition(condition, ctx, defaults) ? truthyBranch : falsyBranch;
       });
-      output = output.replace(ifOnlyRegex, (_m, pathKey, truthyBranch) => {
-        return this.lookupPathValue(ctx, pathKey) ? truthyBranch : '';
+      output = output.replace(ifOnlyRegex, (_m, condition, truthyBranch) => {
+        return this.evaluateCondition(condition, ctx, defaults) ? truthyBranch : '';
       });
+      if (output === before) break;
       guard++;
     }
     return output;
@@ -139,7 +235,7 @@ export class PersonalisationService {
     let output = text.replace(/\{\{[^}]*\}\}/g, (m) => `\u0001${held.push(m) - 1}\u0002`);
     for (const [k, def] of Object.entries(DEFAULT_FALLBACKS)) {
       const singlePipe = new RegExp(`\\{${k}\\|([^}]+)\\}`, 'gi');
-      output = output.replace(singlePipe, (_m, fb) => this.lookupPathValue(ctx, k) || String(fb).trim());
+      output = output.replace(singlePipe, (_m, fb) => this.lookupPathValue(ctx, k) || this.unquoteFallback(fb));
 
       const singlePlain = new RegExp(`\\{${k}\\}`, 'gi');
       output = output.replace(singlePlain, () => this.lookupPathValue(ctx, k) ?? def);
@@ -147,23 +243,39 @@ export class PersonalisationService {
     return output.replace(/\u0001(\d+)\u0002/g, (_m, i) => held[Number(i)]);
   }
 
-  private resolveAllVariables(text: string, ctx: NormalizedProspectContext, missing?: Set<string>): string {
-    let output = text;
+  private resolveAllVariables(
+    text: string,
+    ctx: NormalizedProspectContext,
+    opts: {
+      missing?: Set<string>;
+      values?: Record<string, string>;
+      escape?: (value: string) => string;
+      defaults?: Record<string, string>;
+    } = {}
+  ): string {
+    const { missing, values, escape, defaults } = opts;
+    const formatValue = (key: string, chosen: string) => {
+      if (values) values[key] = chosen;
+      return escape ? escape(chosen) : chosen;
+    };
 
     // 1. {{var|fallback}}
-    output = output.replace(/\{\{([a-zA-Z0-9_.]+)\|([^}]+)\}\}/g, (_m, key, fallback) => {
-      if (key.toLowerCase().startsWith('artifact:')) return _m;
-      return this.lookupPathValue(ctx, key) || String(fallback).trim();
+    let output = text.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\|\s*([^}]*?)\s*\}\}/g, (match, key, rawFallback) => {
+      if (key.toLowerCase() === 'reference_company') return match;
+      const value = this.lookupPathValue(ctx, key, defaults);
+      const chosen = value !== null && value !== '' ? value : this.unquoteFallback(rawFallback);
+      return formatValue(key, chosen);
     });
 
     // 2. {{var}}
-    output = output.replace(/\{\{([a-zA-Z0-9_.]+)\}\}/g, (_m, key) => {
-      if (key.toLowerCase().startsWith('artifact:')) return _m;
-      const val = this.lookupPathValue(ctx, key);
-      if (val !== null) return val;
-      const fallback = DEFAULT_FALLBACKS[key.toLowerCase()];
+    output = output.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (match, key) => {
+      if (key.toLowerCase() === 'reference_company') return match;
+      const keyLower = key.toLowerCase();
+      const val = this.lookupPathValue(ctx, key, defaults);
+      if (val !== null) return formatValue(key, val);
+      const fallback = DEFAULT_FALLBACKS[keyLower];
       if (fallback === undefined) missing?.add(key); // no value and no default: the caller can hold the send
-      return fallback ?? '';
+      return formatValue(key, fallback ?? '');
     });
 
     return output;
@@ -210,8 +322,8 @@ export class PersonalisationService {
     pBody = this.resolveSpintax(pBody, rand);
 
     const missing = new Set<string>();
-    pSubject = this.resolveAllVariables(pSubject, ctx, missing);
-    pBody = this.resolveAllVariables(pBody, ctx, missing);
+    pSubject = this.resolveAllVariables(pSubject, ctx, { missing });
+    pBody = this.resolveAllVariables(pBody, ctx, { missing });
 
     pSubject = this.resolveArtifacts(pSubject, compliance?.artifacts);
     pBody = this.resolveArtifacts(pBody, compliance?.artifacts);
@@ -219,8 +331,8 @@ export class PersonalisationService {
     if (!reference) {
       pBody = pBody.split('\n').filter((line) => !line.includes('reference_company')).join('\n');
     } else {
-      pBody = pBody.replace(/\{\{?reference_company\}?\}/gi, 'a recent partner');
-      pSubject = pSubject.replace(/\{\{?reference_company\}?\}/gi, 'a recent partner');
+      pBody = pBody.replace(/\{\{\s*reference_company\s*\}\}|\{reference_company\}/gi, 'a recent partner');
+      pSubject = pSubject.replace(/\{\{\s*reference_company\s*\}\}|\{reference_company\}/gi, 'a recent partner');
     }
 
     // Anything still in double braces had no value and no fallback. Report it so the caller can hold the send.
@@ -255,6 +367,44 @@ export class PersonalisationService {
     }
 
     return { subject: pSubject, body: pBody, unresolved };
+  }
+
+  /** Renders an adaptive artifact template without unsubscribe footers, returning the exact values each recipient saw. */
+  renderTemplate(lead: any, template: string, options: TemplateRenderOptions = {}): TemplateRenderResult {
+    const ctx = contextResolverService.resolve({
+      lead,
+      recipient: options.recipient,
+      eventProperties: options.eventProperties,
+      eventName: options.eventName,
+      senderName: options.senderName,
+      companyName: options.companyName,
+    });
+    const defaults = this.normalizeDefaults(options.defaults);
+    const isHtml = options.format === 'HTML';
+    const escape = isHtml ? escapeHtml : undefined;
+
+    let output = this.evaluateConditionals(template, ctx, defaults);
+    output = this.resolveSingleBraceVariables(output, ctx);
+
+    const rand = this.rng(`${lead?.id || lead?.email || ''}|${template.length}`);
+    output = this.resolveSpintax(output, rand);
+
+    const missing = new Set<string>();
+    const values: Record<string, string> = {};
+    output = this.resolveAllVariables(output, ctx, { missing, values, escape, defaults });
+    output = this.resolveArtifacts(output, options.artifacts);
+
+    const unresolved = Array.from(new Set([
+      ...missing,
+      ...[...output.matchAll(/\{\{\s*([A-Za-z_][\w.]*)[^}]*\}\}/g)].map((m) => m[1]),
+    ]));
+    output = output
+      .replace(/\{\{[^}]*\}\}/g, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    return { content: output, values, unresolved };
   }
 }
 

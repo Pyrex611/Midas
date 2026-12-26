@@ -36,8 +36,8 @@
 | `midas_control_campaign` | write | `campaigns:write` | Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true). |
 | `midas_reply_inbox_thread` | write | `inbox:write` | Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval. |
 | `midas_bulk_import_subscribers` | write | `town_crier:write` | Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment. |
-| `midas_list_suppression` | read | `leads:read` | List email and domain suppression rules enforced across CSV imports, public signups and campaign sends. Read-only. |
-| `midas_manage_suppression` | destructive | `leads:write` | List, add, or remove email/domain suppression rules enforced across all CSV imports and public signups. |
+| `midas_list_suppression` | read | `leads:read` | List workspace suppression rules with their scope (all, cold_outreach, newsletter) and optional reason. Read-only. |
+| `midas_manage_suppression` | destructive | `leads:write` | List, add, or remove scoped email/domain suppression rules. Scope defaults to all; use newsletter or cold_outreach to suppress only one channel. |
 | `midas_track_event` | write | `events:write` | Emit a SaaS behavioral product event to trigger matching transactional emails, Gong subscriptions, or campaigns. |
 | `midas_ingest_signal` | write | `events:write` | Push Clay, Stripe, GitHub, or hiring signals onto a Lead for {{signals.summary}} personalization and rule triggers. |
 | `midas_send_sandbox_test` | write | `campaigns:write` | Send a live test email via MIDAS Zero-Setup Sandbox strictly to the authenticated workspace owner email. |
@@ -46,3 +46,24 @@
 | `midas_get_campaign_analytics` | read | `analytics:read` | Read Positive Reply %, OOO count, open/click/bounce/unsub rates, step attribution, and per-ISP health. |
 | `midas_get_town_crier_analytics` | read | `analytics:read` | Read subscriber totals, 30-day net growth, churn, Cart Recovery conversion rate, Embed ECR %, and top UTM sources. |
 | `midas_generate_image` | write | `campaigns:write` | Generate an original editorial image tailored to an article, newsletter or campaign context (title, summary, section, audience, keywords, brand colours). Returns a hosted image URL and deterministic alt text. Costs 5 AI credits. |
+
+## Webhook events
+
+- Events: 13
+- Signature header: `X-Midas-Signature`
+
+| Event | Category | Description |
+| --- | --- | --- |
+| `magnet.captured` | Town Crier | Fired when a visitor's partial details are captured on a Gong form or embed, before signup completes. |
+| `magnet.completed` | Town Crier | Fired when an individual subscriber completes a Gong signup through an immediate subscribe, double opt-in confirmation, or cart recovery. |
+| `email.delivered` | Deliverability | Fired when the receiving mail server accepts a message. messageType and related IDs identify cold outreach, sequence, newsletter, welcome, double opt-in, or recovery mail. |
+| `gong.subscribed` | Town Crier | Fired when a subscriber joins a Gong through a single signup or bulk import. |
+| `gong.unsubscribed` | Town Crier | Fired when a subscriber opts out of a Gong or newsletter. |
+| `gong.abandoned` | Town Crier | Fired when a cart-recovery email is sent for an incomplete Gong signup. |
+| `lead.replied` | Outbound | Fired when a lead replies to a cold campaign email. |
+| `lead.bounced` | Deliverability | Fired when a cold outreach email bounces or fails delivery. |
+| `lead.unsubscribed` | Outbound | Fired when a lead is suppressed after a spam complaint. |
+| `deal.booked` | Outbound | Fired when a tracked link in a cold outreach email is clicked. |
+| `deliverability.circuit_tripped` | Deliverability | Fired when a sending domain trips the bounce or complaint circuit breaker and is paused. |
+| `event.tracked` | Automation | Fired when a behavioral or transactional event is accepted by the event engine. |
+| `webhook.test` | System | Fired by the Test Ping button to verify endpoint reachability and signature verification. |

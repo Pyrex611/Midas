@@ -193,6 +193,96 @@ export class WebhooksService {
     });
   }
 
+  private async dispatchEmailDelivered(outboundEmailId: string, eventData: any, deliveredAt: Date) {
+    const recipient = String(eventData.recipient || eventData['recipient-email'] || '').trim().toLowerCase() || null;
+    const payload: Record<string, any> = {
+      outboundEmailId,
+      recipient,
+      deliveredAt: deliveredAt.toISOString(),
+      messageType: 'outbound',
+    };
+    let userId: string | undefined;
+
+    if (outboundEmailId.startsWith('tc_seq_')) {
+      if (outboundEmailId.startsWith('tc_seq_test_')) return;
+      const delivery = await prisma.sequenceDelivery
+        .findUnique({
+          where: { id: outboundEmailId.slice('tc_seq_'.length) },
+          select: { id: true, userId: true, recipientId: true, stepId: true, subscriptionId: true },
+        })
+        .catch(() => null);
+      if (!delivery) return;
+      userId = delivery.userId;
+      payload.messageType = 'sequence';
+      payload.recipientId = delivery.recipientId;
+      payload.sequenceDeliveryId = delivery.id;
+      payload.stepId = delivery.stepId;
+      payload.subscriptionId = delivery.subscriptionId;
+    } else if (outboundEmailId.startsWith('tc_welcome_') || outboundEmailId.startsWith('tc_doi_')) {
+      const isDoi = outboundEmailId.startsWith('tc_doi_');
+      const recipientId = outboundEmailId.slice(isDoi ? 'tc_doi_'.length : 'tc_welcome_'.length);
+      const rec = await prisma.newsletterRecipient
+        .findUnique({
+          where: { id: recipientId },
+          select: { id: true, userId: true, email: true, gongId: true },
+        })
+        .catch(() => null);
+      if (!rec) return;
+      userId = rec.userId;
+      payload.messageType = isDoi ? 'double_opt_in' : 'welcome';
+      payload.recipientId = rec.id;
+      payload.gongId = rec.gongId;
+      if (!payload.recipient) payload.recipient = rec.email;
+    } else if (outboundEmailId.startsWith('tc_recover_')) {
+      const session = await prisma.captureSession
+        .findUnique({
+          where: { id: outboundEmailId.slice('tc_recover_'.length) },
+          select: { id: true, userId: true, email: true, gongId: true },
+        })
+        .catch(() => null);
+      if (!session) return;
+      userId = session.userId;
+      payload.messageType = 'cart_recovery';
+      payload.captureSessionId = session.id;
+      payload.gongId = session.gongId;
+      if (!payload.recipient) payload.recipient = session.email;
+    } else if (
+      outboundEmailId.startsWith('tc_evt_') ||
+      outboundEmailId.startsWith('tc_digest_') ||
+      outboundEmailId.startsWith('tc_preview_') ||
+      outboundEmailId.startsWith('tc_cprev_')
+    ) {
+      return;
+    } else if (outboundEmailId.startsWith('tc_')) {
+      const item = await prisma.newsletterQueueItem
+        .findUnique({
+          where: { id: outboundEmailId.slice('tc_'.length) },
+          select: { id: true, userId: true, recipientId: true, broadcastId: true },
+        })
+        .catch(() => null);
+      if (!item) return;
+      userId = item.userId;
+      payload.messageType = 'newsletter';
+      payload.recipientId = item.recipientId;
+      payload.broadcastId = item.broadcastId;
+    } else {
+      const email = await prisma.outboundEmail
+        .findUnique({
+          where: { id: outboundEmailId },
+          select: { userId: true, leadId: true, campaignId: true, toAddress: true },
+        })
+        .catch(() => null);
+      if (!email) return;
+      userId = email.userId;
+      payload.leadId = email.leadId;
+      payload.campaignId = email.campaignId;
+      if (!payload.recipient) payload.recipient = email.toAddress;
+    }
+
+    if (!userId) return;
+    await webhookDispatchService.dispatch({ userId, event: 'email.delivered', payload }).catch(() => {});
+  }
+
   async processDeliverabilityEvent(payload: any) {
     const eventData = payload['event-data'];
     if (!eventData) return;
@@ -205,8 +295,13 @@ export class WebhooksService {
 
     // Delivery confirmation: the receiving server accepted the message (shown as double ticks in the inbox).
     if (eventType === 'delivered') {
-      if (!outboundEmailId.startsWith('tc_')) {
-        await prisma.outboundEmail.updateMany({ where: { id: outboundEmailId, deliveredAt: null }, data: { deliveredAt: now } }).catch(() => undefined);
+      try {
+        if (!outboundEmailId.startsWith('tc_')) {
+          await prisma.outboundEmail.updateMany({ where: { id: outboundEmailId, deliveredAt: null }, data: { deliveredAt: now } }).catch(() => undefined);
+        }
+        await this.dispatchEmailDelivered(outboundEmailId, eventData, now);
+      } catch (err: any) {
+        logger.warn({ err: err?.message, outboundEmailId }, 'Failed to record delivered webhook');
       }
       return;
     }

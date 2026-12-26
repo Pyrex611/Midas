@@ -10,7 +10,6 @@ import {
 import { webhookDispatchService } from '../services/webhookDispatch.service';
 import { safeWaitUntil } from '../lib/waitUntil';
 
-
 export const trackOpen = async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'image/gif');
   res.setHeader('Content-Length', '43');
@@ -23,12 +22,29 @@ export const trackOpen = async (req: Request, res: Response) => {
   const payload = decodeOpenToken(token);
   if (!payload) return;
 
-  const userAgent = req.headers['user-agent'] || '';
+  const userAgent = (req.headers['user-agent'] as string) || '';
   const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress || '';
 
   safeWaitUntil(
     (async () => {
       try {
+        if (payload.deliveryId) {
+          const delivery = await prisma.sequenceDelivery.findUnique({
+            where: { id: payload.deliveryId },
+            select: { id: true, sentAt: true, openedAt: true },
+          });
+          const isScanner = isBotScanner(userAgent, ip, delivery?.sentAt);
+          if (delivery && !delivery.openedAt && !isScanner) {
+            await prisma.sequenceDelivery.update({
+              where: { id: delivery.id },
+              data: { openedAt: new Date() },
+            });
+          }
+          return;
+        }
+
+        if (!payload.leadId) return;
+
         const email = await prisma.outboundEmail.findUnique({
           where: { id: payload.outboundEmailId },
           select: { id: true, sentAt: true, openedAt: true },
@@ -78,12 +94,31 @@ export const trackClick = async (req: Request, res: Response) => {
 
   res.redirect(302, sanitizedUrl);
 
-  const userAgent = req.headers['user-agent'] || '';
+  const userAgent = (req.headers['user-agent'] as string) || '';
   const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress || '';
 
   safeWaitUntil(
     (async () => {
       try {
+        if (payload.deliveryId) {
+          const delivery = await prisma.sequenceDelivery.findUnique({
+            where: { id: payload.deliveryId },
+            select: { id: true, userId: true, recipientId: true, sentAt: true, clickedAt: true },
+          });
+          const isScanner = isBotScanner(userAgent, ip, delivery?.sentAt);
+          if (delivery && !isScanner) {
+            const now = new Date();
+            await prisma.sequenceDelivery.update({
+              where: { id: delivery.id },
+              data: {
+                ...(delivery.clickedAt ? {} : { clickedAt: now }),
+                clickCount: { increment: 1 },
+              },
+            });
+          }
+          return;
+        }
+
         const email = await prisma.outboundEmail.findUnique({
           where: { id: payload.outboundEmailId },
           select: { id: true, userId: true, sentAt: true, clickedAt: true },
@@ -97,6 +132,8 @@ export const trackClick = async (req: Request, res: Response) => {
             data: { clickedAt: new Date() },
           });
         }
+
+        if (!payload.leadId) return;
 
         await prisma.leadActivityEvent.create({
           data: {

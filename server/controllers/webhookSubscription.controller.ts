@@ -4,6 +4,7 @@ import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { assertSafePublicUrl } from '../lib/ssrfGuard';
 import { webhookDispatchService } from '../services/webhookDispatch.service';
+import { isKnownWebhookEvent } from '../registry';
 
 export const listSubscriptions = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -34,10 +35,15 @@ export const createSubscription = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Maximum of 10 webhook subscriptions per workspace reached' });
     }
 
-    const validEvents =
-      Array.isArray(events) && events.length > 0
-        ? events.map((e) => String(e).trim()).filter(Boolean)
-        : ['*'];
+    const normalizedEvents = Array.isArray(events)
+      ? Array.from(new Set<string>(events.map((e) => String(e).trim()).filter(Boolean)))
+      : [];
+    const requestedEvents = normalizedEvents.length > 0 ? normalizedEvents : ['*'];
+    const invalidEvents = requestedEvents.filter((event) => event !== '*' && !isKnownWebhookEvent(event));
+    if (invalidEvents.length > 0) {
+      return res.status(400).json({ error: `Unknown webhook event(s): ${invalidEvents.join(', ')}. See the event catalogue in the developer docs.` });
+    }
+    const validEvents = requestedEvents.includes('*') ? ['*'] : requestedEvents;
 
     const secret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
 

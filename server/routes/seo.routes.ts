@@ -6,6 +6,8 @@ import { seoRendererService } from '../services/seoRenderer.service';
 import { mcpService } from '../services/mcp.service';
 import { SUPPORTED_MCP_SCOPES } from '../services/oauth.service';
 import { APP_VERSION, DEFAULT_MCP_PROTOCOL_VERSION } from '../registry';
+import { logger } from '../config/logger';
+import { sequenceService } from '../services/sequence.service';
 
 const router = Router();
 router.use(cors({ origin: '*', credentials: false }));
@@ -447,6 +449,9 @@ router.post('/p/:token', async (req: Request, res: Response) => {
     await prisma.newsletterQueueItem.deleteMany({
       where: { recipientId: recipient.id, status: 'PENDING' },
     });
+    await sequenceService
+      .cancelPendingForRecipient(recipient.id, 'unsubscribed')
+      .catch((err) => logger.warn({ err: err?.message, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on preference unsubscribe failed'));
     savedMessage = 'You have been unsubscribed from all publications.';
   } else {
     const rawCadence = String(req.body?.cadence || recipient.cadence || 'weekly');
@@ -476,6 +481,15 @@ router.post('/p/:token', async (req: Request, res: Response) => {
         update: { cadence, status: subStatus },
         create: { gongId: g.id, recipientId: recipient.id, cadence, status: subStatus },
       });
+      if (subStatus === 'SUBSCRIBED') {
+        await sequenceService
+          .enrolForGongRecipient(recipient.userId, g.id, recipient.id)
+          .catch((err) => logger.warn({ err: err?.message, gongId: g.id, recipientId: recipient.id }, '[SEQUENCES] Enrolment on preference update failed'));
+      } else {
+        await sequenceService
+          .cancelPendingForGong(recipient.id, g.id, 'unsubscribed')
+          .catch((err) => logger.warn({ err: err?.message, gongId: g.id, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on preference update failed'));
+      }
     }
   }
 

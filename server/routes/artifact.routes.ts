@@ -189,6 +189,82 @@ router.post('/upload', requireScopeIfApiKey('campaigns:write'), idempotencyGuard
   }
 });
 
+router.post('/adaptive', requireScopeIfApiKey('campaigns:write'), idempotencyGuard(), async (req: AuthRequest, res: Response) => {
+  try {
+    const {
+      title,
+      slug,
+      description,
+      usagePrompt,
+      templateBody,
+      format,
+      defaults,
+      url,
+      isOneTime,
+      campaignId,
+      gongId,
+      broadcastId,
+    } = req.body || {};
+    const artifact = await artifactService.createAdaptiveArtifact(req.user!.id, {
+      title,
+      slug,
+      description,
+      usagePrompt,
+      templateBody,
+      format,
+      defaults,
+      url,
+      isOneTime: isOneTime === true || isOneTime === 'true',
+      campaignId: campaignId || null,
+      gongId: gongId || null,
+      broadcastId: broadcastId || null,
+    });
+    res.status(201).json(artifactService.decorateArtifact(artifact));
+  } catch (err: any) {
+    if (err.code === 'P2002') {
+      return res.status(409).json({ error: 'An artifact with this token slug already exists' });
+    }
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.put('/adaptive/:id', requireScopeIfApiKey('campaigns:write'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { title, slug, description, usagePrompt, templateBody, format, defaults, url, isOneTime } = req.body || {};
+    const artifact = await artifactService.updateAdaptiveArtifact(req.user!.id, req.params.id, {
+      title,
+      slug,
+      description,
+      usagePrompt,
+      templateBody,
+      format,
+      defaults,
+      url,
+      isOneTime: isOneTime === undefined ? undefined : isOneTime === true || isOneTime === 'true',
+    });
+    res.json(artifactService.decorateArtifact(artifact));
+  } catch (err: any) {
+    if (err.code === 'P2002') {
+      return res.status(409).json({ error: 'An artifact with this token slug already exists' });
+    }
+    if (err.message === 'Artifact not found') return res.status(404).json({ error: err.message });
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.post('/adaptive/:id/preview', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
+  try {
+    const sample = req.body && typeof req.body === 'object' && req.body.sample && typeof req.body.sample === 'object'
+      ? req.body.sample
+      : req.body;
+    const preview = await artifactService.previewAdaptiveArtifact(req.user!.id, req.params.id, sample);
+    res.json(preview);
+  } catch (err: any) {
+    if (err.message === 'Artifact not found') return res.status(404).json({ error: err.message });
+    res.status(400).json({ error: err.message });
+  }
+});
+
 router.get('/:id/events', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
   try {
     const take = Number(req.query.limit) || 50;

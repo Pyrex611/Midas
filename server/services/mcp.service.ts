@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
-import { isEmailBlocked } from '../lib/blocklist';
+import { isEmailBlocked, normalizeSuppressionScope } from '../lib/blocklist';
 import { getInfraOrigin } from '../lib/urls';
 import { generatePublishableKey } from '../lib/apiKeys';
 import { planGuardService } from './billing/planGuard.service';
@@ -21,6 +21,8 @@ import { senderService } from './sender.service';
 import { approvalService } from './approval.service';
 import { articleService } from './article.service';
 import { imageGenerationService } from './imageGeneration.service';
+import { sequenceService } from './sequence.service';
+import { logger } from '../config/logger';
 import { MCP_TOOLS, McpToolDef } from '../registry';
 
 export interface McpActor {
@@ -274,7 +276,7 @@ export class McpService {
           const email = String(args.email || '').trim().toLowerCase();
           if (!email || !email.includes('@')) throw new Error('Valid email is required');
           const blocklist = await prisma.blocklist.findMany({ where: { userId: actor.userId } });
-          if (isEmailBlocked(email, blocklist)) throw new Error('Recipient email matches workspace blocklist');
+          if (isEmailBlocked(email, blocklist, 'newsletter')) throw new Error('Recipient email matches workspace blocklist');
 
           const existing = await prisma.newsletterRecipient.findUnique({
             where: { userId_email: { userId: actor.userId, email } },
@@ -301,6 +303,9 @@ export class McpService {
               update: { status: 'SUBSCRIBED', cadence: subscriber.cadence },
               create: { gongId: gong.id, recipientId: subscriber.id, status: 'SUBSCRIBED', cadence: subscriber.cadence },
             });
+            await sequenceService
+              .enrolForGongRecipient(actor.userId, gong.id, subscriber.id)
+              .catch((err) => logger.warn({ err: err?.message, gongId: gong.id, recipientId: subscriber.id }, '[SEQUENCES] Enrolment from MCP failed'));
           }
           result = { success: true, subscriber };
           break;
@@ -753,7 +758,7 @@ export class McpService {
               tags: Array.isArray(s.tags) ? s.tags.map(String) : gong ? [`gong:${gong.slug}`] : ['mcp'],
               unsubscribeToken: crypto.randomBytes(16).toString('hex'),
             }))
-            .filter((r) => r.email.includes('@') && !isEmailBlocked(r.email, blocklist));
+            .filter((r) => r.email.includes('@') && !isEmailBlocked(r.email, blocklist, 'newsletter'));
 
           await planGuardService.assertSubscriberCapacity(actor.userId, cleanRows.length);
           const inserted = await prisma.newsletterRecipient.createMany({ data: cleanRows, skipDuplicates: true });
@@ -773,20 +778,24 @@ export class McpService {
             result = { blocklist: entries };
             break;
           }
-          const pattern = String(args.pattern || '').trim().toLowerCase();
+          const pattern = String(args.pattern || '').trim().toLowerCase().replace(/^\*@?/, '').replace(/^@/, '');
           if (!pattern) throw new Error('pattern is required');
+          const scope = normalizeSuppressionScope(args.scope);
+          const reason = args.reason ? String(args.reason).trim().slice(0, 300) : null;
           if (args.action === 'add') {
             const entry = await prisma.blocklist.upsert({
-              where: { userId_pattern: { userId: actor.userId, pattern } },
-              update: {},
-              create: { userId: actor.userId, pattern },
+              where: { userId_pattern_scope: { userId: actor.userId, pattern, scope } },
+              update: { reason },
+              create: { userId: actor.userId, pattern, scope, reason },
             });
             result = { success: true, added: entry };
             break;
           }
           if (args.action === 'remove') {
-            await prisma.blocklist.deleteMany({ where: { userId: actor.userId, pattern } });
-            result = { success: true, removed: pattern };
+            await prisma.blocklist.deleteMany({
+              where: args.scope ? { userId: actor.userId, pattern, scope } : { userId: actor.userId, pattern },
+            });
+            result = { success: true, removed: pattern, scope: args.scope ? scope : 'all_scopes' };
             break;
           }
           throw new Error('Invalid suppression action');
