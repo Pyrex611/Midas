@@ -29,8 +29,16 @@ describe('SSRF Guard & Private IP Filtering', () => {
     expect(isPrivateIpAddress('::1')).toBe(true);
     expect(isPrivateIpAddress('fc00::1')).toBe(true);
     expect(isPrivateIpAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isPrivateIpAddress('::ffff:7f00:1')).toBe(true);
+    expect(isPrivateIpAddress('::7f00:1')).toBe(true);
+    expect(isPrivateIpAddress('fec0::1')).toBe(true);
+    expect(isPrivateIpAddress('ff02::1')).toBe(true);
+    expect(isPrivateIpAddress('64:ff9b::7f00:1')).toBe(true);
+    expect(isPrivateIpAddress('2002:7f00:1::')).toBe(true);
     expect(isPrivateIpAddress('8.8.8.8')).toBe(false);
     expect(isPrivateIpAddress('1.1.1.1')).toBe(false);
+    expect(isPrivateIpAddress('2001:4860:4860::8888')).toBe(false);
+    expect(isPrivateIpAddress('2606:4700:4700::1111')).toBe(false);
   });
 
   it('rejects localhost, .internal, and non-HTTP schemes', async () => {
@@ -143,12 +151,16 @@ describe('Cryptographic Webhook Signature Verifiers', () => {
   it('verifies Mailgun HMAC-SHA256 webhook signatures with global and custom signing keys', () => {
     process.env.MAILGUN_WEBHOOK_KEY = 'mg-global-key';
     const wh = new WebhooksService();
-    const ts = '1731560000';
+    const ts = String(Math.floor(Date.now() / 1000));
     const token = 'randomtoken';
 
     const globalSig = crypto.createHmac('sha256', 'mg-global-key').update(ts + token).digest('hex');
     expect(wh.verifyMailgunSignature(ts, token, globalSig)).toBe(true);
     expect(wh.verifyMailgunSignature(ts, token, 'bad')).toBe(false);
+
+    const staleTs = String(Math.floor(Date.now() / 1000) - 16 * 60);
+    const staleSig = crypto.createHmac('sha256', 'mg-global-key').update(staleTs + token).digest('hex');
+    expect(wh.verifyMailgunSignature(staleTs, token, staleSig)).toBe(false);
 
     const customKey = 'mg-byo-custom-key';
     const customSig = crypto.createHmac('sha256', customKey).update(ts + token).digest('hex');

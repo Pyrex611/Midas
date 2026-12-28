@@ -32,7 +32,7 @@
 | `midas_update_campaign` | write | `campaigns:write` | Update name, context, objective, senderName, active hours, or recipient local timezone optimization. |
 | `midas_upsert_followup_steps` | write | `campaigns:write` | Configure cumulative follow-up delay stages (e.g. step 1 day 3, step 2 day 7) for a campaign. |
 | `midas_generate_campaign_draft` | write | `campaigns:write` | Generate intelligent multi-tier drafts (ULTRA + STANDARD + MINIMAL based on cohort variable coverage) with Anti-Slop filtering. |
-| `midas_enroll_leads` | write | `campaigns:write` | Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue. |
+| `midas_enroll_leads` | write | `campaigns:write` | Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue. Requires confirmSend: true because it can activate the campaign and start sending. |
 | `midas_control_campaign` | write | `campaigns:write` | Pause or resume a campaign immediately, or trigger a <=5-email dispatch_now sweep (requires confirmSend: true). |
 | `midas_reply_inbox_thread` | write | `inbox:write` | Send a direct threaded email reply to a prospect. Requires confirmSend: true after user approval. |
 | `midas_bulk_import_subscribers` | write | `town_crier:write` | Import multiple newsletter subscribers cleanly with blocklist filtering and Gong tag assignment. |

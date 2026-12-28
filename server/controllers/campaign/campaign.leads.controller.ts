@@ -1,7 +1,6 @@
 import { Response, NextFunction } from 'express';
 import prisma from '../../lib/prisma';
 import { personalisationService } from '../../services/personalisation.service';
-import { emailService } from '../../services/email.service';
 import { senderService } from '../../services/sender.service';
 import { artifactService } from '../../services/artifact.service';
 import { planGuardService } from '../../services/billing/planGuard.service';
@@ -9,6 +8,9 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { ensureUnsubscribeToken, buildUnsubscribeUrl } from '../../lib/unsubscribe';
 import { checkColdSendPreflight } from '../../services/compliance.service';
+import { acquireCronLock, releaseCronLock } from '../../lib/cronLock';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../../lib/senderQuota';
+import { dispatchOutboundEmail } from '../../lib/outboundDispatch';
 
 export const getLeadEmailThread = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -144,142 +146,177 @@ export const sendScheduledEmailNow = async (req: CampaignRequest, res: Response)
       return res.status(400).json({ error: 'Lead has unsubscribed and cannot be emailed.' });
     }
 
-    if (await planGuardService.isOverMonthlyEmailLimit(userId)) {
-      return res.status(429).json({ error: 'Monthly workspace email limit reached. Upgrade your plan in Profile -> Billing.' });
-    }
-
-    const activeSenders = pending.campaign.senderLinks
-      .map(l => l.sender)
-      .filter(s => s.status === 'active' && s.domain?.status === 'active');
-
-    if (activeSenders.length === 0) {
-      return res.status(400).json({ error: 'No active sending mailboxes attached to this campaign.' });
-    }
-
-    let sender = activeSenders[0];
-    const userSettings = await prisma.userSettings.findUnique({ where: { userId } });
-    const gate = checkColdSendPreflight({
-      providers: [sender?.domain?.espProvider],
-      physicalAddress: userSettings?.physicalAddress,
-      hasOptOut: true,
+    // Atomic claim: concurrent clicks or the queue sweeper can never send this row twice.
+    const claim = await prisma.pendingEmail.updateMany({
+      where: { id: pending.id, campaignId, status: 'PENDING' },
+      data: { status: 'PROCESSING', idempotencyKey: pending.id },
     });
-    if (gate.ok === false) return res.status(400).json({ error: gate.error });
-
-    sender = await senderService.ensureSenderDailyReset(sender.id);
-
-    const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-      UPDATE "Sender"
-      SET "sent_count_today" = "sent_count_today" + 1,
-          "last_dispatched_at" = NOW()
-      WHERE id = ${sender.id} AND "sent_count_today" < "daily_limit"
-      RETURNING id
-    `;
-    if (claimResult.length === 0) {
-      return res.status(429).json({ error: 'Assigned sender mailbox has reached its daily quota limit.' });
+    if (claim.count === 0) {
+      return res.status(409).json({ error: 'This scheduled email is already being sent or has already been sent.' });
     }
 
-    const unsubscribeToken = await ensureUnsubscribeToken(pending.lead.id, pending.lead.unsubscribeToken);
-    const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
-    const artifacts = await artifactService.getArtifactMapForUser(userId);
+    let claimedSenderId: string | null = null;
+    let dispatchStarted = false;
+    const releasePending = async (onlyFrom: 'PROCESSING' | 'DISPATCHING') => {
+      await prisma.pendingEmail.updateMany({
+        where: { id: pending.id, status: onlyFrom },
+        data: { status: 'PENDING' },
+      }).catch(() => {});
+    };
+    const releaseSender = async () => {
+      if (!claimedSenderId) return;
+      const senderId = claimedSenderId;
+      claimedSenderId = null;
+      await releaseSenderDailySlot(senderId);
+    };
+    const abort = async (status: number, error: string) => {
+      await releaseSender();
+      await releasePending('PROCESSING');
+      return res.status(status).json({ error });
+    };
 
-    const { subject, body } = personalisationService.personalise(
-      pending.lead,
-      pending.subject,
-      pending.body,
-      pending.campaign.reference,
-      sender.displayName || pending.campaign.senderName,
-      unsubscribeUrl,
-      {
-        companyName: userSettings?.companyName,
-        physicalAddress: userSettings?.physicalAddress,
-        customOptOutText: userSettings?.customOptOutText,
-        artifacts,
+    try {
+      if (await planGuardService.isOverMonthlyEmailLimit(userId)) {
+        return await abort(429, 'Monthly workspace email limit reached. Upgrade your plan in Profile -> Billing.');
       }
-    );
 
-    const fromEmail = `${sender.localPart}@${sender.domain.domainName}`;
+      const activeSenders = pending.campaign.senderLinks
+        .map(l => l.sender)
+        .filter(s => s.status === 'active' && s.domain?.status === 'active');
 
-    const outboundRecord = await prisma.outboundEmail.create({
-      data: {
+      if (activeSenders.length === 0) {
+        return await abort(400, 'No active sending mailboxes attached to this campaign.');
+      }
+
+      let sender = activeSenders[0];
+      const userSettings = await prisma.userSettings.findUnique({ where: { userId } });
+      const gate = checkColdSendPreflight({
+        providers: [sender?.domain?.espProvider],
+        physicalAddress: userSettings?.physicalAddress,
+        hasOptOut: true,
+      });
+      if (gate.ok === false) return await abort(400, gate.error);
+
+      sender = await senderService.ensureSenderDailyReset(sender.id);
+
+      const claimed = await claimSenderDailySlot(sender.id);
+      if (!claimed) {
+        return await abort(429, 'Assigned sender mailbox has reached its daily quota limit.');
+      }
+      claimedSenderId = sender.id;
+
+      const unsubscribeToken = await ensureUnsubscribeToken(pending.lead.id, pending.lead.unsubscribeToken);
+      const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
+      const artifacts = await artifactService.getArtifactMapForUser(userId);
+
+      const { subject, body, unresolved } = personalisationService.personalise(
+        pending.lead,
+        pending.subject,
+        pending.body,
+        pending.campaign.reference,
+        sender.displayName || pending.campaign.senderName,
+        unsubscribeUrl,
+        {
+          companyName: userSettings?.companyName,
+          physicalAddress: userSettings?.physicalAddress,
+          customOptOutText: userSettings?.customOptOutText,
+          artifacts,
+        }
+      );
+      if (unresolved.length > 0) {
+        return await abort(
+          400,
+          `Held for review: no value for ${unresolved.join(', ')}. Add it to the lead, or use a fallback such as {{${unresolved[0]}|your team}}.`
+        );
+      }
+
+      const fromEmail = `${sender.localPart}@${sender.domain.domainName}`;
+
+      // Point of no return: the recovery sweep never requeues DISPATCHING rows.
+      const dispatchMark = await prisma.pendingEmail.updateMany({
+        where: { id: pending.id, status: 'PROCESSING' },
+        data: { status: 'DISPATCHING', idempotencyKey: pending.id },
+      });
+      if (dispatchMark.count === 0) {
+        return await abort(409, 'This scheduled email is already being sent or has already been sent.');
+      }
+      dispatchStarted = true;
+
+      const outboundRecord = await prisma.outboundEmail.create({
+        data: {
+          userId,
+          domainId: sender.domainId,
+          senderId: sender.id,
+          fromAddress: fromEmail,
+          toAddress: pending.lead.email,
+          leadId: pending.leadId,
+          campaignId: pending.campaignId,
+          draftId: pending.draftId,
+          subject,
+          body,
+          status: 'PROCESSING',
+          idempotencyKey: pending.id,
+        },
+      });
+
+      const result = await dispatchOutboundEmail({
         userId,
-        domainId: sender.domainId,
-        senderId: sender.id,
-        fromAddress: fromEmail,
-        toAddress: pending.lead.email,
-        leadId: pending.leadId,
-        campaignId: pending.campaignId,
-        draftId: pending.draftId,
+        sender,
+        domain: sender.domain,
+        to: pending.lead.email,
         subject,
         body,
-        status: 'PROCESSING',
-      },
-    });
-
-    const result = await emailService.sendEmailNow(
-      { ...sender.domain, senderLocalPart: sender.localPart },
-      pending.lead.email,
-      subject,
-      body.replace(/\n/g, '<br>'),
-      body,
-      outboundRecord.id,
-      sender.displayName || pending.campaign.senderName,
-      pending.inReplyTo,
-      unsubscribeUrl,
-      { leadId: pending.leadId, campaignId: pending.campaignId },
-      {
-        brandName: userSettings?.companyName,
-        brandInitials: userSettings?.brandInitials,
-        brandColorHex: userSettings?.brandColorHex,
-        logoUrl: userSettings?.logoUrl,
-        brandingEnabled: userSettings?.brandingEnabled,
-      }
-    );
-
-    if (!result.success) {
-      await prisma.sender.update({
-        where: { id: sender.id },
-        data: { sentCountToday: { decrement: 1 } },
-      });
-      await prisma.outboundEmail.update({
-        where: { id: outboundRecord.id },
-        data: { status: 'FAILED', error: result.error },
-      });
-      throw new Error(result.error || 'Failed to dispatch email via ESP');
-    }
-
-    await prisma.outboundEmail.update({
-      where: { id: outboundRecord.id },
-      data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
-    });
-
-    await planGuardService.recordEmailSent(userId, 1);
-
-    await prisma.lead.update({
-      where: { id: pending.leadId },
-      data: { outreachStatus: 'SENT', status: 'CONTACTED' },
-    });
-
-    await prisma.leadActivityEvent.create({
-      data: {
-        leadId: pending.leadId,
-        campaignId: pending.campaignId,
-        eventType: 'EMAIL_SENT',
-        metadata: {
-          outboundEmailId: outboundRecord.id,
-          senderId: sender.id,
-          sender: fromEmail,
-          isManualOverride: true,
+        outboundEmailId: outboundRecord.id,
+        fromName: sender.displayName || pending.campaign.senderName,
+        inReplyTo: pending.inReplyTo,
+        unsubscribeUrl,
+        trackingContext: { leadId: pending.leadId, campaignId: pending.campaignId, idempotencyKey: pending.id },
+        branding: {
+          brandName: userSettings?.companyName,
+          brandInitials: userSettings?.brandInitials,
+          brandColorHex: userSettings?.brandColorHex,
+          logoUrl: userSettings?.logoUrl,
+          brandingEnabled: userSettings?.brandingEnabled,
         },
-      },
-    });
+      });
+      claimedSenderId = null;
 
-    if (pending.draftId) {
-      await prisma.draft.update({ where: { id: pending.draftId }, data: { sentCount: { increment: 1 } } });
+      if (!result.success) {
+        await releasePending('DISPATCHING');
+        return res.status(400).json({ error: result.error || 'Failed to dispatch email via ESP' });
+      }
+
+      await prisma.lead.update({
+        where: { id: pending.leadId },
+        data: { outreachStatus: 'SENT', status: 'CONTACTED' },
+      });
+
+      await prisma.leadActivityEvent.create({
+        data: {
+          leadId: pending.leadId,
+          campaignId: pending.campaignId,
+          eventType: 'EMAIL_SENT',
+          metadata: {
+            outboundEmailId: outboundRecord.id,
+            senderId: sender.id,
+            sender: fromEmail,
+            isManualOverride: true,
+          },
+        },
+      });
+
+      if (pending.draftId) {
+        await prisma.draft.update({ where: { id: pending.draftId }, data: { sentCount: { increment: 1 } } });
+      }
+
+      await prisma.pendingEmail.delete({ where: { id: pending.id } });
+
+      res.json({ success: true, message: 'Scheduled email dispatched immediately.' });
+    } catch (error: any) {
+      await releaseSender();
+      if (!dispatchStarted) await releasePending('PROCESSING');
+      return res.status(400).json({ error: error.message || 'Failed to dispatch email' });
     }
-
-    await prisma.pendingEmail.delete({ where: { id: pending.id } });
-
-    res.json({ success: true, message: 'Scheduled email dispatched immediately.' });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to dispatch email' });
   }
@@ -325,9 +362,15 @@ export const previewLeadWithDraft = async (req: AuthRequest, res: Response, next
 };
 
 export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: NextFunction) => {
+  const campaignId = req.params.campaignId as string;
+  const leadId = req.params.leadId as string;
+  const lockName = `send:${campaignId}:${leadId}` as const;
+  const locked = await acquireCronLock(lockName);
+  if (!locked) {
+    return res.status(409).json({ error: 'An email to this lead is already being sent. Wait a moment and try again.' });
+  }
+
   try {
-    const campaignId = req.params.campaignId as string;
-    const leadId = req.params.leadId as string;
     const userId = req.campaign?.userId || req.user!.id;
 
     const [lead, campaign] = await Promise.all([
@@ -364,22 +407,20 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
 
     const activeSender = await senderService.ensureSenderDailyReset(candidateSender.id);
 
-    const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-      UPDATE "Sender"
-      SET "sent_count_today" = "sent_count_today" + 1,
-          "last_dispatched_at" = NOW()
-      WHERE id = ${activeSender.id} AND "sent_count_today" < "daily_limit"
-      RETURNING id
-    `;
-    if (claimResult.length === 0) {
+    const claimed = await claimSenderDailySlot(activeSender.id);
+    if (!claimed) {
       return res.status(429).json({ error: 'Assigned sender mailbox has reached its daily quota limit.' });
     }
+
+    const releaseSender = async () => {
+      await releaseSenderDailySlot(activeSender.id);
+    };
 
     const unsubscribeToken = await ensureUnsubscribeToken(lead.id, lead.unsubscribeToken);
     const unsubscribeUrl = buildUnsubscribeUrl(unsubscribeToken);
     const artifacts = await artifactService.getArtifactMapForUser(userId);
 
-    const { subject, body } = personalisationService.personalise(
+    const { subject, body, unresolved } = personalisationService.personalise(
       lead,
       draft.subject,
       draft.body,
@@ -393,6 +434,12 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
         artifacts,
       }
     );
+    if (unresolved.length > 0) {
+      await releaseSender();
+      return res.status(400).json({
+        error: `Held for review: no value for ${unresolved.join(', ')}. Add it to the lead, or use a fallback such as {{${unresolved[0]}|your team}}.`,
+      });
+    }
 
     const fromEmail = `${activeSender.localPart}@${activeSender.domain.domainName}`;
 
@@ -412,44 +459,29 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
       },
     });
 
-    const result = await emailService.sendEmailNow(
-      { ...activeSender.domain, senderLocalPart: activeSender.localPart },
-      lead.email,
+    const result = await dispatchOutboundEmail({
+      userId,
+      sender: activeSender,
+      domain: activeSender.domain,
+      to: lead.email,
       subject,
-      body.replace(/\n/g, '<br>'),
       body,
-      outboundRecord.id,
-      activeSender.displayName || campaign.senderName,
-      undefined,
+      outboundEmailId: outboundRecord.id,
+      fromName: activeSender.displayName || campaign.senderName,
       unsubscribeUrl,
-      { leadId: lead.id, campaignId: campaign.id },
-      {
+      trackingContext: { leadId: lead.id, campaignId: campaign.id },
+      branding: {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,
         brandColorHex: userSettings?.brandColorHex,
         logoUrl: userSettings?.logoUrl,
         brandingEnabled: userSettings?.brandingEnabled,
-      }
-    );
-
-    if (!result.success) {
-      await prisma.sender.update({
-        where: { id: activeSender.id },
-        data: { sentCountToday: { decrement: 1 } },
-      });
-      await prisma.outboundEmail.update({
-        where: { id: outboundRecord.id },
-        data: { status: 'FAILED', error: result.error },
-      });
-      throw new Error(result.error);
-    }
-
-    await prisma.outboundEmail.update({
-      where: { id: outboundRecord.id },
-      data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
+      },
     });
 
-    await planGuardService.recordEmailSent(userId, 1);
+    if (!result.success) {
+      throw new Error(result.error);
+    }
 
     await prisma.lead.update({
       where: { id: lead.id },
@@ -470,9 +502,16 @@ export const sendLeadEmail = async (req: CampaignRequest, res: Response, next: N
       },
     });
 
+    // A direct send supersedes any queued copy of the same draft so the sweeper cannot send it twice.
+    await prisma.pendingEmail.deleteMany({
+      where: { leadId: lead.id, campaignId, draftId: draft.id, status: 'PENDING' },
+    });
+
     res.json({ success: true, message: 'Email sent directly' });
   } catch (error) {
     next(error);
+  } finally {
+    await releaseCronLock(lockName);
   }
 };
 
@@ -507,14 +546,8 @@ export const sendReplyDraft = async (req: CampaignRequest, res: Response, next: 
     const chosen = activeSenders.find(s => s.domainId === latestIncoming?.domainId) || activeSenders[0];
     const activeSender = await senderService.ensureSenderDailyReset(chosen.id);
 
-    const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-      UPDATE "Sender"
-      SET "sent_count_today" = "sent_count_today" + 1,
-          "last_dispatched_at" = NOW()
-      WHERE id = ${activeSender.id} AND "sent_count_today" < "daily_limit"
-      RETURNING id
-    `;
-    if (claimResult.length === 0) {
+    const claimed = await claimSenderDailySlot(activeSender.id);
+    if (!claimed) {
       return res.status(429).json({ error: 'Assigned sender mailbox has reached its daily quota limit.' });
     }
 
@@ -552,44 +585,29 @@ export const sendReplyDraft = async (req: CampaignRequest, res: Response, next: 
       },
     });
 
-    const result = await emailService.sendEmailNow(
-      { ...activeSender.domain, senderLocalPart: activeSender.localPart },
-      lead.email,
-      pSubject,
-      pBody.replace(/\n/g, '<br>'),
-      pBody,
-      outboundRecord.id,
-      activeSender.displayName || campaign.senderName,
-      latestIncoming?.messageId,
-      undefined,
-      { leadId: lead.id, campaignId: campaign.id, isReply: true },
-      {
+    const result = await dispatchOutboundEmail({
+      userId,
+      sender: activeSender,
+      domain: activeSender.domain,
+      to: lead.email,
+      subject: pSubject,
+      body: pBody,
+      outboundEmailId: outboundRecord.id,
+      fromName: activeSender.displayName || campaign.senderName,
+      inReplyTo: latestIncoming?.messageId,
+      trackingContext: { leadId: lead.id, campaignId: campaign.id, isReply: true },
+      branding: {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,
         brandColorHex: userSettings?.brandColorHex,
         logoUrl: userSettings?.logoUrl,
         brandingEnabled: userSettings?.brandingEnabled,
-      }
-    );
-
-    if (!result.success) {
-      await prisma.sender.update({
-        where: { id: activeSender.id },
-        data: { sentCountToday: { decrement: 1 } },
-      });
-      await prisma.outboundEmail.update({
-        where: { id: outboundRecord.id },
-        data: { status: 'FAILED', error: result.error },
-      });
-      throw new Error(result.error);
-    }
-
-    await prisma.outboundEmail.update({
-      where: { id: outboundRecord.id },
-      data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
+      },
     });
 
-    await planGuardService.recordEmailSent(userId, 1);
+    if (!result.success) {
+      throw new Error(result.error);
+    }
 
     await prisma.leadActivityEvent.create({
       data: {

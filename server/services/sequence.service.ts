@@ -3,6 +3,9 @@ import { logger } from '../config/logger';
 import { env } from '../config/env';
 import { getInfraOrigin, getPublicOrigin } from '../lib/urls';
 import { isEmailBlocked } from '../lib/blocklist';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
+import { recoverStuckQueueRows } from '../lib/queueRecovery';
+import { selectNewsletterSender } from '../lib/newsletterSender';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
 import { senderService } from './sender.service';
@@ -693,38 +696,6 @@ export class SequenceService {
     return { success: true, via: `sandbox@${sandbox.sandboxDomain}`, to: userEmail };
   }
 
-  private async selectEligibleSender(userId: string, gong: any, userSettings: any, cooldownSeconds: number): Promise<any | null> {
-    const gongSender = gong?.dedicatedSender;
-    if (gongSender && gongSender.status === 'active' && gongSender.domain?.status === 'active') {
-      return senderService.ensureSenderDailyReset(gongSender.id);
-    }
-    if (
-      userSettings?.dedicatedNewsletterSender &&
-      userSettings.dedicatedNewsletterSender.status === 'active' &&
-      userSettings.dedicatedNewsletterSender.domain?.status === 'active'
-    ) {
-      return senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
-    }
-
-    const rawSenders = await prisma.sender.findMany({
-      where: { userId, status: 'active', domain: { status: 'active' } },
-      include: { domain: true },
-    });
-    if (rawSenders.length === 0) return null;
-    const activeSenders = await Promise.all(rawSenders.map((s) => senderService.ensureSenderDailyReset(s.id)));
-    return (
-      activeSenders.find((sender) => {
-        if (!sender) return false;
-        const fairShareCap = Math.max(5, Math.floor(sender.dailyLimit * 0.5));
-        const isUnderCap = sender.sentCountToday < fairShareCap;
-        const isCooledDown = !sender.lastDispatchedAt || Date.now() - new Date(sender.lastDispatchedAt).getTime() >= cooldownSeconds * 1000;
-        return isUnderCap && isCooledDown;
-      }) ||
-      activeSenders.find((sender) => sender && sender.sentCountToday < sender.dailyLimit) ||
-      null
-    );
-  }
-
   async processDueSequences(batchSizeOverride?: number): Promise<SequenceSweepSummary> {
     const summary: SequenceSweepSummary = { claimed: 0, sent: 0, deferred: 0, skipped: 0, failed: 0 };
     const batchSize = Math.max(1, Math.min(batchSizeOverride || env.SEND_SWEEP_BATCH_SIZE || 5, 25));
@@ -735,20 +706,10 @@ export class SequenceService {
     const planLimitCache = new Map<string, boolean>();
 
     try {
-      await prisma.$executeRaw`
-        UPDATE "SequenceDelivery"
-        SET status = 'PENDING', updated_at = NOW()
-        WHERE status = 'PROCESSING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
-      await prisma.$executeRaw`
-        UPDATE "SequenceDelivery"
-        SET status = 'FAILED',
-            error = 'Held for review: delivery outcome unknown after a worker restart. Check sent mail before retrying.',
-            updated_at = NOW()
-        WHERE status = 'DISPATCHING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
+      await recoverStuckQueueRows(
+        'SequenceDelivery',
+        'Held for review: delivery outcome unknown after a worker restart. Check sent mail before retrying.'
+      );
 
       let deliveryIds: string[] = [];
       try {
@@ -798,9 +759,7 @@ export class SequenceService {
           if (!claimedSenderId) return;
           const senderId = claimedSenderId;
           claimedSenderId = null;
-          try {
-            await prisma.sender.update({ where: { id: senderId }, data: { sentCountToday: { decrement: 1 } } });
-          } catch {}
+          await releaseSenderDailySlot(senderId);
         };
 
         try {
@@ -931,7 +890,7 @@ export class SequenceService {
             );
           }
           const userSettings = userSettingsCache.get(delivery.userId);
-          const eligibleSender = await this.selectEligibleSender(delivery.userId, subscription.gong, userSettings, cooldownSeconds);
+          const eligibleSender = await selectNewsletterSender(delivery.userId, subscription.gong, userSettings, cooldownSeconds);
           if (!eligibleSender) {
             await prisma.sequenceDelivery.updateMany({
               where: { id: delivery.id, status: 'PROCESSING' },
@@ -949,14 +908,8 @@ export class SequenceService {
             continue;
           }
 
-          const senderClaim = await prisma.$queryRaw<{ id: string }[]>`
-            UPDATE "Sender"
-            SET "sent_count_today" = "sent_count_today" + 1,
-                "last_dispatched_at" = NOW()
-            WHERE id = ${eligibleSender.id} AND "sent_count_today" < "daily_limit"
-            RETURNING id
-          `;
-          if (senderClaim.length === 0) {
+          const claimed = await claimSenderDailySlot(eligibleSender.id);
+          if (!claimed) {
             await prisma.sequenceDelivery.updateMany({
               where: { id: delivery.id, status: 'PROCESSING' },
               data: { status: 'PENDING' },

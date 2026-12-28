@@ -88,7 +88,7 @@ const prismaClientSingleton = () => {
   const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(resolvedDb.host.toLowerCase());
   const pool = new Pool({
     connectionString: resolvedDb.connectionString,
-    ...(isLoopback ? {} : { ssl: { rejectUnauthorized: false } }),
+    ...(isLoopback ? {} : { ssl: { rejectUnauthorized: true } }),
     connectionTimeoutMillis: 6_000,
     idleTimeoutMillis: 10_000,
     max: 2,

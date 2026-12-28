@@ -5,7 +5,7 @@ import { DeliverabilityGrader } from '../DeliverabilityGrader';
 import { SpintaxSimulator } from '../SpintaxSimulator';
 import { Dialog } from '../../common/Dialog';
 import { normalizeEmailBody } from '../../../lib/emailFormat';
-import { ArtifactsPanel } from '../../artifacts/ArtifactsPanel';
+import { Link } from 'react-router-dom';
 import { Icons } from '../../../lib/icons';
 
 interface CampaignDraftsTabProps {
@@ -55,7 +55,18 @@ export const CampaignDraftsTab: React.FC<CampaignDraftsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <ArtifactsPanel campaignId={campaignId} canEdit={canEdit} />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-royal-700/10 bg-white p-4">
+        <div>
+          <h3 className="text-sm font-black text-royal-950 tracking-tight">Artifacts &amp; Smart Links</h3>
+          <p className="text-[11px] text-thistle-500 mt-0.5">Hosted pages, files, and tracked links for this campaign live in Settings.</p>
+        </div>
+        <Link
+          to={`/profile?tab=artifacts&campaignId=${encodeURIComponent(campaignId)}`}
+          className="px-3 py-1.5 btn-royal rounded-lg font-bold text-[11px] whitespace-nowrap"
+        >
+          Manage campaign artifacts
+        </Link>
+      </div>
 
       <div className="flex justify-between items-center pb-3 border-b border-royal-700/10">
         <h3 className="text-xs font-bold text-thistle-500 uppercase tracking-wider">Copywriting Variations ({drafts.length})</h3>

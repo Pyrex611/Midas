@@ -3243,6 +3243,21 @@
       "handler": "[inline]"
     },
     {
+      "method": "POST",
+      "path": "/api/public/town-crier/confirm/:token",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "POST /api/public/town-crier/confirm/:token",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
       "method": "GET",
       "path": "/api/public/town-crier/gongs",
       "auth": "api_key",
@@ -3352,21 +3367,6 @@
         "type": "object"
       },
       "description": "GET /api/public/town-crier/recipients",
-      "source": "server/routes/public/townCrier.public.routes.ts",
-      "handler": "[inline]"
-    },
-    {
-      "method": "GET",
-      "path": "/api/public/town-crier/recipients/:id/unsubscribe",
-      "auth": "public",
-      "scopes": [],
-      "requestSchema": {
-        "type": "object"
-      },
-      "responseSchema": {
-        "type": "object"
-      },
-      "description": "GET /api/public/town-crier/recipients/:id/unsubscribe",
       "source": "server/routes/public/townCrier.public.routes.ts",
       "handler": "[inline]"
     },

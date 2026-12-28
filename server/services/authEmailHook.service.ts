@@ -125,15 +125,11 @@ export class AuthEmailHookService {
       };
     }
 
-    const activeDomain =
-      (await prisma.domain.findFirst({
-        where: { status: 'active', sendTestPassedAt: { not: null }, user: { isAdmin: true } },
-        include: { senders: { where: { status: 'active' }, take: 1 } },
-      })) ||
-      (await prisma.domain.findFirst({
-        where: { status: 'active', sendTestPassedAt: { not: null } },
-        include: { senders: { where: { status: 'active' }, take: 1 } },
-      }));
+    // Auth OTPs must never leave from a customer-owned domain.
+    const activeDomain = await prisma.domain.findFirst({
+      where: { status: 'active', sendTestPassedAt: { not: null }, user: { isAdmin: true } },
+      include: { senders: { where: { status: 'active' }, take: 1 } },
+    });
 
     if (activeDomain) {
       const localPart = activeDomain.senders?.[0]?.localPart || 'auth';

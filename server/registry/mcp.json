@@ -719,7 +719,7 @@
     {
       "name": "midas_enroll_leads",
       "title": "Enroll Leads into Cold Campaign",
-      "description": "Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue.",
+      "description": "Upsert/attach prospect leads onto a cold campaign and reconcile the dispatch queue. Requires confirmSend: true because it can activate the campaign and start sending.",
       "requiredScope": "campaigns:write",
       "annotations": {
         "readOnlyHint": false,
@@ -762,6 +762,10 @@
                 "email"
               ]
             }
+          },
+          "confirmSend": {
+            "type": "boolean",
+            "description": "Must be true after the user approves enrollment. Activates a draft campaign and queues real sends."
           }
         },
         "required": [
@@ -927,7 +931,11 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["all", "cold_outreach", "newsletter"],
+            "enum": [
+              "all",
+              "cold_outreach",
+              "newsletter"
+            ],
             "description": "Suppression scope. Defaults to all. For remove, omit to remove across every scope."
           },
           "reason": {

@@ -34,10 +34,11 @@ export class ResendProvider implements ESPProvider {
     if (attachments && attachments.length > 0) {
       for (const att of attachments) {
         const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000, maxBytes: 10 * 1024 * 1024 });
-        if (fileRes.ok) {
-          const buf = await fileRes.buffer();
-          resendAttachments.push({ filename: att.filename, content: buf.toString('base64') });
+        if (!fileRes.ok) {
+          throw new Error(`Attachment "${att.filename}" could not be downloaded (HTTP ${fileRes.status}). Email not sent.`);
         }
+        const buf = await fileRes.buffer();
+        resendAttachments.push({ filename: att.filename, content: buf.toString('base64') });
       }
     }
 

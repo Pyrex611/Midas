@@ -3,7 +3,7 @@ import { Sheet } from '../../common/Sheet';
 import { TokenTextarea } from '../../common/TokenTextarea';
 import { townCrierAPI, knowledgeAPI, getErrorMessage } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
-import { ArtifactsPanel } from '../../artifacts/ArtifactsPanel';
+import { Link } from 'react-router-dom';
 import { Icons } from '../../../lib/icons';
 
 interface TownCrierComposerDrawerProps {
@@ -290,7 +290,18 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
           </div>
         </div>
 
-        <ArtifactsPanel gongId={selectedGongId || undefined} compact />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-royal-700/10 bg-thistle-50/70 p-3 text-xs">
+          <div>
+            <p className="font-bold text-royal-950">Artifacts &amp; Attachment Files</p>
+            <p className="text-[11px] text-thistle-500 mt-0.5">Manage smart links and attachments for this newsletter in Settings.</p>
+          </div>
+          <Link
+            to={selectedGongId ? `/profile?tab=artifacts&gongId=${encodeURIComponent(selectedGongId)}` : '/profile?tab=artifacts'}
+            className="px-3 py-1.5 btn-royal rounded-lg font-bold text-[11px] whitespace-nowrap"
+          >
+            Manage newsletter artifacts
+          </Link>
+        </div>
 
         <div>
           <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">

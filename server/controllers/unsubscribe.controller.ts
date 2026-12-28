@@ -31,6 +31,15 @@ export const unsubscribeOneClick = async (req: Request, res: Response) => {
     const { token } = req.params;
     const lead = await doUnsubscribe(token);
     if (!lead) return res.status(404).send('Not found');
+    if ((req.headers.accept || '').includes('text/html')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.send(`
+        <html><body style="font-family: sans-serif; max-width: 480px; margin: 80px auto; text-align: center;">
+          <h2>You've been unsubscribed</h2>
+          <p>${escHtml(lead.email)} will not receive any further emails from this sender.</p>
+        </body></html>
+      `);
+    }
     res.status(200).send('OK');
   } catch (error) {
     logger.error({ error }, 'One-click unsubscribe failed');
@@ -41,7 +50,8 @@ export const unsubscribeOneClick = async (req: Request, res: Response) => {
 export const unsubscribePage = async (req: Request, res: Response) => {
   try {
     const { token } = req.params;
-    const lead = await doUnsubscribe(token);
+    // GET only renders: link scanners and prefetchers must never unsubscribe anyone.
+    const lead = await prisma.lead.findUnique({ where: { unsubscribeToken: token } });
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     if (!lead) {
@@ -53,10 +63,20 @@ export const unsubscribePage = async (req: Request, res: Response) => {
       `);
     }
 
+    if (lead.status === 'UNSUBSCRIBED') {
+      return res.send(`
+        <html><body style="font-family: sans-serif; max-width: 480px; margin: 80px auto; text-align: center;">
+          <h2>You've been unsubscribed</h2>
+          <p>${escHtml(lead.email)} will not receive any further emails from this sender.</p>
+        </body></html>
+      `);
+    }
+
     res.send(`
       <html><body style="font-family: sans-serif; max-width: 480px; margin: 80px auto; text-align: center;">
-        <h2>You've been unsubscribed</h2>
+        <h2>Unsubscribe from these emails?</h2>
         <p>${escHtml(lead.email)} will not receive any further emails from this sender.</p>
+        <form method="POST"><button type="submit" style="padding: 12px 22px; border: 0; border-radius: 10px; background: #4A2559; color: #fff; font-weight: 700; cursor: pointer;">Unsubscribe</button></form>
       </body></html>
     `);
   } catch (error) {

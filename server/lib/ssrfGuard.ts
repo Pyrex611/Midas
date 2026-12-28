@@ -23,30 +23,77 @@ export interface SafeFetchResponse {
   buffer: () => Promise<Buffer>;
 }
 
+function ipv4IsPrivate(parts: number[]): boolean {
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+/** Expands any IPv6 text form (compressed, mixed, or IPv4-embedded) into 16 bytes. */
+function ipv6ToBytes(ip: string): number[] | null {
+  const parts = ip.split('::');
+  if (parts.length > 2) return null;
+
+  const expand = (segment: string): number[] | null => {
+    if (!segment) return [];
+    const groups: number[] = [];
+    const tokens = segment.split(':');
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (i === tokens.length - 1 && token.includes('.')) {
+        const v4 = token.split('.').map(Number);
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        groups.push((v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]);
+        continue;
+      }
+      if (!/^[0-9a-f]{1,4}$/i.test(token)) return null;
+      groups.push(parseInt(token, 16));
+    }
+    return groups;
+  };
+
+  const head = expand(parts[0]);
+  const tail = parts.length === 2 ? expand(parts[1]) : [];
+  if (!head || !tail) return null;
+  const groups =
+    parts.length === 2
+      ? [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail]
+      : head;
+  if (groups.length !== 8) return null;
+  return groups.flatMap((g) => [(g >> 8) & 0xff, g & 0xff]);
+}
+
 export function isPrivateIpAddress(ip: string): boolean {
-  let cleanIp = ip.trim().toLowerCase();
-  if (cleanIp.startsWith('::ffff:')) {
-    cleanIp = cleanIp.slice(7);
-  }
+  const cleanIp = ip.trim().toLowerCase();
 
   if (net.isIPv4(cleanIp)) {
-    const parts = cleanIp.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a >= 224) return true;
-    return false;
+    return ipv4IsPrivate(cleanIp.split('.').map(Number));
   }
 
   if (net.isIPv6(cleanIp)) {
-    if (cleanIp === '::' || cleanIp === '::1') return true;
-    if (cleanIp.startsWith('fc') || cleanIp.startsWith('fd')) return true;
-    if (cleanIp.startsWith('fe80:') || cleanIp.startsWith('fe9') || cleanIp.startsWith('fea') || cleanIp.startsWith('feb')) {
-      return true;
+    const bytes = ipv6ToBytes(cleanIp);
+    if (!bytes) return true;
+    const [b0, b1, b2, b3] = bytes;
+
+    if ((b0 & 0xfe) === 0xfc) return true; // fc00::/7 unique local
+    if (b0 === 0xfe && (b1 & 0xc0) === 0x80) return true; // fe80::/10 link local
+    if (b0 === 0xfe && (b1 & 0xc0) === 0xc0) return true; // fec0::/10 site local
+    if (b0 === 0xff) return true; // ff00::/8 multicast
+
+    const last4 = bytes.slice(12);
+    const highZero = bytes.slice(0, 10).every((x) => x === 0);
+    if (highZero && ((bytes[10] === 0 && bytes[11] === 0) || (bytes[10] === 0xff && bytes[11] === 0xff))) {
+      return ipv4IsPrivate(last4); // IPv4-compatible and IPv4-mapped forms
     }
+    if (b0 === 0 && b1 === 0x64 && b2 === 0xff && b3 === 0x9b && bytes.slice(4, 12).every((x) => x === 0)) {
+      return ipv4IsPrivate(last4); // 64:ff9b::/96 NAT64
+    }
+    if (b0 === 0x20 && b1 === 0x02) return ipv4IsPrivate(bytes.slice(2, 6)); // 2002::/16 6to4
     return false;
   }
 

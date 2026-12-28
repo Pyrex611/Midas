@@ -148,4 +148,39 @@ describe('Cold outreach pre-flight (ADR-08)', () => {
     expect(summary.sent).toBe(1);
     expect(mocks.sendEmailNowMock).toHaveBeenCalled();
   });
+
+  it('sends a mixed-provider campaign through its eligible SMTP sender', async () => {
+    const row = pendingRow('smtp');
+    row.campaign.senderLinks.push({
+      sender: {
+        id: 'sender_2', domainId: 'dom_2', localPart: 'news', displayName: 'News', status: 'active',
+        dailyLimit: 30, sentCountToday: 0, lastDispatchedAt: null,
+        domain: { id: 'dom_2', domainName: 'b.io', status: 'active', espProvider: 'mailgun' },
+      },
+    } as any);
+    mocks.prismaMock.$executeRaw.mockResolvedValue(0);
+    mocks.prismaMock.$transaction.mockResolvedValue(['pe_1']);
+    mocks.prismaMock.pendingEmail.findMany.mockResolvedValue([row]);
+    mocks.prismaMock.pendingEmail.update.mockResolvedValue({});
+    mocks.prismaMock.pendingEmail.updateMany.mockResolvedValue({ count: 1 });
+    mocks.prismaMock.pendingEmail.delete.mockResolvedValue({});
+    mocks.prismaMock.user.findUnique.mockResolvedValue({ isAdmin: false });
+    mocks.prismaMock.subscription.upsert.mockResolvedValue({ plan: 'SCOUT', status: 'ACTIVE', emailsSentThisMonth: 0, aiCreditsUsed: 0, periodResetAt: new Date() });
+    mocks.prismaMock.userSettings.findUnique.mockResolvedValue({ sendLimit: null, sendPeriod: null, physicalAddress: '100 Market St, San Francisco, CA' });
+    mocks.prismaMock.outboundEmail.count.mockResolvedValue(0);
+    mocks.prismaMock.outboundEmail.create.mockResolvedValue({ id: 'oe_1' });
+    mocks.prismaMock.outboundEmail.update.mockResolvedValue({});
+    mocks.prismaMock.$queryRaw.mockResolvedValue([{ id: 'sender_1' }]);
+    mocks.ensureResetMock.mockResolvedValue({ ...row.campaign.senderLinks[0].sender });
+    mocks.getArtifactMapMock.mockResolvedValue({});
+    mocks.sendEmailNowMock.mockResolvedValue({ success: true, messageId: 'smtp_1' });
+    mocks.processDueEventsMock.mockResolvedValue({ claimed: 0, sent: 0, failed: 0 });
+
+    const summary = await new EmailQueueService().processQueue();
+
+    expect(summary.sent).toBe(1);
+    expect(summary.failed).toBe(0);
+    expect(mocks.sendEmailNowMock).toHaveBeenCalledTimes(1);
+    expect(mocks.sendEmailNowMock.mock.calls[0][0]).toMatchObject({ domainName: 'a.io' });
+  });
 });

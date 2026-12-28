@@ -235,11 +235,6 @@ export class DodoService {
       return;
     }
 
-    const resolvedPlan: PlanTier =
-      (metadata.plan as PlanTier) ||
-      this.inferPlanFromProduct(data.product_id) ||
-      'CHIEF';
-
     const billingCycle = metadata.billingCycle === 'annual' ? 'annual' : 'monthly';
     const dodoCustomerId = data.customer?.customer_id || data.customer_id || undefined;
     const dodoSubscriptionId = data.subscription_id || undefined;
@@ -270,6 +265,13 @@ export class DodoService {
       await sequenceService
         .enrolForGongRecipient(gongOwnerId, String(metadata.gongId), rec.id)
         .catch((err) => logger.warn({ err: err?.message, gongId: String(metadata.gongId), recipientId: rec.id }, '[SEQUENCES] Enrolment on paid gong failed'));
+      return;
+    }
+
+    const metaPlan = metadata.plan === 'CHIEF' || metadata.plan === 'SYNDICATE' ? (metadata.plan as PlanTier) : null;
+    const resolvedPlan = this.inferPlanFromProduct(data.product_id) ?? metaPlan;
+    if (!resolvedPlan) {
+      logger.warn({ eventType, productId: data.product_id }, '[DODO] Unrecognized product; ignoring event');
       return;
     }
 

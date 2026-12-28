@@ -281,6 +281,11 @@ test('settings groups tabs into categories and preserves deep links', async ({ p
   await expect(page.getByRole('heading', { name: 'CAN-SPAM & Legal Compliance' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save Workspace Preferences' })).toBeVisible();
 
+  await page.getByRole('tab', { name: 'Artifacts', exact: true }).click();
+  await expect(page).toHaveURL(/tab=artifacts/);
+  await expect(page.getByRole('heading', { name: 'Artifacts & Smart Links' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Artifacts', exact: true })).toHaveAttribute('aria-selected', 'true');
+
   await page.getByRole('button', { name: 'Integrations', exact: true }).click();
   await expect(page).toHaveURL(/tab=apiKeys/);
   await expect(page.getByRole('tab', { name: 'API Keys & Integrations' })).toHaveAttribute('aria-selected', 'true');
@@ -698,7 +703,7 @@ async function mockCampaignDetail(page: Page, campaign: unknown = CAMPAIGN_DETAI
   );
 }
 
-test('campaign artifacts show plan usage, cold link-only rules, preview, and insert picker', async ({ page }) => {
+test('campaign artifacts live in Settings and keep plan usage, cold link-only rules and preview', async ({ page }) => {
   await mockBackend(page);
   await mockCampaignDetail(page);
   await seedSession(page);
@@ -707,6 +712,13 @@ test('campaign artifacts show plan usage, cold link-only rules, preview, and ins
   await expect(page.getByRole('heading', { name: 'Founder Notes Launch' })).toBeVisible();
   await page.getByRole('button', { name: 'Copywriting (1)' }).click();
 
+  await expect(page.getByRole('heading', { name: 'Artifacts & Smart Links' })).toBeVisible();
+  await expect(page.getByText('Hosted pages, files, and tracked links for this campaign live in Settings.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Manage campaign artifacts' }).click();
+  await expect(page).toHaveURL(/\/profile\?tab=artifacts&campaignId=camp_e2e/);
+  await expect(page.getByRole('tab', { name: 'Artifacts', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Showing artifacts for this campaign only.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Artifacts & Smart Links' })).toBeVisible();
   await expect(page.getByText('2 of 10 used')).toBeVisible();
   await expect(page.getByText('Chief (Pro)').first()).toBeVisible();
@@ -728,6 +740,11 @@ test('campaign artifacts show plan usage, cold link-only rules, preview, and ins
   await expect(previewDialog.getByText('Send when a prospect asks for pricing')).toBeVisible();
   await previewDialog.getByRole('button', { name: 'Close' }).click();
 
+  await page.getByRole('button', { name: 'Show all artifacts' }).click();
+  await expect(page).not.toHaveURL(/campaignId=/);
+
+  await page.goto('/campaigns/camp_e2e');
+  await page.getByRole('button', { name: 'Copywriting (1)' }).click();
   await page.getByRole('button', { name: 'Custom Draft' }).click();
   const drawer = page.getByRole('dialog', { name: 'Create Custom Draft' });
   await expect(drawer).toBeVisible();

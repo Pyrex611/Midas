@@ -7,6 +7,8 @@ import { artifactService } from '../services/artifact.service';
 import { planGuardService } from '../services/billing/planGuard.service';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { logger } from '../config/logger';
+import { claimSenderDailySlot } from '../lib/senderQuota';
+import { dispatchOutboundEmail } from '../lib/outboundDispatch';
 
 export const getUnifiedInbox = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -260,18 +262,27 @@ export const sendManualReply = async (req: AuthRequest, res: Response, next: Nex
     if (!domain) return res.status(400).json({ error: 'Associated domain is not active' });
 
     const matchedSender =
-      (latestEmail.senderId ? domain.senders.find((s) => s.id === latestEmail.senderId) : undefined) ||
-      domain.senders.find((s) => s.status === 'active') ||
-      domain.senders[0];
+      (latestEmail.senderId ? domain.senders.find((s) => s.id === latestEmail.senderId && s.status === 'active') : undefined) ||
+      domain.senders.find((s) => s.status === 'active');
 
-    const fromEmail = matchedSender ? `${matchedSender.localPart}@${domain.domainName}` : undefined;
+    if (!matchedSender) {
+      return res.status(400).json({ error: 'No active sending mailbox on the original domain. Re-activate one in Domains, then try again.' });
+    }
+
+    const activeSender = await senderService.ensureSenderDailyReset(matchedSender.id);
+    const claimed = await claimSenderDailySlot(activeSender.id);
+    if (!claimed) {
+      return res.status(429).json({ error: 'Assigned sender mailbox has reached its daily quota limit.' });
+    }
+
+    const fromEmail = `${activeSender.localPart}@${domain.domainName}`;
     const subject = latestEmail.subject.startsWith('Re:') ? latestEmail.subject : `Re: ${latestEmail.subject}`;
 
     const outboundRecord = await prisma.outboundEmail.create({
       data: {
         userId,
         domainId: domain.id,
-        senderId: matchedSender?.id || null,
+        senderId: activeSender.id,
         fromAddress: fromEmail,
         toAddress: lead.email,
         leadId: lead.id,
@@ -286,34 +297,29 @@ export const sendManualReply = async (req: AuthRequest, res: Response, next: Nex
 
     const userSettings = await prisma.userSettings.findUnique({ where: { userId } });
 
-    const result = await emailService.sendEmailNow(
-      { ...domain, senderLocalPart: matchedSender?.localPart || 'hello' },
-      lead.email,
+    const result = await dispatchOutboundEmail({
+      userId,
+      sender: activeSender,
+      domain,
+      to: lead.email,
       subject,
-      body.replace(/\n/g, '<br>'),
       body,
-      outboundRecord.id,
-      matchedSender?.displayName || lead.campaign?.senderName || null,
-      latestEmail.messageId,
-      undefined,
-      { leadId: lead.id, campaignId: lead.campaignId, isReply: true },
-      {
+      outboundEmailId: outboundRecord.id,
+      fromName: activeSender.displayName || lead.campaign?.senderName || null,
+      inReplyTo: latestEmail.messageId,
+      trackingContext: { leadId: lead.id, campaignId: lead.campaignId, isReply: true },
+      branding: {
         brandName: userSettings?.companyName,
         brandInitials: userSettings?.brandInitials,
         brandColorHex: userSettings?.brandColorHex,
         logoUrl: userSettings?.logoUrl,
         brandingEnabled: userSettings?.brandingEnabled,
-      }
-    );
-
-    if (!result.success) throw new Error(result.error);
-
-    await prisma.outboundEmail.update({
-      where: { id: outboundRecord.id },
-      data: { status: 'SENT', messageId: result.messageId, sentAt: new Date() },
+      },
     });
 
-    await planGuardService.recordEmailSent(userId, 1);
+    if (!result.success) {
+      return res.status(400).json({ error: result.error || 'Failed to dispatch email' });
+    }
 
     res.json({ success: true, email: outboundRecord });
   } catch (error) {

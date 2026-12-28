@@ -5,7 +5,8 @@ import type { Server } from 'http';
 const mocks = vi.hoisted(() => {
   const prisma: any = {
     blocklist: { findMany: vi.fn() },
-    newsletterRecipient: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+    newsletterRecipient: { findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+    newsletterQueueItem: { deleteMany: vi.fn() },
     gongSubscription: { upsert: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     gong: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
     consentRecord: { create: vi.fn(), findMany: vi.fn(), count: vi.fn() },
@@ -109,6 +110,8 @@ beforeEach(() => {
 
   mocks.prisma.blocklist.findMany.mockResolvedValue([]);
   mocks.prisma.newsletterRecipient.findUnique.mockResolvedValue(null);
+  mocks.prisma.newsletterRecipient.findFirst.mockResolvedValue(null);
+  mocks.prisma.newsletterQueueItem.deleteMany.mockResolvedValue({ count: 0 });
   mocks.prisma.newsletterRecipient.findMany.mockResolvedValue([]);
   mocks.prisma.newsletterRecipient.update.mockResolvedValue({});
   mocks.prisma.newsletterRecipient.upsert.mockImplementation(async ({ create }: any) => ({
@@ -252,6 +255,10 @@ describe('S4 — public consent capture', () => {
     });
 
     expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.subscriber).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain('unsubscribeToken');
+    expect(JSON.stringify(body)).not.toContain('confirmationToken');
     expect(mocks.prisma.consentRecord.create).toHaveBeenCalledTimes(1);
     const data = mocks.prisma.consentRecord.create.mock.calls[0][0].data;
     expect(data).toMatchObject({
@@ -302,7 +309,16 @@ describe('S4 — public consent capture', () => {
       gong: { ...publishableGong, consentText: 'Confirm to receive emails.' },
     });
     const base = await startServer();
+    const preview = await fetch(`${base}/api/public/town-crier/confirm/tok_123`, {
+      headers: { 'x-real-ip': '198.51.100.8', 'user-agent': 'Confirm Browser' },
+    });
+    expect(preview.status).toBe(200);
+    expect(await preview.text()).toContain('<form method="POST">');
+    expect(mocks.prisma.newsletterRecipient.update).not.toHaveBeenCalled();
+    expect(mocks.prisma.consentRecord.create).not.toHaveBeenCalled();
+
     const res = await fetch(`${base}/api/public/town-crier/confirm/tok_123`, {
+      method: 'POST',
       headers: { 'x-real-ip': '198.51.100.8', 'user-agent': 'Confirm Browser' },
     });
     expect(res.status).toBe(200);
@@ -334,6 +350,66 @@ describe('S4 — public consent capture', () => {
         source: 'double_opt_in_confirmed',
         status: 'SUBSCRIBED',
       },
+    });
+  });
+
+  it('never revives an unsubscribed address from a public subscribe', async () => {
+    mocks.prisma.newsletterRecipient.findUnique.mockResolvedValue({ id: 'r1', tags: [], status: 'UNSUBSCRIBED' });
+    const base = await startServer();
+    const res = await fetch(`${base}/api/public/town-crier/subscribe`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer midas_pk_test' },
+      body: JSON.stringify({ email: 'ada@example.com' }),
+    });
+    expect(res.status).toBe(201);
+    expect(mocks.prisma.newsletterRecipient.upsert).not.toHaveBeenCalled();
+    expect(mocks.webhook.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not downgrade an already subscribed reader when double opt-in is enabled', async () => {
+    mocks.apiUser.current = {
+      id: 'u1',
+      isPublishableKey: true,
+      pinnedGong: { ...publishableGong, doubleOptInEnabled: true },
+    };
+    mocks.prisma.newsletterRecipient.findUnique.mockResolvedValue({ id: 'r1', tags: [], status: 'SUBSCRIBED' });
+    const base = await startServer();
+    const res = await fetch(`${base}/api/public/town-crier/subscribe`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer midas_pk_test' },
+      body: JSON.stringify({ email: 'ada@example.com' }),
+    });
+    expect(res.status).toBe(201);
+    const upsertArg = mocks.prisma.newsletterRecipient.upsert.mock.calls[0][0];
+    expect(upsertArg.update.status).toBe('SUBSCRIBED');
+    expect(upsertArg.update.confirmationToken).toBeUndefined();
+    expect(mocks.email.sendEmailNow).not.toHaveBeenCalled();
+  });
+
+  it('renders a public unsubscribe confirmation on GET and only unsubscribes on POST', async () => {
+    mocks.prisma.newsletterRecipient.findFirst.mockResolvedValue({
+      id: 'r1',
+      userId: 'u1',
+      email: 'ada@example.com',
+      status: 'SUBSCRIBED',
+      gongId: 'g1',
+      unsubscribeToken: 'tok_u',
+    });
+    const base = await startServer();
+
+    const byId = await fetch(`${base}/api/public/town-crier/recipients/r1/unsubscribe`);
+    expect(byId.status).toBe(404);
+
+    const getRes = await fetch(`${base}/api/public/town-crier/recipients/unsubscribe/tok_u`);
+    expect(getRes.status).toBe(200);
+    expect(await getRes.text()).toContain('<form method="POST">');
+    expect(mocks.prisma.newsletterRecipient.update).not.toHaveBeenCalled();
+
+    const postRes = await fetch(`${base}/api/public/town-crier/recipients/unsubscribe/tok_u`, { method: 'POST' });
+    expect(postRes.status).toBe(200);
+    expect(mocks.prisma.newsletterRecipient.update).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      data: { status: 'UNSUBSCRIBED' },
     });
   });
 

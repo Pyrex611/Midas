@@ -10,7 +10,6 @@ interface ArtifactsPanelProps {
   gongId?: string;
   broadcastId?: string;
   canEdit?: boolean;
-  compact?: boolean;
 }
 
 interface UsageInfo {
@@ -69,7 +68,6 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   gongId,
   broadcastId,
   canEdit = true,
-  compact = false,
 }) => {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -402,7 +400,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
   const isPdfPreview = preview?.kind === 'FILE' && preview?.mimeType === 'application/pdf';
 
   return (
-    <div className={`${compact ? 'p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl' : 'p-6 card-midas rounded-2xl'} space-y-4`}>
+    <div className="p-6 card-midas rounded-2xl space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-royal-700/10">
         <div>
           <div className="flex items-center gap-2">
@@ -447,7 +445,13 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
               ? 'Your account bypasses artifact limits.'
               : atCapacity
               ? 'Limit reached. Delete an asset or upgrade your plan to add more per entity.'
-              : `${remaining} remaining on ${usage?.displayName || 'this plan'} for this campaign, newsletter channel or broadcast.`}
+              : `${remaining} remaining on ${usage?.displayName || 'this plan'}${
+                  campaignId
+                    ? ' for this campaign'
+                    : gongId || broadcastId
+                    ? ' for this newsletter'
+                    : ' across your workspace'
+                }.`}
           </p>
         </div>
 
@@ -518,7 +522,9 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   </select>
                 ) : (
                   <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-[10px] font-bold">
-                    Cold campaign: link-only (attachments hidden)
+                    {campaignId
+                      ? 'Cold campaign: link-only (attachments hidden)'
+                      : 'Tracked link only. Open a newsletter channel to send a direct email attachment.'}
                   </span>
                 )}
                 <label className="flex items-center gap-1.5 text-[11px] font-semibold text-royal-950 cursor-pointer">

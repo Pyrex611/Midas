@@ -4,6 +4,22 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Hardening: audit fixes and send-path consolidation
+
+#### Changed
+- Public `/subscribe` returns only `{ success, status, gong }` (no subscriber row or tokens) and the id-only unsubscribe route is removed. DOI confirmation and unsubscribe `GET` render a confirm button; state changes require `POST` (RFC 8058 one-click POST retained). Public/MCP subscribe no longer revives unsubscribed or bounced contacts or downgrades active DOI subscribers.
+- JSON-LD output escapes `<` to prevent script breakout on public newsletter pages.
+- Queue sweeps filter to cold-eligible senders before preflight; schedule-now and direct sends claim rows/locks atomically and reserve sender quota; manual and MCP replies refuse paused mailboxes, claim quota, and mark failed outbound rows. `midas_enroll_leads` requires `confirmSend` and dashboard approval.
+- Auth OTP fallback uses an admin-owned domain; Clerk fallback email uses the full Clerk id; Prisma pool verifies database TLS certificates; SSRF guard blocks IPv4-mapped/compatible IPv6, `fec0::/10`, `ff00::/8`, NAT64 and 6to4 private ranges.
+- Dodo webhooks ignore unrecognized products instead of defaulting to `CHIEF`. Dodo events are deduped by `webhook-id`, acknowledged only after processing succeeds, and failures return 5xx for retry. Mailgun signatures older than 15 minutes are rejected and event signatures deduped.
+- Shared helpers (`senderQuota.ts`, `queueRecovery.ts`, `newsletterSender.ts`, `webhookEvents.ts`, `outboundDispatch.ts`) consolidate sender quota, stuck-row recovery, newsletter sender selection, webhook replay claims and outbound send/failure bookkeeping. Artifacts management moved to Settings (`/profile?tab=artifacts`).
+
+#### Security
+- Added idempotent migration `prisma/migrations/20261233000000_processed_webhook_events` for webhook replay protection.
+
+#### Verified
+- `npm run verify` (76 files / 446 tests passed, 4 PostgreSQL integration tests skipped without a database), `npm run build:server`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (32 folders), `npm run changelog:check`. E2E was 15/15 after the Settings change; server-only changes since.
+
 ### Integration auth, MCP website integration and live platform harness
 
 #### Added

@@ -152,7 +152,7 @@ export class SeoRendererService {
     const resolvedOg =
       options.ogImage || `${options.baseUrl}/og.png?title=${encodeURIComponent(options.title)}`;
     const ldJsonScripts = options.schemas
-      .map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`)
+      .map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`)
       .join('\n  ');
 
     return `<!doctype html>

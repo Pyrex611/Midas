@@ -4,7 +4,6 @@ import { logger } from '../config/logger';
 import { getInfraOrigin, getPublicOrigin } from '../lib/urls';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
-import { senderService } from './sender.service';
 import { notificationService } from './notification.service';
 import { artifactService } from './artifact.service';
 import { planGuardService } from './billing/planGuard.service';
@@ -13,6 +12,9 @@ import { EspAttachment } from './esp/types';
 import { env } from '../config/env';
 import { withCronLock } from '../lib/cronLock';
 import { isEmailBlocked } from '../lib/blocklist';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
+import { recoverStuckQueueRows } from '../lib/queueRecovery';
+import { selectNewsletterSender } from '../lib/newsletterSender';
 
 export class NewsletterQueueService {
   private async ensureRecipientUnsubscribeToken(recipientId: string, currentToken: string | null): Promise<string> {
@@ -64,24 +66,11 @@ export class NewsletterQueueService {
         });
       }
 
-      // Claimed but never handed to a provider: safe to return to the queue.
-      await prisma.$executeRaw`
-        UPDATE "NewsletterQueueItem"
-        SET status = 'PENDING', updated_at = NOW()
-        WHERE status = 'PROCESSING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
-
-      // Reached the provider call: the provider may already have accepted it. Never auto-resend;
-      // surface it for review instead so a worker crash cannot cause a duplicate newsletter.
-      await prisma.$executeRaw`
-        UPDATE "NewsletterQueueItem"
-        SET status = 'FAILED',
-            error = 'Held for review: delivery outcome unknown after a worker restart. Check sent mail before re-queuing.',
-            updated_at = NOW()
-        WHERE status = 'DISPATCHING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
+      // Requeue abandoned claims; hold rows that reached the provider so recovery can never double-send.
+      await recoverStuckQueueRows(
+        'NewsletterQueueItem',
+        'Held for review: delivery outcome unknown after a worker restart. Check sent mail before re-queuing.'
+      );
 
       await this.finalizeOrphanedBroadcasts();
 
@@ -139,9 +128,7 @@ export class NewsletterQueueService {
             if (!claimedSenderId) return;
             const senderId = claimedSenderId;
             claimedSenderId = null;
-            try {
-              await prisma.sender.update({ where: { id: senderId }, data: { sentCountToday: { decrement: 1 } } });
-            } catch {}
+            await releaseSenderDailySlot(senderId);
           };
           try {
             const recipient = await prisma.newsletterRecipient.findUnique({
@@ -186,48 +173,7 @@ export class NewsletterQueueService {
               include: { dedicatedNewsletterSender: { include: { domain: true } } },
             });
 
-            let eligibleSender: any = null;
-
-            const gongSender = item.broadcast.gong?.dedicatedSender;
-            if (gongSender && gongSender.status === 'active' && gongSender.domain?.status === 'active') {
-              eligibleSender = await senderService.ensureSenderDailyReset(gongSender.id);
-            } else if (
-              userSettings?.dedicatedNewsletterSender &&
-              userSettings.dedicatedNewsletterSender.status === 'active' &&
-              userSettings.dedicatedNewsletterSender.domain?.status === 'active'
-            ) {
-              eligibleSender = await senderService.ensureSenderDailyReset(userSettings.dedicatedNewsletterSender.id);
-            } else {
-              const rawSenders = await prisma.sender.findMany({
-                where: {
-                  userId: item.userId,
-                  status: 'active',
-                  domain: { status: 'active' },
-                },
-                include: { domain: true },
-              });
-
-              if (rawSenders.length === 0) {
-                await prisma.newsletterQueueItem.update({
-                  where: { id: item.id },
-                  data: { status: 'PENDING' },
-                });
-                summary.deferred++;
-                continue;
-              }
-
-              const activeSenders = await Promise.all(
-                rawSenders.map(s => senderService.ensureSenderDailyReset(s.id))
-              );
-
-              eligibleSender = activeSenders.find(s => {
-                if (!s) return false;
-                const fairShareCap = Math.max(5, Math.floor(s.dailyLimit * 0.5));
-                const isUnderCap = s.sentCountToday < fairShareCap;
-                const isCooledDown = !s.lastDispatchedAt || (Date.now() - new Date(s.lastDispatchedAt).getTime()) >= cooldownSeconds * 1000;
-                return isUnderCap && isCooledDown;
-              }) || activeSenders.find(s => s && s.sentCountToday < s.dailyLimit);
-            }
+            let eligibleSender = await selectNewsletterSender(item.userId, item.broadcast.gong, userSettings, cooldownSeconds);
 
             if (!eligibleSender) {
               await prisma.newsletterQueueItem.update({
@@ -250,15 +196,9 @@ export class NewsletterQueueService {
               }
             }
 
-            const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-              UPDATE "Sender"
-              SET "sent_count_today" = "sent_count_today" + 1,
-                  "last_dispatched_at" = NOW()
-              WHERE id = ${eligibleSender.id} AND "sent_count_today" < "daily_limit"
-              RETURNING id
-            `;
+            const claimed = await claimSenderDailySlot(eligibleSender.id);
 
-            if (claimResult.length === 0) {
+            if (!claimed) {
               await prisma.newsletterQueueItem.update({
                 where: { id: item.id },
                 data: { status: 'PENDING' },

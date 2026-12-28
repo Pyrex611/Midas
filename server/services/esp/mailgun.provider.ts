@@ -77,12 +77,13 @@ export class MailgunProvider implements ESPProvider {
 
       for (const att of attachments!) {
         const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000, maxBytes: 10 * 1024 * 1024 });
-        if (fileRes.ok) {
-          const buf = await fileRes.arrayBuffer();
-          const ctHeader = fileRes.headers['content-type'];
-          const resolvedType = att.contentType || (Array.isArray(ctHeader) ? ctHeader[0] : ctHeader) || 'application/octet-stream';
-          form.append('attachment', new Blob([buf], { type: resolvedType }), att.filename);
+        if (!fileRes.ok) {
+          throw new Error(`Attachment "${att.filename}" could not be downloaded (HTTP ${fileRes.status}). Email not sent.`);
         }
+        const buf = await fileRes.arrayBuffer();
+        const ctHeader = fileRes.headers['content-type'];
+        const resolvedType = att.contentType || (Array.isArray(ctHeader) ? ctHeader[0] : ctHeader) || 'application/octet-stream';
+        form.append('attachment', new Blob([buf], { type: resolvedType }), att.filename);
       }
 
       bodyPayload = form;

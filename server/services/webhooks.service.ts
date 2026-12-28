@@ -16,6 +16,11 @@ export class WebhooksService {
     const webhookKey = (explicitSigningKey ?? process.env.MAILGUN_WEBHOOK_KEY ?? '').trim();
     if (!webhookKey || !timestamp || !token || !signature) return false;
 
+    const timestampNumber = Number(timestamp);
+    if (!Number.isFinite(timestampNumber) || Math.abs(Math.floor(Date.now() / 1000) - timestampNumber) > 15 * 60) {
+      return false;
+    }
+
     const encodedToken = crypto
       .createHmac('sha256', webhookKey)
       .update(String(timestamp).concat(String(token)))

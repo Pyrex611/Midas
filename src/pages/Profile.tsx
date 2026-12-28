@@ -8,6 +8,7 @@ import { BillingSettings } from '../components/settings/BillingSettings';
 import { ReferralSettings } from '../components/settings/ReferralSettings';
 import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
 import { KnowledgeBasePanel } from '../components/knowledge/KnowledgeBasePanel';
+import { ArtifactsPanel } from '../components/artifacts/ArtifactsPanel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
@@ -23,7 +24,7 @@ interface CampaignStat {
   replyRate: number;
 }
 
-type ProfileTab = 'profile' | 'billing' | 'partner' | 'knowledge' | 'settings' | 'apiKeys' | 'webhooks' | 'domains';
+type ProfileTab = 'profile' | 'billing' | 'partner' | 'knowledge' | 'settings' | 'artifacts' | 'apiKeys' | 'webhooks' | 'domains';
 
 const PROFILE_TAB_GROUPS: Array<{
   id: string;
@@ -44,10 +45,11 @@ const PROFILE_TAB_GROUPS: Array<{
   {
     id: 'workspace',
     label: 'Workspace',
-    description: 'AI engines, sending preferences, and reference knowledge.',
+    description: 'AI engines, sending preferences, reference knowledge, and hosted artifacts.',
     tabs: [
       { key: 'settings', label: 'Settings & AI Studio', description: 'AI providers, sender voice, branding, delivery limits, and compliance.' },
       { key: 'knowledge', label: 'Knowledge Base', description: 'Reference files and context grounding for your AI.' },
+      { key: 'artifacts', label: 'Artifacts', description: 'Hosted pages, files, smart links, and attachments.' },
     ],
   },
   {
@@ -82,6 +84,10 @@ export const Profile: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const rawTab = searchParams.get('tab');
+  const artifactCampaignId = searchParams.get('campaignId') || undefined;
+  const artifactGongId = searchParams.get('gongId') || undefined;
+  const artifactBroadcastId = searchParams.get('broadcastId') || undefined;
+  const hasArtifactScope = Boolean(artifactCampaignId || artifactGongId || artifactBroadcastId);
   const activeTab: ProfileTab = PROFILE_TAB_GROUPS.some((group) => group.tabs.some((tab) => tab.key === rawTab))
     ? (rawTab as ProfileTab)
     : 'profile';
@@ -378,6 +384,30 @@ export const Profile: React.FC = () => {
       {activeTab === 'partner' && <ReferralSettings />}
       {activeTab === 'knowledge' && <KnowledgeBasePanel />}
       {activeTab === 'settings' && <UserSettings />}
+      {activeTab === 'artifacts' && (
+        <div className="space-y-4">
+          {hasArtifactScope && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-royal-700/10 bg-thistle-50/70 px-4 py-2 text-xs text-thistle-600">
+              <span>
+                Showing artifacts for this {artifactCampaignId ? 'campaign' : artifactGongId ? 'newsletter channel' : 'newsletter'} only.
+              </span>
+              <button
+                type="button"
+                onClick={() => setSearchParams({ tab: 'artifacts' })}
+                className="font-bold text-royal-700 hover:underline"
+              >
+                Show all artifacts
+              </button>
+            </div>
+          )}
+          <ArtifactsPanel
+            campaignId={artifactCampaignId}
+            gongId={artifactGongId}
+            broadcastId={artifactBroadcastId}
+            canEdit
+          />
+        </div>
+      )}
       {activeTab === 'apiKeys' && (
         <div className="space-y-6">
           <GitHubPrPanel />

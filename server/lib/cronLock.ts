@@ -4,13 +4,14 @@ import { logger } from '../config/logger';
 const STALE_LOCK_MINUTES = 10;
 
 export type CronJobName = 'queue' | 'leads' | 'followups' | 'newsletter' | 'sequences' | 'snapshots' | 'imap';
+export type LockName = CronJobName | `send:${string}`;
 
 /**
  * Claims the named job lock in one atomic statement. Fails CLOSED: if the
  * database cannot be reached we cannot prove the job is not already running,
  * so this run is skipped instead of risking two concurrent senders.
  */
-export async function acquireCronLock(name: CronJobName): Promise<boolean> {
+export async function acquireCronLock(name: LockName): Promise<boolean> {
   try {
     const rows = await prisma.$queryRaw<{ name: string }[]>`
       INSERT INTO "CronLock" (name, "locked_at", "updated_at")
@@ -28,7 +29,7 @@ export async function acquireCronLock(name: CronJobName): Promise<boolean> {
   }
 }
 
-export async function releaseCronLock(name: CronJobName): Promise<void> {
+export async function releaseCronLock(name: LockName): Promise<void> {
   try {
     await prisma.cronLock.update({ where: { name }, data: { lockedAt: null } });
   } catch (error) {
@@ -36,7 +37,7 @@ export async function releaseCronLock(name: CronJobName): Promise<void> {
   }
 }
 
-export async function withCronLock<T>(name: CronJobName, fn: () => Promise<T>): Promise<T | { skipped: true }> {
+export async function withCronLock<T>(name: LockName, fn: () => Promise<T>): Promise<T | { skipped: true }> {
   const claimed = await acquireCronLock(name);
   if (!claimed) {
     logger.info({ name }, 'Cron job already running on another instance — skipping this invocation');

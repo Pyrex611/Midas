@@ -12,6 +12,8 @@ import { contextResolverService } from './contextResolver.service';
 import { env } from '../config/env';
 import { checkColdSendPreflight, checkColdSendProvider } from './compliance.service';
 import { isEmailBlocked } from '../lib/blocklist';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
+import { recoverStuckQueueRows } from '../lib/queueRecovery';
 
 export class EmailQueueService {
   private checkTimezone(timezone: string | null, startHour: number | null, endHour: number | null): boolean {
@@ -77,23 +79,11 @@ export class EmailQueueService {
     const cooldownSeconds = env.SENDER_COOLDOWN_SECONDS || 20;
 
     try {
-      // Claimed but never handed to a provider: safe to return to the queue.
-      await prisma.$executeRaw`
-        UPDATE "PendingEmail"
-        SET status = 'PENDING'
-        WHERE status = 'PROCESSING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
-
-      // Reached the provider call: the provider may already have accepted it. Never auto-resend;
-      // surface it for review instead so a worker crash cannot cause a duplicate email.
-      await prisma.$executeRaw`
-        UPDATE "PendingEmail"
-        SET status = 'FAILED',
-            error = 'Held for review: delivery outcome unknown after a worker restart. Check the sender mailbox before re-queuing.'
-        WHERE status = 'DISPATCHING'
-        AND updated_at < NOW() - INTERVAL '10 minutes'
-      `;
+      // Requeue abandoned claims; hold rows that reached the provider so recovery can never double-send.
+      await recoverStuckQueueRows(
+        'PendingEmail',
+        'Held for review: delivery outcome unknown after a worker restart. Check the sender mailbox before re-queuing.'
+      );
 
       let emailIds: string[] = [];
       try {
@@ -158,9 +148,7 @@ export class EmailQueueService {
             if (!claimedSenderId) return;
             const senderId = claimedSenderId;
             claimedSenderId = null;
-            try {
-              await prisma.sender.update({ where: { id: senderId }, data: { sentCountToday: { decrement: 1 } } });
-            } catch {}
+            await releaseSenderDailySlot(senderId);
           };
           try {
             const campaign = pending.campaign;
@@ -247,28 +235,32 @@ export class EmailQueueService {
             }
             const userSettings = userSettingsCache.get(pending.userId);
 
-            const activeSenders = campaign.senderLinks
+            const linkedSenders = campaign.senderLinks
               .map(l => l.sender)
-              .filter(s => s.status === 'active' && s.domain.status === 'active');
+              .filter(s => s.status === 'active' && s.domain?.status === 'active');
 
-            if (activeSenders.length === 0) throw new Error('No active senders linked to this campaign');
+            if (linkedSenders.length === 0) throw new Error('No active senders linked to this campaign');
+
+            // Mixed-provider campaigns still send: only cold-eligible senders (Custom SMTP) are candidates.
+            const activeSenders = linkedSenders.filter((s: any) => checkColdSendProvider(s.domain?.espProvider).ok);
+            if (activeSenders.length === 0) {
+              const check = checkColdSendProvider(linkedSenders[0]?.domain?.espProvider);
+              throw new Error(check.ok === false ? check.error : 'No cold-eligible senders are linked to this campaign');
+            }
+
+            const preferredEligible = pending.preferredSender &&
+              pending.preferredSender.status === 'active' &&
+              pending.preferredSender.domain?.status === 'active' &&
+              checkColdSendProvider(pending.preferredSender.domain?.espProvider).ok
+              ? pending.preferredSender
+              : null;
 
             const providerGate = checkColdSendPreflight({
-              providers: [
-                ...activeSenders.map((s: any) => s.domain?.espProvider),
-                ...(pending.preferredSender?.domain ? [pending.preferredSender.domain.espProvider] : []),
-              ],
+              providers: activeSenders.map((s: any) => s.domain?.espProvider),
               physicalAddress: userSettings?.physicalAddress,
               hasOptOut: true,
             });
             if (providerGate.ok === false) throw new Error(providerGate.error);
-
-            const allowedSenders = activeSenders.filter((s: any) => checkColdSendProvider(s.domain?.espProvider).ok);
-            if (allowedSenders.length === 0) {
-              const check = checkColdSendProvider(activeSenders[0]?.domain?.espProvider);
-              throw new Error(check.ok === false ? check.error : 'No cold-eligible senders are linked to this campaign');
-            }
-            activeSenders.splice(0, activeSenders.length, ...allowedSenders);
 
             if (!campaignIndexMap.has(campaign.id)) {
               campaignIndexMap.set(campaign.id, campaign.lastDomainIndex);
@@ -286,12 +278,8 @@ export class EmailQueueService {
             };
 
             // Preferred sender first; when it is full or cooling down, fall through to the rotation loop.
-            if (
-              pending.preferredSender &&
-              pending.preferredSender.status === 'active' &&
-              pending.preferredSender.domain.status === 'active'
-            ) {
-              const preferred = await getFreshSender(pending.preferredSender.id);
+            if (preferredEligible) {
+              const preferred = await getFreshSender(preferredEligible.id);
               if (preferred && preferred.sentCountToday < preferred.dailyLimit) {
                 hadCapacityAvailable = true;
                 if (isCooledDown(preferred)) selectedSender = preferred;
@@ -336,15 +324,9 @@ export class EmailQueueService {
               continue;
             }
 
-            const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-              UPDATE "Sender"
-              SET "sent_count_today" = "sent_count_today" + 1,
-                  "last_dispatched_at" = NOW()
-              WHERE id = ${selectedSender.id} AND "sent_count_today" < "daily_limit"
-              RETURNING id
-            `;
+            const claimed = await claimSenderDailySlot(selectedSender.id);
 
-            if (claimResult.length === 0) {
+            if (!claimed) {
               selectedSender.sentCountToday = selectedSender.dailyLimit;
               const tomorrow = new Date();
               tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);

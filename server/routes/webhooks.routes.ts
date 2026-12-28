@@ -9,6 +9,7 @@ import { authEmailHookService } from '../services/authEmailHook.service';
 import { logger } from '../config/logger';
 import { decrypt } from '../lib/encryption';
 import { safeWaitUntil } from '../lib/waitUntil';
+import { claimWebhookEvent, releaseWebhookEvent } from '../lib/webhookEvents';
 
 const router = Router();
 const upload = multer();
@@ -29,8 +30,13 @@ router.post('/mailgun', async (req: Request, res: Response) => {
 
     if (!isValid) return res.status(403).send('Invalid Signature');
 
+    const eventId = String(signature.signature || '');
+    const claimed = await claimWebhookEvent('mailgun', eventId);
+    if (!claimed) return res.status(200).send('OK');
+
     safeWaitUntil(
-      webhooksService.processDeliverabilityEvent(req.body).catch((err) => {
+      webhooksService.processDeliverabilityEvent(req.body).catch(async (err) => {
+        await releaseWebhookEvent('mailgun', eventId);
         logger.error({ err }, 'Deliverability event background processing error');
       })
     );
@@ -56,8 +62,13 @@ router.post('/mailgun/inbound', upload.none(), async (req: Request, res: Respons
     );
     if (!isValid) return res.status(403).send('Invalid Signature');
 
+    const eventId = String(signature || '');
+    const claimed = await claimWebhookEvent('mailgun', eventId);
+    if (!claimed) return res.status(200).send('OK');
+
     safeWaitUntil(
-      webhooksService.processInboundEmail(req.body).catch((err) => {
+      webhooksService.processInboundEmail(req.body).catch(async (err) => {
+        await releaseWebhookEvent('mailgun', eventId);
         logger.error({ err }, 'Inbound reply processing error');
       })
     );
@@ -146,24 +157,30 @@ router.post('/inbound/custom/:domainId', async (req: Request, res: Response) => 
 router.post('/dodo', async (req: Request, res: Response) => {
   try {
     const rawBody = (req as any).rawBody || JSON.stringify(req.body);
-    const isValid = dodoService.verifyWebhookSignature(rawBody, {
+    const headers = {
       webhookId: req.headers['webhook-id'] as string | undefined,
       webhookTimestamp: req.headers['webhook-timestamp'] as string | undefined,
       webhookSignature: req.headers['webhook-signature'] as string | undefined,
-    });
+    };
+    const isValid = dodoService.verifyWebhookSignature(rawBody, headers);
 
-    if (!isValid) {
+    if (!isValid || !headers.webhookId) {
       logger.warn('[DODO] Rejected webhook due to invalid Standard Webhooks signature');
       return res.status(401).json({ error: 'Invalid Dodo webhook signature' });
     }
 
-    safeWaitUntil(
-      dodoService.processWebhook(req.body).catch((err) => {
-        logger.error({ err: err?.message }, '[DODO] Background webhook processing error');
-      })
-    );
+    const claimed = await claimWebhookEvent('dodo', headers.webhookId);
+    if (!claimed) {
+      return res.status(200).json({ received: true });
+    }
 
-    res.status(200).json({ received: true });
+    try {
+      await dodoService.processWebhook(req.body);
+      res.status(200).json({ received: true });
+    } catch (err) {
+      await releaseWebhookEvent('dodo', headers.webhookId);
+      throw err;
+    }
   } catch (error) {
     logger.error({ error }, 'Dodo Payments webhook error');
     res.status(500).send('Internal Server Error');

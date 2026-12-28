@@ -5,6 +5,7 @@ import { notificationService } from './notification.service';
 /** Tools that send real email or change an external repository. An outside agent may request them, but only a person can approve. */
 export const APPROVAL_TOOLS = new Set([
   'midas_publish_newsletter_issue',
+  'midas_enroll_leads',
   'midas_control_campaign',
   'midas_reply_inbox_thread',
   'midas_open_website_integration_pr',

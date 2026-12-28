@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma';
 import { logger } from '../config/logger';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
 import { aiService, InboundClassification } from './ai.service';
 import { emailService } from './email.service';
 import { personalisationService } from './personalisation.service';
@@ -219,15 +220,9 @@ export class SequenceAgentService {
       return;
     }
 
-    const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-      UPDATE "Sender"
-      SET "sent_count_today" = "sent_count_today" + 1,
-          "last_dispatched_at" = NOW()
-      WHERE id = ${activeSender.id} AND "sent_count_today" < "daily_limit"
-      RETURNING id
-    `;
+    const claimed = await claimSenderDailySlot(activeSender.id);
 
-    if (claimResult.length === 0) {
+    if (!claimed) {
       logger.info({ senderId: activeSender.id }, '[STATE-GRAPH] Sender daily quota reached; staging reply draft');
       await this.stageManualFallbackDraft(lead.id, campaign, draftData);
       return;
@@ -316,10 +311,7 @@ export class SequenceAgentService {
       });
       logger.info({ leadId: lead.id }, '[STATE-GRAPH] Autonomous reply dispatched');
     } else {
-      await prisma.sender.update({
-        where: { id: activeSender.id },
-        data: { sentCountToday: { decrement: 1 } },
-      });
+      await releaseSenderDailySlot(activeSender.id);
       await prisma.outboundEmail.update({
         where: { id: outboundRecord.id },
         data: { status: 'FAILED', error: result.error },

@@ -10,6 +10,7 @@ import { artifactService } from './artifact.service';
 import { planGuardService } from './billing/planGuard.service';
 import { webhookDispatchService } from './webhookDispatch.service';
 import { logger } from '../config/logger';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
 import { env } from '../config/env';
 import { sequenceService } from './sequence.service';
 
@@ -550,15 +551,9 @@ export class CaptureRecoveryService {
             }
           }
 
-          const claimResult = await prisma.$queryRaw<{ id: string }[]>`
-            UPDATE "Sender"
-            SET "sent_count_today" = "sent_count_today" + 1,
-                "last_dispatched_at" = NOW()
-            WHERE id = ${eligibleSender.id} AND "sent_count_today" < "daily_limit"
-            RETURNING id
-          `;
+          const claimed = await claimSenderDailySlot(eligibleSender.id);
 
-          if (claimResult.length === 0) {
+          if (!claimed) {
             await prisma.captureSession.update({
               where: { id: sess.id },
               data: { status: 'INCOMPLETE' },
@@ -654,10 +649,7 @@ export class CaptureRecoveryService {
               },
             }).catch(() => {});
           } else {
-            await prisma.sender.update({
-              where: { id: eligibleSender.id },
-              data: { sentCountToday: { decrement: 1 } },
-            });
+            await releaseSenderDailySlot(eligibleSender.id);
             await prisma.captureSession.update({
               where: { id: sess.id },
               data: { status: 'INCOMPLETE' },

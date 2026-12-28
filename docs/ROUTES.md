@@ -205,6 +205,7 @@
 | POST | `/api/onboarding/checklist/dismiss` | user | — | Dismiss first email checklist | `server/routes/onboarding.routes.ts` |
 | POST | `/api/public/town-crier/capture-partial` | publishable_or_api_key | — | POST /api/public/town-crier/capture-partial | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/confirm/:token` | public | — | GET /api/public/town-crier/confirm/:token | `server/routes/public/townCrier.public.routes.ts` |
+| POST | `/api/public/town-crier/confirm/:token` | public | — | POST /api/public/town-crier/confirm/:token | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/gongs` | api_key | `town_crier:read` | GET /api/public/town-crier/gongs | `server/routes/public/townCrier.public.routes.ts` |
 | POST | `/api/public/town-crier/gongs` | api_key | `town_crier:write` | POST /api/public/town-crier/gongs | `server/routes/public/townCrier.public.routes.ts` |
 | POST | `/api/public/town-crier/gongs/:id/broadcast` | api_key | `town_crier:send` | POST /api/public/town-crier/gongs/:id/broadcast | `server/routes/public/townCrier.public.routes.ts` |
@@ -212,7 +213,6 @@
 | GET | `/api/public/town-crier/gongs/:identifier/config` | public | — | GET /api/public/town-crier/gongs/:identifier/config | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/gongs/:identifier/count` | public | — | GET /api/public/town-crier/gongs/:identifier/count | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/recipients` | api_key | `town_crier:read` | GET /api/public/town-crier/recipients | `server/routes/public/townCrier.public.routes.ts` |
-| GET | `/api/public/town-crier/recipients/:id/unsubscribe` | public | — | GET /api/public/town-crier/recipients/:id/unsubscribe | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/recipients/unsubscribe/:token` | public | — | GET /api/public/town-crier/recipients/unsubscribe/:token | `server/routes/public/townCrier.public.routes.ts` |
 | POST | `/api/public/town-crier/recipients/unsubscribe/:token` | public | — | POST /api/public/town-crier/recipients/unsubscribe/:token | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/recover/:resumeToken` | public | — | GET /api/public/town-crier/recover/:resumeToken | `server/routes/public/townCrier.public.routes.ts` |

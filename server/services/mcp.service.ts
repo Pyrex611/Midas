@@ -16,7 +16,8 @@ import { newsletterQueueService } from './newsletterQueue.service';
 import { emailQueueService } from './emailQueue.service';
 import { withCronLock } from '../lib/cronLock';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
-import { emailService } from './email.service';
+import { claimSenderDailySlot } from '../lib/senderQuota';
+import { dispatchOutboundEmail } from '../lib/outboundDispatch';
 import { senderService } from './sender.service';
 import { approvalService } from './approval.service';
 import { articleService } from './article.service';
@@ -105,7 +106,7 @@ export class McpService {
 
     // Outside agents cannot approve their own sends or repository changes: a person must approve in the dashboard first.
     const needsApproval = args.confirmSend === true && !actor.humanConfirmed
-      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread' || name === 'midas_open_website_integration_pr');
+      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread' || name === 'midas_open_website_integration_pr' || name === 'midas_enroll_leads');
     let preloadedGithubPlan: { job: any; input: any; plan: any } | null = null;
     if (needsApproval) {
       let summary = `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`;
@@ -315,8 +316,12 @@ export class McpService {
 
           const existing = await prisma.newsletterRecipient.findUnique({
             where: { userId_email: { userId: actor.userId, email } },
-            select: { id: true },
+            select: { id: true, status: true },
           });
+          // Opted-out or bounced addresses are never revived by a fresh subscribe call.
+          if (existing?.status === 'UNSUBSCRIBED' || existing?.status === 'BOUNCED') {
+            throw new Error('Recipient has unsubscribed or bounced and cannot be resubscribed');
+          }
           if (!existing) await planGuardService.assertSubscriberCapacity(actor.userId, 1);
 
           const gong = args.gongSlug ? await this.resolveGong(actor.userId, args.gongSlug) : null;
@@ -638,6 +643,15 @@ export class McpService {
         }
 
         case 'midas_enroll_leads': {
+          if (args.confirmSend !== true) {
+            result = {
+              requiresConfirmation: true,
+              message: 'CONFIRMATION REQUIRED: enrolling leads activates a draft campaign and starts sending real email. Ask the user, then call again with confirmSend: true.',
+              campaignId: String(args.campaignId),
+              leadCount: Array.isArray(args.leads) ? args.leads.length : Array.isArray(args.leadIds) ? args.leadIds.length : 0,
+            };
+            break;
+          }
           const camp = await prisma.campaign.findFirst({ where: { id: String(args.campaignId), userId: actor.userId } });
           if (!camp) throw new Error('Campaign not found');
 
@@ -737,6 +751,7 @@ export class McpService {
 
           const chosen = (latest.senderId ? domain.senders.find((s) => s.id === latest.senderId) : undefined) || domain.senders[0];
           const activeSender = await senderService.ensureSenderDailyReset(chosen.id);
+          if (!(await claimSenderDailySlot(activeSender.id))) throw new Error('Sender mailbox has reached its daily quota limit');
           const subject = latest.subject.startsWith('Re:') ? latest.subject : `Re: ${latest.subject}`;
           const body = String(args.body).trim();
 
@@ -757,22 +772,22 @@ export class McpService {
             },
           });
 
-          const sendRes = await emailService.sendEmailNow(
-            { ...domain, senderLocalPart: activeSender.localPart },
-            lead.email,
+          const sendRes = await dispatchOutboundEmail({
+            userId: actor.userId,
+            sender: activeSender,
+            domain,
+            to: lead.email,
             subject,
-            body.replace(/\n/g, '<br>'),
             body,
-            outbound.id,
-            activeSender.displayName || lead.campaign?.senderName || null,
-            latest.messageId,
-            undefined,
-            { isReply: true }
-          );
-          if (!sendRes.success) throw new Error(sendRes.error || 'Failed to send reply');
+            outboundEmailId: outbound.id,
+            fromName: activeSender.displayName || lead.campaign?.senderName || null,
+            inReplyTo: latest.messageId,
+            trackingContext: { isReply: true },
+          });
+          if (!sendRes.success) {
+            throw new Error(sendRes.error || 'Failed to send reply');
+          }
 
-          await prisma.outboundEmail.update({ where: { id: outbound.id }, data: { status: 'SENT', messageId: sendRes.messageId } });
-          await planGuardService.recordEmailSent(actor.userId, 1);
           result = { success: true, outboundEmailId: outbound.id, to: lead.email };
           break;
         }

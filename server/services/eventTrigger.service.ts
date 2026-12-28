@@ -9,6 +9,7 @@ import { planGuardService } from './billing/planGuard.service';
 import { reconcileCampaignQueue } from './queueReconciliation.service';
 import { webhookDispatchService } from './webhookDispatch.service';
 import { logger } from '../config/logger';
+import { claimSenderDailySlot, releaseSenderDailySlot } from '../lib/senderQuota';
 import { sequenceService } from './sequence.service';
 
 export class EventTriggerService {
@@ -78,14 +79,7 @@ export class EventTriggerService {
       throw new Error('No active sending mailbox available for transactional event dispatch');
     }
 
-    const claim = await prisma.$queryRaw<{ id: string }[]>`
-      UPDATE "Sender"
-      SET "sent_count_today" = "sent_count_today" + 1,
-          "last_dispatched_at" = NOW()
-      WHERE id = ${sender.id} AND "sent_count_today" < "daily_limit"
-      RETURNING id
-    `;
-    if (claim.length === 0) {
+    if (!(await claimSenderDailySlot(sender.id))) {
       throw new Error('Assigned sender mailbox reached daily quota');
     }
 
@@ -139,10 +133,7 @@ export class EventTriggerService {
     );
 
     if (!res.success) {
-      await prisma.sender.update({
-        where: { id: sender.id },
-        data: { sentCountToday: { decrement: 1 } },
-      });
+      await releaseSenderDailySlot(sender.id);
       throw new Error(res.error || 'ESP rejected transactional event email');
     }
 

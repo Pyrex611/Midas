@@ -1,5 +1,6 @@
 import { ESPProvider, EspSendPayload, EspSendResult } from './types';
 import { tryDecrypt } from '../../lib/encryption';
+import { safePublicFetch } from '../../lib/ssrfGuard';
 
 interface SmtpCredentials {
   host: string;
@@ -57,6 +58,19 @@ export class SmtpProvider implements ESPProvider {
       headers['References'] = `<${cleanId}>`;
     }
 
+    const resolvedAttachments = attachments?.length
+      ? await Promise.all(
+          attachments.map(async (a) => {
+            const fileRes = await safePublicFetch(a.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000, maxBytes: 10 * 1024 * 1024 });
+            if (!fileRes.ok) {
+              throw new Error(`Attachment "${a.filename}" could not be downloaded (HTTP ${fileRes.status}). Email not sent.`);
+            }
+            const buf = Buffer.from(await fileRes.arrayBuffer());
+            return { filename: a.filename, content: buf, contentType: a.contentType };
+          })
+        )
+      : undefined;
+
     const info = await transporter.sendMail({
       from: fromHeader,
       replyTo: fromEmail,
@@ -66,9 +80,7 @@ export class SmtpProvider implements ESPProvider {
       html,
       messageId: idempotencyKey ? `<${idempotencyKey}@${domain.domainName}>` : undefined,
       headers: Object.keys(headers).length ? headers : undefined,
-      attachments: attachments?.length
-        ? attachments.map((a) => ({ filename: a.filename, path: a.url, contentType: a.contentType }))
-        : undefined,
+      attachments: resolvedAttachments,
     });
 
     const cleanId = (info.messageId || '').replace(/^<|>$/g, '').trim();

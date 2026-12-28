@@ -5,6 +5,11 @@ import { ClerkExpressRequireAuth, clerkClient } from '@clerk/clerk-sdk-node';
 import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+/** Full Clerk id keeps the fallback local part unique; truncating it made two users collide. */
+export function clerkFallbackEmail(clerkId: string): string {
+  return `user-${clerkId}@clerk.local`;
+}
+
 import { trackEvent } from '../lib/track';
 import { notificationService } from '../services/notification.service';
 import { sendAuthInfrastructureError, setMcpAuthChallenge } from '../lib/mcpAuthChallenge';
@@ -215,7 +220,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
           } catch {}
         }
 
-        if (!email) email = `user-${clerkId.substring(0, 8)}@clerk.local`;
+        if (!email) email = clerkFallbackEmail(clerkId);
         if (!name) name = email.split('@')[0];
 
         const alreadyExisted = !!(await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() }, select: { id: true } }));

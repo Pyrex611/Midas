@@ -1303,13 +1303,16 @@ router.post(
   }
 );
 
-router.get('/confirm/:token', async (req: Request, res: Response) => {
+async function executeConfirm(token: string, req: Request, res: Response) {
   try {
     const rec = await prisma.newsletterRecipient.findUnique({
-      where: { confirmationToken: req.params.token },
+      where: { confirmationToken: token },
       include: { gong: { include: { dedicatedSender: { include: { domain: true } } } } },
     });
     if (!rec) return res.status(404).send('<h2>Confirmation Link Invalid or Expired</h2>');
+    if (rec.status === 'UNSUBSCRIBED' || rec.status === 'BOUNCED') {
+      return res.status(410).send('<h2>This address can no longer be confirmed.</h2>');
+    }
 
     await prisma.newsletterRecipient.update({
       where: { id: rec.id },
@@ -1369,6 +1372,28 @@ router.get('/confirm/:token', async (req: Request, res: Response) => {
   } catch {
     res.status(500).send('Unable to confirm subscription.');
   }
+}
+
+router.get('/confirm/:token', async (req: Request, res: Response) => {
+  try {
+    // GET only renders: link scanners and prefetchers must never confirm anyone.
+    const rec = await prisma.newsletterRecipient.findUnique({
+      where: { confirmationToken: req.params.token },
+      select: { email: true, status: true },
+    });
+    if (!rec) return res.status(404).send('<h2>Confirmation Link Invalid or Expired</h2>');
+    if (rec.status === 'UNSUBSCRIBED' || rec.status === 'BOUNCED') {
+      return res.status(410).send('<h2>This address can no longer be confirmed.</h2>');
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>Confirm your subscription</h2><p>${escHtml(rec.email)} &mdash; click below to confirm you want to receive these emails.</p><form method="POST"><button type="submit" style="padding:12px 22px;border:0;border-radius:10px;background:#4A2559;color:#fff;font-weight:700;cursor:pointer;">Confirm subscription</button></form></body></html>`);
+  } catch {
+    res.status(500).send('Unable to load confirmation.');
+  }
+});
+
+router.post('/confirm/:token', async (req: Request, res: Response) => {
+  await executeConfirm(req.params.token, req, res);
 });
 
 router.get('/recover/:resumeToken', async (req: Request, res: Response) => {
@@ -1519,11 +1544,9 @@ router.post('/recover/:resumeToken/complete', async (req: Request, res: Response
   }
 });
 
-async function executeUnsubscribe(identifier: string, isToken: boolean, res: Response) {
+async function executeUnsubscribe(token: string, res: Response) {
   try {
-    const recipient = await prisma.newsletterRecipient.findFirst({
-      where: isToken ? { unsubscribeToken: identifier } : { OR: [{ id: identifier }, { unsubscribeToken: identifier }] },
-    });
+    const recipient = await prisma.newsletterRecipient.findFirst({ where: { unsubscribeToken: token } });
     if (!recipient) return res.status(404).send('<h2>Unsubscribe Link Expired</h2>');
 
     if (recipient.status !== 'UNSUBSCRIBED') {
@@ -1549,27 +1572,22 @@ async function executeUnsubscribe(identifier: string, isToken: boolean, res: Res
 }
 
 router.get('/recipients/unsubscribe/:token', async (req: Request, res: Response) => {
-  await executeUnsubscribe(req.params.token, true, res);
-});
-
-router.get('/recipients/:id/unsubscribe', async (req: Request, res: Response) => {
-  await executeUnsubscribe(req.params.id, false, res);
+  try {
+    // GET only renders: link scanners and prefetchers must never unsubscribe anyone.
+    const recipient = await prisma.newsletterRecipient.findFirst({
+      where: { unsubscribeToken: req.params.token },
+      select: { email: true },
+    });
+    if (!recipient) return res.status(404).send('<h2>Unsubscribe Link Expired</h2>');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;"><h2>Unsubscribe from these broadcasts?</h2><p>${escHtml(recipient.email)} will no longer receive these broadcast newsletters.</p><form method="POST"><button type="submit" style="padding:12px 22px;border:0;border-radius:10px;background:#4A2559;color:#fff;font-weight:700;cursor:pointer;">Unsubscribe</button></form></body></html>`);
+  } catch {
+    res.status(500).send('Unsubscribe failed.');
+  }
 });
 
 router.post('/recipients/unsubscribe/:token', async (req: Request, res: Response) => {
-  try {
-    const recipient = await prisma.newsletterRecipient.findFirst({ where: { unsubscribeToken: req.params.token } });
-    if (!recipient) return res.status(404).send('Not Found');
-    await prisma.newsletterRecipient.update({ where: { id: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
-    await prisma.gongSubscription.updateMany({ where: { recipientId: recipient.id }, data: { status: 'UNSUBSCRIBED' } });
-    await prisma.newsletterQueueItem.deleteMany({ where: { recipientId: recipient.id, status: 'PENDING' } });
-    await sequenceService
-      .cancelPendingForRecipient(recipient.id, 'unsubscribed')
-      .catch((err) => logger.warn({ err: err?.message, recipientId: recipient.id }, '[SEQUENCES] Cancel pending on unsubscribe failed'));
-    res.status(200).send('OK');
-  } catch {
-    res.status(500).send('Error');
-  }
+  await executeUnsubscribe(req.params.token, res);
 });
 
 router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: Response) => {
@@ -1680,8 +1698,12 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
 
     const existingSub = await prisma.newsletterRecipient.findUnique({
       where: { userId_email: { userId, email: cleanEmail } },
-      select: { id: true, tags: true },
+      select: { id: true, tags: true, status: true },
     });
+    // Opted-out or bounced addresses are never revived by a fresh public form submission.
+    if (existingSub?.status === 'UNSUBSCRIBED' || existingSub?.status === 'BOUNCED') {
+      return res.status(201).json({ success: true });
+    }
     if (!existingSub) {
       try {
         await planGuardService.assertSubscriberCapacity(userId, 1);
@@ -1719,7 +1741,8 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
     const requestedCadence = payload.cadence || targetGong?.cadence || 'weekly';
     const enrichedMeta = extractEnrichedContext(req, payload.metadata);
 
-    const needsDoi = Boolean(targetGong?.doubleOptInEnabled);
+    // An already-confirmed subscriber is never downgraded back to pending confirmation.
+    const needsDoi = Boolean(targetGong?.doubleOptInEnabled) && existingSub?.status !== 'SUBSCRIBED';
     const confirmToken = needsDoi ? crypto.randomBytes(16).toString('hex') : null;
     const initialSubStatus = needsDoi ? 'PENDING_CONFIRMATION' : 'SUBSCRIBED';
 
@@ -1933,7 +1956,7 @@ router.post('/subscribe', requirePublishableOrApiKey, async (req: Request, res: 
 
     res.status(201).json({
       success: true,
-      subscriber: recipient,
+      status: recipient.status,
       gong: targetGong ? { id: targetGong.id, name: targetGong.name, slug: targetGong.slug } : null,
     });
   } catch (error: any) {
