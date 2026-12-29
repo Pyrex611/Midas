@@ -4,6 +4,21 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Workspace Knowledge Bases, public archive API and blog integration fixes
+
+#### Added
+- **Public archive JSON API.** `GET /api/public/town-crier/archive/:handleOrId` (plus `/archive/:handle/:gongSlug`) lists completed public issues, and `GET /api/public/town-crier/archive/.../issues/:issueSlug` returns issue detail with cleaned `body` and safely rendered `contentHtml`. Published items only, wildcard CORS, rate limited, cache-friendly.
+- **Publish web-only essays from the dashboard.** `POST /api/town-crier/broadcasts/:id/publish` marks a `WEB_ONLY` draft `COMPLETED`, and Town Crier now shows **Publish to Web** / **View live** actions. Broadcast lists include `publicPath` for completed public issues.
+- **Knowledge Base workspace controls.** Knowledge Base settings show usage counts (`campaigns · channels · issues`), a workspace default badge with **Make default**, and scoped campaign/Gong views show attached state with bind/detach. AI article drafts now persist the Gong's `knowledgeBaseId`.
+
+#### Changed
+- GitHub blog integrations now generate MIDAS-powered blog pages that fetch live published issues from the public archive API instead of static starter articles, accept a target channel picker in both integration UIs (with elapsed-time progress and clearer expectations), and validate `@midas-aem/client` dependency and `MIDAS_API_KEY` setup.
+- Next.js proxy snippets and docs now use `export { POST } from '@midas-aem/client/next'` so generated PRs compile with `@midas-aem/client@1.5.0` (the version pinned in `midas-web`) as well as newer releases.
+- Artifacts remains under Settings → Workspace beside Knowledge Base (`/profile?tab=artifacts`).
+
+#### Verified
+- `npm run verify` (77 files / 452 tests passed, 4 PostgreSQL integration tests skipped), `npm run build:server`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (32 folders), `npm run changelog:check`, `npm run docs:check`, and `npm run test:e2e` (17/17).
+
 ### Hardening: audit fixes and send-path consolidation
 
 #### Changed

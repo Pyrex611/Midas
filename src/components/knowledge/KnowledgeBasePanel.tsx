@@ -8,6 +8,7 @@ interface KnowledgeBasePanelProps {
   campaignId?: string;
   gongId?: string;
   broadcastId?: string;
+  attachedKnowledgeBaseId?: string | null;
   canEdit?: boolean;
 }
 
@@ -15,6 +16,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
   campaignId,
   gongId,
   broadcastId,
+  attachedKnowledgeBaseId = null,
   canEdit = true,
 }) => {
   const { toast } = useToast();
@@ -22,7 +24,12 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
 
   const [bases, setBases] = useState<any[]>([]);
   const [selectedBaseId, setSelectedBaseId] = useState<string>('');
+  const [boundBaseId, setBoundBaseId] = useState<string | null>(attachedKnowledgeBaseId);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setBoundBaseId(attachedKnowledgeBaseId);
+  }, [attachedKnowledgeBaseId]);
 
   const [newKbOpen, setNewKbOpen] = useState(false);
   const [newKbName, setNewKbName] = useState('');
@@ -82,17 +89,31 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
     }
   };
 
-  const handleAttachToCurrentEntity = async (baseId: string) => {
+  const handleAttachToCurrentEntity = async (baseId: string | null) => {
     const targetType = campaignId ? 'campaign' : gongId ? 'gong' : broadcastId ? 'broadcast' : null;
     const targetId = campaignId || gongId || broadcastId;
     if (!targetType || !targetId) return;
 
     try {
-      await knowledgeAPI.attachToEntity(targetType, targetId, baseId || null);
+      await knowledgeAPI.attachToEntity(targetType, targetId, baseId);
+      setBoundBaseId(baseId);
       const targetLabel = targetType === 'campaign' ? 'campaign' : targetType === 'broadcast' ? 'broadcast' : 'newsletter channel';
-      toast.success(`Attached Knowledge Base to this ${targetLabel}`, 'Linked');
+      toast.success(
+        baseId ? `Attached Knowledge Base to this ${targetLabel}` : `Detached Knowledge Base from this ${targetLabel}`,
+        baseId ? 'Linked' : 'Unlinked'
+      );
     } catch (err: any) {
-      toast.error(getErrorMessage(err, 'Could not attach Knowledge Base'), 'Error');
+      toast.error(getErrorMessage(err, 'Could not update Knowledge Base link'), 'Error');
+    }
+  };
+
+  const handleMakeDefault = async (baseId: string) => {
+    try {
+      await knowledgeAPI.updateBase(baseId, { isDefault: true });
+      toast.success('Workspace default Knowledge Base updated', 'Default Set');
+      await fetchBases();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not set default Knowledge Base'), 'Error');
     }
   };
 
@@ -181,7 +202,7 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
             <h3 className="text-base font-black text-royal-950 tracking-tight">Knowledge Bases</h3>
           </div>
           <p className="text-xs text-thistle-500 mt-0.5">
-            Group URLs, PDF/DOCX/MD files, and playbooks per company or service, then bind to Campaigns or Town Crier.
+            Group URLs, PDF/DOCX/MD files, and playbooks per company or service, then set a workspace default or bind a Knowledge Base to Campaigns, Newsletter Channels, or individual issues.
           </p>
         </div>
         {canEdit && (
@@ -251,31 +272,78 @@ export const KnowledgeBasePanel: React.FC<KnowledgeBasePanelProps> = ({
             </div>
 
             {(campaignId || gongId || broadcastId) && activeBase && canEdit && (
-              <button
-                type="button"
-                onClick={() => handleAttachToCurrentEntity(activeBase.id)}
-                className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
-              >
-                Bind "{activeBase.name}" Here
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {boundBaseId === activeBase.id ? (
+                  <>
+                    <span className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                      Attached here
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAttachToCurrentEntity(null)}
+                      className="px-3 py-1.5 bg-white hover:bg-thistle-50 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
+                    >
+                      Detach
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAttachToCurrentEntity(activeBase.id)}
+                    className="px-3 py-1.5 bg-thistle-100 hover:bg-thistle-200 border border-royal-700/10 text-royal-800 rounded-xl text-xs font-bold"
+                  >
+                    Bind "{activeBase.name}" Here
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
           {activeBase && (
             <div className="p-4 bg-thistle-50/70 border border-royal-700/10 rounded-2xl space-y-4 text-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h4 className="font-bold text-royal-950">{activeBase.name}</h4>
-                  {activeBase.description && <p className="text-[11px] text-thistle-500">{activeBase.description}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-bold text-royal-950">{activeBase.name}</h4>
+                    {activeBase.isDefault && (
+                      <span className="px-2 py-0.5 rounded-full bg-gold-200 border border-royal-700/12 text-royal-950 text-[10px] font-black uppercase">
+                        Workspace default
+                      </span>
+                    )}
+                    {(campaignId || gongId || broadcastId) && boundBaseId === activeBase.id && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase">
+                        Attached
+                      </span>
+                    )}
+                  </div>
+                  {activeBase.description && <p className="text-[11px] text-thistle-500 mt-0.5">{activeBase.description}</p>}
+                  {activeBase._count && (
+                    <p className="text-[11px] text-thistle-500 mt-1">
+                      Used by {activeBase._count.campaigns || 0} campaign{activeBase._count.campaigns === 1 ? '' : 's'} ·{' '}
+                      {activeBase._count.gongs || 0} newsletter channel{activeBase._count.gongs === 1 ? '' : 's'} ·{' '}
+                      {activeBase._count.broadcasts || 0} issue{activeBase._count.broadcasts === 1 ? '' : 's'}
+                    </p>
+                  )}
                 </div>
                 {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget({ type: 'base', id: activeBase.id, label: activeBase.name })}
-                    className="text-rose-600 hover:underline font-bold text-[11px]"
-                  >
-                    Delete KB
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {!activeBase.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => handleMakeDefault(activeBase.id)}
+                        className="text-royal-700 hover:underline font-bold text-[11px]"
+                      >
+                        Make default
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ type: 'base', id: activeBase.id, label: activeBase.name })}
+                      className="text-rose-600 hover:underline font-bold text-[11px]"
+                    >
+                      Delete KB
+                    </button>
+                  </div>
                 )}
               </div>
 

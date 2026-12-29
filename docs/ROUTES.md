@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 310
+- Routes: 315
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -203,6 +203,10 @@
 | POST | `/api/oauth/token` | public | — | POST /api/oauth/token | `server/routes/oauth.routes.ts` |
 | GET | `/api/onboarding/checklist` | user | — | Get first email checklist | `server/routes/onboarding.routes.ts` |
 | POST | `/api/onboarding/checklist/dismiss` | user | — | Dismiss first email checklist | `server/routes/onboarding.routes.ts` |
+| GET | `/api/public/town-crier/archive/:handle/:gongSlug` | public | — | GET /api/public/town-crier/archive/:handle/:gongSlug | `server/routes/public/townCrier.public.routes.ts` |
+| GET | `/api/public/town-crier/archive/:handle/:gongSlug/issues/:issueSlug` | public | — | GET /api/public/town-crier/archive/:handle/:gongSlug/issues/:issueSlug | `server/routes/public/townCrier.public.routes.ts` |
+| GET | `/api/public/town-crier/archive/:handleOrId` | public | — | GET /api/public/town-crier/archive/:handleOrId | `server/routes/public/townCrier.public.routes.ts` |
+| GET | `/api/public/town-crier/archive/:handleOrId/issues/:issueSlug` | public | — | GET /api/public/town-crier/archive/:handleOrId/issues/:issueSlug | `server/routes/public/townCrier.public.routes.ts` |
 | POST | `/api/public/town-crier/capture-partial` | publishable_or_api_key | — | POST /api/public/town-crier/capture-partial | `server/routes/public/townCrier.public.routes.ts` |
 | GET | `/api/public/town-crier/confirm/:token` | public | — | GET /api/public/town-crier/confirm/:token | `server/routes/public/townCrier.public.routes.ts` |
 | POST | `/api/public/town-crier/confirm/:token` | public | — | POST /api/public/town-crier/confirm/:token | `server/routes/public/townCrier.public.routes.ts` |
@@ -238,6 +242,7 @@
 | POST | `/api/town-crier/broadcasts` | user_or_api_key | `town_crier:write` | Create broadcast | `server/routes/townCrier.routes.ts` |
 | DELETE | `/api/town-crier/broadcasts/:id` | user_or_api_key | `town_crier:write` | Delete broadcast | `server/routes/townCrier.routes.ts` |
 | PATCH | `/api/town-crier/broadcasts/:id/favorite` | user_or_api_key | `town_crier:write` | Toggle favorite broadcast | `server/routes/townCrier.routes.ts` |
+| POST | `/api/town-crier/broadcasts/:id/publish` | user_or_api_key | `town_crier:send` | Publish web broadcast | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/broadcasts/:id/queue` | user_or_api_key | `town_crier:send` | Queue broadcast | `server/routes/townCrier.routes.ts` |
 | POST | `/api/town-crier/broadcasts/generate-variants` | user_or_api_key | `town_crier:write` | Generate broadcast variants | `server/routes/townCrier.routes.ts` |
 | GET | `/api/town-crier/capture-sessions` | user_or_api_key | `town_crier:read` | List capture sessions | `server/routes/townCrier.routes.ts` |

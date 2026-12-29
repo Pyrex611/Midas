@@ -6536,6 +6536,82 @@
         "x-midas-auth": "user"
       }
     },
+    "/api/public/town-crier/archive/{handle}/{gongSlug}": {
+      "get": {
+        "operationId": "getApiPublicTownCrierArchiveHandleGongSlug",
+        "summary": "GET /api/public/town-crier/archive/:handle/:gongSlug",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "public"
+      }
+    },
+    "/api/public/town-crier/archive/{handle}/{gongSlug}/issues/{issueSlug}": {
+      "get": {
+        "operationId": "getApiPublicTownCrierArchiveHandleGongSlugIssuesIssueSlug",
+        "summary": "GET /api/public/town-crier/archive/:handle/:gongSlug/issues/:issueSlug",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "public"
+      }
+    },
+    "/api/public/town-crier/archive/{handleOrId}": {
+      "get": {
+        "operationId": "getApiPublicTownCrierArchiveHandleOrId",
+        "summary": "GET /api/public/town-crier/archive/:handleOrId",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "public"
+      }
+    },
+    "/api/public/town-crier/archive/{handleOrId}/issues/{issueSlug}": {
+      "get": {
+        "operationId": "getApiPublicTownCrierArchiveHandleOrIdIssuesIssueSlug",
+        "summary": "GET /api/public/town-crier/archive/:handleOrId/issues/:issueSlug",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "public"
+      }
+    },
     "/api/public/town-crier/capture-partial": {
       "post": {
         "operationId": "postApiPublicTownCrierCapturePartial",
@@ -7570,6 +7646,46 @@
         "x-midas-auth": "user_or_api_key",
         "x-midas-scopes": [
           "town_crier:write"
+        ]
+      }
+    },
+    "/api/town-crier/broadcasts/{id}/publish": {
+      "post": {
+        "operationId": "postApiTownCrierBroadcastsIdPublish",
+        "summary": "Publish web broadcast",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:send"
         ]
       }
     },

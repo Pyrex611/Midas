@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { githubAPI, getErrorMessage } from '../../services/api';
+import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 
@@ -30,6 +30,9 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [preset, setPreset] = useState<IntegrationPreset>('newsletter_modal');
   const [allowedPresets, setAllowedPresets] = useState<IntegrationPreset[]>(['newsletter_modal']);
   const [goal, setGoal] = useState('');
+  const [gongs, setGongs] = useState<any[]>([]);
+  const [gongSlug, setGongSlug] = useState('');
+  const [elapsed, setElapsed] = useState(0);
   const [plan, setPlan] = useState<IntegrationPlan | null>(null);
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
@@ -41,6 +44,26 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     const res = await githubAPI.listRepos();
     setRepos(res.data || []);
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    townCrierAPI
+      .getGongs()
+      .then((res) => {
+        const data = res.data;
+        setGongs(Array.isArray(data) ? data : Array.isArray(data?.gongs) ? data.gongs : []);
+      })
+      .catch(() => {});
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsed(0);
+      return;
+    }
+    const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -105,7 +128,12 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   });
 
   const analyze = () => run(async () => {
-    const res = await githubAPI.planPr({ repoFullName: repo, preset, goal: goal.trim() || undefined });
+    const res = await githubAPI.planPr({
+      repoFullName: repo,
+      preset,
+      goal: goal.trim() || undefined,
+      gongSlug: gongSlug.trim() || undefined,
+    });
     setPlan(res.data);
     setStep('review');
   });
@@ -234,7 +262,28 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                 )}
               </fieldset>
               {preset === 'custom' && <textarea rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Example: add a signup form to my pricing page's footer" className={field} aria-label="Describe the integration" />}
-              <div className="flex justify-end"><button type="button" disabled={busy || !canAnalyze} onClick={analyze} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Reading necessary files & planning…' : 'Review changes'}</button></div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-thistle-500 mb-1" htmlFor="gh-channel">Target newsletter channel</label>
+                <select id="gh-channel" value={gongSlug} onChange={(e) => setGongSlug(e.target.value)} className={field}>
+                  <option value="">Latest channel (default)</option>
+                  {gongs.map((g) => (
+                    <option key={g.id} value={g.slug}>{g.name} (/{g.slug})</option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-thistle-500 mt-1">
+                  {preset === 'blog_with_newsletter'
+                    ? 'Blog pages will read live published issues from this channel\'s MIDAS public archive.'
+                    : 'Used for the signup form, publishable key, and channel theme.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {busy && (
+                  <span role="status" className="text-[11px] text-thistle-500">
+                    Planning… {elapsed}s elapsed. Blog plans usually take 30–120 seconds; keep this tab open.
+                  </span>
+                )}
+                <button type="button" disabled={busy || !canAnalyze} onClick={analyze} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50 ml-auto">{busy ? `Reading necessary files & planning… (${elapsed}s)` : 'Review changes'}</button>
+              </div>
             </>
           )}
 
@@ -243,7 +292,8 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
               <IntegrationPlanViewer plan={plan} repoFullName={repo} />
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-royal-700/10">
                 <button type="button" onClick={() => setStep('configure')} className="text-xs font-bold text-thistle-500">Back</button>
-                <button type="button" disabled={busy} onClick={openPr} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? 'Opening…' : `Open pull request (${plan.files?.length || 0} files)`}</button>
+                {busy && <span role="status" className="text-[11px] text-thistle-500">Opening pull request… {elapsed}s</span>}
+                <button type="button" disabled={busy} onClick={openPr} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? `Opening… (${elapsed}s)` : `Open pull request (${plan.files?.length || 0} files)`}</button>
               </div>
             </>
           )}

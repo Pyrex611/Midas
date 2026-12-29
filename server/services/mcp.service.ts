@@ -302,7 +302,7 @@ export class McpService {
             gongSlug: resolvedSlug,
             publishableKey: pubKey,
             htmlModalSnippet: `<script src="${origin}/api/public/town-crier/widget.js" async></script>\n<button data-town-crier-modal data-key="${pubKey}" data-gong="${resolvedSlug}" data-theme-mode="${themeMode}" data-headline="${headline}">Subscribe</button>`,
-            nextjsProxyHandler: `// app/api/midas/subscribe/route.ts\nexport { GET, POST } from '@midas-aem/client/next';`,
+            nextjsProxyHandler: `// app/api/midas/subscribe/route.ts\nexport { POST } from '@midas-aem/client/next';`,
             reactSnippet: `import { MidasModal } from '@midas-aem/client/react';\n\n<MidasModal endpoint="/api/midas/subscribe" gongId="${resolvedSlug}" themeMode="${themeMode}" headline="${headline}">Subscribe</MidasModal>`,
           };
           break;
@@ -408,7 +408,7 @@ export class McpService {
           const article = await articleService.write({ userId: actor.userId, topic: String(args.topic), keywords: Array.isArray(args.keywords) ? args.keywords.map(String).slice(0, 8) : [], audience: args.audience ? String(args.audience) : undefined, gongId: gong?.id || null, targetWords: Number(args.targetWords) || undefined });
           const taken = await prisma.newsletterBroadcast.findFirst({ where: { userId: actor.userId, slug: article.slug }, select: { id: true } });
           const broadcast = await prisma.newsletterBroadcast.create({
-            data: { userId: actor.userId, gongId: gong?.id || null, subject: article.subject, slug: taken ? `${article.slug}-${Date.now().toString(36)}` : article.slug, excerpt: article.excerpt, seoDescription: article.seoDescription, body: article.body, status: 'DRAFT', deliveryMode: 'WEB_ONLY', templateStyle: gong?.templateStyle || 'editorial', isPublicArchive: true },
+            data: { userId: actor.userId, gongId: gong?.id || null, knowledgeBaseId: gong?.knowledgeBaseId || null, subject: article.subject, slug: taken ? `${article.slug}-${Date.now().toString(36)}` : article.slug, excerpt: article.excerpt, seoDescription: article.seoDescription, body: article.body, status: 'DRAFT', deliveryMode: 'WEB_ONLY', templateStyle: gong?.templateStyle || 'editorial', isPublicArchive: true },
           });
           const images = await articleService.suggestImages(article.imageQueries, {
             userId: actor.userId,

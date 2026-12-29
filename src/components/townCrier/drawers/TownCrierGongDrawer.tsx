@@ -562,6 +562,9 @@ export const TownCrierGongDrawer: React.FC<TownCrierGongDrawerProps> = ({
                   </option>
                 ))}
               </select>
+              <p className="text-[10px] text-thistle-500 mt-1">
+                Used for welcome emails, sequences, and AI newsletter or article drafts for this channel. Leave blank to use the workspace default.
+              </p>
             </div>
           </div>
         </div>

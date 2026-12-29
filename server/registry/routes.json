@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 310,
+  "routeCount": 315,
   "routes": [
     {
       "method": "GET",
@@ -3213,6 +3213,66 @@
       "handler": "dismissFirstEmailChecklist"
     },
     {
+      "method": "GET",
+      "path": "/api/public/town-crier/archive/:handle/:gongSlug",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/archive/:handle/:gongSlug",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/archive/:handle/:gongSlug/issues/:issueSlug",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/archive/:handle/:gongSlug/issues/:issueSlug",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/archive/:handleOrId",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/archive/:handleOrId",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/town-crier/archive/:handleOrId/issues/:issueSlug",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/public/town-crier/archive/:handleOrId/issues/:issueSlug",
+      "source": "server/routes/public/townCrier.public.routes.ts",
+      "handler": "[inline]"
+    },
+    {
       "method": "POST",
       "path": "/api/public/town-crier/capture-partial",
       "auth": "publishable_or_api_key",
@@ -3764,6 +3824,23 @@
       "description": "Toggle favorite broadcast",
       "source": "server/routes/townCrier.routes.ts",
       "handler": "toggleFavoriteBroadcast"
+    },
+    {
+      "method": "POST",
+      "path": "/api/town-crier/broadcasts/:id/publish",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Publish web broadcast",
+      "source": "server/routes/townCrier.routes.ts",
+      "handler": "publishWebBroadcast"
     },
     {
       "method": "POST",

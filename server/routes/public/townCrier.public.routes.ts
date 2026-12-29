@@ -27,6 +27,8 @@ import { consentService, resolveConsentText, DEFAULT_CONSENT_TEXT } from '../../
 import { generatePublishableKey } from '../../lib/apiKeys';
 import { logger } from '../../config/logger';
 import { safeWaitUntil } from '../../lib/waitUntil';
+import { resolveBaseUrl, resolveHostedGong, cleanPublicIssueBody } from '../../lib/hostedGong';
+import { renderMarkdownToHtml } from '../../lib/adaptiveTemplates';
 
 const router = Router();
 
@@ -58,7 +60,113 @@ const partialCaptureLimiter = createRateLimiter({
   message: 'Partial capture rate limit reached. Please try again shortly.',
 });
 
+const publicArchiveLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 120,
+  keyPrefix: 'tc_archive',
+  message: 'Too many archive requests. Please try again shortly.',
+});
+
 router.use(cors({ origin: '*', credentials: false }));
+
+function publicPublicationPayload(resolved: any, baseUrl: string) {
+  const { gong, ownerSettings, canonicalPath } = resolved;
+  const brandName = ownerSettings?.companyName || ownerSettings?.user?.name || gong.name;
+  return {
+    publication: {
+      id: gong.id,
+      name: gong.name,
+      slug: gong.slug,
+      description: gong.description || null,
+      cadence: gong.cadence || null,
+      accentColor: gong.accentColor || null,
+      path: canonicalPath,
+      url: `${baseUrl}${canonicalPath}`,
+      rssUrl: `${baseUrl}${canonicalPath}/rss.xml`,
+    },
+    brand: {
+      name: brandName,
+      logoUrl: ownerSettings?.logoUrl || null,
+      brandColorHex: ownerSettings?.brandColorHex || null,
+      brandInitials: ownerSettings?.brandInitials || null,
+    },
+  };
+}
+
+function publicIssueSummary(issue: any, canonicalPath: string, baseUrl: string) {
+  const issueSlug = issue.slug || issue.id;
+  const path = `${canonicalPath}/issues/${issueSlug}`;
+  return {
+    id: issue.id,
+    slug: issue.slug || null,
+    title: issue.subject,
+    excerpt: issue.excerpt || null,
+    seoDescription: issue.seoDescription || null,
+    coverImageUrl: issue.coverImageUrl || null,
+    publishedAt: issue.createdAt,
+    templateStyle: issue.templateStyle || null,
+    deliveryMode: issue.deliveryMode || null,
+    path,
+    url: `${baseUrl}${path}`,
+  };
+}
+
+/** Public JSON feed of published issues for a Gong archive (no key required; published items only). */
+router.get(['/archive/:handleOrId', '/archive/:handle/:gongSlug'], publicArchiveLimiter, async (req: Request, res: Response) => {
+  try {
+    const baseUrl = resolveBaseUrl(req);
+    const resolved = await resolveHostedGong(req.params.handleOrId || req.params.handle, req.params.gongSlug);
+    if (!resolved) return res.status(404).json({ error: 'Publication not found' });
+    const broadcasts = await prisma.newsletterBroadcast.findMany({
+      where: { gongId: resolved.gong.id, status: 'COMPLETED', isPublicArchive: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800');
+    res.json({
+      schemaVersion: '1.0',
+      ...publicPublicationPayload(resolved, baseUrl),
+      issues: broadcasts.map((b) => publicIssueSummary(b, resolved.canonicalPath, baseUrl)),
+    });
+  } catch (err: any) {
+    logger.error({ err: err?.message }, 'Public archive list error');
+    res.status(500).json({ error: 'Could not load publication archive' });
+  }
+});
+
+router.get(['/archive/:handleOrId/issues/:issueSlug', '/archive/:handle/:gongSlug/issues/:issueSlug'], publicArchiveLimiter, async (req: Request, res: Response) => {
+  try {
+    const baseUrl = resolveBaseUrl(req);
+    const resolved = await resolveHostedGong(req.params.handleOrId || req.params.handle, req.params.gongSlug);
+    if (!resolved) return res.status(404).json({ error: 'Publication not found' });
+    const issueParam = req.params.issueSlug;
+    const broadcast = await prisma.newsletterBroadcast.findFirst({
+      where: {
+        gongId: resolved.gong.id,
+        status: 'COMPLETED',
+        isPublicArchive: true,
+        OR: [{ id: issueParam }, { slug: issueParam.toLowerCase() }],
+      },
+    });
+    if (!broadcast) return res.status(404).json({ error: 'Issue not found' });
+    const brandName = resolved.ownerSettings?.companyName || resolved.ownerSettings?.user?.name || resolved.gong.name;
+    const cleanBody = cleanPublicIssueBody(broadcast.body, brandName);
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800');
+    res.json({
+      schemaVersion: '1.0',
+      ...publicPublicationPayload(resolved, baseUrl),
+      issue: {
+        ...publicIssueSummary(broadcast, resolved.canonicalPath, baseUrl),
+        subject: broadcast.subject,
+        body: cleanBody,
+        contentHtml: renderMarkdownToHtml(cleanBody),
+      },
+    });
+  } catch (err: any) {
+    logger.error({ err: err?.message }, 'Public archive detail error');
+    res.status(500).json({ error: 'Could not load publication issue' });
+  }
+});
 
 
 async function dispatchWelcomeAutoresponder(userId: string, gong: any, recipient: any) {

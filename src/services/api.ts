@@ -566,6 +566,7 @@ export const townCrierAPI = {
     scheduledFor?: string;
   }) => api.post('/town-crier/broadcasts', data),
   queueBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/queue`),
+  publishBroadcast: (id: string) => api.post(`/town-crier/broadcasts/${id}/publish`),
   generateBroadcastVariants: (data: {
     gongId?: string;
     topic: string;

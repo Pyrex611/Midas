@@ -416,6 +416,7 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
       },
       orderBy: { createdAt: 'desc' },
     });
+    const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { publicHandle: true } });
 
     const enriched = await Promise.all(
       broadcasts.map(async (b) => {
@@ -424,8 +425,14 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
           prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: 'FAILED' } }),
           prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: { in: ['PENDING', 'PROCESSING'] } } }),
         ]);
+        const publicPath =
+          b.status === 'COMPLETED' && b.isPublicArchive && b.gong
+            ? settings?.publicHandle
+              ? `/g/${settings.publicHandle}/${b.gong.slug}/issues/${b.slug || b.id}`
+              : `/g/${b.gong.id}/issues/${b.slug || b.id}`
+            : null;
 
-        return { ...b, metrics: { sent, failed, pending, total: b._count.queueItems } };
+        return { ...b, publicPath, metrics: { sent, failed, pending, total: b._count.queueItems } };
       })
     );
 
@@ -516,6 +523,39 @@ export const queueBroadcast = async (req: AuthRequest, res: Response) => {
     logger.error({ error: error.message }, 'Failed to queue newsletter broadcast');
     res.status(400).json({ error: error.message || 'Failed to queue broadcast' });
   }
+};
+
+export const publishWebBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const broadcast = await prisma.newsletterBroadcast.findFirst({
+      where: { id: req.params.id, userId },
+      include: { gong: { select: { id: true, slug: true } } },
+    });
+    if (!broadcast) return res.status(404).json({ error: 'Broadcast not found' });
+    if (broadcast.deliveryMode !== 'WEB_ONLY') {
+      return res.status(400).json({ error: 'Only web-only essays can be published to the web archive. Queue email broadcasts instead.' });
+    }
+    if (broadcast.status !== 'DRAFT' && broadcast.status !== 'COMPLETED') {
+      return res.status(400).json({ error: 'This issue cannot be published in its current state.' });
+    }
+
+    const published =
+      broadcast.status === 'COMPLETED'
+        ? broadcast
+        : await prisma.newsletterBroadcast.update({
+            where: { id: broadcast.id },
+            data: { status: 'COMPLETED', isPublicArchive: true },
+          });
+    const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { publicHandle: true } });
+    const publicPath = broadcast.gong
+      ? settings?.publicHandle
+        ? `/g/${settings.publicHandle}/${broadcast.gong.slug}/issues/${published.slug || published.id}`
+        : `/g/${broadcast.gong.id}/issues/${published.slug || published.id}`
+      : null;
+
+    res.json({ success: true, broadcast: published, publicPath });
+  } catch (error) { next(error); }
 };
 
 export const deleteBroadcast = async (req: AuthRequest, res: Response, next: NextFunction) => {

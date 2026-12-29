@@ -19,6 +19,7 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
 }) => {
   const { toast } = useToast();
   const [queueingId, setQueueingId] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -42,6 +43,24 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
       toast.error(getErrorMessage(err, 'Failed to queue broadcast'), 'Queue Error');
     } finally {
       setQueueingId(null);
+    }
+  };
+
+  const handlePublishWeb = async (id: string) => {
+    setPublishingId(id);
+    try {
+      const res = await townCrierAPI.publishBroadcast(id);
+      toast.success(
+        res.data.publicPath
+          ? `Published live to your web archive: ${res.data.publicPath}`
+          : 'Published live to your web archive and RSS feed',
+        'Web Essay Live'
+      );
+      onRefresh();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Failed to publish web essay'), 'Publish Error');
+    } finally {
+      setPublishingId(null);
     }
   };
 
@@ -151,6 +170,26 @@ export const TownCrierBroadcastsTab: React.FC<TownCrierBroadcastsTabProps> = ({
                     <Icons.Send className="text-gold-300" />
                     <span>{queueingId === b.id ? 'Queueing...' : 'Queue for Send (Bounded)'}</span>
                   </button>
+                )}
+                {b.status === 'DRAFT' && b.deliveryMode === 'WEB_ONLY' && (
+                  <button
+                    onClick={() => handlePublishWeb(b.id)}
+                    disabled={publishingId === b.id}
+                    className="px-3.5 py-1.5 btn-royal rounded-xl text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Icons.Send className="text-gold-300" />
+                    <span>{publishingId === b.id ? 'Publishing...' : 'Publish to Web'}</span>
+                  </button>
+                )}
+                {b.status === 'COMPLETED' && b.deliveryMode === 'WEB_ONLY' && b.publicPath && (
+                  <a
+                    href={b.publicPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-xl text-xs font-bold text-royal-950 hover:bg-thistle-50"
+                  >
+                    View live &rarr;
+                  </a>
                 )}
                 <button
                   onClick={() => setDeleteTargetId(b.id)}

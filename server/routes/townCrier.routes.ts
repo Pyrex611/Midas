@@ -11,6 +11,7 @@ import {
   generateBroadcastVariants,
   toggleFavoriteBroadcast,
   queueBroadcast,
+  publishWebBroadcast,
   deleteBroadcast,
   triggerNewsletterSweep,
   sendPreviewToSelf,
@@ -72,6 +73,7 @@ router.post('/broadcasts', write, idempotencyGuard(), createBroadcast);
 router.post('/broadcasts/generate-variants', write, idempotencyGuard(), generateBroadcastVariants);
 router.patch('/broadcasts/:id/favorite', write, toggleFavoriteBroadcast);
 router.post('/broadcasts/:id/queue', send, queueBroadcast);
+router.post('/broadcasts/:id/publish', send, publishWebBroadcast);
 router.delete('/broadcasts/:id', write, deleteBroadcast);
 router.post('/test-preview', send, sendPreviewToSelf);
 

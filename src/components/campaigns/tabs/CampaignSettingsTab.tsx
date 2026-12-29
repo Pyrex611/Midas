@@ -98,7 +98,11 @@ export const CampaignSettingsTab: React.FC<CampaignSettingsTabProps> = ({
         </div>
       </div>
 
-      <KnowledgeBasePanel campaignId={campaign.id} canEdit={canEdit} />
+      <KnowledgeBasePanel
+        campaignId={campaign.id}
+        attachedKnowledgeBaseId={campaign.knowledgeBaseId || null}
+        canEdit={canEdit}
+      />
     </div>
   );
 };

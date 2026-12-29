@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { githubAPI, getErrorMessage } from '../../services/api';
+import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Icons } from '../../lib/icons';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
@@ -34,7 +34,10 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
 
   const [preset, setPreset] = useState<IntegrationPreset>(defaultPreset);
   const [goal, setGoal] = useState(defaultGoal);
+  const [gongs, setGongs] = useState<any[]>([]);
+  const [selectedGongSlug, setSelectedGongSlug] = useState(gongSlug || '');
   const [planning, setPlanning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [plannedPr, setPlannedPr] = useState<IntegrationPlan | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [openingPr, setOpeningPr] = useState(false);
@@ -68,6 +71,25 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    townCrierAPI
+      .getGongs()
+      .then((res) => {
+        const data = res.data;
+        setGongs(Array.isArray(data) ? data : Array.isArray(data?.gongs) ? data.gongs : []);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!planning && !openingPr) {
+      setElapsed(0);
+      return;
+    }
+    const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
+    return () => clearInterval(timer);
+  }, [planning, openingPr]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -132,7 +154,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
         repoFullName: selectedRepo.trim(),
         preset,
         goal: goal.trim() || undefined,
-        gongSlug,
+        gongSlug: selectedGongSlug.trim() || gongSlug,
       });
       setPlannedPr(res.data);
       setViewerOpen(true);
@@ -299,6 +321,26 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
             </div>
           </div>
 
+          <div>
+            <label htmlFor="gh-integration-channel" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Newsletter Channel</label>
+            <select
+              id="gh-integration-channel"
+              value={selectedGongSlug}
+              onChange={(e) => setSelectedGongSlug(e.target.value)}
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
+            >
+              <option value="">Latest channel (default)</option>
+              {gongs.map((g) => (
+                <option key={g.id} value={g.slug}>{g.name} (/{g.slug})</option>
+              ))}
+            </select>
+            <p className="text-[10px] text-thistle-500 mt-1">
+              {preset === 'blog_with_newsletter'
+                ? 'Blog pages pull live published issues from this channel\'s MIDAS public archive.'
+                : 'Used for the signup form, publishable key, and channel theme.'}
+            </p>
+          </div>
+
           <input
             type="text"
             aria-label="Integration goal"
@@ -316,7 +358,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
               className="px-4 py-2 btn-royal rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
             >
               <Icons.Sparkles className="text-gold-300" />
-              <span>{planning ? 'Inspecting necessary files & generating tests...' : '1. Inspect Repo & Plan Integration'}</span>
+              <span>{planning ? `Inspecting necessary files & generating tests... (${elapsed}s)` : '1. Inspect Repo & Plan Integration'}</span>
             </button>
 
             {plannedPr && (
@@ -334,11 +376,17 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                   onClick={handleOpenPr}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
                 >
-                  {openingPr ? 'Committing & Opening PR...' : `2. Open Pull Request`}
+                  {openingPr ? `Committing & Opening PR... (${elapsed}s)` : `2. Open Pull Request`}
                 </button>
               </>
             )}
           </div>
+
+          {planning && (
+            <p role="status" className="text-[11px] text-thistle-500">
+              Reading repository context and generating files… Blog plans usually take 30–120 seconds. Keep this tab open; nothing changes in your repository until you approve the plan and open the PR.
+            </p>
+          )}
 
           {plannedPr && (
             <div className="p-3.5 rounded-xl border border-royal-700/10 bg-thistle-50/70 flex flex-wrap items-center justify-between gap-2">

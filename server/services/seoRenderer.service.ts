@@ -114,7 +114,7 @@ const COMPARISONS: Record<ComparisonSpec['slug'], ComparisonSpec> = {
       'After Mailchimp cut its free tier to 250 contacts and 500 sends/month, MIDAS gives creators, startups, and SMBs 1,000 subscribers and 2,000 emails/month free forever on Scout—with 1-line Shadow-DOM modals, match-host palettes, signup Cart Recovery, and bring-your-own Mailgun/Resend/SMTP economics.',
     rows: [
       { capability: 'Free Tier Allowance', midas: 'Scout $0 Forever: 1,000 subscribers + 2,000 emails/mo', competitor: '250 contacts + 500 sends/mo' },
-      { capability: 'Developer Integration DX', midas: 'export { GET, POST } from "@midas-aem/client/next" + OAuth MCP', competitor: 'Legacy REST SDK / heavyweight embeds' },
+      { capability: 'Developer Integration DX', midas: 'export { POST } from "@midas-aem/client/next" + OAuth MCP', competitor: 'Legacy REST SDK / heavyweight embeds' },
       { capability: 'Progressive Capture Cart Recovery', midas: 'Built-in email-first Step 1 partial capture + 1-click resume', competitor: 'E-commerce store plugin required' },
       { capability: 'Host-Matching Design', midas: 'Auto-samples host CSS variables & colors in Shadow DOM', competitor: 'Iframe / hardcoded CSS forms' },
       { capability: 'Cold B2B Sales Outreach', midas: 'Native multi-sender rotation & AI State-Graph replies', competitor: 'Strictly prohibited' },
@@ -919,7 +919,7 @@ pip install midas-aem</pre>
 &lt;/button&gt;</pre>
           <h2>2. Zero-CLI Next.js App Router Proxy &amp; React SDK</h2>
           <pre>// app/api/midas/subscribe/route.ts (reads server-only MIDAS_API_KEY)
-export { GET, POST } from '@midas-aem/client/next';
+export { POST } from '@midas-aem/client/next';
 
 // components/SubscribeCTA.tsx
 'use client';
@@ -1165,7 +1165,7 @@ Base URL: \`${baseUrl}\`
 ## 1. Shadow DOM Newsletter Embeds & Zero-CLI Next.js Proxy
 \`\`\`typescript
 // app/api/midas/subscribe/route.ts
-export { GET, POST } from '@midas-aem/client/next';
+export { POST } from '@midas-aem/client/next';
 \`\`\`
 
 \`\`\`typescript

@@ -817,3 +817,89 @@ test('webhook settings and developer docs render the event catalogue', async ({ 
   await expect(page.getByText('Webhook Event Example — email.delivered')).toBeVisible();
   await expect(page.getByText('"sequenceDeliveryId": "cm_seqdelivery_example"')).toBeVisible();
 });
+
+test('workspace Knowledge Bases show usage counts and default controls', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+  await page.route('**/api/knowledge', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'kb1',
+          name: 'Company Playbook',
+          description: 'Core facts for drafts',
+          isDefault: false,
+          resources: [{ id: 'r1', title: 'Pricing', sourceType: 'TEXT', content: 'Plans start at $35.', isActive: true }],
+          _count: { campaigns: 2, gongs: 1, broadcasts: 3, resources: 1 },
+        },
+      ]),
+    })
+  );
+
+  await page.goto('/profile?tab=knowledge');
+  await expect(page.getByRole('heading', { name: 'Knowledge Bases' })).toBeVisible();
+  await expect(page.getByText('Used by 2 campaigns · 1 newsletter channel · 3 issues')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make default' })).toBeVisible();
+});
+
+test('web-only essay drafts can be published from Town Crier', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+  let published = false;
+
+  await page.route('**/api/town-crier/analytics', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        totalSubscribers: 0,
+        netGrowth30d: 0,
+        churnRate: 0,
+        broadcastsCount: 1,
+        totalSent: 0,
+        gongsCount: 0,
+        embedFunnel: { impressions: 0, modalOpens: 0, completions: 0, ecrPct: 0 },
+      }),
+    })
+  );
+  await page.route('**/api/town-crier/gongs', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ gongs: [] }) })
+  );
+  await page.route(
+    (url) => url.pathname === '/api/town-crier/broadcasts',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 'b1',
+            subject: 'Why forms fail',
+            body: 'Essay body',
+            status: published ? 'COMPLETED' : 'DRAFT',
+            deliveryMode: 'WEB_ONLY',
+            isPublicArchive: true,
+            gong: { id: 'g1', name: 'Weekly', slug: 'weekly' },
+            publicPath: published ? '/g/acme/weekly/issues/why-forms-fail' : null,
+            metrics: { sent: 0, failed: 0, pending: 0, total: 0 },
+            createdAt: '2026-12-28T00:00:00.000Z',
+          },
+        ]),
+      })
+  );
+  await page.route('**/api/town-crier/broadcasts/b1/publish', (route) => {
+    published = true;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, publicPath: '/g/acme/weekly/issues/why-forms-fail' }),
+    });
+  });
+
+  await page.goto('/town-crier');
+  await expect(page.getByRole('button', { name: 'Publish to Web' })).toBeVisible();
+  await page.getByRole('button', { name: 'Publish to Web' }).click();
+  await expect(page.getByRole('link', { name: /View live/ })).toBeVisible();
+});

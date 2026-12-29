@@ -492,6 +492,17 @@ export class GitHubAppService {
     const creates = files.length - updates.length;
     const testFiles = files.filter((f) => isIntegrationTestPath(f.path));
     const existing = context.existingImplementation;
+    const packageJson = context.relevantFiles.find((f) => f.path.toLowerCase() === 'package.json');
+    let hasClientDependency = false;
+    if (packageJson) {
+      try {
+        const parsed = JSON.parse(packageJson.content || '{}');
+        const deps = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) };
+        hasClientDependency = Boolean(deps['@midas-aem/client']);
+      } catch {
+        hasClientDependency = packageJson.content.includes('@midas-aem/client');
+      }
+    }
     const checks: IntegrationValidationCheck[] = [
       {
         id: 'repo-context',
@@ -519,6 +530,22 @@ export class GitHubAppService {
         label: 'Secret and runtime policy',
         status: 'pass',
         detail: `No midas_live_ secrets, non-MIDAS env reads, or dynamic execution. Preset: ${preset}.`,
+      },
+      {
+        id: 'client-sdk',
+        label: 'MIDAS client SDK dependency',
+        status: hasClientDependency ? 'pass' : 'warn',
+        detail: hasClientDependency
+          ? 'package.json already includes @midas-aem/client, so generated imports resolve after install.'
+          : 'package.json does not list @midas-aem/client. Run "npm install @midas-aem/client" in the PR branch before merging; MIDAS PRs never edit package.json.',
+      },
+      {
+        id: 'env-vars',
+        label: 'Server environment variables',
+        status: context.envExampleKeys.includes('MIDAS_API_KEY') ? 'pass' : 'warn',
+        detail: context.envExampleKeys.includes('MIDAS_API_KEY')
+          ? 'MIDAS_API_KEY is already documented in the repository env example.'
+          : 'Add MIDAS_API_KEY (server-only; never NEXT_PUBLIC_) and optional MIDAS_BACKEND_URL to your hosting environment before testing the signup form.',
       },
       {
         id: 'tests',
@@ -644,28 +671,41 @@ export class GitHubAppService {
       options.preset
     );
 
+    const gongInclude = { user: { select: { settings: { select: { publicHandle: true } } } } } as const;
     const gong = options.gongSlug
       ? await prisma.gong.findFirst({
           where: { userId: options.userId, OR: [{ slug: options.gongSlug }, { id: options.gongSlug }] },
+          include: gongInclude,
         })
-      : await prisma.gong.findFirst({ where: { userId: options.userId }, orderBy: { createdAt: 'desc' } });
+      : await prisma.gong.findFirst({
+          where: { userId: options.userId },
+          orderBy: { createdAt: 'desc' },
+          include: gongInclude,
+        });
 
     const resolvedGongSlug = gong?.slug || options.gongSlug || 'weekly-alpha';
     const resolvedPubKey = gong?.publishableKey || 'midas_pk_REPLACE_ME';
+    const resolvedPublicHandle = gong?.user?.settings?.publicHandle || null;
+    const archiveApiBase = gong
+      ? resolvedPublicHandle
+        ? `/api/public/town-crier/archive/${resolvedPublicHandle}/${gong.slug}`
+        : `/api/public/town-crier/archive/${gong.id}`
+      : '/api/public/town-crier/archive/REPLACE_WITH_GONG_ID';
 
     const manifestPresetRules =
       options.preset === 'blog_with_newsletter'
         ? [
-            '- Create a complete SEO-ready blog section plus newsletter capture: a blog index page, a blog article reader page, at least two starter article files (markdown or data), a newsletter component using `<MidasEmbed />`, and a server proxy route.',
+            '- Create a complete MIDAS-powered blog section plus newsletter capture: a blog index page, a blog article reader page, a newsletter component using `<MidasEmbed />`, and a server proxy route.',
+            `- Blog index and reader pages MUST fetch published issues from the MIDAS public archive JSON API (no key required): list endpoint \`${archiveApiBase}\` and detail endpoint \`${archiveApiBase}/issues/{slug}\`. Use \`process.env.MIDAS_BACKEND_URL || 'https://midas.pyrexxai.com'\` as the backend origin.`,
+            '- Render `issue.contentHtml` from the API and show a clear empty state when no issues are published yet. Never invent or ship fake starter articles; the blog must show real issues published from MIDAS.',
             '- For Next.js App Router, respect existing `src/` vs root layout and plan the proxy route at `app/api/midas/subscribe/route.ts` (or `src/app/...`).',
-            '- Newsletter components must use `MidasModal` / `MidasEmbed` from `@midas-aem/client/react` with `themeMode="match-host"` and `endpoint="/api/midas/subscribe"`.',
-            '- Starter articles must be factual evergreen content. Never invent statistics, prices, quotes, or studies.',
+            '- Newsletter components must use `MidasModal` / `MidasEmbed` from `@midas-aem/client/react` with `themeMode="match-host"`, `endpoint="/api/midas/subscribe"`, and `gongId="${resolvedGongSlug}"`.',
             '- Keep each file focused and reasonably sized so it fits comfortably in one model response.',
           ].join('\n')
         : options.preset === 'newsletter_modal'
         ? [
-            '- Create a newsletter signup component using `MidasModal` from `@midas-aem/client/react` with `themeMode="match-host"`.',
-            '- For Next.js App Router, also plan the proxy route `app/api/midas/subscribe/route.ts` (or under `src/app/`).',
+            '- Create a newsletter signup component using `MidasModal` from `@midas-aem/client/react` with `themeMode="match-host"` and `gongId="${resolvedGongSlug}"`.',
+            "- For Next.js App Router, also plan the proxy route `app/api/midas/subscribe/route.ts` (or under `src/app/`), exporting only POST: export { POST } from '@midas-aem/client/next';",
             '- For non-Next frameworks, plan an equivalent embed component using the publishable key or script include.',
             '- Scout newsletter mode must not add blog pages, blog links, or blog content.',
           ].join('\n')
@@ -686,6 +726,7 @@ export class GitHubAppService {
 
 Hard rules:
 - Work from the inspected repository context below. Prefer minimal new files and reuse existing MIDAS code when references are found.
+- If package.json does not already list @midas-aem/client, include an explicit 'npm install @midas-aem/client' setup step in prBody; never edit package.json.
 - You may UPDATE at most 4 existing source files, ONLY those listed as approved for update. Use action "update" for them; preserve unrelated code and existing behavior.
 - Never edit package.json, lockfiles, config files, middleware, instrumentation, or dotfiles.
 - Every create path must be safe and contain midas, blog, newsletter, subscribe or town-crier; allowed extensions are .tsx, .ts, .jsx, .js, .astro, .mdx, .md, .css.
@@ -698,6 +739,8 @@ Preset Mode: ${options.preset}
 User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blog archive'}
 Target Gong Slug: ${resolvedGongSlug}
 Gong Publishable Key Hint (never include a midas_live_ secret): ${resolvedPubKey}
+MIDAS Public Archive JSON API: ${archiveApiBase}
+MIDAS Public Archive JSON API (published issues only, no key required): ${archiveApiBase}
 
 ${contextSummary}
 
@@ -737,16 +780,16 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
     const filePresetRules =
       options.preset === 'blog_with_newsletter'
         ? [
-            '- This PR adds a blog section plus newsletter capture. Implement only the single target file above; sibling files share the planned paths.',
-            '- If this is the API proxy route, export exactly: export { GET, POST } from \'@midas-aem/client/next\';',
-            '- Newsletter UI must use MidasModal / MidasEmbed from \'@midas-aem/client/react\' with themeMode="match-host" and endpoint="/api/midas/subscribe".',
+            '- This PR adds a MIDAS-powered blog section plus newsletter capture. Implement only the single target file above; sibling files share the planned paths.',
+            "- If this is the API proxy route, export exactly: export { POST } from '@midas-aem/client/next';",
+            `- Blog index and reader pages must fetch live published issues from the MIDAS public archive JSON API: list \`${archiveApiBase}\`, detail \`${archiveApiBase}/issues/{slug}\`. Use \`process.env.MIDAS_BACKEND_URL || 'https://midas.pyrexxai.com'\`. Render \`issue.contentHtml\` and handle empty/error states without fake articles.`,
+            '- Newsletter UI must use MidasModal / MidasEmbed from \'@midas-aem/client/react\' with themeMode="match-host", endpoint="/api/midas/subscribe", and gongId="${resolvedGongSlug}".',
             '- Blog pages must link to the planned /blog and /blog/[slug] routes using the planned file paths.',
-            '- Article content must be factual evergreen content; never invent statistics, prices, quotes, or studies.',
           ].join('\n')
         : options.preset === 'newsletter_modal'
         ? [
-            '- If this is the Next.js API proxy route, export exactly: export { GET, POST } from \'@midas-aem/client/next\';',
-            '- Newsletter UI must use MidasModal from \'@midas-aem/client/react\' with themeMode="match-host" and endpoint="/api/midas/subscribe".',
+            "- If this is the Next.js API proxy route, export exactly: export { POST } from '@midas-aem/client/next';",
+            '- Newsletter UI must use MidasModal from \'@midas-aem/client/react\' with themeMode="match-host", endpoint="/api/midas/subscribe", and gongId="${resolvedGongSlug}".',
             '- Do not add blog pages, blog copy, or blog routes in newsletter mode.',
           ].join('\n')
         : '- Follow the user goal while keeping all changes additive and safe.';
@@ -770,6 +813,7 @@ Preset Mode: ${options.preset}
 User Goal: ${options.goal || 'Integrate Shadow-DOM newsletter signup modal & blog archive'}
 Target Gong Slug: ${resolvedGongSlug}
 Gong Publishable Key Hint (never include a midas_live_ secret): ${resolvedPubKey}
+MIDAS Public Archive JSON API: ${archiveApiBase}
 
 Repository context summary (bounded):
 ${contextSummary.slice(0, 6000)}

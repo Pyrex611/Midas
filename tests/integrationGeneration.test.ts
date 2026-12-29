@@ -334,6 +334,7 @@ describe('GitHub integration plan generation', () => {
     expect(plan.planToken).toBeTruthy();
     expect(plan.prBody).toContain('### Test plan');
     expect(plan.validation.checks.find((c) => c.id === 'tests')?.status).toBe('pass');
+    expect(plan.validation.checks.find((c) => c.id === 'client-sdk')?.status).toBe('warn');
     expect(plan.validation.checks.find((c) => c.id === 'existing-implementation')?.detail).toContain(
       'components/MidasNewsletter.tsx'
     );
@@ -345,6 +346,42 @@ describe('GitHub integration plan generation', () => {
     expect(layoutPrompt).toContain('Action: update');
     expect(layoutPrompt).toContain('Current file contents:');
     expect(layoutPrompt).toContain('RootLayout');
+  });
+
+  it('plans MIDAS-powered blog pages using POST-only proxy and the public archive API', async () => {
+    mocks.prismaMock.gong.findFirst.mockResolvedValue({
+      id: 'gong_1',
+      slug: 'weekly',
+      publishableKey: 'midas_pk_demo',
+      user: { settings: { publicHandle: 'acme' } },
+    });
+    const mainProvider = {
+      name: 'gemini',
+      isAvailable: async () => true,
+      complete: vi.fn(async () => JSON.stringify(BLOG_MANIFEST)),
+    };
+    const prompts: string[] = [];
+    (mainProvider.complete as any).mockImplementation(async (prompt: string) => {
+      prompts.push(prompt);
+      if (prompt.includes('Return ONLY strict JSON in this exact shape')) return JSON.stringify(BLOG_MANIFEST);
+      const path = extractPlannedPath(prompt);
+      return path?.endsWith('.md') ? '# Post' : `export default function Generated() { return null; }\n// ${path}`;
+    });
+    const fallback = { name: 'openai', isAvailable: async () => true, complete: vi.fn() };
+    vi.spyOn(aiService, 'resolveGeminiKey').mockResolvedValue('gem-key');
+    vi.spyOn(aiService, 'createProviderInstance').mockReturnValue(mainProvider as any);
+    vi.spyOn(aiService, 'resolveUserProvider').mockResolvedValue(fallback as any);
+
+    await githubAppService.generateIntegrationFiles({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      preset: 'blog_with_newsletter',
+    });
+
+    const combined = prompts.join('\n');
+    expect(combined).toContain('/api/public/town-crier/archive/acme/weekly');
+    expect(combined).toContain("export { POST } from '@midas-aem/client/next'");
+    expect(combined).not.toContain('export { GET, POST }');
   });
 
   it('requires a planned test file when the repository has a test runner', async () => {

@@ -538,7 +538,7 @@ is_valid = verify_webhook_signature(raw_body, signature_header, webhook_secret)`
               id="nextjs-zero"
               filename="app/api/midas/subscribe/route.ts + SubscribeCTA.tsx"
               code={`// 1. app/api/midas/subscribe/route.ts (reads server-only process.env.MIDAS_API_KEY)
-export { GET, POST } from '@midas-aem/client/next';
+export { POST } from '@midas-aem/client/next';
 
 // 2. components/SubscribeCTA.tsx
 'use client';
