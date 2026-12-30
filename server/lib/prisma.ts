@@ -2,8 +2,9 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { logger } from '../config/logger';
+import { buildDatabaseSslConfig, type DatabaseProviderName } from './dbTls';
 
-export type DatabaseProviderName = 'supabase' | 'neon' | 'postgres';
+export type { DatabaseProviderName };
 
 function isSupabaseUrl(raw: string): boolean {
   const lower = raw.toLowerCase();
@@ -64,10 +65,11 @@ function buildConnectionString(): {
   url.searchParams.delete('pool_timeout');
   url.searchParams.delete('pgbouncer');
   url.searchParams.delete('supa');
-
-  if (isNeon && !url.searchParams.has('sslmode')) {
-    url.searchParams.set('sslmode', 'verify-full');
-  }
+  // ssl* query params replace the code-level `ssl` option inside pg, so TLS is configured only in dbTls.ts.
+  url.searchParams.delete('sslmode');
+  url.searchParams.delete('sslrootcert');
+  url.searchParams.delete('sslcert');
+  url.searchParams.delete('sslkey');
 
   return {
     connectionString: url.toString(),
@@ -86,9 +88,15 @@ const prismaClientSingleton = () => {
   );
 
   const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(resolvedDb.host.toLowerCase());
+  const ssl = isLoopback ? undefined : buildDatabaseSslConfig(resolvedDb.provider);
+  if (ssl && ssl.rejectUnauthorized === false) {
+    logger.warn(
+      '[PRISMA] Supabase database certificate is not verified; set DATABASE_SSL_CA to the Supabase prod-ca-2021.crt contents to enable verify-full.'
+    );
+  }
   const pool = new Pool({
     connectionString: resolvedDb.connectionString,
-    ...(isLoopback ? {} : { ssl: { rejectUnauthorized: true } }),
+    ...(ssl ? { ssl } : {}),
     connectionTimeoutMillis: 6_000,
     idleTimeoutMillis: 10_000,
     max: 2,
