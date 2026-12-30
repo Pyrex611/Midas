@@ -529,11 +529,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
             <button
               onClick={() => setCmdOpen(true)}
+              aria-label="Quick Actions & Docs"
+              title="Quick Actions & Docs"
               className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-thistle-canvas hover:bg-thistle-100 border border-royal-700/10 text-xs text-royal-800 glow-gold-hover ml-1"
             >
               <Icons.Search className="text-gold-600" />
-              <span className="font-semibold">Quick Actions &amp; Docs</span>
-              <kbd className="font-mono bg-white px-1.5 py-0.5 rounded text-[10px] font-bold text-royal-800 border border-royal-700/10">
+              <span className="font-semibold hidden sm:inline">Quick Actions &amp; Docs</span>
+              <kbd className="hidden sm:inline-block font-mono bg-white px-1.5 py-0.5 rounded text-[10px] font-bold text-royal-800 border border-royal-700/10">
                 ⌘K
               </kbd>
             </button>

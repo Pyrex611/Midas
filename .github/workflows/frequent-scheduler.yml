@@ -43,6 +43,12 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.MIDAS_CRON_SECRET }}" \
             || echo "snapshots trigger failed (non-fatal, will retry in 5 min)"
 
+      - name: Process due sequence steps
+        run: |
+          curl -sf -X POST "${{ secrets.MIDAS_BASE_URL }}/api/cron/sequences" \
+            -H "Authorization: Bearer ${{ secrets.MIDAS_CRON_SECRET }}" \
+            || echo "sequences trigger failed (non-fatal, will retry in 5 min)"
+
       - name: Poll custom IMAP inboxes for prospect replies
         run: |
           curl -sf -X POST "${{ secrets.MIDAS_BASE_URL }}/api/cron/imap" \
