@@ -1,7 +1,9 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
+import prisma from '../lib/prisma';
+import { safeWaitUntil } from '../lib/waitUntil';
 import { AuthRequest } from '../middleware/auth.middleware';
-import { contentStudioService } from '../services/contentStudio.service';
+import { contentStudioService, type ContentJobProgress } from '../services/contentStudio.service';
 
 const BriefSchema = z.object({
   gongId: z.string().max(100).optional().nullable(),
@@ -34,16 +36,57 @@ const ConsolidateSchema = z.object({
     .max(5),
 });
 
+type ContentJobKind = 'content_portfolio' | 'content_consolidate';
+
+/** Runs a long AI generation as a persisted AgentJob so the browser can show stages, cancel, and retry. */
+async function enqueueContentJob(
+  req: AuthRequest,
+  res: Response,
+  kind: ContentJobKind,
+  input: Record<string, unknown>,
+  run: (onProgress: (progress: ContentJobProgress) => void) => Promise<unknown>
+) {
+  const job = await prisma.agentJob.create({
+    data: { userId: req.user!.id, input: { kind, ...input } as any },
+  });
+  safeWaitUntil((async () => {
+    const claimed = await prisma.agentJob.updateMany({
+      where: { id: job.id, status: 'QUEUED' },
+      data: { status: 'RUNNING' },
+    });
+    if (claimed.count === 0) return;
+    const onProgress = (progress: ContentJobProgress) => {
+      void prisma.agentJob
+        .updateMany({ where: { id: job.id, status: 'RUNNING' }, data: { result: { progress } as any } })
+        .catch(() => {});
+    };
+    try {
+      const result = await run(onProgress);
+      await prisma.agentJob.updateMany({
+        where: { id: job.id, status: { in: ['QUEUED', 'RUNNING'] } },
+        data: { status: 'DONE', result: result as any },
+      });
+    } catch (err: any) {
+      await prisma.agentJob.updateMany({
+        where: { id: job.id, status: { in: ['QUEUED', 'RUNNING'] } },
+        data: { status: 'FAILED', error: String(err?.message || 'Content job failed').slice(0, 500) },
+      });
+    }
+  })());
+  res.status(202).json({ jobId: job.id, status: 'QUEUED' });
+}
+
 export const generateContentPortfolio = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const parsed = BriefSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid content brief' });
     }
-    const result = await contentStudioService.generatePortfolio({ userId: req.user!.id, ...parsed.data });
-    res.json(result);
+    await enqueueContentJob(req, res, 'content_portfolio', parsed.data, (onProgress) =>
+      contentStudioService.generatePortfolio({ userId: req.user!.id, ...parsed.data, onProgress })
+    );
   } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Could not generate drafts' });
+    next(err);
   }
 };
 
@@ -66,9 +109,32 @@ export const consolidateContentDrafts = async (req: AuthRequest, res: Response, 
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid consolidate request' });
     }
-    const result = await contentStudioService.consolidateDrafts({ userId: req.user!.id, ...parsed.data });
-    res.json(result);
+    await enqueueContentJob(req, res, 'content_consolidate', parsed.data, (onProgress) =>
+      contentStudioService.consolidateDrafts({ userId: req.user!.id, ...parsed.data, onProgress })
+    );
   } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Could not consolidate drafts' });
+    next(err);
+  }
+};
+
+export const cancelContentJob = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const job = await prisma.agentJob.findFirst({
+      where: { id: String(req.params.id || ''), userId: req.user!.id },
+      select: { id: true, status: true, input: true },
+    });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    const kind = String((job.input as Record<string, unknown> | null)?.kind || '');
+    if (!kind.startsWith('content_')) return res.status(404).json({ error: 'Job not found' });
+    if (job.status === 'DONE' || job.status === 'FAILED') {
+      return res.status(409).json({ error: 'This job has already finished.' });
+    }
+    await prisma.agentJob.updateMany({
+      where: { id: job.id, status: { in: ['QUEUED', 'RUNNING'] } },
+      data: { status: 'CANCELLED' },
+    });
+    res.json({ success: true, status: 'CANCELLED' });
+  } catch (err: any) {
+    next(err);
   }
 };

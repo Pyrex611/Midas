@@ -609,26 +609,33 @@ export const townCrierAPI = {
 };
 
 export const contentAPI = {
-  portfolio: (data: {
-    gongId?: string | null;
-    topic: string;
-    audience?: string;
-    tone?: string;
-    keywords?: string[];
-    targetWords?: number;
-    notes?: string;
-  }) => api.post('/content/portfolio', data),
+  portfolio: (
+    data: {
+      gongId?: string | null;
+      topic: string;
+      audience?: string;
+      tone?: string;
+      keywords?: string[];
+      targetWords?: number;
+      notes?: string;
+    },
+    opts?: { onProgress?: (job: any) => void; onStarted?: (jobId: string) => void }
+  ) => runBackgroundJob('/content/portfolio', data, opts),
   refine: (data: {
     gongId?: string | null;
     subject: string;
     body: string;
     instruction: string;
   }) => api.post('/content/refine', data),
-  consolidate: (data: {
-    gongId?: string | null;
-    note?: string;
-    drafts: Array<{ subject: string; body: string }>;
-  }) => api.post('/content/consolidate', data),
+  consolidate: (
+    data: {
+      gongId?: string | null;
+      note?: string;
+      drafts: Array<{ subject: string; body: string }>;
+    },
+    opts?: { onProgress?: (job: any) => void; onStarted?: (jobId: string) => void }
+  ) => runBackgroundJob('/content/consolidate', data, opts),
+  cancelJob: (jobId: string) => api.post(`/content/jobs/${jobId}/cancel`),
 };
 
 export const adminAPI = {
@@ -661,15 +668,26 @@ export const adminAPI = {
  * Runs a chat command as a background job and polls until it finishes (up to 10 minutes).
  * Resolves with an axios-shaped `{ data }` so callers are unchanged.
  */
-async function runBackgroundJob(path: string, data: object): Promise<{ data: any }> {
+async function runBackgroundJob(
+  path: string,
+  data: object,
+  opts?: { onProgress?: (job: any) => void; onStarted?: (jobId: string) => void }
+): Promise<{ data: any }> {
   const { data: started } = await api.post(path, data);
+  opts?.onStarted?.(started.jobId);
   const deadline = Date.now() + 10 * 60 * 1000;
   let delay = 1500;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, delay));
     delay = Math.min(delay + 500, 4000);
     const { data: job } = await api.get(`/ai/agent-jobs/${started.jobId}`);
+    opts?.onProgress?.(job);
     if (job.status === 'DONE') return { data: job.result };
+    if (job.status === 'CANCELLED') {
+      const error: any = new Error('Generation cancelled.');
+      error.cancelled = true;
+      throw error;
+    }
     if (job.status === 'FAILED') {
       const error: any = new Error(job.error || 'The command failed');
       error.response = { status: job.result?.errorStatus || 500, data: { error: job.error } };
@@ -718,7 +736,6 @@ export const onboardingAPI = {
 
 export const diagnosticsAPI = {
   health: () => api.get('/diagnostics/health/db'),
-  testLead: () => api.post('/diagnostics/test/lead'),
 };
 
 export const inboxAPI = {

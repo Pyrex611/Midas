@@ -47,26 +47,4 @@ router.get('/health/db', async (_req, res) => {
   }
 });
 
-router.post('/test/lead', async (_req, res) => {
-  try {
-    const user = await prisma.user.findFirst();
-    if (!user) return res.status(400).json({ error: 'No user exists for diagnostic test' });
-
-    const lead = await prisma.lead.create({
-      data: {
-        userId: user.id,
-        name: 'Diagnostic Test Lead',
-        email: `test-${Date.now()}@example.com`,
-        company: 'Diagnostic Corp',
-        position: 'Tester',
-      },
-    });
-
-    res.json({ success: true, lead });
-  } catch (error: any) {
-    logger.error({ error: error.message }, 'Test lead creation failed');
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 export default router;

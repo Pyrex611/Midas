@@ -45,6 +45,8 @@ export const ContentStudio: React.FC = () => {
   const [refineInstruction, setRefineInstruction] = useState('');
   const [consolidateNote, setConsolidateNote] = useState('');
   const [consolidating, setConsolidating] = useState(false);
+  const [progress, setProgress] = useState<{ stage: string; completed?: number; total?: number } | null>(null);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [finalDraft, setFinalDraft] = useState<FinalDraft | null>(null);
   const [claims, setClaims] = useState<string[]>([]);
   const [readiness, setReadiness] = useState<{ score: number; checks: Array<{ id: string; label: string; status: string; detail: string }> } | null>(null);
@@ -72,6 +74,8 @@ export const ContentStudio: React.FC = () => {
       return toast.warning('Add a topic for the brief first', 'Topic Required');
     }
     setGenerating(true);
+    setProgress(null);
+    setActiveJobId(null);
     setFinalDraft(null);
     setClaims([]);
     setReadiness(null);
@@ -79,18 +83,24 @@ export const ContentStudio: React.FC = () => {
     setPublicPath(null);
     setSelected([]);
     try {
-      const res = await contentAPI.portfolio({
-        gongId: gongId || undefined,
-        topic: topic.trim(),
-        audience: audience.trim() || undefined,
-        tone: tone.trim() || undefined,
-        keywords: keywords
-          .split(',')
-          .map((k) => k.trim())
-          .filter(Boolean),
-        targetWords,
-        notes: notes.trim() || undefined,
-      });
+      const res = await contentAPI.portfolio(
+        {
+          gongId: gongId || undefined,
+          topic: topic.trim(),
+          audience: audience.trim() || undefined,
+          tone: tone.trim() || undefined,
+          keywords: keywords
+            .split(',')
+            .map((k) => k.trim())
+            .filter(Boolean),
+          targetWords,
+          notes: notes.trim() || undefined,
+        },
+        {
+          onProgress: (job) => setProgress(job?.result?.progress || null),
+          onStarted: (jobId) => setActiveJobId(jobId),
+        }
+      );
       const nextDrafts: StudioDraft[] = (res.data?.drafts || []).map((d: any) => ({
         angle: String(d.angle || 'Draft'),
         subject: String(d.subject || ''),
@@ -106,9 +116,24 @@ export const ContentStudio: React.FC = () => {
         toast.success('3 drafts plus an alternate opening and a condensed cut are ready.', 'Portfolio Ready');
       }
     } catch (err: any) {
-      toast.error(getErrorMessage(err, 'Could not generate drafts'), 'Generation Error');
+      if (err?.cancelled) {
+        toast.info('Generation cancelled. You can generate again whenever you are ready.', 'Cancelled');
+      } else {
+        toast.error(getErrorMessage(err, 'Could not generate drafts'), 'Generation Error');
+      }
     } finally {
       setGenerating(false);
+      setProgress(null);
+      setActiveJobId(null);
+    }
+  };
+
+  const cancelActiveJob = async () => {
+    if (!activeJobId) return;
+    try {
+      await contentAPI.cancelJob(activeJobId);
+    } catch {
+      // The job may have finished just before the cancel arrived.
     }
   };
 
@@ -166,22 +191,36 @@ export const ContentStudio: React.FC = () => {
       return toast.warning('Tick at least one draft to consolidate', 'No Draft Selected');
     }
     setConsolidating(true);
+    setProgress(null);
+    setActiveJobId(null);
     setSavedId(null);
     setPublicPath(null);
     try {
-      const res = await contentAPI.consolidate({
-        gongId: gongId || undefined,
-        note: consolidateNote.trim() || undefined,
-        drafts: selectedDrafts.map((d) => ({ subject: d.subject, body: d.body })),
-      });
+      const res = await contentAPI.consolidate(
+        {
+          gongId: gongId || undefined,
+          note: consolidateNote.trim() || undefined,
+          drafts: selectedDrafts.map((d) => ({ subject: d.subject, body: d.body })),
+        },
+        {
+          onProgress: (job) => setProgress(job?.result?.progress || null),
+          onStarted: (jobId) => setActiveJobId(jobId),
+        }
+      );
       setFinalDraft(res.data?.draft || null);
       setClaims(Array.isArray(res.data?.claimsToVerify) ? res.data.claimsToVerify : []);
       setReadiness(res.data?.readiness || null);
       toast.success('Merged into one publish-ready draft. Review flagged claims before publishing.', 'Draft Consolidated');
     } catch (err: any) {
-      toast.error(getErrorMessage(err, 'Could not consolidate drafts'), 'Consolidate Error');
+      if (err?.cancelled) {
+        toast.info('Consolidation cancelled. Your drafts are untouched.', 'Cancelled');
+      } else {
+        toast.error(getErrorMessage(err, 'Could not consolidate drafts'), 'Consolidate Error');
+      }
     } finally {
       setConsolidating(false);
+      setProgress(null);
+      setActiveJobId(null);
     }
   };
 
@@ -313,8 +352,21 @@ export const ContentStudio: React.FC = () => {
           )}
 
           {generating && (
-            <div role="status" className="card-midas rounded-2xl p-8 text-center text-xs text-thistle-500">
-              Writing three angles plus an alternate opening and a condensed cut. This can take up to a minute.
+            <div role="status" className="card-midas rounded-2xl p-8 text-center text-xs text-thistle-500 space-y-3">
+              <p>
+                {progress
+                  ? `${progress.stage}${progress.total ? ` (${progress.completed ?? 0}/${progress.total})` : ''}...`
+                  : 'Writing three angles plus an alternate opening and a condensed cut. This can take up to a minute.'}
+              </p>
+              {activeJobId && (
+                <button
+                  type="button"
+                  onClick={cancelActiveJob}
+                  className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950"
+                >
+                  Cancel generation
+                </button>
+              )}
             </div>
           )}
 
@@ -449,6 +501,14 @@ export const ContentStudio: React.FC = () => {
                     {consolidating ? 'Consolidating...' : `Consolidate ${selected.length} kept draft(s) (2 credits)`}
                   </button>
                 </div>
+                {consolidating && (
+                  <div role="status" className="flex flex-wrap items-center gap-2 text-[11px] text-thistle-500">
+                    <span>{progress ? `${progress.stage}...` : 'Consolidating...'}</span>
+                    {activeJobId && (
+                      <button type="button" onClick={cancelActiveJob} className="font-bold text-royal-800 underline">Cancel</button>
+                    )}
+                  </div>
+                )}
                 <p className="text-[11px] text-thistle-500">
                   Consolidation merges the kept drafts and flags any number or claim that is not backed by your knowledge base for review before publishing.
                 </p>

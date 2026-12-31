@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
@@ -8,7 +8,7 @@ import { artifactService, MAX_ARTIFACT_UPLOAD_BYTES } from '../services/artifact
 const router = Router();
 const upload = multer({ limits: { fileSize: MAX_ARTIFACT_UPLOAD_BYTES } });
 
-router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response) => {
+router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const campaignId = req.query.campaignId as string | undefined;
     const gongId = req.query.gongId as string | undefined;
@@ -16,7 +16,7 @@ router.get('/', requireScopeIfApiKey('campaigns:read'), async (req: AuthRequest,
     const list = await artifactService.listArtifacts(req.user!.id, { campaignId, gongId, broadcastId });
     res.json(list);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 

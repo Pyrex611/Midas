@@ -1003,7 +1003,10 @@ test('content studio generates, refines, consolidates and publishes a draft', as
     ],
   };
   await page.route('**/api/content/portfolio', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(portfolio) })
+    route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ jobId: 'job_content_1', status: 'QUEUED' }) })
+  );
+  await page.route('**/api/ai/agent-jobs/job_content_1', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'job_content_1', status: 'DONE', result: portfolio }) })
   );
   await page.route('**/api/content/refine', (route) =>
     route.fulfill({
@@ -1012,28 +1015,28 @@ test('content studio generates, refines, consolidates and publishes a draft', as
       body: JSON.stringify({ subject: 'Draft A refined', body: draftBody }),
     })
   );
+  const consolidatedResult = {
+    draft: {
+      subject: 'Merged publish-ready guide',
+      slug: 'merged-publish-ready-guide',
+      excerpt: 'Merged excerpt',
+      seoDescription: 'Merged SEO summary',
+      body: 'Merged body with a claim: Studies show 83% of buyers agree. '.repeat(8),
+    },
+    claimsToVerify: ['Studies show 83% of buyers agree.'],
+    readiness: {
+      score: 67,
+      checks: [
+        { id: 'answer-first', label: 'Answer first', status: 'warn', detail: 'Open with a one- or two-sentence answer.' },
+        { id: 'table', label: 'Table or checklist', status: 'pass', detail: 'Includes a scannable table.' },
+      ],
+    },
+  };
   await page.route('**/api/content/consolidate', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        draft: {
-          subject: 'Merged publish-ready guide',
-          slug: 'merged-publish-ready-guide',
-          excerpt: 'Merged excerpt',
-          seoDescription: 'Merged SEO summary',
-          body: 'Merged body with a claim: Studies show 83% of buyers agree. '.repeat(8),
-        },
-        claimsToVerify: ['Studies show 83% of buyers agree.'],
-        readiness: {
-          score: 67,
-          checks: [
-            { id: 'answer-first', label: 'Answer first', status: 'warn', detail: 'Open with a one- or two-sentence answer.' },
-            { id: 'table', label: 'Table or checklist', status: 'pass', detail: 'Includes a scannable table.' },
-          ],
-        },
-      }),
-    })
+    route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ jobId: 'job_content_2', status: 'QUEUED' }) })
+  );
+  await page.route('**/api/ai/agent-jobs/job_content_2', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'job_content_2', status: 'DONE', result: consolidatedResult }) })
   );
   let savedPayload: any = null;
   await page.route(

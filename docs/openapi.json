@@ -3350,6 +3350,46 @@
         ]
       }
     },
+    "/api/content/jobs/{id}/cancel": {
+      "post": {
+        "operationId": "postApiContentJobsIdCancel",
+        "summary": "Cancel content job",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
+      }
+    },
     "/api/content/portfolio": {
       "post": {
         "operationId": "postApiContentPortfolio",
@@ -3831,40 +3871,6 @@
             "OAuth2": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "x-midas-auth": "user"
-      }
-    },
-    "/api/diagnostics/test/lead": {
-      "post": {
-        "operationId": "postApiDiagnosticsTestLead",
-        "summary": "POST /api/diagnostics/test/lead",
-        "security": [
-          {
-            "OAuth2": []
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response",

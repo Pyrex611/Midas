@@ -82,12 +82,12 @@ const ConnectEspSchema = z.object({
     .optional(),
 });
 
-router.get('/', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
+router.get('/', requireScopeIfApiKey('domains:read'), async (req: any, res, next) => {
   try {
     const domains = await domainService.getDomains(req.user.id);
     res.json(domains);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    next(error);
   }
 });
 
@@ -327,21 +327,21 @@ router.delete('/:id', requireScopeIfApiKey('domains:write'), async (req: any, re
   }
 });
 
-router.get('/senders/all', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
+router.get('/senders/all', requireScopeIfApiKey('domains:read'), async (req: any, res, next) => {
   try {
     const senders = await senderService.listAllSendersForUser(req.user.id);
     res.json(senders);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    next(error);
   }
 });
 
-router.get('/:id/senders', requireScopeIfApiKey('domains:read'), async (req: any, res) => {
+router.get('/:id/senders', requireScopeIfApiKey('domains:read'), async (req: any, res, next) => {
   try {
     const senders = await senderService.listSendersForDomain(req.user.id, req.params.id);
     res.json(senders);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    next(error);
   }
 });
 

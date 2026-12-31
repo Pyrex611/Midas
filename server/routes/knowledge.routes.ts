@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
@@ -7,12 +7,12 @@ import { knowledgeBaseService } from '../services/knowledgeBase.service';
 const router = Router();
 const upload = multer({ limits: { fileSize: 15 * 1024 * 1024 } });
 
-router.get('/', requireScopeIfApiKey('knowledge:read'), async (req: AuthRequest, res: Response) => {
+router.get('/', requireScopeIfApiKey('knowledge:read'), async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const bases = await knowledgeBaseService.listKnowledgeBases(req.user!.id);
     res.json(bases);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 

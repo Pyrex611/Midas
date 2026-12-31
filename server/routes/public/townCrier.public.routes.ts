@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
 import prisma from '../../lib/prisma';
@@ -2182,7 +2182,7 @@ router.patch('/subscribers/preferences', requireApiKeyScope('town_crier:write'),
   res.json({ success: true, subscriber: updated });
 });
 
-router.get('/stats', requireApiKeyScope('analytics:read'), async (req: Request, res: Response) => {
+router.get('/stats', requireApiKeyScope('analytics:read'), async (req: Request, res: Response, next: NextFunction) => {
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
 
@@ -2196,11 +2196,11 @@ router.get('/stats', requireApiKeyScope('analytics:read'), async (req: Request, 
 
     res.json({ totalSubscribers, activeGongs, totalSent, broadcastsCount, timestamp: new Date().toISOString() });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch stats' });
+    next(error);
   }
 });
 
-router.get('/gongs', requireApiKeyScope('town_crier:read'), async (req: Request, res: Response) => {
+router.get('/gongs', requireApiKeyScope('town_crier:read'), async (req: Request, res: Response, next: NextFunction) => {
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
 
@@ -2212,7 +2212,7 @@ router.get('/gongs', requireApiKeyScope('town_crier:read'), async (req: Request,
     });
     res.json({ gongs });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch gongs' });
+    next(error);
   }
 });
 
@@ -2266,7 +2266,7 @@ router.post('/gongs', requireApiKeyScope('town_crier:write'), async (req: Reques
   }
 });
 
-router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async (req: Request, res: Response) => {
+router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async (req: Request, res: Response, next: NextFunction) => {
   const apiReq = req as ApiKeyRequest;
   const userId = apiReq.apiUser!.id;
   const { id } = req.params;
@@ -2310,7 +2310,7 @@ router.post('/gongs/:id/broadcast', requireApiKeyScope('town_crier:send'), async
       res.status(400).json({ error: queueErr.message || 'Failed to queue broadcast' });
     }
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to publish headless broadcast' });
+    next(error);
   }
 });
 

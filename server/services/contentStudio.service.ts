@@ -14,6 +14,13 @@ export interface ContentBriefInput {
   keywords?: string[];
   targetWords?: number;
   notes?: string;
+  onProgress?: (progress: ContentJobProgress) => void;
+}
+
+export interface ContentJobProgress {
+  stage: string;
+  completed?: number;
+  total?: number;
 }
 
 export interface ContentDraftInput {
@@ -32,6 +39,7 @@ function toSlug(raw: string): string {
 class ContentStudioService {
   /** 3+1+1 portfolio: three full drafts plus an alternate opening and a condensed cut. */
   async generatePortfolio(input: ContentBriefInput) {
+    input.onProgress?.({ stage: 'Reading knowledge base and voice settings' });
     const goalLines = [
       input.notes?.trim(),
       input.audience ? `Audience: ${input.audience}` : '',
@@ -50,6 +58,9 @@ class ContentStudioService {
       tone: input.tone,
       keywords: input.keywords,
       targetWords: input.targetWords,
+      onProgress: input.onProgress
+        ? (completed, total) => input.onProgress!({ stage: 'Writing drafts', completed, total })
+        : undefined,
     });
     return { drafts: result.variants, partial: result.partial };
   }
@@ -99,11 +110,13 @@ Return strict JSON: {"subject":"","body":""}`;
     gongId?: string | null;
     drafts: ContentDraftInput[];
     note?: string;
+    onProgress?: (progress: ContentJobProgress) => void;
   }): Promise<{
     draft: { subject: string; slug: string; excerpt: string; seoDescription: string; body: string };
     claimsToVerify: string[];
     readiness: ArticleReadiness;
   }> {
+    input.onProgress?.({ stage: 'Merging selected drafts' });
     const [cfg, kb] = await Promise.all([
       skillsService.getWorkspaceSkillSettings(input.userId, input.gongId || null),
       knowledgeBaseService.buildPromptContext(input.userId, { gongId: input.gongId || null }).catch(() => null),
@@ -137,6 +150,7 @@ Return strict JSON: {"subject":"","slug":"","excerpt":"","seoDescription":"under
     await planGuardService.consumeAiCredits(input.userId, 2, true);
 
     const slug = toSlug(String(parsed.slug || subject)) || `article-${Date.now()}`;
+    input.onProgress?.({ stage: 'Checking publish readiness' });
     const claimsToVerify = findUnverifiedClaims(body, context);
     const bannedHits = cfg.bannedLexicon?.length ? skillsService.detectBannedPhrases(`${subject}\n${body}`, cfg.bannedLexicon) : [];
     return {

@@ -293,6 +293,7 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
     tone?: string;
     keywords?: string[];
     targetWords?: number;
+    onProgress?: (completed: number, total: number) => void;
   }) {
     const count = Math.min(5, Math.max(1, options.count || 3));
     const [skillCfg, kbContext, artifactContext, gong, favorites] = await Promise.all([
@@ -317,8 +318,10 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
       { label: 'Condensed Cut', instruction: 'Write a condensed 350-word teaser version with three short sections and one clear call to action.' },
     ].slice(0, count);
 
+    let completedDrafts = 0;
     const settled = await Promise.allSettled(
       angles.map(async (angle) => {
+        try {
         // Credits are charged only for variants that actually come back usable (see below).
         const prompt = `You are MIDAS's PersonalNewsletterSkill (the exact Anti-Slop editorial engine we run internally).
 Publication: ${gong?.name || 'Personal Newsletter'} (${gong?.description || 'Direct insights for readers'})
@@ -374,6 +377,10 @@ Return strict JSON:
           seoDescription: String(parsed.seoDescription || body.slice(0, 155)).trim(),
           body,
         };
+        } finally {
+          completedDrafts += 1;
+          options.onProgress?.(completedDrafts, angles.length);
+        }
       })
     );
 

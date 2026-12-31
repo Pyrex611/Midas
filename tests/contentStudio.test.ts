@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     gong: { findFirst: vi.fn() },
     newsletterBroadcast: { findMany: vi.fn() },
     artifact: { findMany: vi.fn() },
+    agentJob: { create: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
   },
   completeValidated: vi.fn(),
   kbContext: vi.fn(),
@@ -35,6 +36,7 @@ import {
   generateContentPortfolio,
   refineContentDraft,
   consolidateContentDrafts,
+  cancelContentJob,
 } from '../server/controllers/content.controller';
 import { evaluatePublishReadiness } from '../server/lib/articleChecks';
 
@@ -54,6 +56,9 @@ beforeEach(() => {
   mocks.kbContext.mockResolvedValue(null);
   mocks.artifactsContext.mockResolvedValue(null);
   mocks.consumeAiCredits.mockResolvedValue(undefined);
+  mocks.prisma.agentJob.create.mockResolvedValue({ id: 'job_1' });
+  mocks.prisma.agentJob.updateMany.mockResolvedValue({ count: 1 });
+  mocks.prisma.agentJob.findFirst.mockResolvedValue(null);
   mocks.completeValidated.mockImplementation(async (prompt: string, _sys: string, _user: string, valid: (r: string) => boolean) => {
     const raw = JSON.stringify({
       subject: 'Cold email deliverability in 2027',
@@ -231,5 +236,50 @@ describe('Content Studio controllers', () => {
     await consolidateContentDrafts({ user: { id: 'u1' }, body: { drafts: [] } } as any, res, vi.fn());
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toMatch(/Select at least one draft/);
+  });
+
+  it('enqueues portfolio and consolidate generation as background jobs', async () => {
+    const res = mockRes();
+    await generateContentPortfolio(
+      { user: { id: 'u1' }, body: { topic: 'Cold email deliverability in 2027' } } as any,
+      res,
+      vi.fn()
+    );
+    expect(res.statusCode).toBe(202);
+    expect(res.body).toEqual({ jobId: 'job_1', status: 'QUEUED' });
+    expect(mocks.prisma.agentJob.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'u1',
+        input: expect.objectContaining({ kind: 'content_portfolio', topic: 'Cold email deliverability in 2027' }),
+      },
+    });
+
+    const res2 = mockRes();
+    await consolidateContentDrafts(
+      { user: { id: 'u1' }, body: { drafts: [{ subject: 'Draft A', body: DRAFT_BODY }] } } as any,
+      res2,
+      vi.fn()
+    );
+    expect(res2.statusCode).toBe(202);
+    expect(mocks.prisma.agentJob.create).toHaveBeenLastCalledWith({
+      data: { userId: 'u1', input: expect.objectContaining({ kind: 'content_consolidate' }) },
+    });
+  });
+
+  it('cancels an active content job and refuses finished jobs', async () => {
+    mocks.prisma.agentJob.findFirst.mockResolvedValue({ id: 'job_1', status: 'RUNNING', input: { kind: 'content_consolidate' } });
+    const res = mockRes();
+    await cancelContentJob({ user: { id: 'u1' }, params: { id: 'job_1' } } as any, res, vi.fn());
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ success: true, status: 'CANCELLED' });
+    expect(mocks.prisma.agentJob.updateMany).toHaveBeenCalledWith({
+      where: { id: 'job_1', status: { in: ['QUEUED', 'RUNNING'] } },
+      data: { status: 'CANCELLED' },
+    });
+
+    mocks.prisma.agentJob.findFirst.mockResolvedValue({ id: 'job_2', status: 'DONE', input: { kind: 'content_consolidate' } });
+    const res2 = mockRes();
+    await cancelContentJob({ user: { id: 'u1' }, params: { id: 'job_2' } } as any, res2, vi.fn());
+    expect(res2.statusCode).toBe(409);
   });
 });

@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { requireScopeIfApiKey, requireSessionOnly } from '../middleware/dualAuth.middleware';
 import { githubAppService } from '../services/githubApp.service';
@@ -8,12 +8,12 @@ const router = Router();
 const read = requireScopeIfApiKey('integrations:read');
 const write = requireScopeIfApiKey('integrations:write');
 
-router.get('/status', read, async (req: AuthRequest, res: Response) => {
+router.get('/status', read, async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const status = await githubAppService.getStatus(req.user!.id, req.query.verify === '1');
     res.json(status);
   } catch (err: any) {
-    res.status(500).json({ error: err?.message });
+    next(err);
   }
 });
 

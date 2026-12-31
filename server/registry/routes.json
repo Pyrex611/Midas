@@ -1633,6 +1633,23 @@
     },
     {
       "method": "POST",
+      "path": "/api/content/jobs/:id/cancel",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Cancel content job",
+      "source": "server/routes/content.routes.ts",
+      "handler": "cancelContentJob"
+    },
+    {
+      "method": "POST",
       "path": "/api/content/portfolio",
       "auth": "user_or_api_key",
       "scopes": [
@@ -1887,21 +1904,6 @@
         "type": "object"
       },
       "description": "GET /api/diagnostics/health/db",
-      "source": "server/routes/diagnostic.routes.ts",
-      "handler": "[inline]"
-    },
-    {
-      "method": "POST",
-      "path": "/api/diagnostics/test/lead",
-      "auth": "user",
-      "scopes": [],
-      "requestSchema": {
-        "type": "object"
-      },
-      "responseSchema": {
-        "type": "object"
-      },
-      "description": "POST /api/diagnostics/test/lead",
       "source": "server/routes/diagnostic.routes.ts",
       "handler": "[inline]"
     },

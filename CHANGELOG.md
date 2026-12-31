@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Background content jobs and audit fixes
+
+#### Added
+- **Background content jobs.** Content Studio portfolio and consolidation generation run as persisted `AgentJob`s with live stage progress ("Reading knowledge base…", "Writing drafts 3/5"), a Cancel action (`POST /api/content/jobs/:id/cancel`) and retry by generating again, instead of holding one long request open. Refine stays immediate.
+
+#### Fixed (audit)
+- Unexpected server errors from artifact, billing, domain, GitHub status, knowledge base, referral, sandbox, webhook and public Town Crier endpoints now route through the logging error handler (generic message + request ID; raw `err.message` no longer echoed).
+- Removed the unused `POST /api/diagnostics/test/lead` endpoint and its client helper.
+- Knowledge base list responses cap each resource preview to 400 characters instead of returning full documents.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Repository tree, GitHub access controls and persisted error logs
 
 #### Added

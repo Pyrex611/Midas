@@ -5,6 +5,7 @@ import {
   generateContentPortfolio,
   refineContentDraft,
   consolidateContentDrafts,
+  cancelContentJob,
 } from '../controllers/content.controller';
 
 const router = Router();
@@ -13,5 +14,6 @@ const write = requireScopeIfApiKey('town_crier:write');
 router.post('/portfolio', write, idempotencyGuard(), generateContentPortfolio);
 router.post('/refine', write, idempotencyGuard(), refineContentDraft);
 router.post('/consolidate', write, idempotencyGuard(), consolidateContentDrafts);
+router.post('/jobs/:id/cancel', write, cancelContentJob);
 
 export default router;

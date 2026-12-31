@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { planGuardService } from '../services/billing/planGuard.service';
 import { PLAN_TIERS } from '../services/billing/plans';
@@ -6,7 +6,7 @@ import { dodoService } from '../services/billing/dodo.service';
 
 const router = Router();
 
-router.get('/status', async (req: AuthRequest, res: Response) => {
+router.get('/status', async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const summary = await planGuardService.getQuotaSummary(req.user!.id);
     res.json({
@@ -17,7 +17,7 @@ router.get('/status', async (req: AuthRequest, res: Response) => {
       annualAvailable: dodoService.isAnnualConfigured(),
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to load billing summary' });
+    next(err);
   }
 });
 

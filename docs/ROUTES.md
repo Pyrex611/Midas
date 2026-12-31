@@ -106,6 +106,7 @@
 | GET | `/api/campaigns/invites/my` | user_or_api_key | `campaigns:read` | Get my invites | `server/routes/campaign.routes.ts` |
 | GET | `/api/config` | public | — | GET /api/config | `server/routes/config.routes.ts` |
 | POST | `/api/content/consolidate` | user_or_api_key | `town_crier:write` | Consolidate content drafts | `server/routes/content.routes.ts` |
+| POST | `/api/content/jobs/:id/cancel` | user_or_api_key | `town_crier:write` | Cancel content job | `server/routes/content.routes.ts` |
 | POST | `/api/content/portfolio` | user_or_api_key | `town_crier:write` | Generate content portfolio | `server/routes/content.routes.ts` |
 | POST | `/api/content/refine` | user_or_api_key | `town_crier:write` | Refine content draft | `server/routes/content.routes.ts` |
 | GET | `/api/cron/followups` | cron_secret | — | Followups | `server/routes/cron.routes.ts` |
@@ -123,7 +124,6 @@
 | GET | `/api/cron/snapshots` | cron_secret | — | Snapshots | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/snapshots` | cron_secret | — | Snapshots | `server/routes/cron.routes.ts` |
 | GET | `/api/diagnostics/health/db` | user | — | GET /api/diagnostics/health/db | `server/routes/diagnostic.routes.ts` |
-| POST | `/api/diagnostics/test/lead` | user | — | POST /api/diagnostics/test/lead | `server/routes/diagnostic.routes.ts` |
 | GET | `/api/domains` | user_or_api_key | `domains:read` | GET /api/domains | `server/routes/domain.routes.ts` |
 | POST | `/api/domains` | user_or_api_key | `domains:write` | POST /api/domains | `server/routes/domain.routes.ts` |
 | DELETE | `/api/domains/:id` | user_or_api_key | `domains:write` | DELETE /api/domains/:id | `server/routes/domain.routes.ts` |

@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { Webhook } from 'svix';
 import prisma from '../lib/prisma';
@@ -124,7 +124,7 @@ router.post('/resend/:domainId', async (req: Request, res: Response) => {
 });
 
 // 4. Generic Custom Inbound Webhook
-router.post('/inbound/custom/:domainId', async (req: Request, res: Response) => {
+router.post('/inbound/custom/:domainId', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { domainId } = req.params;
     const providedToken = (req.headers['x-midas-inbound-token'] as string) || (req.query.token as string);
@@ -149,7 +149,7 @@ router.post('/inbound/custom/:domainId', async (req: Request, res: Response) => 
 
     res.status(200).json({ received: true });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Custom inbound error' });
+    next(err);
   }
 });
 

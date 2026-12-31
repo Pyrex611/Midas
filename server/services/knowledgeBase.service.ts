@@ -7,7 +7,7 @@ import { pickSiteLinks } from '../lib/siteLinks';
 
 export class KnowledgeBaseService {
   async listKnowledgeBases(userId: string) {
-    return prisma.knowledgeBase.findMany({
+    const bases = await prisma.knowledgeBase.findMany({
       where: { userId },
       include: {
         resources: { orderBy: { createdAt: 'desc' } },
@@ -15,6 +15,15 @@ export class KnowledgeBaseService {
       },
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
     });
+    // The settings list only previews each resource; never ship full documents in this payload.
+    const previewLimit = 400;
+    return bases.map((base) => ({
+      ...base,
+      resources: base.resources.map((resource) => ({
+        ...resource,
+        content: resource.content.length > previewLimit ? `${resource.content.slice(0, previewLimit)}…` : resource.content,
+      })),
+    }));
   }
 
   async getOrCreateDefaultKnowledgeBase(userId: string) {
