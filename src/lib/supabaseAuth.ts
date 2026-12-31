@@ -56,20 +56,25 @@ function saveSession(data: any): StoredSession {
   return session;
 }
 
+import { resolveAppBasename } from './appBase';
+
 function getAppBasePath(): string {
-  const base = import.meta.env.BASE_URL || '/';
-  return base.endsWith('/') ? base : `${base}/`;
+  const base = resolveAppBasename(import.meta.env.BASE_URL || '/', typeof window !== 'undefined' ? window.location.pathname : '/');
+  return base === '/' ? '/' : `${base}/`;
 }
 
 export const supabaseAuth = {
-  async getAuthCapabilities(): Promise<{ googleOAuthEnabled: boolean }> {
+  async getAuthCapabilities(): Promise<{ googleOAuthEnabled: boolean; githubOAuthEnabled: boolean }> {
     try {
       const res = await fetch('/api/config', { headers: { Accept: 'application/json' } });
-      if (!res.ok) return { googleOAuthEnabled: false };
+      if (!res.ok) return { googleOAuthEnabled: false, githubOAuthEnabled: false };
       const data = await res.json().catch(() => ({}));
-      return { googleOAuthEnabled: data?.auth?.googleOAuthEnabled === true };
+      return {
+        googleOAuthEnabled: data?.auth?.googleOAuthEnabled === true,
+        githubOAuthEnabled: data?.auth?.githubOAuthEnabled === true,
+      };
     } catch {
-      return { googleOAuthEnabled: false };
+      return { googleOAuthEnabled: false, githubOAuthEnabled: false };
     }
   },
 
@@ -355,6 +360,10 @@ export const supabaseAuth = {
   },
 
   async signInWithGitHub(): Promise<void> {
+    const capabilities = await this.getAuthCapabilities();
+    if (!capabilities.githubOAuthEnabled) {
+      throw new Error('GitHub sign-in is not enabled for this deployment yet. Enable the GitHub provider in Supabase (Authentication → Providers), or sign in with email below.');
+    }
     const cfg = await getSupabaseConfig();
     const loginTarget = window.location.origin + getAppBasePath() + 'login';
     const redirectTo = encodeURIComponent(loginTarget);

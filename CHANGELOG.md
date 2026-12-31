@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Sign-in fixes, structured article blocks and publish analytics
+
+#### Fixed
+- **GitHub sign-in with a disabled provider no longer dead-ends.** `GITHUB_OAUTH_ENABLED` (`auto`/`true`/`false`) mirrors Google: `/api/config` reports `auth.githubOAuthEnabled` from Supabase auth settings, the login button is disabled with a clear hint when the provider is off, and `signInWithGitHub` guards against Supabase's 400 "provider is not enabled" response.
+- **OAuth hash landings render instead of a blank page.** When Supabase returns `#access_token=...` on the Site URL root (outside the `/dashboard/` base), the router falls back to the root basename and the redirect path matches the current URL, so the session is consumed and the app loads.
+
+#### Added
+- **Structured article blocks (B1).** `markdownToBlocks` / `renderBlocksToHtml` normalize article bodies into typed blocks (heading, paragraph, list, table, quote, code, image, FAQ) with HTML escaping and safe-URL checks; public archive issue details include `blocks` alongside `contentHtml`.
+- Publishing a web-only essay records an `article_published` ProductEvent (`source: 'web_archive'`).
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Background content jobs and audit fixes
 
 #### Added

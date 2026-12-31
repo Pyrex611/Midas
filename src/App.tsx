@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
+import { resolveAppBasename } from './lib/appBase';
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })));
 const Leads = lazy(() => import('./pages/Leads').then((m) => ({ default: m.Leads })));
 const Campaigns = lazy(() => import('./pages/Campaigns').then((m) => ({ default: m.Campaigns })));
@@ -20,7 +21,10 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((m) => (
 const DeveloperDocs = lazy(() => import('./pages/DeveloperDocs').then((m) => ({ default: m.DeveloperDocs })));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent').then((m) => ({ default: m.OAuthConsent })));
 
-const routerBasename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+const routerBasename =
+  typeof window === 'undefined'
+    ? import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
+    : resolveAppBasename(import.meta.env.BASE_URL, window.location.pathname);
 
 const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
   const { user, loading } = useAuth();

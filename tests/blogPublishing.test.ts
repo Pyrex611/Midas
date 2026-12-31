@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
     },
     newsletterQueueItem: { count: vi.fn(), deleteMany: vi.fn() },
+    productEvent: { create: vi.fn().mockResolvedValue({ id: 'pe_1' }) },
   },
 }));
 
@@ -138,6 +139,11 @@ describe('public archive JSON API', () => {
     expect(body.issue.contentHtml).toContain('Hi there,');
     expect(body.issue.contentHtml).toContain('<strong>world</strong>');
     expect(body.issue.contentHtml).not.toContain('{{firstName');
+    expect(body.issue.blocks).toEqual([
+      { type: 'heading', level: 3, text: 'Why' },
+      { type: 'paragraph', text: 'Hi there,' },
+      { type: 'paragraph', text: 'Hello **world**' },
+    ]);
   });
 
   it('returns 404 for unknown publications', async () => {
@@ -188,6 +194,10 @@ describe('publishing WEB_ONLY essays', () => {
       data: { status: 'COMPLETED', isPublicArchive: true },
     });
     expect(res.body.publicPath).toBe('/g/acme/weekly/issues/hello-world');
+    await Promise.resolve();
+    expect(mocks.prisma.productEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'u1', event: 'article_published', source: 'web_archive' }),
+    });
     expect(dispatch).toHaveBeenCalledWith({
       userId: 'u1',
       event: 'article.published',

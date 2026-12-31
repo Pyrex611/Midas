@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   normalizeGoogleOAuthMode,
+  resetGitHubOAuthProbeCache,
   resetGoogleOAuthProbeCache,
+  resolveGitHubOAuth,
   resolveGoogleOAuth,
 } from '../server/services/authProviders.service';
 
@@ -16,6 +18,7 @@ function response(body: unknown, ok = true, status = 200): Response {
 describe('Google OAuth runtime toggle', () => {
   beforeEach(() => {
     resetGoogleOAuthProbeCache();
+    resetGitHubOAuthProbeCache();
   });
 
   it('normalizes supported toggle aliases', () => {
@@ -155,5 +158,42 @@ describe('Google OAuth runtime toggle', () => {
       source: 'supabase',
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('GitHub OAuth runtime toggle', () => {
+  beforeEach(() => {
+    resetGoogleOAuthProbeCache();
+    resetGitHubOAuthProbeCache();
+  });
+
+  it('auto-detects GitHub independently from Google', async () => {
+    const fetchImpl = vi.fn(async () => response({ external: { google: true, github: false } }));
+    await expect(
+      resolveGitHubOAuth({
+        mode: 'auto',
+        supabaseUrl: 'https://demo.supabase.co',
+        supabaseAnonKey: 'anon-key',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+    ).resolves.toEqual({ enabled: false, source: 'supabase' });
+
+    resetGitHubOAuthProbeCache();
+    fetchImpl.mockResolvedValueOnce(response({ external: { google: false, github: true } }));
+    await expect(
+      resolveGitHubOAuth({
+        mode: 'auto',
+        supabaseUrl: 'https://demo.supabase.co',
+        supabaseAnonKey: 'anon-key',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+    ).resolves.toEqual({ enabled: true, source: 'supabase' });
+  });
+
+  it('honors explicit true/false overrides without probing Supabase', async () => {
+    const fetchImpl = vi.fn();
+    await expect(resolveGitHubOAuth({ mode: 'true', supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'k', fetchImpl: fetchImpl as unknown as typeof fetch })).resolves.toEqual({ enabled: true, source: 'flag' });
+    await expect(resolveGitHubOAuth({ mode: 'false', supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'k', fetchImpl: fetchImpl as unknown as typeof fetch })).resolves.toEqual({ enabled: false, source: 'flag' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

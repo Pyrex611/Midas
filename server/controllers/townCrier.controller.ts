@@ -574,6 +574,18 @@ export const publishWebBroadcast = async (req: AuthRequest, res: Response, next:
       : null;
 
     if (wasDraft) {
+      void Promise.resolve()
+        .then(() =>
+          prisma.productEvent.create({
+            data: {
+              userId,
+              event: 'article_published',
+              source: 'web_archive',
+              properties: { broadcastId: published.id, slug: published.slug || null, gongId: broadcast.gong?.id || null } as any,
+            },
+          })
+        )
+        .catch(() => {});
       const baseUrl = typeof (req as any).get === 'function' ? resolveBaseUrl(req) : 'https://midas.pyrexxai.com';
       const cleanBody = cleanPublicIssueBody(broadcast.body, settings?.companyName || 'The Team');
       await webhookDispatchService.dispatch({

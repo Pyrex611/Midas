@@ -29,6 +29,7 @@ import { logger } from '../../config/logger';
 import { safeWaitUntil } from '../../lib/waitUntil';
 import { resolveBaseUrl, resolveHostedGong, cleanPublicIssueBody } from '../../lib/hostedGong';
 import { renderMarkdownToHtml } from '../../lib/adaptiveTemplates';
+import { markdownToBlocks } from '../../lib/articleBlocks';
 
 const router = Router();
 
@@ -160,6 +161,7 @@ router.get(['/archive/:handleOrId/issues/:issueSlug', '/archive/:handle/:gongSlu
         subject: broadcast.subject,
         body: cleanBody,
         contentHtml: renderMarkdownToHtml(cleanBody),
+        blocks: markdownToBlocks(cleanBody),
       },
     });
   } catch (err: any) {
