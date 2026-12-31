@@ -2,6 +2,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as readline from 'readline';
+import * as os from 'os';
 import { stdin as input, stdout as output } from 'process';
 
 const GOLD = '\x1b[33m';
@@ -284,8 +285,370 @@ console.log('Connected to MIDAS:', stats);
   }
 }
 
+const DEFAULT_BASE_URL = 'https://midas.pyrexxai.com';
+
+interface CliConfig {
+  baseUrl: string;
+  apiKey?: string;
+  email?: string;
+  createdAt?: string;
+}
+
+function midasConfigPath(): string {
+  return path.join(os.homedir(), '.midas', 'config.json');
+}
+
+async function readMidasConfig(): Promise<CliConfig | null> {
+  try {
+    const raw = await fs.readFile(midasConfigPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.baseUrl === 'string' ? (parsed as CliConfig) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeMidasConfig(config: CliConfig): Promise<void> {
+  const file = midasConfigPath();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify(config, null, 2), { encoding: 'utf8', mode: 0o600 });
+}
+
+function parseCliFlags(args: string[]): { flags: Record<string, string | boolean>; positionals: string[] } {
+  const flags: Record<string, string | boolean> = {};
+  const positionals: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (!token.startsWith('--')) {
+      positionals.push(token);
+      continue;
+    }
+    const eq = token.indexOf('=');
+    if (eq > 0) {
+      flags[token.slice(2, eq)] = token.slice(eq + 1);
+      continue;
+    }
+    const name = token.slice(2);
+    const next = args[i + 1];
+    if (next !== undefined && !next.startsWith('--')) {
+      flags[name] = next;
+      i++;
+    } else {
+      flags[name] = true;
+    }
+  }
+  return { flags, positionals };
+}
+
+async function midasFetch(
+  baseUrl: string,
+  apiPath: string,
+  opts: { method?: string; token?: string; body?: unknown } = {}
+): Promise<any> {
+  const res = await fetch(`${baseUrl}${apiPath.startsWith('/') ? apiPath : `/${apiPath}`}`, {
+    method: opts.method || 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
+    },
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (!res.ok) {
+    const raw = data && typeof data === 'object' ? data.error || data.message : data;
+    const message = typeof raw === 'string' ? raw : raw ? JSON.stringify(raw) : `${res.status} ${res.statusText}`;
+    const err: any = new Error(message);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+async function promptLine(prompt: string): Promise<string> {
+  const rl = readline.createInterface({ input, output });
+  try {
+    return (await ask(rl, prompt)).trim();
+  } finally {
+    rl.close();
+  }
+}
+
+async function resolveBaseUrl(flagUrl?: string | boolean): Promise<string> {
+  const config = await readMidasConfig();
+  return String(
+    (typeof flagUrl === 'string' && flagUrl) || process.env.MIDAS_BASE_URL || config?.baseUrl || DEFAULT_BASE_URL
+  ).replace(/\/+$/, '');
+}
+
+async function resolveApiKey(flagKey?: string | boolean): Promise<{ apiKey: string; baseUrl: string }> {
+  const config = await readMidasConfig();
+  const baseUrl = await resolveBaseUrl();
+  const apiKey = String(
+    (typeof flagKey === 'string' && flagKey) || process.env.MIDAS_API_KEY || config?.apiKey || ''
+  ).trim();
+  if (!apiKey) {
+    throw new Error('Not logged in. Run "midas login" first (or pass --key midas_live_... / set MIDAS_API_KEY).');
+  }
+  return { apiKey, baseUrl };
+}
+
+async function verifySupabaseOtp(baseUrl: string, email: string, code: string): Promise<string> {
+  const cfg = await midasFetch(baseUrl, '/api/config');
+  const supabaseUrl = String(cfg?.auth?.supabaseUrl || '').replace(/\/+$/, '');
+  const anonKey = String(cfg?.auth?.supabaseAnonKey || '');
+  if (!supabaseUrl || !anonKey) throw new Error('Supabase auth is not configured on this MIDAS host.');
+  let lastError = 'Invalid or expired verification code';
+  for (const type of ['email', 'magiclink', 'signup', 'recovery']) {
+    const res = await fetch(`${supabaseUrl}/auth/v1/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      body: JSON.stringify({ email, token: code, type }),
+    });
+    const data: any = await res.json().catch(() => ({}));
+    if (res.ok && data?.access_token) return String(data.access_token);
+    lastError = data?.error_description || data?.msg || lastError;
+  }
+  throw new Error(lastError);
+}
+
+async function cliLogin(args: string[]) {
+  const { flags } = parseCliFlags(args);
+  const baseUrl = await resolveBaseUrl(flags.url);
+  const flagKey = typeof flags.key === 'string' ? flags.key.trim() : '';
+  if (flagKey) {
+    const who = await midasFetch(baseUrl, '/api/cli/whoami', { token: flagKey });
+    await writeMidasConfig({ baseUrl, apiKey: flagKey, email: who?.email || undefined, createdAt: new Date().toISOString() });
+    console.log(`${GREEN}✓ Logged in to ${baseUrl}${RESET}${who?.email ? ` as ${who.email}` : ''}`);
+    console.log(`${DIM}Key stored in ${midasConfigPath()}${RESET}`);
+    return;
+  }
+
+  const email = String(
+    typeof flags.email === 'string' ? flags.email : await promptLine(`${BOLD}MIDAS account email:${RESET} `)
+  ).trim().toLowerCase();
+  if (!email) throw new Error('An email address is required.');
+
+  let challengeSent = false;
+  try {
+    await midasFetch(baseUrl, '/api/auth/send-challenge', {
+      method: 'POST',
+      body: { email, deliveryType: 'code', intent: 'signin' },
+    });
+    challengeSent = true;
+  } catch (err: any) {
+    if (err.status !== 501) throw err;
+  }
+  if (!challengeSent) {
+    const cfg = await midasFetch(baseUrl, '/api/config');
+    const supabaseUrl = String(cfg?.auth?.supabaseUrl || '').replace(/\/+$/, '');
+    const anonKey = String(cfg?.auth?.supabaseAnonKey || '');
+    if (!supabaseUrl || !anonKey) throw new Error('Supabase auth is not configured on this MIDAS host.');
+    const res = await fetch(`${supabaseUrl}/auth/v1/otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      body: JSON.stringify({ email, create_user: false, data: {} }),
+    });
+    if (!res.ok) {
+      const data: any = await res.json().catch(() => ({}));
+      throw new Error(data?.msg || data?.error_description || 'Could not send the sign-in code.');
+    }
+  }
+  console.log(`${GREEN}✓ Verification code sent to ${email}${RESET}`);
+  const code = await promptLine(`${BOLD}Enter the verification code:${RESET} `);
+  if (!code) throw new Error('Verification code is required.');
+
+  const accessToken = await verifySupabaseOtp(baseUrl, email, code);
+  const label = String(flags.label || `MIDAS CLI (${os.hostname()})`).slice(0, 80);
+  const scopesRaw = typeof flags.scopes === 'string'
+    ? flags.scopes.split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const created = await midasFetch(baseUrl, '/api/api-keys', {
+    method: 'POST',
+    token: accessToken,
+    body: { label, scopes: scopesRaw.length ? scopesRaw : ['*'] },
+  });
+  const apiKey = String(created?.plaintextKey || '');
+  if (!apiKey) throw new Error('MIDAS did not return a new API key.');
+  await writeMidasConfig({ baseUrl, apiKey, email, createdAt: new Date().toISOString() });
+  console.log(`${GREEN}✓ Created API key "${label}" and saved it to ${midasConfigPath()}${RESET}`);
+  console.log(`${DIM}${apiKey}${RESET}`);
+  console.log(`${DIM}Copy it again anytime from Settings → Integrations → API Keys.${RESET}`);
+}
+
+async function cliLogout() {
+  await fs.rm(midasConfigPath(), { force: true }).catch(() => {});
+  console.log(`${GREEN}✓ Logged out (removed ${midasConfigPath()})${RESET}`);
+}
+
+async function cliWhoami(args: string[]) {
+  const { flags } = parseCliFlags(args);
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  const who = await midasFetch(baseUrl, '/api/cli/whoami', { token: apiKey });
+  if (flags.json) {
+    console.log(JSON.stringify({ ...who, baseUrl }, null, 2));
+    return;
+  }
+  console.log(`${BOLD}${who?.email || 'Authenticated workspace'}${RESET} ${DIM}(${baseUrl})${RESET}`);
+  console.log(`  auth: ${who?.authType} · scopes: ${(who?.scopes || []).join(', ')}`);
+}
+
+async function cliCampaigns(args: string[]) {
+  const { positionals, flags } = parseCliFlags(args);
+  const action = positionals[0] || 'list';
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  if (action === 'create') {
+    const name = typeof flags.name === 'string' ? flags.name.trim() : '';
+    if (!name) throw new Error('Pass --name "Campaign name" (and optional --context "...", --description "...").');
+    const payload = {
+      name,
+      ...(typeof flags.description === 'string' ? { description: flags.description } : {}),
+      ...(typeof flags.context === 'string' ? { context: flags.context } : {}),
+    };
+    const created = await midasFetch(baseUrl, '/api/campaigns', { method: 'POST', token: apiKey, body: payload });
+    if (flags.json) {
+      console.log(JSON.stringify(created, null, 2));
+      return;
+    }
+    console.log(`${GREEN}✓ Campaign created${RESET}: ${created?.name || name} (${created?.id || '?'})`);
+    return;
+  }
+  const campaigns = await midasFetch(baseUrl, '/api/campaigns', { token: apiKey });
+  const list = Array.isArray(campaigns) ? campaigns : [];
+  if (flags.json) {
+    console.log(JSON.stringify(list, null, 2));
+    return;
+  }
+  if (list.length === 0) {
+    console.log(`${DIM}No campaigns yet. Create one with: midas campaigns create --name "..." --context "..."${RESET}`);
+    return;
+  }
+  for (const c of list) {
+    console.log(
+      `${BOLD}${String(c.id).slice(0, 12)}${RESET}  ${c.name}  ${DIM}${c.status} · ${c._count?.leads ?? 0} leads · ${c._count?.drafts ?? 0} drafts${RESET}`
+    );
+  }
+}
+
+async function cliNewsletter(args: string[]) {
+  const { positionals, flags } = parseCliFlags(args);
+  const action = positionals[0] || 'list';
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  if (action === 'analytics') {
+    const data = await midasFetch(baseUrl, '/api/town-crier/analytics', { token: apiKey });
+    if (flags.json) {
+      console.log(JSON.stringify(data, null, 2));
+      return;
+    }
+    console.log(`${BOLD}Newsletter overview${RESET}`);
+    console.log(`  Subscribers: ${data?.totalSubscribers ?? 0} · Broadcasts: ${data?.broadcastsCount ?? 0} · Sent: ${data?.totalSent ?? 0}`);
+    if (data?.gongsCount !== undefined) console.log(`  Channels: ${data.gongsCount} · 30d net growth: ${data?.netGrowth30d ?? 0}`);
+    return;
+  }
+  const data = await midasFetch(baseUrl, '/api/town-crier/gongs', { token: apiKey });
+  const gongs = Array.isArray(data) ? data : Array.isArray(data?.gongs) ? data.gongs : [];
+  if (flags.json) {
+    console.log(JSON.stringify(gongs, null, 2));
+    return;
+  }
+  if (gongs.length === 0) {
+    console.log(`${DIM}No newsletter channels yet. Create one in the dashboard under Town Crier.${RESET}`);
+    return;
+  }
+  for (const g of gongs) {
+    console.log(
+      `${BOLD}${g.slug}${RESET}  ${g.name}  ${DIM}${g._count?.recipients ?? 0} subscribers · ${g._count?.broadcasts ?? 0} broadcasts${RESET}`
+    );
+  }
+}
+
+async function cliContent(args: string[]) {
+  const { positionals, flags } = parseCliFlags(args);
+  const action = positionals[0] || 'draft';
+  if (action !== 'draft') {
+    throw new Error('Usage: midas content draft --topic "..." [--audience "..."] [--tone "..."] [--words 1200] [--gong <slug|id>]');
+  }
+  const topic = typeof flags.topic === 'string' ? flags.topic.trim() : '';
+  if (topic.length < 3) throw new Error('Pass --topic "Your article topic".');
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  const started = await midasFetch(baseUrl, '/api/content/portfolio', {
+    method: 'POST',
+    token: apiKey,
+    body: {
+      topic,
+      ...(typeof flags.audience === 'string' ? { audience: flags.audience } : {}),
+      ...(typeof flags.tone === 'string' ? { tone: flags.tone } : {}),
+      ...(typeof flags.words === 'string' ? { targetWords: Number(flags.words) || 1200 } : {}),
+      ...(typeof flags.gong === 'string' ? { gongId: flags.gong } : {}),
+      ...(typeof flags.keywords === 'string'
+        ? { keywords: flags.keywords.split(',').map((s) => s.trim()).filter(Boolean) }
+        : {}),
+      ...(typeof flags.notes === 'string' ? { notes: flags.notes } : {}),
+    },
+  });
+  const jobId = String(started?.jobId || '');
+  if (!jobId) throw new Error('MIDAS did not return a content job id.');
+  console.log(`${DIM}Job ${jobId} started — writing a 3+1+1 draft portfolio...${RESET}`);
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const job = await midasFetch(baseUrl, `/api/content/jobs/${jobId}`, { token: apiKey });
+    if (job?.status === 'DONE') {
+      const drafts = Array.isArray(job?.result?.drafts) ? job.result.drafts : [];
+      if (flags.json) {
+        console.log(JSON.stringify(job.result, null, 2));
+        return;
+      }
+      console.log(`${GREEN}✓ ${drafts.length} draft(s) ready${RESET}`);
+      drafts.forEach((draft: any, index: number) => {
+        console.log(`\n${BOLD}${index + 1}. ${draft.angle || 'Draft'}${RESET}`);
+        console.log(`   ${draft.subject || '(no subject)'}`);
+        if (draft.excerpt) console.log(`   ${DIM}${String(draft.excerpt).slice(0, 160)}${RESET}`);
+      });
+      return;
+    }
+    if (job?.status === 'FAILED') throw new Error(job?.error || 'Content generation failed.');
+    if (job?.status === 'CANCELLED') throw new Error('Content generation was cancelled.');
+    const progress = job?.result?.progress;
+    if (progress?.stage) {
+      output.write(
+        `\r${DIM}${progress.stage}${progress.total ? ` (${progress.completed || 0}/${progress.total})` : ''}...${RESET}   `
+      );
+    }
+  }
+  throw new Error('Content generation is taking longer than expected. Check the dashboard in a minute.');
+}
+
+async function cliApi(args: string[]) {
+  const { positionals, flags } = parseCliFlags(args);
+  const method = (positionals[0] || '').toUpperCase();
+  const apiPath = positionals[1];
+  if (!method || !apiPath) {
+    throw new Error('Usage: midas api <GET|POST|PUT|PATCH|DELETE> /api/path [--data \'{"key":"value"}\']');
+  }
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  let body: unknown;
+  if (typeof flags.data === 'string') {
+    try {
+      body = JSON.parse(flags.data);
+    } catch {
+      throw new Error('--data must be valid JSON.');
+    }
+  }
+  const data = await midasFetch(baseUrl, apiPath, { method, token: apiKey, body });
+  console.log(JSON.stringify(data, null, 2));
+}
+
 async function main() {
-  const cmd = process.argv[2];
+  const args = process.argv.slice(2);
+  const cmd = args[0];
+  const rest = args.slice(1);
   if (cmd === 'init') {
     await scaffoldInit();
     return;
@@ -294,13 +657,53 @@ async function main() {
     await runMcpStdioBridge();
     return;
   }
+  if (cmd === 'login') {
+    await cliLogin(rest);
+    return;
+  }
+  if (cmd === 'logout') {
+    await cliLogout();
+    return;
+  }
+  if (cmd === 'whoami') {
+    await cliWhoami(rest);
+    return;
+  }
+  if (cmd === 'campaigns') {
+    await cliCampaigns(rest);
+    return;
+  }
+  if (cmd === 'newsletter') {
+    await cliNewsletter(rest);
+    return;
+  }
+  if (cmd === 'content') {
+    await cliContent(rest);
+    return;
+  }
+  if (cmd === 'api') {
+    await cliApi(rest);
+    return;
+  }
 
   console.log(`
 ${PURPLE}${BOLD}@midas-aem/client CLI${RESET}
 
 Usage:
-  npx @midas-aem/client init     Scaffold Midas SDK, Next.js Zero-CLI proxy & modal component
-  npx @midas-aem/client mcp      Start stdio-to-HTTP MCP bridge for Claude Code / Cursor
+  npx @midas-aem/client login [--email you@example.com] [--url https://midas.pyrexxai.com] [--scopes "*"]
+  npx @midas-aem/client login --key midas_live_...     Save an existing API key
+  npx @midas-aem/client logout                         Remove the stored CLI login
+  npx @midas-aem/client whoami                         Show the current account, host and key scopes
+  npx @midas-aem/client campaigns list                 List campaigns with lead and draft counts
+  npx @midas-aem/client campaigns create --name "..." --context "..."
+  npx @midas-aem/client newsletter list                List newsletter channels and subscriber counts
+  npx @midas-aem/client newsletter analytics           Subscriber, broadcast and send summary
+  npx @midas-aem/client content draft --topic "..." [--audience "..."] [--tone "..."] [--words 1200]
+  npx @midas-aem/client api <METHOD> /api/path [--data '<json>']   Call any API route
+  npx @midas-aem/client init                           Scaffold the SDK, Next.js proxy & modal component
+  npx @midas-aem/client mcp                            Start the stdio-to-HTTP MCP bridge
+
+Flags: --json (machine-readable output), --key <key>, --url <url>
 `);
 }
 

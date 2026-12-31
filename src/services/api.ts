@@ -294,6 +294,7 @@ export const supportAPI = {
 export const apiKeyAPI = {
   list: () => api.get('/api-keys'),
   create: (label: string, scopes?: string[]) => api.post('/api-keys', { label, scopes }),
+  reveal: (id: string) => api.get(`/api-keys/${id}/reveal`),
   revoke: (id: string) => api.delete(`/api-keys/${id}`),
 };
 

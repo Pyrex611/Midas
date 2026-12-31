@@ -1,0 +1,1 @@
+ALTER TABLE "ApiKey" ADD COLUMN IF NOT EXISTS "key_encrypted" TEXT;

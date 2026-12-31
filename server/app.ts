@@ -54,6 +54,7 @@ import githubRoutes from './routes/github.routes';
 import migratorRoutes from './routes/migrator.routes';
 import referralRoutes from './routes/referral.routes';
 import contentRoutes from './routes/content.routes';
+import cliRoutes from './routes/cli.routes';
 
 const app = express();
 
@@ -254,6 +255,7 @@ app.use('/api/user/webhooks', requireAuth, webhookSubscriptionRoutes);
 app.use('/api/diagnostics', requireAuth, diagnosticRoutes);
 app.use('/api/town-crier', requireAuthOrApiKey, townCrierRoutes);
 app.use('/api/content', requireAuthOrApiKey, contentRoutes);
+app.use('/api/cli', requireAuthOrApiKey, cliRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/support', supportRoutes);

@@ -117,6 +117,22 @@ export const consolidateContentDrafts = async (req: AuthRequest, res: Response, 
   }
 };
 
+export const getContentJob = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const job = await prisma.agentJob.findFirst({
+      where: { id: String(req.params.id || ''), userId: req.user!.id },
+      select: { id: true, status: true, result: true, error: true, updatedAt: true, input: true },
+    });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    if (!String((job.input as Record<string, unknown> | null)?.kind || '').startsWith('content_')) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    res.json({ id: job.id, status: job.status, result: job.result, error: job.error, updatedAt: job.updatedAt });
+  } catch (err: any) {
+    next(err);
+  }
+};
+
 export const cancelContentJob = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const job = await prisma.agentJob.findFirst({

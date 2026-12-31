@@ -4,6 +4,15 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Copyable API keys and CLI login/workspace commands
+
+#### Added
+- **API keys stay copyable after creation.** New keys store an encrypted copy (`ApiKey.keyEncrypted`, migration `20261235000000_api_key_copy`); `GET /api/api-keys/:id/reveal` returns the key to the owning session and the API Keys list has a Copy button. Legacy hashed-only keys explain that a new key is needed to enable copying.
+- **CLI login and key procurement.** `midas login` signs in with an email OTP and creates + stores an API key (`~/.midas/config.json`, mode 0600); `login --key` saves an existing key. New commands: `whoami`, `campaigns list|create`, `newsletter list|analytics`, `content draft` (background job with progress) and `api <METHOD> <path>`; supported by `GET /api/cli/whoami` and `GET /api/content/jobs/:id`.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `npm run migrations:check -- --static-only`, `node scripts/scan-ui-jargon.mjs`, `cd packages/client && npm run build`, and `npm run test:e2e`.
+
 ### GitHub provider readiness check
 
 #### Fixed

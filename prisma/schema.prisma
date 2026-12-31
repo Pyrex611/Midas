@@ -623,9 +623,10 @@ model ApiKey {
   userId     String    @map("user_id") @db.Uuid
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   label      String
-  keyPrefix  String    @map("key_prefix")
-  keyHash    String    @map("key_hash")
-  scopes     String[]  @default(["*"])
+  keyPrefix    String    @map("key_prefix")
+  keyHash      String    @map("key_hash")
+  keyEncrypted String?   @map("key_encrypted")
+  scopes       String[]  @default(["*"])
   lastUsedAt DateTime? @map("last_used_at")
   revokedAt  DateTime? @map("revoked_at")
   createdAt  DateTime  @default(now()) @map("created_at")

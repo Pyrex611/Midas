@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 322
+- Routes: 325
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@
 | GET | `/api/api-keys` | user | — | List workspace api keys | `server/routes/apiKey.routes.ts` |
 | POST | `/api/api-keys` | user | — | Create workspace api key | `server/routes/apiKey.routes.ts` |
 | DELETE | `/api/api-keys/:id` | user | — | Revoke workspace api key | `server/routes/apiKey.routes.ts` |
+| GET | `/api/api-keys/:id/reveal` | user | — | Reveal workspace api key | `server/routes/apiKey.routes.ts` |
 | GET | `/api/approvals` | user | — | GET /api/approvals | `server/routes/approval.routes.ts` |
 | POST | `/api/approvals/:id/decision` | user | — | POST /api/approvals/:id/decision | `server/routes/approval.routes.ts` |
 | GET | `/api/artifacts` | user_or_api_key | `campaigns:read` | GET /api/artifacts | `server/routes/artifact.routes.ts` |
@@ -104,8 +105,10 @@
 | PUT | `/api/campaigns/:id/strategy` | user_or_api_key | `campaigns:write` | Update campaign strategy | `server/routes/campaign.routes.ts` |
 | POST | `/api/campaigns/invites/:token/accept` | user_or_api_key | `campaigns:write` | Accept invite | `server/routes/campaign.routes.ts` |
 | GET | `/api/campaigns/invites/my` | user_or_api_key | `campaigns:read` | Get my invites | `server/routes/campaign.routes.ts` |
+| GET | `/api/cli/whoami` | user_or_api_key | — | GET /api/cli/whoami | `server/routes/cli.routes.ts` |
 | GET | `/api/config` | public | — | GET /api/config | `server/routes/config.routes.ts` |
 | POST | `/api/content/consolidate` | user_or_api_key | `town_crier:write` | Consolidate content drafts | `server/routes/content.routes.ts` |
+| GET | `/api/content/jobs/:id` | user_or_api_key | `town_crier:read` | Get content job | `server/routes/content.routes.ts` |
 | POST | `/api/content/jobs/:id/cancel` | user_or_api_key | `town_crier:write` | Cancel content job | `server/routes/content.routes.ts` |
 | POST | `/api/content/portfolio` | user_or_api_key | `town_crier:write` | Generate content portfolio | `server/routes/content.routes.ts` |
 | POST | `/api/content/refine` | user_or_api_key | `town_crier:write` | Refine content draft | `server/routes/content.routes.ts` |

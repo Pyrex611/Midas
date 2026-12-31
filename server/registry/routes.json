@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 322,
+  "routeCount": 325,
   "routes": [
     {
       "method": "GET",
@@ -575,6 +575,21 @@
       "description": "Revoke workspace api key",
       "source": "server/routes/apiKey.routes.ts",
       "handler": "revokeWorkspaceApiKey"
+    },
+    {
+      "method": "GET",
+      "path": "/api/api-keys/:id/reveal",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Reveal workspace api key",
+      "source": "server/routes/apiKey.routes.ts",
+      "handler": "revealWorkspaceApiKey"
     },
     {
       "method": "GET",
@@ -1601,6 +1616,21 @@
     },
     {
       "method": "GET",
+      "path": "/api/cli/whoami",
+      "auth": "user_or_api_key",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/cli/whoami",
+      "source": "server/routes/cli.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
       "path": "/api/config",
       "auth": "public",
       "scopes": [],
@@ -1630,6 +1660,23 @@
       "description": "Consolidate content drafts",
       "source": "server/routes/content.routes.ts",
       "handler": "consolidateContentDrafts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/content/jobs/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get content job",
+      "source": "server/routes/content.routes.ts",
+      "handler": "getContentJob"
     },
     {
       "method": "POST",

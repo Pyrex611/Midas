@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import prisma from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { generateApiKey } from '../lib/apiKeys';
+import { encrypt, tryDecrypt } from '../lib/encryption';
 
 const MAX_KEYS_PER_WORKSPACE = 15;
 
@@ -54,6 +55,7 @@ export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
         label: label.trim(),
         keyPrefix,
         keyHash,
+        keyEncrypted: encrypt(plaintextKey),
         scopes: validatedScopes,
       },
     });
@@ -65,7 +67,7 @@ export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
       scopes: created.scopes,
       plaintextKey,
       createdAt: created.createdAt,
-      message: 'Save this API key safely. It will not be shown again.',
+      message: 'Save this API key safely. You can copy it again from the list later.',
     });
   } catch (error) {
     next(error);
@@ -86,6 +88,26 @@ export const revokeWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
     });
 
     res.json({ success: true, message: 'API key revoked successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+export const revealWorkspaceApiKey = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const key = await prisma.apiKey.findFirst({ where: { id, userId, revokedAt: null } });
+    if (!key) return res.status(404).json({ error: 'API Key not found' });
+    if (!key.keyEncrypted) {
+      return res.status(409).json({
+        error: 'This API key was created before copy-after-creation was enabled and cannot be shown again. Create a new key to enable copying.',
+      });
+    }
+    const plaintextKey = tryDecrypt(key.keyEncrypted);
+    if (!plaintextKey) {
+      return res.status(409).json({ error: 'This API key could not be decrypted with the current server encryption key. Create a new key to enable copying.' });
+    }
+    res.json({ id: key.id, plaintextKey });
   } catch (error) {
     next(error);
   }

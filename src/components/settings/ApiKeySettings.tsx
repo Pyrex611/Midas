@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { Sheet } from '../common/Sheet';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icons } from '../../lib/icons';
+import { copyText } from '../../lib/clipboard';
 
 interface ApiKeyItem {
   id: string;
@@ -27,6 +28,7 @@ export const ApiKeySettings: React.FC = () => {
 
   const [revokeTarget, setRevokeTarget] = useState<{ id: string; label: string } | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
 
   const fetchKeys = async () => {
     try {
@@ -60,6 +62,22 @@ export const ApiKeySettings: React.FC = () => {
       toast.error(getErrorMessage(err, 'Could not provision API key'), 'Error');
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleCopyExisting = async (key: ApiKeyItem) => {
+    setCopyingId(key.id);
+    try {
+      const res = await apiKeyAPI.reveal(key.id);
+      const plaintext = String(res.data?.plaintextKey || '');
+      if (!plaintext) throw new Error('Could not read this key');
+      const ok = await copyText(plaintext);
+      if (ok) toast.success('API Key copied to clipboard', 'Copied');
+      else toast.error('Could not access the clipboard. Copy the key manually.', 'Copy Failed');
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not reveal this API key'), 'Copy Error');
+    } finally {
+      setCopyingId(null);
     }
   };
 
@@ -114,7 +132,7 @@ export const ApiKeySettings: React.FC = () => {
               </button>
             </div>
             <p className="text-amber-900 text-[11px]">
-              Copy this key immediately. For security, it will <strong>never be displayed again</strong>. For public HTML embeds, use per-channel <code className="font-mono">midas_pk_</code> keys instead.
+              You can copy this key now or later from the list below. For public HTML embeds, use per-channel <code className="font-mono">midas_pk_</code> keys instead.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -124,9 +142,10 @@ export const ApiKeySettings: React.FC = () => {
                 className="flex-1 px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg text-xs font-mono font-bold text-royal-950 select-all"
               />
               <button
-                onClick={() => {
-                  navigator.clipboard.writeText(revealedKey);
-                  toast.success('API Key copied to clipboard', 'Copied');
+                onClick={async () => {
+                  const ok = await copyText(revealedKey);
+                  if (ok) toast.success('API Key copied to clipboard', 'Copied');
+                  else toast.error('Could not access the clipboard. Select and copy the key manually.', 'Copy Failed');
                 }}
                 className="px-3.5 py-1.5 btn-royal rounded-lg text-xs font-bold flex items-center gap-1"
               >
@@ -175,7 +194,14 @@ export const ApiKeySettings: React.FC = () => {
                     <td className="py-3 px-4 text-thistle-500">
                       {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'Never'}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleCopyExisting(k)}
+                        disabled={copyingId === k.id}
+                        className="text-royal-700 hover:underline text-xs font-bold mr-3 disabled:opacity-50"
+                      >
+                        {copyingId === k.id ? 'Copying...' : 'Copy'}
+                      </button>
                       <button
                         onClick={() => setRevokeTarget({ id: k.id, label: k.label })}
                         className="text-rose-600 hover:text-rose-800 text-xs font-bold"

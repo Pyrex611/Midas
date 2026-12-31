@@ -20,6 +20,24 @@ npx @midas-aem/client init
 
 ---
 
+## CLI Login & Workspace Commands
+
+```bash
+npx @midas-aem/client login                 # email OTP → creates an API key and stores it in ~/.midas/config.json
+npx @midas-aem/client whoami                # current account, host and key scopes
+npx @midas-aem/client campaigns list        # campaigns with lead and draft counts
+npx @midas-aem/client campaigns create --name "Q1 Clinics" --context "Pain clinic owners in Texas"
+npx @midas-aem/client newsletter list       # newsletter channels and subscriber counts
+npx @midas-aem/client newsletter analytics  # subscriber, broadcast and send summary
+npx @midas-aem/client content draft --topic "Cold email deliverability in 2027" --audience "B2B SaaS founders"
+npx @midas-aem/client api GET /api/campaigns
+```
+
+`login --key midas_live_...` saves an existing key instead of creating one. Pass `--json` to any command for machine-readable output.
+
+
+---
+
 ## 1. Native MCP Server (Claude Code, Cursor & Windsurf)
 
 Connect AI agents to MIDAS using the built-in stdio bridge (`npx @midas-aem/client mcp`) or our remote Streamable HTTP server (`POST https://midas.pyrexxai.com/api/mcp`):
