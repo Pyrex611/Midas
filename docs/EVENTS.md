@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/registry/events.json -->
 # MIDAS Webhook Event Catalogue
 
-- Events: 14
+- Events: 20
 - Signature header: `X-Midas-Signature`
 - Signature format: `t=<unix_sec>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw_body>">`
 - Example envelope: `{ "id": "evt_1768478400_ab12cd34", "event": "<event>", "timestamp": 1768478400, "data": { ... } }`
@@ -23,6 +23,12 @@
 | `event.tracked` | Automation | Behavioral event tracked | Fired when a behavioral or transactional event is accepted by the event engine. |
 | `article.published` | Town Crier | Web essay published | Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes. |
 | `webhook.test` | System | Test ping | Fired by the Test Ping button to verify endpoint reachability and signature verification. |
+| `transactional.sent` | Transactional | Transactional sent | Fired when a transactional or operational email is accepted by the ESP provider. |
+| `transactional.delivered` | Transactional | Transactional delivered | Fired when the ESP reports that a transactional or operational email was delivered. |
+| `transactional.bounced` | Transactional | Transactional bounced | Fired when the ESP reports a hard bounce, block or invalid address for a transactional email. The recipient is added to the all-scope blocklist. |
+| `transactional.complained` | Transactional | Transactional complained | Fired when the ESP reports a spam complaint for a transactional email. The recipient is added to the all-scope blocklist. |
+| `transactional.failed` | Transactional | Transactional failed | Fired when a transactional email send fails permanently after bounded retries. |
+| `transactional.suppressed` | Transactional | Transactional suppressed | Fired when a transactional email is not sent because the recipient is suppressed (all-scope blocklist, prior hard bounce or complaint). |
 
 ## Event examples
 
@@ -327,6 +333,159 @@ Test ping — Fired by the Test Ping button to verify endpoint reachability and 
     "message": "Midas CRM webhook ping verification",
     "subscriptionId": "cm_subscription_example",
     "pingedAt": "2026-01-15T12:00:00.000Z"
+  }
+}
+```
+
+### `transactional.sent`
+
+Transactional sent — Fired when a transactional or operational email is accepted by the ESP provider.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.sent",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": "<provider-id>",
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:00.000Z"
+  }
+}
+```
+
+### `transactional.delivered`
+
+Transactional delivered — Fired when the ESP reports that a transactional or operational email was delivered.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.delivered",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": "<provider-id>",
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:02.000Z"
+  }
+}
+```
+
+### `transactional.bounced`
+
+Transactional bounced — Fired when the ESP reports a hard bounce, block or invalid address for a transactional email. The recipient is added to the all-scope blocklist.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.bounced",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": "<provider-id>",
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:03.000Z",
+    "error": "Brevo hard_bounce"
+  }
+}
+```
+
+### `transactional.complained`
+
+Transactional complained — Fired when the ESP reports a spam complaint for a transactional email. The recipient is added to the all-scope blocklist.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.complained",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": "<provider-id>",
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:04.000Z",
+    "error": "Brevo complaint"
+  }
+}
+```
+
+### `transactional.failed`
+
+Transactional failed — Fired when a transactional email send fails permanently after bounded retries.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.failed",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": null,
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:05.000Z",
+    "error": "Brevo rejected the request"
+  }
+}
+```
+
+### `transactional.suppressed`
+
+Transactional suppressed — Fired when a transactional email is not sent because the recipient is suppressed (all-scope blocklist, prior hard bounce or complaint).
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "transactional.suppressed",
+  "timestamp": 1768478400,
+  "data": {
+    "messageId": "txm_example",
+    "recipient": "alex@example.com",
+    "templateSlug": "order-alert",
+    "category": "operational",
+    "provider": "brevo",
+    "providerMessageId": null,
+    "correlationId": "order-1042",
+    "metadata": {
+      "orderCode": "JB-1042"
+    },
+    "occurredAt": "2026-12-30T12:00:00.500Z"
   }
 }
 ```

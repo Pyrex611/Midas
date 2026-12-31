@@ -1347,6 +1347,223 @@
           "planId"
         ]
       }
+    },
+    {
+      "name": "midas_send_transactional_email",
+      "title": "Send Transactional Email",
+      "description": "Send an operational or transactional email through the workspace's verified Brevo sender using a stored template or inline subject/html. Preview safely with dryRun: true, or simulate without a provider call. Live sends require confirmSend: true (and human approval for outside agents).",
+      "requiredScope": "transactional:send",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Recipient email(s), group references like @managers, or an array of either (max 20 total recipients)."
+          },
+          "cc": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "bcc": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Recipient group slugs resolved server-side."
+          },
+          "template": {
+            "type": "string",
+            "description": "Template slug stored in the workspace project."
+          },
+          "variables": {
+            "type": "object",
+            "description": "Template variable values."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Inline subject (required when template is omitted)."
+          },
+          "html": {
+            "type": "string",
+            "description": "Inline HTML body (required when template is omitted)."
+          },
+          "text": {
+            "type": "string"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "replyTo": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "transactional",
+              "operational"
+            ]
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "simulate": {
+            "type": "boolean"
+          },
+          "confirmSend": {
+            "type": "boolean",
+            "description": "MUST be true for live sends."
+          },
+          "projectSlug": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "midas_preview_transactional_template",
+      "title": "Preview Transactional Template",
+      "description": "Render a transactional template with supplied or sample variables without sending anything.",
+      "requiredScope": "templates:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Template slug to preview."
+          },
+          "variables": {
+            "type": "object",
+            "description": "Variable values for the preview."
+          },
+          "projectSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
+      "name": "midas_list_transactional_logs",
+      "title": "List Transactional Email Logs",
+      "description": "List transactional/operational email delivery logs with status summary and filters.",
+      "requiredScope": "transactional:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "projectSlug": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "midas_list_email_templates",
+      "title": "List Transactional Email Templates",
+      "description": "List transactional/operational email templates configured in the workspace project.",
+      "requiredScope": "templates:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectSlug": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
     }
   ]
 }

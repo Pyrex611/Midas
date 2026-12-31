@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 325
+- Routes: 351
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -172,6 +172,7 @@
 | GET | `/api/inbox` | user_or_api_key | `inbox:read` | Get unified inbox | `server/routes/inbox.routes.ts` |
 | POST | `/api/inbox/:leadId/reply` | user_or_api_key | `inbox:write` | Send manual reply | `server/routes/inbox.routes.ts` |
 | POST | `/api/inbox/start` | user_or_api_key | `inbox:write` | Start conversation | `server/routes/inbox.routes.ts` |
+| POST | `/api/integrations/pyro/import` | user_or_api_key | `leads:write` | Import pyro leads | `server/routes/pyro.routes.ts` |
 | GET | `/api/knowledge` | user_or_api_key | `knowledge:read` | GET /api/knowledge | `server/routes/knowledge.routes.ts` |
 | POST | `/api/knowledge/attach` | user_or_api_key | `knowledge:write` | POST /api/knowledge/attach | `server/routes/knowledge.routes.ts` |
 | POST | `/api/knowledge/bases` | user_or_api_key | `knowledge:write` | POST /api/knowledge/bases | `server/routes/knowledge.routes.ts` |
@@ -192,6 +193,7 @@
 | GET | `/api/leads/blocklist` | user_or_api_key | `leads:read` | Get blocklist | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/blocklist` | user_or_api_key | `leads:write` | Add blocklist | `server/routes/lead.routes.ts` |
 | DELETE | `/api/leads/blocklist/:id` | user_or_api_key | `leads:write` | Delete blocklist | `server/routes/lead.routes.ts` |
+| POST | `/api/leads/blocklist/bulk` | user_or_api_key | `leads:write` | Bulk add blocklist | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/intake/import` | user_or_api_key | `leads:write` | Import lead intake | `server/routes/lead.routes.ts` |
 | POST | `/api/leads/intake/preview` | user_or_api_key | `leads:write` | Preview lead intake | `server/routes/lead.routes.ts` |
 | GET | `/api/leads/jobs` | user_or_api_key | `leads:read` | Get upload jobs | `server/routes/lead.routes.ts` |
@@ -278,6 +280,30 @@
 | POST | `/api/town-crier/test-preview` | user_or_api_key | `town_crier:send` | Send preview to self | `server/routes/townCrier.routes.ts` |
 | GET | `/api/track/click/:token` | public_token | — | Track click | `server/routes/track.routes.ts` |
 | GET | `/api/track/open/:token` | public_token | — | Track open | `server/routes/track.routes.ts` |
+| GET | `/api/transactional/esp/brevo` | user_or_api_key | `transactional:admin` | Get transactional brevo status | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/esp/brevo/connect` | user_or_api_key | `transactional:admin` | Connect transactional brevo | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/esp/brevo/verify` | user_or_api_key | `transactional:admin` | Verify transactional brevo | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/groups` | user_or_api_key | `transactional:read` | List recipient groups | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/groups` | user_or_api_key | `transactional:admin` | Create recipient group | `server/routes/transactional.routes.ts` |
+| PATCH | `/api/transactional/groups/:slug` | user_or_api_key | `transactional:admin` | Update recipient group | `server/routes/transactional.routes.ts` |
+| DELETE | `/api/transactional/groups/:slug` | user_or_api_key | `transactional:admin` | Delete recipient group | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/logs` | user_or_api_key | `transactional:read` | List transactional logs | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/logs/:id` | user_or_api_key | `transactional:read` | Get transactional log | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/logs/:id/retry` | user_or_api_key | `transactional:send` | Retry transactional log | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/projects` | user_or_api_key | `transactional:read` | List transactional projects | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/projects` | user_or_api_key | `transactional:admin` | Create transactional project | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/send` | user_or_api_key | `transactional:send` | Send transactional | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/send-test` | user_or_api_key | `transactional:send` | Send transactional test | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/templates` | user_or_api_key | `templates:read` | List transactional templates | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/templates` | user_or_api_key | `templates:write` | Create transactional template | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/templates/:slug` | user_or_api_key | `templates:read` | Get transactional template | `server/routes/transactional.routes.ts` |
+| PATCH | `/api/transactional/templates/:slug` | user_or_api_key | `templates:write` | Update transactional template | `server/routes/transactional.routes.ts` |
+| DELETE | `/api/transactional/templates/:slug` | user_or_api_key | `templates:write` | Delete transactional template | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/templates/:slug/preview` | user_or_api_key | `templates:read` | Preview transactional template | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/templates/:slug/send-test` | user_or_api_key | `transactional:send` | Send transactional template test | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/templates/seed` | user_or_api_key | `templates:write` | Seed transactional templates | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/usage` | user_or_api_key | `transactional:read` | Get transactional usage | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/webhooks/brevo` | public | — | Handle transactional brevo webhook | `server/routes/transactionalWebhook.routes.ts` |
 | GET | `/api/unsubscribe/:token` | public_token | — | Unsubscribe page | `server/routes/unsubscribe.routes.ts` |
 | POST | `/api/unsubscribe/:token` | public_token | — | Unsubscribe one click | `server/routes/unsubscribe.routes.ts` |
 | GET | `/api/user/dashboard-summary` | user | — | Get dashboard summary | `server/routes/user.routes.ts` |

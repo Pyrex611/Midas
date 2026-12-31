@@ -1103,3 +1103,168 @@ test('content studio generates, refines, consolidates and publishes a draft', as
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+
+test('transactional email settings connect Brevo, preview templates, retry logs and manage groups', async ({ page }) => {
+  await mockBackend(page);
+  let createdGroup: any = null;
+  const templates = [
+    {
+      id: 'tpl_shopping',
+      slug: 'shopping-request',
+      name: 'Shopping request',
+      category: 'operational',
+      subject: '{{#if urgent}}[Urgent] {{/if}}Shopping request: {{item}}',
+      htmlBody: '<h2>Shopping request</h2><p>{{item}} ({{quantity}} {{unit}})</p>',
+      textBody: null,
+      layout: 'card',
+      fromName: null,
+      replyTo: null,
+      variables: [
+        { key: 'urgent', type: 'boolean', required: false, sample: true },
+        { key: 'item', type: 'string', required: true, sample: 'Olive oil' },
+        { key: 'quantity', type: 'number', required: true, sample: 6 },
+        { key: 'unit', type: 'string', required: true, sample: 'bottles' },
+      ],
+      version: 2,
+      isActive: true,
+    },
+    {
+      id: 'tpl_order',
+      slug: 'order-alert',
+      name: 'Order alert',
+      category: 'operational',
+      subject: 'Order alert: {{orderCode}}',
+      htmlBody: '<h2>Order {{orderCode}}</h2>',
+      textBody: null,
+      layout: 'card',
+      fromName: null,
+      replyTo: null,
+      variables: [{ key: 'orderCode', type: 'string', required: true, sample: 'JB-1042' }],
+      version: 1,
+      isActive: true,
+    },
+  ];
+  const logs = [
+    {
+      id: 'txm_failed',
+      status: 'failed',
+      category: 'operational',
+      templateSlug: 'order-alert',
+      to: ['kitchen@example.test'],
+      cc: [],
+      bcc: [],
+      subject: 'Order alert: JB-1042',
+      provider: 'brevo',
+      providerMessageId: null,
+      idempotencyKey: null,
+      correlationId: 'order-1042',
+      attempts: 3,
+      lastError: 'Brevo upstream unavailable',
+      lastErrorCode: 'provider_error',
+      metadata: { orderCode: 'JB-1042' },
+      createdAt: '2026-12-30T12:00:00.000Z',
+      sentAt: null,
+      deliveredAt: null,
+      failedAt: '2026-12-30T12:00:02.000Z',
+      updatedAt: '2026-12-30T12:00:02.000Z',
+    },
+    {
+      id: 'txm_sent',
+      status: 'sent',
+      category: 'transactional',
+      templateSlug: 'fine-notice',
+      to: ['sam@example.test'],
+      cc: [],
+      bcc: [],
+      subject: 'Fine notice: $25 — Late shift',
+      provider: 'brevo',
+      providerMessageId: 'brevo-msg-1',
+      idempotencyKey: 'fine-1',
+      correlationId: null,
+      attempts: 1,
+      lastError: null,
+      lastErrorCode: null,
+      metadata: null,
+      createdAt: '2026-12-30T11:00:00.000Z',
+      sentAt: '2026-12-30T11:00:01.000Z',
+      deliveredAt: null,
+      failedAt: null,
+      updatedAt: '2026-12-30T11:00:01.000Z',
+    },
+  ];
+  await page.route('**/api/transactional/**', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const pathname = url.pathname;
+    const method = request.method();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (pathname === '/api/transactional/usage' && method === 'GET') {
+      return json({ emailsSentThisMonth: 2, monthlyEmailLimit: 1000, plan: 'SCOUT', byCategory: { transactional: 1, operational: 1 } });
+    }
+    if (pathname === '/api/transactional/esp/brevo' && method === 'GET') {
+      return json({ connected: true, domainName: 'mail.jaysbistro.test', senderEmail: 'alerts@mail.jaysbistro.test', verified: true, webhookConfigured: true, webhookUrl: 'https://midas.example.test/api/transactional/webhooks/brevo?token=tok_1234567890' });
+    }
+    if (pathname === '/api/transactional/templates' && method === 'GET') {
+      return json({ project: { slug: 'default', name: 'Default project' }, templates });
+    }
+    if (pathname === '/api/transactional/templates/shopping-request/preview' && method === 'POST') {
+      return json({ subject: '[Urgent] Shopping request: Olive oil', html: '<p>Olive oil (6 bottles)</p>', text: 'Olive oil (6 bottles)', warnings: [] });
+    }
+    if (pathname === '/api/transactional/templates/shopping-request/send-test' && method === 'POST') {
+      return json({ id: 'txm_test', status: 'sent', results: [] }, 201);
+    }
+    if (pathname === '/api/transactional/logs' && method === 'GET') {
+      return json({ messages: logs, summary: { sent: 1, failed: 1 }, nextCursor: null });
+    }
+    if (pathname === '/api/transactional/logs/txm_failed' && method === 'GET') {
+      return json({ ...logs[0], htmlPreview: '<p>Order alert</p>', textPreview: 'Order alert' });
+    }
+    if (pathname === '/api/transactional/logs/txm_failed/retry' && method === 'POST') {
+      logs[0].status = 'sent';
+      return json({ id: 'txm_failed', status: 'sent', results: [{ id: 'txm_failed', status: 'sent' }] });
+    }
+    if (pathname === '/api/transactional/groups' && method === 'GET') {
+      return json({ groups: [{ id: 'grp_1', slug: 'managers', name: 'Managers', emails: ['jay@example.test'], active: true }] });
+    }
+    if (pathname === '/api/transactional/groups' && method === 'POST') {
+      createdGroup = request.postDataJSON();
+      return json({ id: 'grp_2', ...createdGroup, active: true }, 201);
+    }
+    return json({});
+  });
+  await seedSession(page);
+
+  await page.goto('/profile?tab=transactional');
+  await expect(page.getByRole('heading', { name: 'Transactional & Operational Email' })).toBeVisible();
+  await expect(page.getByText('Brevo verified')).toBeVisible();
+  await expect(page.getByText('Brevo webhook URL:')).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'Templates' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /shopping-request/ })).toBeVisible();
+  await page.getByRole('button', { name: /shopping-request/ }).click();
+  await expect(page.getByPlaceholder('Order alert: {{orderCode}}')).toHaveValue('{{#if urgent}}[Urgent] {{/if}}Shopping request: {{item}}');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.getByText('[Urgent] Shopping request: Olive oil')).toBeVisible();
+  await page.getByRole('button', { name: 'Send test to me' }).click();
+  await expect(page.getByText(/Test send status: sent/)).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'Delivery Logs' })).toBeVisible();
+  await expect(page.getByText('kitchen@example.test')).toBeVisible();
+  await expect(page.getByText('sent: 1')).toBeVisible();
+  await page.getByRole('row').filter({ hasText: 'kitchen@example.test' }).click();
+  await expect(page.getByText('Brevo upstream unavailable')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText(/Retry status: sent/)).toBeVisible();
+
+  await page.locator('input[placeholder="managers"]').fill('kitchen');
+  await page.locator('input[placeholder="Managers"]').fill('Kitchen');
+  await page.getByPlaceholder('ops@example.com, jay@example.com').fill('chef@example.test, expo@example.test');
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expect(page.getByText(/Recipient group saved/)).toBeVisible();
+  expect(createdGroup).toMatchObject({ slug: 'kitchen', name: 'Kitchen', emails: ['chef@example.test', 'expo@example.test'] });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

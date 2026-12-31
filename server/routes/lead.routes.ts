@@ -12,6 +12,7 @@ import {
   getUploadJobs,
   getBlocklist,
   addBlocklist,
+  bulkAddBlocklist,
   deleteBlocklist,
 } from '../controllers/lead.controller';
 import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
@@ -26,6 +27,7 @@ router.get('/jobs', requireScopeIfApiKey('leads:read'), getUploadJobs);
 
 router.get('/blocklist', requireScopeIfApiKey('leads:read'), getBlocklist);
 router.post('/blocklist', requireScopeIfApiKey('leads:write'), idempotencyGuard(), addBlocklist);
+router.post('/blocklist/bulk', requireScopeIfApiKey('leads:write'), idempotencyGuard(), bulkAddBlocklist);
 router.delete('/blocklist/:id', requireScopeIfApiKey('leads:write'), deleteBlocklist);
 
 router.get('/', requireScopeIfApiKey('leads:read'), getLeads);

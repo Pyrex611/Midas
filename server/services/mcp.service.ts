@@ -24,6 +24,7 @@ import { articleService } from './article.service';
 import { imageGenerationService } from './imageGeneration.service';
 import { sequenceService } from './sequence.service';
 import { githubAppService } from './githubApp.service';
+import { transactionalService } from './transactional.service';
 import { isIntegrationPreset } from './billing/plans';
 import { normalizeRepoFullName } from '../lib/githubRepo';
 import { logger } from '../config/logger';
@@ -106,7 +107,7 @@ export class McpService {
 
     // Outside agents cannot approve their own sends or repository changes: a person must approve in the dashboard first.
     const needsApproval = args.confirmSend === true && !actor.humanConfirmed
-      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread' || name === 'midas_open_website_integration_pr' || name === 'midas_enroll_leads');
+      && ((name === 'midas_control_campaign' && args.action === 'dispatch_now') || name === 'midas_publish_newsletter_issue' || name === 'midas_reply_inbox_thread' || name === 'midas_open_website_integration_pr' || name === 'midas_enroll_leads' || name === 'midas_send_transactional_email');
     let preloadedGithubPlan: { job: any; input: any; plan: any } | null = null;
     if (needsApproval) {
       let summary = `${name.replace('midas_', '').replace(/_/g, ' ')} ${JSON.stringify({ ...args, confirmSend: undefined, approvalId: undefined }).slice(0, 160)}`;
@@ -813,6 +814,69 @@ export class McpService {
           await planGuardService.assertSubscriberCapacity(actor.userId, cleanRows.length);
           const inserted = await prisma.newsletterRecipient.createMany({ data: cleanRows, skipDuplicates: true });
           result = { success: true, submitted: subs.length, inserted: inserted.count };
+          break;
+        }
+
+        case 'midas_send_transactional_email': {
+          const isLive = args.dryRun !== true && args.simulate !== true;
+          if (isLive && args.confirmSend !== true) {
+            return {
+              isError: false,
+              content: [{ type: 'text', text: 'CONFIRMATION REQUIRED: set confirmSend: true to send a live transactional email, or pass dryRun: true / simulate: true to preview without sending.' }],
+              structuredContent: { requiresConfirmation: true },
+            };
+          }
+          const txUser = await prisma.user.findUnique({ where: { id: actor.userId }, select: { email: true } }).catch(() => null);
+          result = await transactionalService.send(
+            actor.userId,
+            {
+              to: args.to,
+              cc: args.cc,
+              bcc: args.bcc,
+              groups: args.groups,
+              template: args.template,
+              subject: args.subject,
+              html: args.html,
+              text: args.text,
+              variables: args.variables,
+              from: args.from,
+              replyTo: args.replyTo,
+              category: args.category,
+              correlationId: args.correlationId,
+              metadata: args.metadata,
+              idempotencyKey: args.idempotencyKey,
+              dryRun: args.dryRun === true,
+              simulate: args.simulate === true,
+              projectSlug: args.projectSlug,
+            },
+            { userEmail: actor.userEmail }
+          );
+          break;
+        }
+
+        case 'midas_preview_transactional_template': {
+          const ctx = await transactionalService.resolveContext(actor.userId, { projectSlug: args.projectSlug ? String(args.projectSlug) : undefined, userEmail: actor.userEmail });
+          result = await transactionalService.previewTemplate(ctx, String(args.slug || args.template || ''), (args.variables && typeof args.variables === 'object') ? args.variables : {});
+          break;
+        }
+
+        case 'midas_list_transactional_logs': {
+          const ctx = await transactionalService.resolveContext(actor.userId, { projectSlug: args.projectSlug ? String(args.projectSlug) : undefined, userEmail: actor.userEmail });
+          result = await transactionalService.listLogs(ctx, {
+            status: args.status ? String(args.status) : undefined,
+            to: args.to ? String(args.to) : undefined,
+            template: args.template ? String(args.template) : undefined,
+            correlationId: args.correlationId ? String(args.correlationId) : undefined,
+            limit: args.limit ? Number(args.limit) : undefined,
+            cursor: args.cursor ? String(args.cursor) : undefined,
+          });
+          break;
+        }
+
+        case 'midas_list_email_templates': {
+          const ctx = await transactionalService.resolveContext(actor.userId, { projectSlug: args.projectSlug ? String(args.projectSlug) : undefined, userEmail: actor.userEmail });
+          const templates = await transactionalService.listTemplates(ctx);
+          result = { project: { slug: ctx.project.slug, name: ctx.project.name }, templates };
           break;
         }
 

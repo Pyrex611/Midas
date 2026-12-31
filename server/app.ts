@@ -55,6 +55,9 @@ import migratorRoutes from './routes/migrator.routes';
 import referralRoutes from './routes/referral.routes';
 import contentRoutes from './routes/content.routes';
 import cliRoutes from './routes/cli.routes';
+import transactionalRoutes from './routes/transactional.routes';
+import transactionalWebhookRoutes from './routes/transactionalWebhook.routes';
+import pyroRoutes from './routes/pyro.routes';
 
 const app = express();
 
@@ -132,6 +135,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   if (
     req.path.startsWith('/api/public/town-crier') ||
+    req.path.startsWith('/api/transactional/webhooks') ||
     req.path.startsWith('/api/track') ||
     req.path.startsWith('/api/unsubscribe') ||
     req.path.startsWith('/api/oauth') ||
@@ -208,6 +212,7 @@ app.use('/', seoRoutes);
 
 app.use('/api/auth', authChallengeRoutes);
 app.use('/api/webhooks', webhookRoutes);
+app.use('/api/transactional/webhooks', transactionalWebhookRoutes);
 app.use('/api/cron', cronRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/unsubscribe', publicTelemetryLimiter, unsubscribeRoutes);
@@ -234,6 +239,7 @@ app.use('/mcp', mcpRoutes);
 
 app.use('/api/campaigns', requireAuthOrApiKey, campaignRoutes);
 app.use('/api/leads', requireAuthOrApiKey, leadRoutes);
+app.use('/api/integrations/pyro', requireAuthOrApiKey, pyroRoutes);
 app.use('/api/sandbox', requireAuthOrApiKey, sandboxRoutes);
 app.use('/api/artifacts', requireAuthOrApiKey, artifactRoutes);
 app.use('/api/domains', requireAuthOrApiKey, domainRoutes);
@@ -256,6 +262,7 @@ app.use('/api/diagnostics', requireAuth, diagnosticRoutes);
 app.use('/api/town-crier', requireAuthOrApiKey, townCrierRoutes);
 app.use('/api/content', requireAuthOrApiKey, contentRoutes);
 app.use('/api/cli', requireAuthOrApiKey, cliRoutes);
+app.use('/api/transactional', requireAuthOrApiKey, transactionalRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/support', supportRoutes);

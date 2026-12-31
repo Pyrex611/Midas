@@ -26,6 +26,7 @@ export interface IntakeInput {
   rows?: Array<Record<string, any>>;
   mapping?: IntakeMapping | null;
   campaignId?: string | null;
+  roleAddressMode?: 'skip' | 'allow';
 }
 
 export interface IntakeRowPreview {
@@ -202,16 +203,58 @@ function extractRawName(row: Record<string, any>, mapping: IntakeMapping): strin
   return key ? read(key) : '';
 }
 
+export interface IntakeSkippedEmails {
+  blockedEmails: string[];
+  duplicateInFileEmails: string[];
+  roleAddressEmails: string[];
+}
+
 interface PreparedRows {
   columns: string[];
   mapping: IntakeMapping;
   summary: Omit<IntakeSummary, 'alreadyInWorkspace'>;
-  validRows: Array<{ name: string; email: string; company: string | null; position: string | null; roleAddress: boolean; rawName: string }>;
+  validRows: Array<{ name: string; email: string; company: string | null; position: string | null; roleAddress: boolean; rawName: string; customAttributes?: Record<string, any> }>;
   roleAddressSamples: Array<{ email: string; name: string }>;
   emails: string[];
+  blockedEmails: string[];
+  duplicateInFileEmails: string[];
+  skippedRoleEmails: string[];
 }
 
-function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappingInput: IntakeMapping | null | undefined, blocklist: Array<{ pattern: string; scope?: string | null }>): PreparedRows {
+const PASSTHROUGH_KEYS = ['source', 'externalId', 'external_id', 'pyro_lead_id', 'pyro_personnel_id', 'domain', 'phone', 'phone_e164', 'city', 'state', 'score', 'niche', 'website'];
+
+function extractPassthroughAttributes(row: Record<string, any>): Record<string, any> | undefined {
+  let out: Record<string, any> | undefined;
+  const existing = row && typeof row.customAttributes === 'object' && row.customAttributes && !Array.isArray(row.customAttributes) ? row.customAttributes : null;
+  if (existing) out = { ...existing };
+  const pyro: Record<string, any> = {};
+  const sourceRow = row && typeof row.pyro === 'object' && row.pyro && !Array.isArray(row.pyro) ? row.pyro : null;
+  for (const key of PASSTHROUGH_KEYS) {
+    const value = row?.[key];
+    if (value !== undefined && value !== null && value !== '') {
+      if (key === 'pyro_lead_id') pyro.leadId = value;
+      else if (key === 'pyro_personnel_id') pyro.personnelId = value;
+      else if (key === 'phone_e164') pyro.phone = value;
+      else if (key === 'externalId' || key === 'external_id') {
+        out = out || {};
+        if (out.externalId === undefined) out.externalId = value;
+      } else if (key === 'source') {
+        out = out || {};
+        if (out.source === undefined) out.source = value;
+      } else {
+        pyro[key] = value;
+      }
+    }
+  }
+  if (sourceRow) Object.assign(pyro, sourceRow);
+  if (Object.keys(pyro).length > 0) {
+    out = out || {};
+    out.pyro = { ...(out.pyro && typeof out.pyro === 'object' ? out.pyro : {}), ...pyro };
+  }
+  return out && Object.keys(out).length > 0 ? out : undefined;
+}
+
+function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappingInput: IntakeMapping | null | undefined, blocklist: Array<{ pattern: string; scope?: string | null }>, roleAddressMode: 'skip' | 'allow' = 'allow'): PreparedRows {
   const mapping = normalizeMapping(mappingInput, columns);
   if (!mapping.email) {
     throw new Error('Choose which column holds the email address before checking this list.');
@@ -219,6 +262,9 @@ function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappin
   const seen = new Set<string>();
   const validRows: PreparedRows['validRows'] = [];
   const roleAddressSamples: Array<{ email: string; name: string }> = [];
+  const blockedEmails: string[] = [];
+  const duplicateInFileEmails: string[] = [];
+  const skippedRoleEmails: string[] = [];
   let invalidRows = 0;
   let duplicatesInFile = 0;
   let blocked = 0;
@@ -233,10 +279,12 @@ function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappin
     }
     if (isEmailBlocked(parsed.email, blocklist, 'cold_outreach')) {
       blocked++;
+      blockedEmails.push(parsed.email);
       continue;
     }
     if (seen.has(parsed.email)) {
       duplicatesInFile++;
+      duplicateInFileEmails.push(parsed.email);
       continue;
     }
     seen.add(parsed.email);
@@ -246,8 +294,13 @@ function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappin
     if (roleAddress) {
       roleAddresses++;
       if (roleAddressSamples.length < 8) roleAddressSamples.push({ email: parsed.email, name: parsed.name });
+      if (roleAddressMode === 'skip') {
+        skippedRoleEmails.push(parsed.email);
+        continue;
+      }
     }
-    validRows.push({ ...parsed, roleAddress, rawName });
+    const customAttributes = extractPassthroughAttributes(row);
+    validRows.push({ ...parsed, roleAddress, rawName, ...(customAttributes ? { customAttributes } : {}) });
   }
 
   return {
@@ -256,6 +309,9 @@ function prepareRows(rows: Array<Record<string, any>>, columns: string[], mappin
     validRows,
     roleAddressSamples,
     emails: validRows.map((r) => r.email),
+    blockedEmails,
+    duplicateInFileEmails,
+    skippedRoleEmails,
     summary: {
       totalRows: rows.length,
       validRows: validRows.length,
@@ -291,7 +347,7 @@ export class LeadIntakeService {
     }
     const { rows, columns, sourceName } = await extractRows(input);
     const blocklist = await prisma.blocklist.findMany({ where: { userId } });
-    const prepared = prepareRows(rows, columns, input.mapping, blocklist);
+    const prepared = prepareRows(rows, columns, input.mapping, blocklist, input.roleAddressMode === 'skip' ? 'skip' : 'allow');
     if (prepared.validRows.length === 0) {
       throw new Error('No usable email addresses were found in this list. Check that the email column is right, then try again.');
     }
@@ -332,7 +388,7 @@ export class LeadIntakeService {
     };
   }
 
-  async import(userId: string, input: IntakeInput): Promise<{ summary: IntakeSummary; imported: number; jobId: string; campaignId: string | null }> {
+  async import(userId: string, input: IntakeInput): Promise<{ summary: IntakeSummary; imported: number; importedEmails: string[]; skipped: IntakeSkippedEmails & { alreadyInWorkspaceEmails: string[]; invalidRows: number }; jobId: string; campaignId: string | null }> {
     const campaignId = input.campaignId || null;
     if (campaignId) {
       const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, userId }, select: { id: true } });
@@ -340,7 +396,7 @@ export class LeadIntakeService {
     }
     const { rows, columns, sourceName } = await extractRows(input);
     const blocklist = await prisma.blocklist.findMany({ where: { userId } });
-    const prepared = prepareRows(rows, columns, input.mapping, blocklist);
+    const prepared = prepareRows(rows, columns, input.mapping, blocklist, input.roleAddressMode === 'skip' ? 'skip' : 'allow');
     const existing = await findExistingEmails(userId, prepared.emails);
     const toImport = prepared.validRows.filter((r) => !existing.has(r.email));
     const mailServers = await checkMailServers(toImport.map((r) => r.email));
@@ -366,6 +422,7 @@ export class LeadIntakeService {
         campaignId,
         outreachStatus: campaignId ? 'PENDING' : null,
         verificationStatus: 'UNVERIFIED',
+        ...(r.customAttributes ? { customAttributes: r.customAttributes as any } : {}),
       }));
       const result = await prisma.lead.createMany({ data: chunk, skipDuplicates: true });
       inserted += result.count;
@@ -402,7 +459,21 @@ export class LeadIntakeService {
       Promise.resolve(reconcileCampaignQueue(campaignId, userId)).catch(() => {});
     }
 
-    return { summary, imported: inserted, jobId: job.id, campaignId };
+    const alreadyInWorkspaceEmails = prepared.validRows.filter((r) => existing.has(r.email)).map((r) => r.email);
+    return {
+      summary,
+      imported: inserted,
+      importedEmails: toImport.map((r) => r.email),
+      skipped: {
+        blockedEmails: prepared.blockedEmails,
+        duplicateInFileEmails: prepared.duplicateInFileEmails,
+        roleAddressEmails: prepared.skippedRoleEmails,
+        alreadyInWorkspaceEmails,
+        invalidRows: summary.invalidRows,
+      },
+      jobId: job.id,
+      campaignId,
+    };
   }
 }
 

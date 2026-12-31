@@ -11,6 +11,7 @@ interface ApiKeyItem {
   label: string;
   keyPrefix: string;
   scopes: string[];
+  projectId?: string | null;
   lastUsedAt: string | null;
   createdAt: string;
 }
@@ -251,6 +252,10 @@ export const ApiKeySettings: React.FC = () => {
                 ['knowledge:*', 'Knowledge Bases & Document Resources'],
                 ['inbox:*', 'Unified Inbox Threads & Direct Replies'],
                 ['analytics:read', 'Analytics & Reporting Telemetry'],
+                ['transactional:send', 'Send transactional & operational email'],
+                ['transactional:read', 'Read transactional email logs & usage'],
+                ['templates:*', 'Transactional email templates (read/write)'],
+                ['transactional:admin', 'Manage transactional projects, groups & Brevo sender connection'],
               ].map(([scope, label]) => {
                 const checked = selectedScopes.includes(scope);
                 return (

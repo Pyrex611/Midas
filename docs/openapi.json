@@ -5518,6 +5518,46 @@
         ]
       }
     },
+    "/api/integrations/pyro/import": {
+      "post": {
+        "operationId": "postApiIntegrationsPyroImport",
+        "summary": "Import pyro leads",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "leads:write"
+        ]
+      }
+    },
     "/api/knowledge": {
       "get": {
         "operationId": "getApiKnowledge",
@@ -6200,6 +6240,46 @@
             "SecretBearerAuth": []
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "leads:write"
+        ]
+      }
+    },
+    "/api/leads/blocklist/bulk": {
+      "post": {
+        "operationId": "postApiLeadsBlocklistBulk",
+        "summary": "Bulk add blocklist",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -8869,6 +8949,843 @@
           }
         },
         "x-midas-auth": "public_token"
+      }
+    },
+    "/api/transactional/esp/brevo": {
+      "get": {
+        "operationId": "getApiTransactionalEspBrevo",
+        "summary": "Get transactional brevo status",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/esp/brevo/connect": {
+      "post": {
+        "operationId": "postApiTransactionalEspBrevoConnect",
+        "summary": "Connect transactional brevo",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/esp/brevo/verify": {
+      "post": {
+        "operationId": "postApiTransactionalEspBrevoVerify",
+        "summary": "Verify transactional brevo",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/groups": {
+      "get": {
+        "operationId": "getApiTransactionalGroups",
+        "summary": "List recipient groups",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      },
+      "post": {
+        "operationId": "postApiTransactionalGroups",
+        "summary": "Create recipient group",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/groups/{slug}": {
+      "patch": {
+        "operationId": "patchApiTransactionalGroupsSlug",
+        "summary": "Update recipient group",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteApiTransactionalGroupsSlug",
+        "summary": "Delete recipient group",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/logs": {
+      "get": {
+        "operationId": "getApiTransactionalLogs",
+        "summary": "List transactional logs",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      }
+    },
+    "/api/transactional/logs/{id}": {
+      "get": {
+        "operationId": "getApiTransactionalLogsId",
+        "summary": "Get transactional log",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      }
+    },
+    "/api/transactional/logs/{id}/retry": {
+      "post": {
+        "operationId": "postApiTransactionalLogsIdRetry",
+        "summary": "Retry transactional log",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:send"
+        ]
+      }
+    },
+    "/api/transactional/projects": {
+      "get": {
+        "operationId": "getApiTransactionalProjects",
+        "summary": "List transactional projects",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      },
+      "post": {
+        "operationId": "postApiTransactionalProjects",
+        "summary": "Create transactional project",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/send": {
+      "post": {
+        "operationId": "postApiTransactionalSend",
+        "summary": "Send transactional",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:send"
+        ]
+      }
+    },
+    "/api/transactional/send-test": {
+      "post": {
+        "operationId": "postApiTransactionalSendTest",
+        "summary": "Send transactional test",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:send"
+        ]
+      }
+    },
+    "/api/transactional/templates": {
+      "get": {
+        "operationId": "getApiTransactionalTemplates",
+        "summary": "List transactional templates",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:read"
+        ]
+      },
+      "post": {
+        "operationId": "postApiTransactionalTemplates",
+        "summary": "Create transactional template",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:write"
+        ]
+      }
+    },
+    "/api/transactional/templates/{slug}": {
+      "get": {
+        "operationId": "getApiTransactionalTemplatesSlug",
+        "summary": "Get transactional template",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:read"
+        ]
+      },
+      "patch": {
+        "operationId": "patchApiTransactionalTemplatesSlug",
+        "summary": "Update transactional template",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:write"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteApiTransactionalTemplatesSlug",
+        "summary": "Delete transactional template",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:write"
+        ]
+      }
+    },
+    "/api/transactional/templates/{slug}/preview": {
+      "post": {
+        "operationId": "postApiTransactionalTemplatesSlugPreview",
+        "summary": "Preview transactional template",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:read"
+        ]
+      }
+    },
+    "/api/transactional/templates/{slug}/send-test": {
+      "post": {
+        "operationId": "postApiTransactionalTemplatesSlugSendTest",
+        "summary": "Send transactional template test",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:send"
+        ]
+      }
+    },
+    "/api/transactional/templates/seed": {
+      "post": {
+        "operationId": "postApiTransactionalTemplatesSeed",
+        "summary": "Seed transactional templates",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "templates:write"
+        ]
+      }
+    },
+    "/api/transactional/usage": {
+      "get": {
+        "operationId": "getApiTransactionalUsage",
+        "summary": "Get transactional usage",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      }
+    },
+    "/api/transactional/webhooks/brevo": {
+      "post": {
+        "operationId": "postApiTransactionalWebhooksBrevo",
+        "summary": "Handle transactional brevo webhook",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "public"
       }
     },
     "/api/unsubscribe/{token}": {

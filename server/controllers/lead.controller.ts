@@ -104,6 +104,55 @@ export const addBlocklist = async (req: AuthRequest, res: Response, next: NextFu
   } catch (error) { next(error); }
 };
 
+export const bulkAddBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const body = req.body || {};
+    const rawEntries: Array<{ pattern?: unknown; scope?: unknown; reason?: unknown }> = [];
+    if (Array.isArray(body.entries)) rawEntries.push(...body.entries);
+    if (Array.isArray(body.patterns)) {
+      for (const pattern of body.patterns) rawEntries.push({ pattern, scope: body.scope, reason: body.reason });
+    }
+    if (rawEntries.length === 0) {
+      return res.status(400).json({ error: 'Provide entries: [{ pattern, scope?, reason? }] or patterns: string[]' });
+    }
+    if (rawEntries.length > 2000) {
+      return res.status(400).json({ error: 'Bulk suppression accepts at most 2000 entries per request' });
+    }
+    const deduped = new Map<string, { pattern: string; scope: string; reason: string | null }>();
+    let skipped = 0;
+    for (const entry of rawEntries) {
+      const rawPattern = typeof entry?.pattern === 'string' ? entry.pattern : '';
+      const cleanPattern = rawPattern.toLowerCase().trim().replace(/^\*@?/, '').replace(/^@/, '');
+      if (!cleanPattern || cleanPattern.length > 254 || /[\r\n]/.test(cleanPattern)) {
+        skipped++;
+        continue;
+      }
+      const scope = normalizeSuppressionScope(entry?.scope);
+      const reason = typeof entry?.reason === 'string' && entry.reason.trim() ? entry.reason.trim().slice(0, 300) : null;
+      deduped.set(`${scope}|${cleanPattern}`, { pattern: cleanPattern, scope, reason });
+    }
+    const entries = Array.from(deduped.values());
+    const userId = req.user!.id;
+    let upserted = 0;
+    for (let i = 0; i < entries.length; i += 50) {
+      const chunk = entries.slice(i, i + 50);
+      const results = await Promise.all(
+        chunk.map((entry) =>
+          prisma.blocklist.upsert({
+            where: { userId_pattern_scope: { userId, pattern: entry.pattern, scope: entry.scope } },
+            update: { reason: entry.reason },
+            create: { userId, pattern: entry.pattern, scope: entry.scope, reason: entry.reason },
+          })
+        )
+      );
+      upserted += results.length;
+    }
+    res.status(201).json({ success: true, upserted, skipped });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteBlocklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
@@ -269,6 +318,7 @@ function buildIntakeInput(req: AuthRequest) {
     rows: Array.isArray(body.rows) ? body.rows : undefined,
     mapping: parseIntakeMapping(body.mapping),
     campaignId: body.campaignId || null,
+    roleAddressMode: (body.roleAddressMode === 'skip' ? 'skip' : 'allow') as 'skip' | 'allow',
   };
 }
 

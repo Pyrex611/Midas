@@ -103,6 +103,11 @@ model Domain {
   mailgunApiKeyEncrypted     String?  @db.Text @map("mailgun_api_key_encrypted")
   mailgunWebhookKeyEncrypted String?  @db.Text @map("mailgun_webhook_key_encrypted")
   resendWebhookSecretEncrypted String? @db.Text @map("resend_webhook_secret_encrypted")
+  brevoApiKeyEncrypted       String?  @db.Text @map("brevo_api_key_encrypted")
+  brevoWebhookTokenEncrypted String?  @db.Text @map("brevo_webhook_token_encrypted")
+  brevoSenderEmail           String?  @map("brevo_sender_email")
+  brevoSenderId              String?  @map("brevo_sender_id")
+  brevoVerifiedAt            DateTime? @map("brevo_verified_at")
   smtpConfigEncrypted        String?  @db.Text @map("smtp_config_encrypted")
   imapConfigEncrypted        String?  @db.Text @map("imap_config_encrypted")
   imapLastPolledAt           DateTime? @map("imap_last_polled_at")
@@ -627,6 +632,7 @@ model ApiKey {
   keyHash      String    @map("key_hash")
   keyEncrypted String?   @map("key_encrypted")
   scopes       String[]  @default(["*"])
+  projectId    String?   @map("project_id")
   lastUsedAt DateTime? @map("last_used_at")
   revokedAt  DateTime? @map("revoked_at")
   createdAt  DateTime  @default(now()) @map("created_at")
@@ -1248,4 +1254,135 @@ model SystemLog {
   @@index([level, createdAt])
   @@index([requestId])
   @@map("system_logs")
+}
+
+
+model Workspace {
+  id        String   @id @default(cuid())
+  ownerId   String   @unique @map("owner_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  projects  Project[]
+
+  @@map("workspaces")
+}
+
+model Project {
+  id                 String   @id @default(cuid())
+  workspaceId        String   @map("workspace_id")
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name               String
+  slug               String
+  defaultFromEmail   String?  @map("default_from_email")
+  defaultFromName    String?  @map("default_from_name")
+  allowedFromDomains String[] @default([]) @map("allowed_from_domains")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  templates          TransactionalTemplate[]
+  messages           TransactionalMessage[]
+  groups             RecipientGroup[]
+
+  @@unique([workspaceId, slug])
+  @@map("projects")
+}
+
+model TransactionalTemplate {
+  id            String    @id @default(cuid())
+  workspaceId   String    @map("workspace_id")
+  projectId     String    @map("project_id")
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  slug          String
+  name          String
+  description   String?
+  category      String    @default("operational")
+  subject       String
+  htmlBody      String    @map("html_body") @db.Text
+  textBody      String?   @map("text_body") @db.Text
+  layout        String    @default("inherit")
+  fromName      String?   @map("from_name")
+  replyTo       String?   @map("reply_to")
+  variablesJson Json?     @map("variables_json")
+  version       Int       @default(1)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdBy     String?   @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  versions      TransactionalTemplateVersion[]
+
+  @@unique([projectId, slug])
+  @@index([workspaceId])
+  @@map("transactional_templates")
+}
+
+model TransactionalTemplateVersion {
+  id            String   @id @default(cuid())
+  templateId    String   @map("template_id")
+  template      TransactionalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version       Int
+  subject       String
+  htmlBody      String   @map("html_body") @db.Text
+  textBody      String?  @map("text_body") @db.Text
+  layout        String
+  fromName      String?  @map("from_name")
+  replyTo       String?  @map("reply_to")
+  variablesJson Json?    @map("variables_json")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([templateId, version])
+  @@map("transactional_template_versions")
+}
+
+model TransactionalMessage {
+  id                String   @id @default(cuid())
+  workspaceId       String   @map("workspace_id")
+  projectId         String   @map("project_id")
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  apiKeyId          String?  @map("api_key_id")
+  templateSlug      String?  @map("template_slug")
+  templateVersion   Int?     @map("template_version")
+  category          String   @default("operational")
+  toEmails          String[] @map("to_emails")
+  ccEmails          String[] @default([]) @map("cc_emails")
+  bccEmails         String[] @default([]) @map("bcc_emails")
+  subject           String
+  status            String   @default("QUEUED")
+  provider          String?
+  providerMessageId String?  @map("provider_message_id")
+  idempotencyKey    String?  @map("idempotency_key")
+  correlationId     String?  @map("correlation_id")
+  metadata          Json?
+  renderedHtml      String?  @db.Text @map("rendered_html")
+  renderedText      String?  @db.Text @map("rendered_text")
+  lastError         String?  @map("last_error")
+  lastErrorCode     String?  @map("last_error_code")
+  attempts          Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at")
+  sentAt            DateTime? @map("sent_at")
+  deliveredAt       DateTime? @map("delivered_at")
+  failedAt          DateTime? @map("failed_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([projectId, idempotencyKey])
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+  @@index([correlationId])
+  @@index([providerMessageId])
+  @@map("transactional_messages")
+}
+
+model RecipientGroup {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  projectId   String   @map("project_id")
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  slug        String
+  name        String
+  emails      String[] @default([])
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([projectId, slug])
+  @@map("recipient_groups")
 }

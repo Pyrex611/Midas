@@ -96,6 +96,57 @@ export interface TrackEventPayload {
 }
 
 /**
+ * Payload accepted by `POST /api/transactional/send`.
+ */
+export interface TransactionalSendPayload {
+  to?: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
+  groups?: string[];
+  template?: string;
+  variables?: Record<string, any>;
+  subject?: string;
+  html?: string;
+  text?: string;
+  from?: string | { email?: string; name?: string };
+  replyTo?: string;
+  category?: 'transactional' | 'operational';
+  correlationId?: string;
+  metadata?: Record<string, any>;
+  idempotencyKey?: string;
+  dryRun?: boolean;
+  simulate?: boolean;
+  projectSlug?: string;
+}
+
+export interface TransactionalLogFilters {
+  status?: string;
+  to?: string;
+  template?: string;
+  correlationId?: string;
+  from?: string;
+  toDate?: string;
+  limit?: number;
+  cursor?: string;
+  project?: string;
+}
+
+export interface TransactionalTemplateInput {
+  slug: string;
+  name?: string;
+  description?: string;
+  category?: 'transactional' | 'operational';
+  subject: string;
+  htmlBody: string;
+  textBody?: string;
+  layout?: 'inherit' | 'card' | 'editorial' | 'minimal' | 'plain';
+  fromName?: string;
+  replyTo?: string;
+  variables?: Array<{ key: string; type?: string; required?: boolean; sample?: any; description?: string }>;
+  isActive?: boolean;
+}
+
+/**
  * Typed HTTP error thrown by {@link MidasClient} when the MIDAS API responds with non-2xx status.
  */
 export class MidasAPIError extends Error {
@@ -452,6 +503,72 @@ export class MidasClient {
   async deleteArtifact(artifactId: string) {
     return this.request(`/api/artifacts/${encodeURIComponent(artifactId)}`, { method: 'DELETE' });
   }
+
+  /** Sends a transactional/operational email or preview (`dryRun`/`simulate`) (`transactional:send`). */
+  async transactionalSend(payload: TransactionalSendPayload, options?: { idempotencyKey?: string }) {
+    return this.request('/api/transactional/send', {
+      method: 'POST',
+      headers: options?.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : undefined,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  /** Sends a transactional test email to the workspace owner's own verified address (`transactional:send`). */
+  async transactionalSendTest(payload: TransactionalSendPayload) {
+    return this.request('/api/transactional/send-test', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  /** Lists transactional/operational email delivery logs with filters (`transactional:read`). */
+  async transactionalLogs(filters: TransactionalLogFilters = {}) {
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value === undefined || value === null || value === '') continue;
+      qs.set(key === 'toDate' ? 'to_date' : key, String(value));
+    }
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/api/transactional/logs${query}`, { method: 'GET' });
+  }
+
+  /** Fetches one transactional delivery log (`transactional:read`). */
+  async transactionalLog(id: string) {
+    return this.request(`/api/transactional/logs/${encodeURIComponent(id)}`, { method: 'GET' });
+  }
+
+  /** Lists transactional email templates in the active project (`templates:read`). */
+  async transactionalTemplates(projectSlug?: string) {
+    const qs = projectSlug ? `?project=${encodeURIComponent(projectSlug)}` : '';
+    return this.request(`/api/transactional/templates${qs}`, { method: 'GET' });
+  }
+
+  /** Creates a transactional email template (`templates:write`). */
+  async createTransactionalTemplate(payload: TransactionalTemplateInput, projectSlug?: string) {
+    return this.request('/api/transactional/templates', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, ...(projectSlug ? { projectSlug } : {}) }),
+    });
+  }
+
+  /** Previews a transactional template rendered with supplied or sample variables (`templates:read`). */
+  async transactionalPreview(slug: string, variables: Record<string, any> = {}) {
+    return this.request(`/api/transactional/templates/${encodeURIComponent(slug)}/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ variables }),
+    });
+  }
+
+  /** Convenience namespace: `midas.transactional.send / preview / logs / templates`. */
+  readonly transactional = {
+    send: (payload: TransactionalSendPayload, options?: { idempotencyKey?: string }) => this.transactionalSend(payload, options),
+    sendTest: (payload: TransactionalSendPayload) => this.transactionalSendTest(payload),
+    preview: (slug: string, variables: Record<string, any> = {}) => this.transactionalPreview(slug, variables),
+    logs: (filters: TransactionalLogFilters = {}) => this.transactionalLogs(filters),
+    log: (id: string) => this.transactionalLog(id),
+    templates: (projectSlug?: string) => this.transactionalTemplates(projectSlug),
+    createTemplate: (payload: TransactionalTemplateInput, projectSlug?: string) => this.createTransactionalTemplate(payload, projectSlug),
+  };
 
   /** Checks Zero-Setup Sandbox quota status (`campaigns:read`). */
   async getSandboxStatus() {

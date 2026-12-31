@@ -298,6 +298,31 @@ export const apiKeyAPI = {
   revoke: (id: string) => api.delete(`/api-keys/${id}`),
 };
 
+export const transactionalAPI = {
+  send: (data: any) => api.post('/transactional/send', data),
+  sendTest: (data: any) => api.post('/transactional/send-test', data),
+  usage: () => api.get('/transactional/usage'),
+  listTemplates: () => api.get('/transactional/templates'),
+  getTemplate: (slug: string) => api.get(`/transactional/templates/${encodeURIComponent(slug)}`),
+  createTemplate: (data: any) => api.post('/transactional/templates', data),
+  updateTemplate: (slug: string, data: any) => api.patch(`/transactional/templates/${encodeURIComponent(slug)}`, data),
+  deleteTemplate: (slug: string) => api.delete(`/transactional/templates/${encodeURIComponent(slug)}`),
+  preview: (slug: string, variables: Record<string, any>) =>
+    api.post(`/transactional/templates/${encodeURIComponent(slug)}/preview`, { variables }),
+  sendTemplateTest: (slug: string, variables: Record<string, any>) =>
+    api.post(`/transactional/templates/${encodeURIComponent(slug)}/send-test`, { variables }),
+  listLogs: (params?: Record<string, any>) => api.get('/transactional/logs', { params }),
+  getLog: (id: string) => api.get(`/transactional/logs/${encodeURIComponent(id)}`),
+  retryLog: (id: string) => api.post(`/transactional/logs/${encodeURIComponent(id)}/retry`),
+  listGroups: () => api.get('/transactional/groups'),
+  createGroup: (data: { slug: string; name: string; emails: string[]; active?: boolean }) => api.post('/transactional/groups', data),
+  deleteGroup: (slug: string) => api.delete(`/transactional/groups/${encodeURIComponent(slug)}`),
+  brevoStatus: (domain?: string) => api.get('/transactional/esp/brevo', { params: domain ? { domain } : undefined }),
+  connectBrevo: (data: { domainName: string; apiKey: string; senderEmail?: string; webhookToken?: string }) =>
+    api.post('/transactional/esp/brevo/connect', data),
+  verifyBrevo: (data: { domainName?: string; senderEmail?: string }) => api.post('/transactional/esp/brevo/verify', data),
+};
+
 export const webhookAPI = {
   list: () => api.get('/user/webhooks'),
   create: (data: { targetUrl: string; events: string[] }) => api.post('/user/webhooks', data),

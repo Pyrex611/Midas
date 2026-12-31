@@ -2,11 +2,13 @@ import { ESPProvider, EspSendPayload, EspSendResult } from './types';
 import { MailgunProvider } from './mailgun.provider';
 import { ResendProvider } from './resend.provider';
 import { SmtpProvider } from './smtp.provider';
+import { BrevoProvider } from './brevo.provider';
 
 const PROVIDERS: Record<string, ESPProvider> = {
   mailgun: new MailgunProvider(),
   resend: new ResendProvider(),
   smtp: new SmtpProvider(),
+  brevo: new BrevoProvider(),
 };
 
 export class EspRouterService {

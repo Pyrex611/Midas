@@ -166,6 +166,25 @@ class MidasClient(_BaseClient):
     def send_sandbox_test(self, subject: Optional[str] = None, body: Optional[str] = None) -> Dict[str, Any]:
         return self._handle_response(self._client.post("/api/sandbox/test-send", json={"subject": subject, "body": body}))
 
+    def transactional_send(self, payload: Dict[str, Any], idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        return self._handle_response(self._client.post("/api/transactional/send", json=payload, headers=headers))
+
+    def transactional_preview(self, slug: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        return self._handle_response(
+            self._client.post(f"/api/transactional/templates/{slug}/preview", json={"variables": variables or {}})
+        )
+
+    def transactional_logs(self, **filters: Any) -> Dict[str, Any]:
+        params = {k: v for k, v in filters.items() if v is not None}
+        if "to_date" in params and "toDate" not in params:
+            params["toDate"] = params.pop("to_date")
+        return self._handle_response(self._client.get("/api/transactional/logs", params=params))
+
+    def list_email_templates(self, project_slug: Optional[str] = None) -> Dict[str, Any]:
+        params = {"project": project_slug} if project_slug else None
+        return self._handle_response(self._client.get("/api/transactional/templates", params=params))
+
 
 class AsyncMidasClient(_BaseClient):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, timeout: float = 30.0) -> None:
@@ -265,4 +284,25 @@ class AsyncMidasClient(_BaseClient):
 
     async def send_sandbox_test(self, subject: Optional[str] = None, body: Optional[str] = None) -> Dict[str, Any]:
         res = await self._client.post("/api/sandbox/test-send", json={"subject": subject, "body": body})
+        return self._handle_response(res)
+
+    async def transactional_send(self, payload: Dict[str, Any], idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        res = await self._client.post("/api/transactional/send", json=payload, headers=headers)
+        return self._handle_response(res)
+
+    async def transactional_preview(self, slug: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        res = await self._client.post(f"/api/transactional/templates/{slug}/preview", json={"variables": variables or {}})
+        return self._handle_response(res)
+
+    async def transactional_logs(self, **filters: Any) -> Dict[str, Any]:
+        params = {k: v for k, v in filters.items() if v is not None}
+        if "to_date" in params and "toDate" not in params:
+            params["toDate"] = params.pop("to_date")
+        res = await self._client.get("/api/transactional/logs", params=params)
+        return self._handle_response(res)
+
+    async def list_email_templates(self, project_slug: Optional[str] = None) -> Dict[str, Any]:
+        params = {"project": project_slug} if project_slug else None
+        res = await self._client.get("/api/transactional/templates", params=params)
         return self._handle_response(res)

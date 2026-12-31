@@ -442,20 +442,35 @@ export class WebhooksService {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { bouncedAt: now, status: 'BOUNCED' } });
         await prisma.lead.update({ where: { id: email.leadId }, data: { outreachStatus: 'BOUNCED', status: 'BOUNCED' } });
         await prisma.pendingEmail.deleteMany({ where: { leadId: email.leadId } });
+        const bouncedLead = await prisma.lead.findUnique({ where: { id: email.leadId }, select: { customAttributes: true } }).catch(() => null);
         webhookDispatchService.dispatch({
           userId: email.userId,
           event: 'lead.bounced',
-          payload: { leadId: email.leadId, email: email.toAddress, campaignId: email.campaignId, bouncedAt: now.toISOString() },
+          payload: {
+            leadId: email.leadId,
+            email: email.toAddress,
+            campaignId: email.campaignId,
+            bouncedAt: now.toISOString(),
+            externalId: (bouncedLead?.customAttributes as any)?.externalId ?? null,
+            customAttributes: bouncedLead?.customAttributes ?? null,
+          },
         }).catch(() => {});
         if (email.domainId) await this.updateDomainHealth(email.domainId, 'bounce');
       } else if (eventType === 'complained') {
         await prisma.outboundEmail.update({ where: { id: outboundEmailId }, data: { spamComplaint: true } });
         await prisma.lead.update({ where: { id: email.leadId }, data: { status: 'UNSUBSCRIBED', outreachStatus: 'UNSUBSCRIBED' } });
         await prisma.pendingEmail.deleteMany({ where: { leadId: email.leadId } });
+        const unsubLead = await prisma.lead.findUnique({ where: { id: email.leadId }, select: { customAttributes: true } }).catch(() => null);
         webhookDispatchService.dispatch({
           userId: email.userId,
           event: 'lead.unsubscribed',
-          payload: { leadId: email.leadId, email: email.toAddress, reason: 'spam_complaint' },
+          payload: {
+            leadId: email.leadId,
+            email: email.toAddress,
+            reason: 'spam_complaint',
+            externalId: (unsubLead?.customAttributes as any)?.externalId ?? null,
+            customAttributes: unsubLead?.customAttributes ?? null,
+          },
         }).catch(() => {});
         if (email.domainId) await this.updateDomainHealth(email.domainId, 'complaint');
       }
@@ -705,6 +720,8 @@ export class WebhooksService {
             intent: detectedIntent,
             snippet: body.slice(0, 240),
             repliedAt: inboundEmail.sentAt.toISOString(),
+            externalId: (lead.customAttributes as any)?.externalId ?? null,
+            customAttributes: lead.customAttributes ?? null,
           },
         }),
       ]);

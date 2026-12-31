@@ -16,6 +16,7 @@ export const listWorkspaceApiKeys = async (req: AuthRequest, res: Response, next
         label: true,
         keyPrefix: true,
         scopes: true,
+        projectId: true,
         lastUsedAt: true,
         createdAt: true,
       },
@@ -30,7 +31,7 @@ export const listWorkspaceApiKeys = async (req: AuthRequest, res: Response, next
 export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const { label, scopes } = req.body;
+    const { label, scopes, projectId: rawProjectId, projectSlug: rawProjectSlug } = req.body || {};
 
     if (!label || typeof label !== 'string' || !label.trim()) {
       return res.status(400).json({ error: 'A label is required for this API Key' });
@@ -47,6 +48,18 @@ export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
     }
 
     const validatedScopes = Array.isArray(scopes) && scopes.length > 0 ? scopes : ['*'];
+
+    let projectId: string | null = null;
+    const projectRef = typeof rawProjectId === 'string' && rawProjectId.trim() ? rawProjectId.trim() : typeof rawProjectSlug === 'string' && rawProjectSlug.trim() ? rawProjectSlug.trim() : '';
+    if (projectRef) {
+      const workspace = await prisma.workspace.findUnique({ where: { ownerId: userId }, select: { id: true } });
+      const project = workspace
+        ? await prisma.project.findFirst({ where: { workspaceId: workspace.id, OR: [{ id: projectRef }, { slug: projectRef.toLowerCase() }] }, select: { id: true } })
+        : null;
+      if (!project) return res.status(404).json({ error: 'Project not found in your workspace' });
+      projectId = project.id;
+    }
+
     const { plaintextKey, keyPrefix, keyHash } = generateApiKey('midas');
 
     const created = await prisma.apiKey.create({
@@ -57,6 +70,7 @@ export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
         keyHash,
         keyEncrypted: encrypt(plaintextKey),
         scopes: validatedScopes,
+        projectId,
       },
     });
 
@@ -65,6 +79,7 @@ export const createWorkspaceApiKey = async (req: AuthRequest, res: Response, nex
       label: created.label,
       keyPrefix: created.keyPrefix,
       scopes: created.scopes,
+      projectId: created.projectId || null,
       plaintextKey,
       createdAt: created.createdAt,
       message: 'Save this API key safely. You can copy it again from the list later.',

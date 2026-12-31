@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 325,
+  "routeCount": 351,
   "routes": [
     {
       "method": "GET",
@@ -2716,6 +2716,23 @@
       "handler": "startConversation"
     },
     {
+      "method": "POST",
+      "path": "/api/integrations/pyro/import",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Import pyro leads",
+      "source": "server/routes/pyro.routes.ts",
+      "handler": "importPyroLeads"
+    },
+    {
       "method": "GET",
       "path": "/api/knowledge",
       "auth": "user_or_api_key",
@@ -3054,6 +3071,23 @@
       "description": "Delete blocklist",
       "source": "server/routes/lead.routes.ts",
       "handler": "deleteBlocklist"
+    },
+    {
+      "method": "POST",
+      "path": "/api/leads/blocklist/bulk",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "leads:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Bulk add blocklist",
+      "source": "server/routes/lead.routes.ts",
+      "handler": "bulkAddBlocklist"
     },
     {
       "method": "POST",
@@ -4428,6 +4462,412 @@
       "description": "Track open",
       "source": "server/routes/track.routes.ts",
       "handler": "trackOpen"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/esp/brevo",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get transactional brevo status",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "getTransactionalBrevoStatus"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/esp/brevo/connect",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Connect transactional brevo",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "connectTransactionalBrevo"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/esp/brevo/verify",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Verify transactional brevo",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "verifyTransactionalBrevo"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/groups",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List recipient groups",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listRecipientGroups"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/groups",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create recipient group",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "createRecipientGroup"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/transactional/groups/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update recipient group",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "updateRecipientGroup"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/transactional/groups/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete recipient group",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "deleteRecipientGroup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/logs",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List transactional logs",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listTransactionalLogs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/logs/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get transactional log",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "getTransactionalLog"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/logs/:id/retry",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Retry transactional log",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "retryTransactionalLog"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/projects",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List transactional projects",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listTransactionalProjects"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/projects",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create transactional project",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "createTransactionalProject"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/send",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send transactional",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "sendTransactional"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/send-test",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send transactional test",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "sendTransactionalTest"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/templates",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List transactional templates",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listTransactionalTemplates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/templates",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create transactional template",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "createTransactionalTemplate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/templates/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get transactional template",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "getTransactionalTemplate"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/transactional/templates/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update transactional template",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "updateTransactionalTemplate"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/transactional/templates/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete transactional template",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "deleteTransactionalTemplate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/templates/:slug/preview",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Preview transactional template",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "previewTransactionalTemplate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/templates/:slug/send-test",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:send"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Send transactional template test",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "sendTransactionalTemplateTest"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/templates/seed",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "templates:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Seed transactional templates",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "seedTransactionalTemplates"
+    },
+    {
+      "method": "GET",
+      "path": "/api/transactional/usage",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get transactional usage",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "getTransactionalUsage"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/webhooks/brevo",
+      "auth": "public",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Handle transactional brevo webhook",
+      "source": "server/routes/transactionalWebhook.routes.ts",
+      "handler": "handleTransactionalBrevoWebhook"
     },
     {
       "method": "GET",

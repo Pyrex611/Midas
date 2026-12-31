@@ -4,6 +4,7 @@ import { userAPI, domainAPI, senderAPI, userSettingsAPI, oauthAPI } from '../ser
 import { UserSettings } from '../components/UserSettings';
 import { WebhookSettings } from '../components/settings/WebhookSettings';
 import { ApiKeySettings } from '../components/settings/ApiKeySettings';
+import { TransactionalSettings } from '../components/settings/TransactionalSettings';
 import { BillingSettings } from '../components/settings/BillingSettings';
 import { ReferralSettings } from '../components/settings/ReferralSettings';
 import { GitHubPrPanel } from '../components/integrations/GitHubPrPanel';
@@ -24,7 +25,7 @@ interface CampaignStat {
   replyRate: number;
 }
 
-type ProfileTab = 'profile' | 'billing' | 'partner' | 'knowledge' | 'settings' | 'artifacts' | 'apiKeys' | 'webhooks' | 'domains';
+type ProfileTab = 'profile' | 'billing' | 'partner' | 'knowledge' | 'settings' | 'artifacts' | 'apiKeys' | 'webhooks' | 'transactional' | 'domains';
 
 const PROFILE_TAB_GROUPS: Array<{
   id: string;
@@ -59,6 +60,7 @@ const PROFILE_TAB_GROUPS: Array<{
     tabs: [
       { key: 'apiKeys', label: 'API Keys & Integrations', description: 'GitHub PR integration, API keys, and connected AI agents.' },
       { key: 'webhooks', label: 'Webhooks (CRM Sync)', description: 'Outbound event destinations and delivery replays.' },
+      { key: 'transactional', label: 'Transactional Email', description: 'Alerts, receipts and account notices with Brevo, templates, recipient groups and delivery logs.' },
     ],
   },
   {
@@ -452,6 +454,7 @@ export const Profile: React.FC = () => {
         </div>
       )}
       {activeTab === 'webhooks' && <WebhookSettings />}
+      {activeTab === 'transactional' && <TransactionalSettings />}
 
       {activeTab === 'domains' && (
         <div className="space-y-6">

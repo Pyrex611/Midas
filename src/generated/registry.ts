@@ -5,9 +5,9 @@ export const MIDAS_REGISTRY = {
   clientVersion: "3.4.0",
   protocolVersions: ["2026-07-28","2025-06-18","2025-03-26","2024-11-05"],
   defaultProtocolVersion: "2026-07-28",
-  toolCount: 38,
-  readOnlyToolCount: 16,
-  writeToolCount: 22,
+  toolCount: 42,
+  readOnlyToolCount: 19,
+  writeToolCount: 23,
   tools: [
     { name: "midas_list_gongs", title: "List Town Crier Gong Channels", description: "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.", scope: "town_crier:read", readOnly: true },
     { name: "midas_list_broadcasts", title: "List Newsletter Broadcasts & Essays", description: "List draft, scheduled, queued, and published newsletter issues or web essays across Gongs.", scope: "town_crier:read", readOnly: true },
@@ -47,5 +47,9 @@ export const MIDAS_REGISTRY = {
     { name: "midas_github_integration_status", title: "Check GitHub Website Integration Connection", description: "Confirm whether the workspace GitHub account is connected, whether the token or app installation can access repositories, and which integration presets the current plan allows.", scope: "integrations:read", readOnly: true },
     { name: "midas_plan_website_integration", title: "Plan a MIDAS Website, Blog & Newsletter Integration", description: "Inspect a GitHub repository with bounded context, detect existing MIDAS code, and generate a reviewed blog, newsletter capture or custom integration plan. The plan is saved for approval and does not modify the repository or open a pull request.", scope: "integrations:write", readOnly: false },
     { name: "midas_open_website_integration_pr", title: "Open Approved Website Integration Pull Request", description: "Open a GitHub pull request from a saved integration plan. Requires confirmSend: true and a person's approval in MIDAS Approvals; the REST open-pr route stays dashboard-session only.", scope: "integrations:write", readOnly: false },
+    { name: "midas_send_transactional_email", title: "Send Transactional Email", description: "Send an operational or transactional email through the workspace's verified Brevo sender using a stored template or inline subject/html. Preview safely with dryRun: true, or simulate without a provider call. Live sends require confirmSend: true (and human approval for outside agents).", scope: "transactional:send", readOnly: false },
+    { name: "midas_preview_transactional_template", title: "Preview Transactional Template", description: "Render a transactional template with supplied or sample variables without sending anything.", scope: "templates:read", readOnly: true },
+    { name: "midas_list_transactional_logs", title: "List Transactional Email Logs", description: "List transactional/operational email delivery logs with status summary and filters.", scope: "transactional:read", readOnly: true },
+    { name: "midas_list_email_templates", title: "List Transactional Email Templates", description: "List transactional/operational email templates configured in the workspace project.", scope: "templates:read", readOnly: true },
   ],
 } as const;

@@ -23,6 +23,14 @@ export interface EspSendPayload {
   rawApiKey?: string;
   /** Stable per-message key so provider-side retries cannot deliver the same email twice. */
   idempotencyKey?: string;
+  /** Optional Reply-To address (transactional API). */
+  replyTo?: string | null;
+  /** Optional provider tags (Brevo). */
+  tags?: string[];
+  /** Optional custom headers (already CRLF-sanitised by caller). */
+  headers?: Record<string, string>;
+  /** Optional sender display name override (transactional API). */
+  senderName?: string;
 }
 
 export interface EspSendResult {

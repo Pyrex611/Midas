@@ -5,7 +5,7 @@
 - Client SDK version: `3.4.0`
 - Default MCP protocol version: `2026-07-28`
 - Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
-- MCP tools: 38 (read-only: 16, write/destructive: 22)
+- MCP tools: 42 (read-only: 19, write/destructive: 23)
 
 ## MCP tools
 
@@ -49,10 +49,14 @@
 | `midas_github_integration_status` | read | `integrations:read` | Confirm whether the workspace GitHub account is connected, whether the token or app installation can access repositories, and which integration presets the current plan allows. |
 | `midas_plan_website_integration` | write | `integrations:write` | Inspect a GitHub repository with bounded context, detect existing MIDAS code, and generate a reviewed blog, newsletter capture or custom integration plan. The plan is saved for approval and does not modify the repository or open a pull request. |
 | `midas_open_website_integration_pr` | destructive | `integrations:write` | Open a GitHub pull request from a saved integration plan. Requires confirmSend: true and a person's approval in MIDAS Approvals; the REST open-pr route stays dashboard-session only. |
+| `midas_send_transactional_email` | write | `transactional:send` | Send an operational or transactional email through the workspace's verified Brevo sender using a stored template or inline subject/html. Preview safely with dryRun: true, or simulate without a provider call. Live sends require confirmSend: true (and human approval for outside agents). |
+| `midas_preview_transactional_template` | read | `templates:read` | Render a transactional template with supplied or sample variables without sending anything. |
+| `midas_list_transactional_logs` | read | `transactional:read` | List transactional/operational email delivery logs with status summary and filters. |
+| `midas_list_email_templates` | read | `templates:read` | List transactional/operational email templates configured in the workspace project. |
 
 ## Webhook events
 
-- Events: 14
+- Events: 20
 - Signature header: `X-Midas-Signature`
 
 | Event | Category | Description |
@@ -71,3 +75,9 @@
 | `event.tracked` | Automation | Fired when a behavioral or transactional event is accepted by the event engine. |
 | `article.published` | Town Crier | Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes. |
 | `webhook.test` | System | Fired by the Test Ping button to verify endpoint reachability and signature verification. |
+| `transactional.sent` | Transactional | Fired when a transactional or operational email is accepted by the ESP provider. |
+| `transactional.delivered` | Transactional | Fired when the ESP reports that a transactional or operational email was delivered. |
+| `transactional.bounced` | Transactional | Fired when the ESP reports a hard bounce, block or invalid address for a transactional email. The recipient is added to the all-scope blocklist. |
+| `transactional.complained` | Transactional | Fired when the ESP reports a spam complaint for a transactional email. The recipient is added to the all-scope blocklist. |
+| `transactional.failed` | Transactional | Fired when a transactional email send fails permanently after bounded retries. |
+| `transactional.suppressed` | Transactional | Fired when a transactional email is not sent because the recipient is suppressed (all-scope blocklist, prior hard bounce or complaint). |

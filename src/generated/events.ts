@@ -112,6 +112,48 @@ export const WEBHOOK_EVENTS: readonly WebhookEventDefinition[] = [
     description: "Fired by the Test Ping button to verify endpoint reachability and signature verification.",
     example: {"message":"Midas CRM webhook ping verification","subscriptionId":"cm_subscription_example","pingedAt":"2026-01-15T12:00:00.000Z"},
   },
+  {
+    name: "transactional.sent",
+    label: "Transactional sent",
+    category: "Transactional",
+    description: "Fired when a transactional or operational email is accepted by the ESP provider.",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":"<provider-id>","correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:00.000Z"},
+  },
+  {
+    name: "transactional.delivered",
+    label: "Transactional delivered",
+    category: "Transactional",
+    description: "Fired when the ESP reports that a transactional or operational email was delivered.",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":"<provider-id>","correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:02.000Z"},
+  },
+  {
+    name: "transactional.bounced",
+    label: "Transactional bounced",
+    category: "Transactional",
+    description: "Fired when the ESP reports a hard bounce, block or invalid address for a transactional email. The recipient is added to the all-scope blocklist.",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":"<provider-id>","correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:03.000Z","error":"Brevo hard_bounce"},
+  },
+  {
+    name: "transactional.complained",
+    label: "Transactional complained",
+    category: "Transactional",
+    description: "Fired when the ESP reports a spam complaint for a transactional email. The recipient is added to the all-scope blocklist.",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":"<provider-id>","correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:04.000Z","error":"Brevo complaint"},
+  },
+  {
+    name: "transactional.failed",
+    label: "Transactional failed",
+    category: "Transactional",
+    description: "Fired when a transactional email send fails permanently after bounded retries.",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":null,"correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:05.000Z","error":"Brevo rejected the request"},
+  },
+  {
+    name: "transactional.suppressed",
+    label: "Transactional suppressed",
+    category: "Transactional",
+    description: "Fired when a transactional email is not sent because the recipient is suppressed (all-scope blocklist, prior hard bounce or complaint).",
+    example: {"messageId":"txm_example","recipient":"alex@example.com","templateSlug":"order-alert","category":"operational","provider":"brevo","providerMessageId":null,"correlationId":"order-1042","metadata":{"orderCode":"JB-1042"},"occurredAt":"2026-12-30T12:00:00.500Z"},
+  },
 ];
 
 export const WEBHOOK_EVENT_NAMES: readonly string[] = WEBHOOK_EVENTS.map((event) => event.name);
