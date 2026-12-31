@@ -130,7 +130,8 @@ export function selectRelevantRepoPaths(paths: string[], preset: IntegrationPres
     .slice(0, 4);
   for (const p of integrationMatches) add(p);
 
-  if (preset === 'blog_with_newsletter') {
+  const isBlogPreset = preset === 'blog' || preset === 'blog_with_newsletter';
+  if (isBlogPreset) {
     const blogMatches = candidates
       .filter((p) => SOURCE.test(p) && BLOG_HINT.test(p) && !isIntegrationTestPath(p))
       .sort(byPriority)
@@ -142,7 +143,7 @@ export function selectRelevantRepoPaths(paths: string[], preset: IntegrationPres
   for (const p of wiring) add(p);
 
   const tests = candidates
-    .filter((p) => isIntegrationTestPath(p) && (INTEGRATION_HINT.test(p) || (preset === 'blog_with_newsletter' && BLOG_HINT.test(p))))
+    .filter((p) => isIntegrationTestPath(p) && (INTEGRATION_HINT.test(p) || ((preset === 'blog' || preset === 'blog_with_newsletter') && BLOG_HINT.test(p))))
     .sort(byPriority)
     .slice(0, 2);
   for (const p of tests) add(p);

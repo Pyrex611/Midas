@@ -1,4 +1,4 @@
-export type IntegrationPreset = 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
+export type IntegrationPreset = 'newsletter_modal' | 'blog' | 'blog_with_newsletter' | 'custom';
 
 export type IntegrationFileOperation = 'create' | 'update';
 
@@ -45,6 +45,17 @@ export interface IntegrationPlan {
 
 export const INTEGRATION_PRESET_LABELS: Record<IntegrationPreset, string> = {
   newsletter_modal: 'Newsletter signup',
+  blog: 'Blog (publish from MIDAS)',
   blog_with_newsletter: 'Blog + newsletter',
   custom: 'Custom integration',
 };
+
+/** Likely requests shown until integration usage data lets us tailor presets. */
+export const INTEGRATION_GOAL_IDEAS: string[] = [
+  'Add a blog that publishes articles from my MIDAS archive',
+  'Add a newsletter signup form to my site header and footer',
+  'Add event tracking for signups, clicks and replies',
+  'Add a pricing page with a plan comparison table',
+  'Add a waitlist form that stores emails in MIDAS',
+  'Add a docs page with my API reference and FAQ',
+];

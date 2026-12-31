@@ -1296,10 +1296,11 @@
             "type": "string",
             "enum": [
               "newsletter_modal",
+              "blog",
               "blog_with_newsletter",
               "custom"
             ],
-            "description": "Integration preset. Scout supports newsletter_modal; Chief and Syndicate also allow blog_with_newsletter and custom."
+            "description": "Integration preset. Scout supports newsletter_modal; Chief and Syndicate also allow blog (blog only, no signup form), blog_with_newsletter and custom."
           },
           "goal": {
             "type": "string",

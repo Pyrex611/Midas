@@ -3,7 +3,7 @@ import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Icons } from '../../lib/icons';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
-import { INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
+import { INTEGRATION_GOAL_IDEAS, INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
 import { RepositoryTree } from './RepositoryTree';
@@ -17,6 +17,7 @@ interface GitHubPrPanelProps {
 
 const PRESET_OPTIONS: Array<{ id: IntegrationPreset; paidOnly: boolean; label: string }> = [
   { id: 'newsletter_modal', paidOnly: false, label: 'Website Signup Modal + Proxy' },
+  { id: 'blog', paidOnly: true, label: 'Blog Section Only (publish from MIDAS, no signup form)' },
   { id: 'blog_with_newsletter', paidOnly: true, label: 'Full SEO /blog Section + Newsletter Capture' },
   { id: 'custom', paidOnly: true, label: 'Custom Goal / Event Instrumentation' },
 ];
@@ -546,7 +547,7 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                     ))}
                   </select>
                   <p className="text-[10px] text-thistle-500 mt-1">
-                    {preset === 'blog_with_newsletter'
+                    {preset === 'blog_with_newsletter' || preset === 'blog'
                       ? 'Blog pages pull live published issues from this channel\'s MIDAS public archive.'
                       : 'Used for the signup form, publishable key, and channel theme.'}
                   </p>
@@ -561,6 +562,23 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
                 placeholder="Optional details (e.g. Add /blog and comparative Mailchimp/Beehiiv refugee articles matching Royal Thistle theme)"
                 className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
               />
+              {preset === 'custom' && (
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-thistle-500 mb-1">Likely requests — pick one to start, then edit</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {INTEGRATION_GOAL_IDEAS.map((idea) => (
+                      <button
+                        key={idea}
+                        type="button"
+                        onClick={() => setGoal(idea)}
+                        className="px-2.5 py-1 rounded-lg border border-royal-700/10 bg-thistle-50 text-[10px] font-bold text-royal-800 hover:bg-thistle-100"
+                      >
+                        {idea}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-2">
                 <button

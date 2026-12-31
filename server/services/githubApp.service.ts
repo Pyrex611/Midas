@@ -434,6 +434,7 @@ export class GitHubAppService {
     const out = rawOut as Record<string, unknown>;
     if (!Array.isArray(out.files) || out.files.length === 0 || out.files.length > 12) return null;
     if (preset === 'blog_with_newsletter' && out.files.length < 3) return null;
+    if (preset === 'blog' && out.files.length < 2) return null;
 
     const updateEligible = new Map(context.relevantFiles.map((f) => [f.path.toLowerCase(), f]));
     const allowedUpdates = new Set(context.updateEligiblePaths.map((p) => p.toLowerCase()));
@@ -605,19 +606,29 @@ export class GitHubAppService {
       {
         id: 'client-sdk',
         label: 'MIDAS client SDK dependency',
-        status: hasClientDependency ? 'pass' : 'warn',
-        detail: hasClientDependency
-          ? 'package.json already includes @midas-aem/client, so generated imports resolve after install.'
-          : 'package.json does not list @midas-aem/client. Run "npm install @midas-aem/client" in the PR branch before merging; MIDAS PRs never edit package.json.',
+        status: preset === 'blog' || hasClientDependency ? 'pass' : 'warn',
+        detail:
+          preset === 'blog'
+            ? 'The blog reads the public archive JSON API directly; @midas-aem/client is not required.'
+            : hasClientDependency
+            ? 'package.json already includes @midas-aem/client, so generated imports resolve after install.'
+            : 'package.json does not list @midas-aem/client. Run "npm install @midas-aem/client" in the PR branch before merging; MIDAS PRs never edit package.json.',
       },
-      {
-        id: 'env-vars',
-        label: 'Server environment variables',
-        status: context.envExampleKeys.includes('MIDAS_API_KEY') ? 'pass' : 'warn',
-        detail: context.envExampleKeys.includes('MIDAS_API_KEY')
-          ? 'MIDAS_API_KEY is already documented in the repository env example.'
-          : 'Add MIDAS_API_KEY (server-only; never NEXT_PUBLIC_) and optional MIDAS_BACKEND_URL to your hosting environment before testing the signup form.',
-      },
+      preset === 'blog'
+        ? {
+            id: 'env-vars',
+            label: 'Server environment variables',
+            status: 'pass',
+            detail: 'No environment variables are required for the blog. Optionally set MIDAS_BACKEND_URL (defaults to https://midas.pyrexxai.com).',
+          }
+        : {
+            id: 'env-vars',
+            label: 'Server environment variables',
+            status: context.envExampleKeys.includes('MIDAS_API_KEY') ? 'pass' : 'warn',
+            detail: context.envExampleKeys.includes('MIDAS_API_KEY')
+              ? 'MIDAS_API_KEY is already documented in the repository env example.'
+              : 'Add MIDAS_API_KEY (server-only; never NEXT_PUBLIC_) and optional MIDAS_BACKEND_URL to your hosting environment before testing the signup form.',
+          },
       {
         id: 'tests',
         label: 'Test coverage',
@@ -764,7 +775,14 @@ export class GitHubAppService {
       : '/api/public/town-crier/archive/REPLACE_WITH_GONG_ID';
 
     const manifestPresetRules =
-      options.preset === 'blog_with_newsletter'
+      options.preset === 'blog'
+        ? [
+            '- Create ONLY a MIDAS-powered blog section: a blog index page and a blog article reader page. Do NOT add a newsletter signup form, embed, proxy route, or signup copy; blog publishing does not need a signup form.',
+            `- Blog index and reader pages MUST fetch published issues from the MIDAS public archive JSON API (no key required): list endpoint \`${archiveApiBase}\` and detail endpoint \`${archiveApiBase}/issues/{slug}\`. Use \`process.env.MIDAS_BACKEND_URL || 'https://midas.pyrexxai.com'\` as the backend origin.`,
+            '- Render `issue.contentHtml` (and optional `issue.blocks`) from the API and show a clear empty state when no issues are published yet. Never invent or ship fake starter articles; the blog must show real issues published from MIDAS.',
+            '- Keep each file focused and reasonably sized so it fits comfortably in one model response.',
+          ].join('\n')
+        : options.preset === 'blog_with_newsletter'
         ? [
             '- Create a complete MIDAS-powered blog section plus newsletter capture: a blog index page, a blog article reader page, a newsletter component using `<MidasEmbed />`, and a server proxy route.',
             `- Blog index and reader pages MUST fetch published issues from the MIDAS public archive JSON API (no key required): list endpoint \`${archiveApiBase}\` and detail endpoint \`${archiveApiBase}/issues/{slug}\`. Use \`process.env.MIDAS_BACKEND_URL || 'https://midas.pyrexxai.com'\` as the backend origin.`,
@@ -849,7 +867,14 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
       .map((f) => `- ${f.operation === 'update' ? 'UPDATE' : 'CREATE'} ${f.path}: ${f.description}`)
       .join('\n');
     const filePresetRules =
-      options.preset === 'blog_with_newsletter'
+      options.preset === 'blog'
+        ? [
+            '- This PR adds ONLY a MIDAS-powered blog section. Implement only the single target file above; sibling files share the planned paths.',
+            '- Do not add newsletter forms, embeds, proxy routes, or signup calls.',
+            `- Blog index and reader pages must fetch live published issues from the MIDAS public archive JSON API: list \`${archiveApiBase}\`, detail \`${archiveApiBase}/issues/{slug}\`. Use \`process.env.MIDAS_BACKEND_URL || 'https://midas.pyrexxai.com'\`. Render \`issue.contentHtml\` and handle empty/error states without fake articles.`,
+            '- Blog pages must link to the planned /blog and /blog/[slug] routes using the planned file paths.',
+          ].join('\n')
+        : options.preset === 'blog_with_newsletter'
         ? [
             '- This PR adds a MIDAS-powered blog section plus newsletter capture. Implement only the single target file above; sibling files share the planned paths.',
             "- If this is the API proxy route, export exactly: export { POST } from '@midas-aem/client/next';",

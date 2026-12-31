@@ -176,6 +176,44 @@ describe('GitHub integration plan generation', () => {
     expect(fallback.complete).not.toHaveBeenCalled();
   });
 
+  it('plans a blog-only integration without a signup form, env keys or client SDK', async () => {
+    const blogOnlyManifest = {
+      framework: 'nextjs-app',
+      prTitle: 'feat: add MIDAS-powered blog',
+      prBody: 'Adds blog index and reader pages backed by the MIDAS public archive API.',
+      files: [
+        { path: 'app/blog/page.tsx', description: 'Blog index page' },
+        { path: 'app/blog/[slug]/page.tsx', description: 'Blog article reader' },
+      ],
+    };
+    const prompts: string[] = [];
+    const primary = {
+      name: 'gemini',
+      isAvailable: async () => true,
+      complete: vi.fn(async (prompt: string) => {
+        prompts.push(prompt);
+        if (prompt.includes('Return ONLY strict JSON in this exact shape')) return JSON.stringify(blogOnlyManifest);
+        return 'export default function Blog() { return null; }';
+      }),
+    };
+    vi.spyOn(aiService, 'resolveGeminiKey').mockResolvedValue('gem-key');
+    vi.spyOn(aiService, 'createProviderInstance').mockReturnValue(primary as any);
+    vi.spyOn(aiService, 'resolveUserProvider').mockResolvedValue(primary as any);
+
+    const plan = await githubAppService.generateIntegrationFiles({
+      userId: 'u_1',
+      repoFullName: 'Pyrex611/midas-web',
+      preset: 'blog',
+    });
+
+    expect(plan.preset).toBe('blog');
+    expect(plan.files.map((f) => f.path)).toEqual(['app/blog/page.tsx', 'app/blog/[slug]/page.tsx']);
+    expect(prompts[0]).toContain('Do NOT add a newsletter signup form');
+    expect(plan.validation.checks.find((c) => c.id === 'env-vars')).toMatchObject({ status: 'pass' });
+    expect(plan.validation.checks.find((c) => c.id === 'client-sdk')).toMatchObject({ status: 'pass' });
+    expect(plan.validation.checks.find((c) => c.id === 'client-sdk')?.detail).toContain('not required');
+  });
+
   it('falls back to another provider when the primary truncates one generated file', async () => {
     const primary = {
       name: 'gemini',

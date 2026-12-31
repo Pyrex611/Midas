@@ -1,6 +1,6 @@
 export type PlanTier = 'SCOUT' | 'CHIEF' | 'SYNDICATE';
-export type IntegrationPreset = 'newsletter_modal' | 'blog_with_newsletter' | 'custom';
-export const INTEGRATION_PRESETS: IntegrationPreset[] = ['newsletter_modal', 'blog_with_newsletter', 'custom'];
+export type IntegrationPreset = 'newsletter_modal' | 'blog' | 'blog_with_newsletter' | 'custom';
+export const INTEGRATION_PRESETS: IntegrationPreset[] = ['newsletter_modal', 'blog', 'blog_with_newsletter', 'custom'];
 export function isIntegrationPreset(value: unknown): value is IntegrationPreset {
   return typeof value === 'string' && (INTEGRATION_PRESETS as string[]).includes(value);
 }
@@ -68,7 +68,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
-    allowedIntegrationPresets: ['newsletter_modal', 'blog_with_newsletter', 'custom'],
+    allowedIntegrationPresets: ['newsletter_modal', 'blog', 'blog_with_newsletter', 'custom'],
   },
   SYNDICATE: {
     tier: 'SYNDICATE',
@@ -89,7 +89,7 @@ export const PLAN_TIERS: Record<PlanTier, PlanQuotaConfig> = {
     allowAutoReplyAgent: true,
     allowTeamInvites: true,
     allowCustomTrackingDomain: true,
-    allowedIntegrationPresets: ['newsletter_modal', 'blog_with_newsletter', 'custom'],
+    allowedIntegrationPresets: ['newsletter_modal', 'blog', 'blog_with_newsletter', 'custom'],
   },
 };
 

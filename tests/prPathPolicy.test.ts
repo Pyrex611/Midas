@@ -62,5 +62,8 @@ describe('GitHub PR write policy', () => {
     expect(() =>
       check(file('app/blog/page.tsx'), ['package.json'], { preset: 'blog_with_newsletter' })
     ).not.toThrow();
+    expect(() =>
+      check(file('app/blog/page.tsx'), ['package.json'], { preset: 'blog' })
+    ).not.toThrow();
   });
 });

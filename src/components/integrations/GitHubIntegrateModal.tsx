@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
+import { INTEGRATION_GOAL_IDEAS } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
 import { RepositoryTree } from './RepositoryTree';
@@ -10,6 +11,7 @@ type Step = 'connect' | 'configure' | 'review' | 'done';
 
 const PRESETS: Array<{ id: IntegrationPreset; title: string; body: string; paidOnly: boolean }> = [
   { id: 'newsletter_modal', title: 'Newsletter signup', body: 'A signup form and the API route that keeps your key private.', paidOnly: false },
+  { id: 'blog', title: 'Blog only', body: 'Blog pages that publish from MIDAS — no signup form needed.', paidOnly: true },
   { id: 'blog_with_newsletter', title: 'Blog with signup', body: 'Blog pages that publish from MIDAS, plus the signup form.', paidOnly: true },
   { id: 'custom', title: 'Something else', body: 'Describe a MIDAS integration in your own words.', paidOnly: true },
 ];
@@ -336,7 +338,26 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                   </p>
                 )}
               </fieldset>
-              {preset === 'custom' && <textarea rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Example: add a signup form to my pricing page's footer" className={field} aria-label="Describe the integration" />}
+              {preset === 'custom' && (
+                <>
+                  <textarea rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Example: add a signup form to my pricing page's footer" className={field} aria-label="Describe the integration" />
+                  <div>
+                    <p className="text-[11px] font-bold uppercase text-thistle-500 mb-1">Likely requests — pick one to start, then edit</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {INTEGRATION_GOAL_IDEAS.map((idea) => (
+                        <button
+                          key={idea}
+                          type="button"
+                          onClick={() => setGoal(idea)}
+                          className="px-2.5 py-1 rounded-lg border border-royal-700/10 bg-thistle-50 text-[10px] font-bold text-royal-800 hover:bg-thistle-100"
+                        >
+                          {idea}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
               <div>
                 <label className="block text-[11px] font-bold uppercase text-thistle-500 mb-1" htmlFor="gh-channel">Target newsletter channel</label>
                 <select id="gh-channel" value={gongSlug} onChange={(e) => setGongSlug(e.target.value)} className={field}>
@@ -346,7 +367,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                   ))}
                 </select>
                 <p className="text-[11px] text-thistle-500 mt-1">
-                  {preset === 'blog_with_newsletter'
+                  {preset === 'blog_with_newsletter' || preset === 'blog'
                     ? 'Blog pages will read live published issues from this channel\'s MIDAS public archive.'
                     : 'Used for the signup form, publishable key, and channel theme.'}
                 </p>

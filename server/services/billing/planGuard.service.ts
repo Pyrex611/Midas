@@ -191,7 +191,9 @@ export class PlanGuardService {
     if (isAdmin || config.allowedIntegrationPresets.includes(preset)) return config;
 
     const name =
-      preset === 'blog_with_newsletter'
+      preset === 'blog'
+        ? 'Blog GitHub integration'
+        : preset === 'blog_with_newsletter'
         ? 'Blog + newsletter GitHub integration'
         : 'Custom GitHub integration';
     const err = new Error(

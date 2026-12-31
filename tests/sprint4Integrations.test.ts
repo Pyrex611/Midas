@@ -113,7 +113,16 @@ describe('Sprint 4: Refugee Migrator Suppression Hygiene, Affiliates & GitHub PR
       aiCreditsUsed: 0,
       periodResetAt: new Date(),
     });
+    await expect(guard.assertIntegrationPresetAccess('u_chief', 'blog')).resolves.toBeDefined();
     await expect(guard.assertIntegrationPresetAccess('u_chief', 'blog_with_newsletter')).resolves.toBeDefined();
     await expect(guard.assertIntegrationPresetAccess('u_chief', 'custom')).resolves.toBeDefined();
+    mocks.prismaMock.subscription.upsert.mockResolvedValue({
+      plan: 'SCOUT',
+      status: 'ACTIVE',
+      emailsSentThisMonth: 0,
+      aiCreditsUsed: 0,
+      periodResetAt: new Date(),
+    });
+    await expect(guard.assertIntegrationPresetAccess('u_scout', 'blog')).rejects.toMatchObject({ status: 403 });
   });
 });

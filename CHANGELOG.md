@@ -4,6 +4,18 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Blog-only integration preset and goal suggestions
+
+#### Added
+- **Blog-only preset (`blog`).** Publishes blog pages from the MIDAS public archive without a signup form, proxy route, `@midas-aem/client` dependency or `MIDAS_API_KEY` — the blog reads the public archive JSON API directly. Available to Chief and Syndicate alongside `blog_with_newsletter` and `custom`; Scout keeps `newsletter_modal`.
+- **Likely-request suggestions** under the Custom integration preset (blog, header/footer signup form, event tracking, pricing page, waitlist, docs) so common asks are one click away until integration usage data tailors the presets.
+
+#### Changed
+- GitHub integration UI, plan guard messages, repo context selection, MCP `preset` schema and docs now include `blog`; blog-only plans report environment and client SDK checks as not required.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Sign-in fixes, structured article blocks and publish analytics
 
 #### Fixed
