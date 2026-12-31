@@ -64,17 +64,22 @@ function getAppBasePath(): string {
 }
 
 export const supabaseAuth = {
-  async getAuthCapabilities(): Promise<{ googleOAuthEnabled: boolean; githubOAuthEnabled: boolean }> {
+  async getAuthCapabilities(): Promise<{
+    googleOAuthEnabled: boolean;
+    githubOAuthEnabled: boolean;
+    githubOAuthProviderReady: boolean;
+  }> {
     try {
       const res = await fetch('/api/config', { headers: { Accept: 'application/json' } });
-      if (!res.ok) return { googleOAuthEnabled: false, githubOAuthEnabled: false };
+      if (!res.ok) return { googleOAuthEnabled: false, githubOAuthEnabled: false, githubOAuthProviderReady: false };
       const data = await res.json().catch(() => ({}));
       return {
         googleOAuthEnabled: data?.auth?.googleOAuthEnabled === true,
         githubOAuthEnabled: data?.auth?.githubOAuthEnabled === true,
+        githubOAuthProviderReady: data?.auth?.githubOAuthProviderReady === true,
       };
     } catch {
-      return { googleOAuthEnabled: false, githubOAuthEnabled: false };
+      return { googleOAuthEnabled: false, githubOAuthEnabled: false, githubOAuthProviderReady: false };
     }
   },
 
@@ -363,6 +368,9 @@ export const supabaseAuth = {
     const capabilities = await this.getAuthCapabilities();
     if (!capabilities.githubOAuthEnabled) {
       throw new Error('GitHub sign-in is not enabled for this deployment yet. Enable the GitHub provider in Supabase (Authentication → Providers), or sign in with email below.');
+    }
+    if (!capabilities.githubOAuthProviderReady) {
+      throw new Error('Supabase has not enabled the GitHub provider yet. Turn on GitHub under Authentication → Providers in your Supabase project, then try again.');
     }
     const cfg = await getSupabaseConfig();
     const loginTarget = window.location.origin + getAppBasePath() + 'login';

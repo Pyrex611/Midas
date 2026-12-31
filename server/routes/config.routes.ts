@@ -20,6 +20,14 @@ router.get('/', async (_req, res, next) => {
         supabaseAnonKey: env.SUPABASE_ANON_KEY,
       }),
     ]);
+    // A forced "true" toggle cannot bypass Supabase: report whether the provider is actually enabled there.
+    const githubProvider = githubOAuth.source === 'flag'
+      ? await resolveGitHubOAuth({
+          mode: 'auto',
+          supabaseUrl: env.SUPABASE_URL,
+          supabaseAnonKey: env.SUPABASE_ANON_KEY,
+        })
+      : githubOAuth;
 
     res.json({
       verification: {
@@ -32,6 +40,7 @@ router.get('/', async (_req, res, next) => {
         supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
         googleOAuthEnabled: googleOAuth.enabled,
         githubOAuthEnabled: githubOAuth.enabled,
+        githubOAuthProviderReady: githubProvider.enabled,
       },
       billing: {
         provider: 'dodo',

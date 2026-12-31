@@ -55,6 +55,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   const [sendingAction, setSendingAction] = useState<'signin_mail' | 'reset' | 'password' | 'signup' | null>(null);
   const [githubLoading, setGithubLoading] = useState(false);
   const [githubOAuthEnabled, setGithubOAuthEnabled] = useState(false);
+  const [githubOAuthProviderReady, setGithubOAuthProviderReady] = useState(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -81,6 +82,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         if (active) {
           setGoogleOAuthEnabled(capabilities.googleOAuthEnabled);
           setGithubOAuthEnabled(capabilities.githubOAuthEnabled);
+          setGithubOAuthProviderReady(capabilities.githubOAuthProviderReady);
         }
       })
       .catch(() => {});
@@ -123,8 +125,10 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     sessionStorage.setItem('midas_post_login_redirect', `${relPath}${window.location.search}`);
   };
 
+  const githubUsable = githubOAuthEnabled && githubOAuthProviderReady;
+
   const handleGitHubSignIn = async () => {
-    if (!githubOAuthEnabled || githubLoading) return;
+    if (!githubUsable || githubLoading) return;
     setGithubLoading(true);
     try {
       rememberConsentRedirect();
@@ -617,12 +621,12 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                   <div className="space-y-2.5">
                     <button
                       type="button"
-                      disabled={!githubOAuthEnabled || githubLoading}
-                      aria-disabled={!githubOAuthEnabled || githubLoading}
+                      disabled={!githubUsable || githubLoading}
+                      aria-disabled={!githubUsable || githubLoading}
                       onClick={handleGitHubSignIn}
-                      title={githubOAuthEnabled ? 'Continue with GitHub' : 'GitHub sign-in is not enabled yet'}
+                      title={githubUsable ? 'Continue with GitHub' : 'GitHub sign-in is not enabled yet'}
                       className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-royal-950 border border-royal-700/12 rounded-xl text-xs font-bold text-white transition-all ${
-                        githubOAuthEnabled
+                        githubUsable
                           ? 'hover:bg-royal-800 shadow-sm glow-gold-hover cursor-pointer disabled:opacity-60'
                           : 'opacity-45 blur-[1.2px] cursor-not-allowed select-none'
                       }`}
@@ -632,9 +636,9 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                       </svg>
                       <span>{githubLoading ? 'Connecting to GitHub...' : 'Continue with GitHub'}</span>
                     </button>
-                    {!githubOAuthEnabled && (
+                    {!githubUsable && (
                       <p className="text-[11px] text-thistle-500 text-center">
-                        GitHub sign-in isn&apos;t enabled for this deployment yet. Use email below, or enable the GitHub provider in Supabase.
+                        GitHub sign-in isn&apos;t enabled in Supabase yet. Enable the GitHub provider under Authentication → Providers, or use email below.
                       </p>
                     )}
 

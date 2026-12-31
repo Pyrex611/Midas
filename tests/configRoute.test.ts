@@ -55,6 +55,32 @@ describe('GET /api/config Google OAuth flag', () => {
     expect(body.auth.githubOAuthEnabled).toBe(true);
   });
 
+  it('reports whether the GitHub provider is actually enabled in Supabase even when forced on', { timeout: 15_000 }, async () => {
+    process.env.GOOGLE_OAUTH_ENABLED = 'false';
+    process.env.GITHUB_OAUTH_ENABLED = 'true';
+    process.env.SUPABASE_URL = 'https://demo.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'anon-key';
+    const offFetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ external: { google: true, github: false } }),
+    }) as unknown as Response);
+    vi.stubGlobal('fetch', offFetch);
+
+    const offBody = await getConfig();
+    expect(offBody.auth.githubOAuthEnabled).toBe(true);
+    expect(offBody.auth.githubOAuthProviderReady).toBe(false);
+
+    const onFetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ external: { google: true, github: true } }),
+    }) as unknown as Response);
+    vi.stubGlobal('fetch', onFetch);
+    const onBody = await getConfig();
+    expect(onBody.auth.githubOAuthProviderReady).toBe(true);
+  });
+
   it('auto-detects Google and GitHub from Supabase settings in auto mode', { timeout: 15_000 }, async () => {
     process.env.GOOGLE_OAUTH_ENABLED = 'auto';
     process.env.GITHUB_OAUTH_ENABLED = 'auto';

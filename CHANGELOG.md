@@ -4,6 +4,14 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### GitHub provider readiness check
+
+#### Fixed
+- `/api/config` now also reports `auth.githubOAuthProviderReady` from Supabase's public auth settings even when `GITHUB_OAUTH_ENABLED=true` is forced in the environment. The login button and `signInWithGitHub` require the provider to actually be enabled in Supabase, so a forced toggle can no longer dead-end on Supabase's 400 "provider is not enabled" response.
+
+#### Verified
+- `npm run verify`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Dedicated GitHub integration modal, diff review and recent runs
 
 #### Changed
