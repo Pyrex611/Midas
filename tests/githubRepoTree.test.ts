@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('../server/lib/prisma', () => ({ default: { gitHubConnection: { findUnique: vi.fn() } } }));
+const prismaMock = vi.hoisted(() => ({
+  gitHubConnection: { findUnique: vi.fn() },
+  agentJob: { findMany: vi.fn() },
+}));
+vi.mock('../server/lib/prisma', () => ({ default: prismaMock }));
 
 import { githubAppService } from '../server/services/githubApp.service';
 
@@ -83,5 +87,30 @@ describe('GitHub repository tree preview', () => {
 
   it('rejects a non-numeric pull request number', async () => {
     await expect(githubAppService.getPullRequestStatus('u1', 'founder/site', 'abc')).rejects.toThrow(/pullNumber/);
+  });
+});
+
+describe('Recent GitHub integration jobs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('filters to GitHub jobs and surfaces the last error', async () => {
+    prismaMock.agentJob.findMany.mockResolvedValue([
+      { id: 'j3', status: 'FAILED', input: { kind: 'github_plan_pr', repoFullName: 'Pyrex611/Midas-web', preset: 'blog' }, result: null, error: 'GitHub not connected', createdAt: new Date('2026-12-30T10:00:00Z'), updatedAt: new Date() },
+      { id: 'j2', status: 'DONE', input: { kind: 'github_open_pr', repoFullName: 'founder/site', preset: 'blog' }, result: { prNumber: 9, prUrl: 'https://github.com/founder/site/pull/9' }, error: null, createdAt: new Date('2026-12-29T10:00:00Z'), updatedAt: new Date() },
+      { id: 'j1', status: 'DONE', input: { kind: 'agent_chat' }, result: {}, error: null, createdAt: new Date('2026-12-28T10:00:00Z'), updatedAt: new Date() },
+    ]);
+
+    const jobs = await githubAppService.listRecentJobs('u1', 5);
+    expect(jobs.map((job: any) => job.id)).toEqual(['j3', 'j2']);
+    expect(jobs[0]).toMatchObject({
+      kind: 'github_plan_pr',
+      status: 'FAILED',
+      repoFullName: 'Pyrex611/Midas-web',
+      preset: 'blog',
+      error: 'GitHub not connected',
+    });
+    expect(jobs[1]).toMatchObject({ kind: 'github_open_pr', prNumber: 9, prUrl: 'https://github.com/founder/site/pull/9' });
   });
 });

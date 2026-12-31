@@ -335,6 +335,36 @@ export class GitHubAppService {
     }));
   }
 
+  /** Recent GitHub integration jobs for the current user, including the last failure reason for debugging. */
+  public async listRecentJobs(userId: string, limit = 8) {
+    const rows = await prisma.agentJob.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      select: { id: true, status: true, input: true, result: true, error: true, createdAt: true, updatedAt: true },
+    });
+    return rows
+      .filter((row) => String((row.input as Record<string, unknown> | null)?.kind || '').startsWith('github_'))
+      .slice(0, Math.min(20, Math.max(1, limit)))
+      .map((row) => {
+        const input = (row.input && typeof row.input === 'object' ? row.input : {}) as Record<string, unknown>;
+        const result = (row.result && typeof row.result === 'object' && !Array.isArray(row.result) ? row.result : null) as Record<string, unknown> | null;
+        return {
+          id: row.id,
+          kind: String(input.kind || 'github'),
+          status: row.status,
+          repoFullName: input.repoFullName ? String(input.repoFullName) : null,
+          preset: input.preset ? String(input.preset) : null,
+          prNumber: typeof result?.prNumber === 'number' ? result.prNumber : null,
+          prUrl: result?.prUrl ? String(result.prUrl) : null,
+          fileCount: Array.isArray(result?.files) ? result.files.length : null,
+          error: row.error || null,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        };
+      });
+  }
+
   /** Bounded repository tree shown to the user before they confirm an integration plan. */
   public async getRepoTree(userId: string, repoFullNameInput: string) {
     const repoFullName = normalizeRepoFullName(repoFullNameInput);

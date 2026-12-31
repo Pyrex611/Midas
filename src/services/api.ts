@@ -53,6 +53,7 @@ export const githubAPI = {
   listRepos: () => api.get('/github/repos'),
   repoTree: (repo: string) => api.get('/github/repo-tree', { params: { repo } }),
   prStatus: (repo: string, number: number | string) => api.get('/github/pr-status', { params: { repo, number } }),
+  listJobs: (limit?: number) => api.get('/github/jobs', { params: limit ? { limit } : undefined }),
   planPr: (data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string }) =>
     runBackgroundJob('/github/plan-pr', data),
   openPr: (data: {

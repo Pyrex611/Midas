@@ -80,6 +80,16 @@ router.get('/pr-status', read, async (req: AuthRequest, res: Response) => {
 
 router.post('/plan-pr', write, startGithubPlanPr);
 
+router.get('/jobs', read, async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const limit = Number(req.query.limit) || 8;
+    const jobs = await githubAppService.listRecentJobs(req.user!.id, limit);
+    res.json({ jobs });
+  } catch (err: any) {
+    next(err);
+  }
+});
+
 router.get('/jobs/:id', read, getGithubJob);
 
 // Pull requests change a user's repository, so only a signed-in dashboard session can open them here.

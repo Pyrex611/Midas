@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 321,
+  "routeCount": 322,
   "routes": [
     {
       "method": "GET",
@@ -2448,6 +2448,23 @@
         "type": "object"
       },
       "description": "DELETE /api/github/disconnect",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/jobs",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/github/jobs",
       "source": "server/routes/github.routes.ts",
       "handler": "[inline]"
     },

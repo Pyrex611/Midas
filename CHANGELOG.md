@@ -4,6 +4,16 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Dedicated GitHub integration modal, diff review and recent runs
+
+#### Changed
+- The GitHub integration now opens in its own modal from Settings → Integrations (launcher card with connection status and recent runs), showing a big pulsing centered GitHub logo with step progress while planning and while pushing.
+- The review step summarises changes ("Edited X files, created Y files" with total +/−), lists every created/edited file with its own +/− counts, expands the actual diff on click, keeps the full viewer & signup preview behind a link, and pushes only via **Confirm and Push**.
+- Recent GitHub integration runs (plan/push status and the last error) are listed in the launcher card via `GET /api/github/jobs` so failed attempts can be diagnosed in-app.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Blog-only integration preset and goal suggestions
 
 #### Added

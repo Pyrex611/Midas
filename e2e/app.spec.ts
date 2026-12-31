@@ -656,29 +656,38 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
 
   await page.goto('/profile?tab=apiKeys');
   await expect(page.getByRole('heading', { name: 'GitHub 1-Click PR Auto-Integration' })).toBeVisible();
-  await expect(page.getByText('Repository tree')).toBeVisible();
-  await expect(page.getByText('package.json')).toBeVisible();
-  await expect(page.getByLabel('Integration Preset')).toBeHidden();
-  await page.getByRole('button', { name: 'Confirm repository' }).click();
-  await expect(page.getByLabel('Integration Preset')).toBeVisible();
-  await expect(page.getByRole('option', { name: /Full SEO/ })).toBeDisabled();
-  await expect(page.getByRole('option', { name: /Custom Goal/ })).toBeDisabled();
-  await expect(page.getByText(/Scout includes newsletter signup/)).toBeVisible();
+  await page.getByRole('button', { name: 'Open GitHub Integration' }).click();
 
-  await page.getByRole('button', { name: /1\. Inspect Repo & Plan Integration/ }).click();
-  await expect(page.getByRole('heading', { name: 'Review integration plan' })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByRole('button', { name: /NewsletterForm\.tsx/ })).toBeVisible();
+  await expect(page.getByText('Repository tree', { exact: true })).toBeVisible();
+  await expect(page.getByText('package.json')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Blog only/ })).toBeHidden();
+  await page.getByRole('button', { name: 'Confirm repository' }).click();
+  await expect(page.getByRole('button', { name: 'Newsletter signup' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Blog only/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Blog with signup/ })).toBeDisabled();
+  await expect(page.getByText(/Scout includes the newsletter signup integration/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Review changes' }).click();
+  await expect(page.getByText('Working on your repository')).toBeVisible();
+  await expect(page.getByText('Edited 1 file, created 1 file')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByText('+6 −2')).toBeVisible();
   await expect(page.getByText('Read only the files needed for this plan.')).toBeVisible();
   await expect(page.getByText('Repository code runs in GitHub checks, never inside MIDAS.')).toBeVisible();
 
   await page.getByRole('button', { name: /NewsletterForm\.tsx/ }).click();
   await expect(page.getByText('"use client";')).toBeVisible();
+  await page.getByRole('button', { name: /NewsletterForm\.tsx/ }).click();
+  await page.getByRole('button', { name: /Footer\.tsx/ }).click();
+  await expect(page.getByText(/<footer><NewsletterForm \/><\/footer>/).last()).toBeVisible();
 
+  await page.getByRole('button', { name: /Open full viewer & preview/ }).click();
   await page.getByRole('tab', { name: 'Signup preview' }).click();
   await expect(page.getByText('Stylized integration preview')).toBeVisible();
   await expect(page.getByText('Get the next issue')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to diff' }).click();
+  await expect(page.getByText('Edited 1 file, created 1 file')).toBeVisible();
 
-  await page.getByRole('button', { name: /Open Pull Request \(2 files\)/ }).click();
+  await page.getByRole('button', { name: /Confirm and Push \(2 files\)/ }).click();
   await expect(page.getByText('Pull Request #7 opened cleanly', { exact: true })).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText('What was deployed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh checks' })).toBeVisible();

@@ -5014,6 +5014,36 @@
         "x-midas-auth": "user"
       }
     },
+    "/api/github/jobs": {
+      "get": {
+        "operationId": "getApiGithubJobs",
+        "summary": "GET /api/github/jobs",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
+        ]
+      }
+    },
     "/api/github/jobs/{id}": {
       "get": {
         "operationId": "getApiGithubJobsId",
