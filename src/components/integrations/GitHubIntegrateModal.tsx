@@ -3,6 +3,7 @@ import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
+import { PrDeploymentPanel } from './PrDeploymentPanel';
 
 type Step = 'connect' | 'configure' | 'review' | 'done';
 
@@ -388,10 +389,18 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
           )}
 
           {step === 'done' && pr && (
-            <div className="text-center space-y-3 py-4">
-              <p className="font-bold text-royal-950">Pull request #{pr.prNumber} is open</p>
-              <p className="text-xs text-thistle-500">Review it, let the PR checks run, then merge when you're happy. MIDAS never merges for you.</p>
-              <a href={pr.prUrl} target="_blank" rel="noopener noreferrer" className="inline-block px-5 py-2 btn-royal rounded-xl text-xs font-bold">View on GitHub</a>
+            <div className="space-y-3 py-2">
+              <PrDeploymentPanel
+                repo={repo}
+                prNumber={pr.prNumber}
+                prUrl={pr.prUrl}
+                branchName={pr.branchName}
+                files={plan?.files?.map((file) => file.path) || []}
+                channelSlug={gongSlug}
+              />
+              <div className="text-center">
+                <button type="button" onClick={onClose} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold">Done</button>
+              </div>
             </div>
           )}
         </div>

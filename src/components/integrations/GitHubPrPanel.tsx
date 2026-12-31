@@ -6,6 +6,7 @@ import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTy
 import { INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
+import { PrDeploymentPanel } from './PrDeploymentPanel';
 
 interface GitHubPrPanelProps {
   defaultPreset?: IntegrationPreset;
@@ -501,20 +502,14 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
               )}
 
               {createdPrResult?.prUrl && (
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-emerald-950">Pull Request #{createdPrResult.prNumber} Opened Cleanly!</p>
-                    <p className="text-[11px] font-mono text-emerald-800">Branch: {createdPrResult.branchName}</p>
-                  </div>
-                  <a
-                    href={createdPrResult.prUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-1.5 bg-emerald-700 text-white rounded-lg font-bold"
-                  >
-                    Review PR on GitHub &rarr;
-                  </a>
-                </div>
+                <PrDeploymentPanel
+                  repo={selectedRepo}
+                  prNumber={createdPrResult.prNumber}
+                  prUrl={createdPrResult.prUrl}
+                  branchName={createdPrResult.branchName}
+                  files={plannedPr?.files?.map((file) => file.path) || []}
+                  channelSlug={selectedGongSlug || gongSlug}
+                />
               )}
             </>
           )}

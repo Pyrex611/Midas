@@ -36,6 +36,7 @@ import {
   refineContentDraft,
   consolidateContentDrafts,
 } from '../server/controllers/content.controller';
+import { evaluatePublishReadiness } from '../server/lib/articleChecks';
 
 const DRAFT_BODY = 'A clear practical explanation that runs long enough to pass validation. '.repeat(6);
 
@@ -144,6 +145,57 @@ describe('Content Studio service', () => {
     expect(mocks.consumeAiCredits).toHaveBeenCalledWith('u1', 2, true);
     expect(result.claimsToVerify.length).toBeGreaterThan(0);
     expect(result.claimsToVerify.join(' ')).toContain('83%');
+    expect(result.readiness.checks.map((c) => c.id)).toEqual([
+      'answer-first',
+      'verified-claims',
+      'table',
+      'faq',
+      'internal-links',
+      'clean-copy',
+    ]);
+    expect(result.readiness.checks.find((c) => c.id === 'verified-claims')?.status).toBe('warn');
+  });
+});
+
+describe('Publish readiness checklist', () => {
+  it('scores a complete article 100%', () => {
+    const body = [
+      'Deliverability is a three-record checklist that takes twenty minutes to finish.',
+      '',
+      '| Record | Purpose |',
+      '| --- | --- |',
+      '| SPF | Sender list |',
+      '',
+      '[Guide one](https://example.com/one) and [guide two](https://example.com/two) and [guide three](/blog/three).',
+      '',
+      '## Frequently asked questions',
+      '',
+      '### How long does it take?',
+      '',
+      'About twenty minutes.',
+      '',
+      '### Do I need a tool?',
+      '',
+      'No, your DNS panel is enough.',
+    ].join('\n');
+    const readiness = evaluatePublishReadiness({ body });
+    expect(readiness.score).toBe(100);
+    expect(readiness.checks.every((c) => c.status === 'pass')).toBe(true);
+  });
+
+  it('warns about unsupported claims, missing table/FAQ, link count and banned phrases', () => {
+    const readiness = evaluatePublishReadiness({
+      body: 'Short intro.',
+      claimsToVerify: ['Studies show 83% of buyers agree.'],
+      bannedHits: ['game-changer'],
+    });
+    expect(readiness.score).toBeLessThan(100);
+    const byId = Object.fromEntries(readiness.checks.map((c) => [c.id, c]));
+    expect(byId['verified-claims'].status).toBe('warn');
+    expect(byId['table'].status).toBe('warn');
+    expect(byId['faq'].status).toBe('warn');
+    expect(byId['internal-links'].status).toBe('warn');
+    expect(byId['clean-copy'].detail).toContain('game-changer');
   });
 });
 

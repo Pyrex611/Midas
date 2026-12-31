@@ -19,6 +19,7 @@ vi.mock('../server/lib/prisma', () => ({ default: mocks.prisma }));
 
 import publicRoutes from '../server/routes/public/townCrier.public.routes';
 import { publishWebBroadcast } from '../server/controllers/townCrier.controller';
+import { webhookDispatchService } from '../server/services/webhookDispatch.service';
 
 const gong = {
   id: 'gong_1',
@@ -153,14 +154,19 @@ describe('publishing WEB_ONLY essays', () => {
     mocks.prisma.userSettings.findUnique.mockResolvedValue({ publicHandle: 'acme' });
   });
 
-  it('publishes a DRAFT web essay and returns its public path', async () => {
+  it('publishes a DRAFT web essay, returns its public path, and emits article.published', async () => {
+    const dispatch = vi.spyOn(webhookDispatchService, 'dispatch').mockResolvedValue(undefined);
     mocks.prisma.newsletterBroadcast.findFirst.mockResolvedValue({
       id: 'br_1',
       userId: 'u1',
       deliveryMode: 'WEB_ONLY',
       status: 'DRAFT',
       slug: 'hello-world',
-      gong: { id: 'gong_1', slug: 'weekly' },
+      subject: 'Hello world',
+      body: '## Why\n\nHello',
+      excerpt: 'Teaser',
+      seoDescription: 'SEO',
+      gong: { id: 'gong_1', slug: 'weekly', name: 'Acme Weekly' },
     });
     mocks.prisma.newsletterBroadcast.update.mockResolvedValue({
       id: 'br_1',
@@ -170,7 +176,11 @@ describe('publishing WEB_ONLY essays', () => {
     });
 
     const res = mockRes();
-    await publishWebBroadcast({ user: { id: 'u1' }, params: { id: 'br_1' } } as any, res, vi.fn());
+    await publishWebBroadcast(
+      { user: { id: 'u1' }, params: { id: 'br_1' }, get: () => undefined } as any,
+      res,
+      vi.fn()
+    );
 
     expect(res.statusCode).toBe(200);
     expect(mocks.prisma.newsletterBroadcast.update).toHaveBeenCalledWith({
@@ -178,6 +188,43 @@ describe('publishing WEB_ONLY essays', () => {
       data: { status: 'COMPLETED', isPublicArchive: true },
     });
     expect(res.body.publicPath).toBe('/g/acme/weekly/issues/hello-world');
+    expect(dispatch).toHaveBeenCalledWith({
+      userId: 'u1',
+      event: 'article.published',
+      payload: expect.objectContaining({
+        issueId: 'br_1',
+        slug: 'hello-world',
+        title: 'Hello world',
+        path: '/g/acme/weekly/issues/hello-world',
+        url: 'https://midas.pyrexxai.com/g/acme/weekly/issues/hello-world',
+        contentHtml: expect.stringContaining('<h3>Why</h3>'),
+        gong: { id: 'gong_1', slug: 'weekly', name: 'Acme Weekly' },
+      }),
+    });
+  });
+
+  it('does not re-emit article.published for an already published essay', async () => {
+    const dispatch = vi.spyOn(webhookDispatchService, 'dispatch').mockResolvedValue(undefined);
+    const published = {
+      id: 'br_3',
+      userId: 'u1',
+      deliveryMode: 'WEB_ONLY',
+      status: 'COMPLETED',
+      slug: 'already-live',
+      subject: 'Already live',
+      body: 'Body',
+      gong: { id: 'gong_1', slug: 'weekly', name: 'Acme Weekly' },
+    };
+    mocks.prisma.newsletterBroadcast.findFirst.mockResolvedValue(published);
+    const res = mockRes();
+    await publishWebBroadcast(
+      { user: { id: 'u1' }, params: { id: 'br_3' }, get: () => undefined } as any,
+      res,
+      vi.fn()
+    );
+    expect(res.statusCode).toBe(200);
+    expect(mocks.prisma.newsletterBroadcast.update).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('refuses to publish email broadcasts through the web-only endpoint', async () => {

@@ -47,6 +47,7 @@ export const ContentStudio: React.FC = () => {
   const [consolidating, setConsolidating] = useState(false);
   const [finalDraft, setFinalDraft] = useState<FinalDraft | null>(null);
   const [claims, setClaims] = useState<string[]>([]);
+  const [readiness, setReadiness] = useState<{ score: number; checks: Array<{ id: string; label: string; status: string; detail: string }> } | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export const ContentStudio: React.FC = () => {
     setGenerating(true);
     setFinalDraft(null);
     setClaims([]);
+    setReadiness(null);
     setSavedId(null);
     setPublicPath(null);
     setSelected([]);
@@ -174,6 +176,7 @@ export const ContentStudio: React.FC = () => {
       });
       setFinalDraft(res.data?.draft || null);
       setClaims(Array.isArray(res.data?.claimsToVerify) ? res.data.claimsToVerify : []);
+      setReadiness(res.data?.readiness || null);
       toast.success('Merged into one publish-ready draft. Review flagged claims before publishing.', 'Draft Consolidated');
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not consolidate drafts'), 'Consolidate Error');
@@ -477,6 +480,30 @@ export const ContentStudio: React.FC = () => {
                 <label htmlFor="studio-final-body" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Body</label>
                 <textarea id="studio-final-body" rows={12} value={finalDraft.body} onChange={(e) => setFinalDraft({ ...finalDraft, body: e.target.value })} className={`${field} font-mono leading-relaxed`} />
               </div>
+              {readiness && (
+                <div className="p-3 rounded-xl border border-royal-700/10 bg-thistle-50/70 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-royal-950">Publish readiness</p>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${readiness.score >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                      {readiness.score}%
+                    </span>
+                  </div>
+                  <ul className="space-y-1">
+                    {readiness.checks.map((check) => (
+                      <li key={check.id} className="flex items-start gap-2">
+                        {check.status === 'pass' ? (
+                          <Icons.CheckCircle className="text-emerald-600 mt-0.5" />
+                        ) : (
+                          <Icons.Warning className="text-amber-600 mt-0.5" />
+                        )}
+                        <span>
+                          <span className="font-bold text-royal-950">{check.label}:</span> <span className="text-thistle-600">{check.detail}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {claims.length > 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                   <p className="font-bold">Review these claims before publishing:</p>

@@ -354,6 +354,46 @@ export class GitHubAppService {
     };
   }
 
+  /** Pull request state and check-run results for the deployment panel shown after opening a PR. */
+  public async getPullRequestStatus(userId: string, repoFullNameInput: string, pullNumberInput: number | string) {
+    const repoFullName = normalizeRepoFullName(repoFullNameInput);
+    if (!repoFullName) throw new Error('repoFullName must be in owner/repo format');
+    const prNumber = Number(pullNumberInput);
+    if (!Number.isInteger(prNumber) || prNumber <= 0) throw new Error('pullNumber must be a positive integer');
+    const { token } = await this.resolveTokenForUser(userId);
+    const pr = await this.ghFetch(token, `/repos/${repoFullName}/pulls/${prNumber}`);
+    const headSha = String(pr?.head?.sha || '');
+    let checks: Array<{ name: string; status: string; conclusion: string | null; url: string | null }> = [];
+    if (headSha) {
+      const runs = await this.ghFetch(token, `/repos/${repoFullName}/commits/${headSha}/check-runs?per_page=50`).catch(() => null);
+      checks = (runs?.check_runs || []).map((c: any) => ({
+        name: String(c.name || 'check'),
+        status: String(c.status || 'queued'),
+        conclusion: c.conclusion ? String(c.conclusion) : null,
+        url: c.html_url ? String(c.html_url) : null,
+      }));
+    }
+    const isOk = (c: { status: string; conclusion: string | null }) =>
+      c.status === 'completed' && ['success', 'neutral', 'skipped'].includes(String(c.conclusion));
+    return {
+      repoFullName,
+      prNumber,
+      state: String(pr?.state || 'open'),
+      draft: Boolean(pr?.draft),
+      merged: Boolean(pr?.merged),
+      mergeableState: pr?.mergeable_state ? String(pr.mergeable_state) : null,
+      htmlUrl: pr?.html_url ? String(pr.html_url) : null,
+      headSha,
+      checks,
+      summary: {
+        total: checks.length,
+        passed: checks.filter(isOk).length,
+        failed: checks.filter((c) => c.status === 'completed' && !isOk(c)).length,
+        pending: checks.filter((c) => c.status !== 'completed').length,
+      },
+    };
+  }
+
   private extractGeneratedFileCode(raw: string): string {
     let text = String(raw || '')
       .replace(/<think>[\s\S]*?<\/think>/gi, '')

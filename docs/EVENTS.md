@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/registry/events.json -->
 # MIDAS Webhook Event Catalogue
 
-- Events: 13
+- Events: 14
 - Signature header: `X-Midas-Signature`
 - Signature format: `t=<unix_sec>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw_body>">`
 - Example envelope: `{ "id": "evt_1768478400_ab12cd34", "event": "<event>", "timestamp": 1768478400, "data": { ... } }`
@@ -21,6 +21,7 @@
 | `deal.booked` | Outbound | Tracked link clicked | Fired when a tracked link in a cold outreach email is clicked. |
 | `deliverability.circuit_tripped` | Deliverability | Circuit breaker tripped | Fired when a sending domain trips the bounce or complaint circuit breaker and is paused. |
 | `event.tracked` | Automation | Behavioral event tracked | Fired when a behavioral or transactional event is accepted by the event engine. |
+| `article.published` | Town Crier | Web essay published | Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes. |
 | `webhook.test` | System | Test ping | Fired by the Test Ping button to verify endpoint reachability and signature verification. |
 
 ## Event examples
@@ -281,6 +282,34 @@ Behavioral event tracked — Fired when a behavioral or transactional event is a
       "plan": "Chief"
     },
     "actionsTriggered": 1
+  }
+}
+```
+
+### `article.published`
+
+Web essay published — Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes.
+
+```json
+{
+  "id": "evt_1768478400_ab12cd34",
+  "event": "article.published",
+  "timestamp": 1768478400,
+  "data": {
+    "issueId": "br_example",
+    "slug": "cold-email-deliverability-2027",
+    "title": "Cold email deliverability in 2027",
+    "excerpt": "A practical playbook for founders.",
+    "seoDescription": "A practical playbook for founders.",
+    "path": "/g/acme/weekly/issues/cold-email-deliverability-2027",
+    "url": "https://midas.pyrexxai.com/g/acme/weekly/issues/cold-email-deliverability-2027",
+    "contentHtml": "<h3>Why deliverability matters</h3><p>...</p>",
+    "publishedAt": "2026-01-15T12:00:00.000Z",
+    "gong": {
+      "id": "cm_gong_example",
+      "slug": "weekly",
+      "name": "Acme Weekly"
+    }
   }
 }
 ```

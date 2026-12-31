@@ -23,6 +23,25 @@ describe('GitHub repository tree preview', () => {
           ],
         };
       }
+      if (path === '/repos/founder/site/pulls/7') {
+        return {
+          state: 'open',
+          draft: false,
+          merged: false,
+          mergeable_state: 'clean',
+          html_url: 'https://github.com/founder/site/pull/7',
+          head: { sha: 'sha123' },
+        };
+      }
+      if (path === '/repos/founder/site/commits/sha123/check-runs?per_page=50') {
+        return {
+          check_runs: [
+            { name: 'build', status: 'completed', conclusion: 'success', html_url: 'https://github.com/founder/site/actions/1' },
+            { name: 'e2e', status: 'in_progress', conclusion: null, html_url: null },
+            { name: 'lint', status: 'completed', conclusion: 'failure', html_url: null },
+          ],
+        };
+      }
       throw new Error(`Unexpected GitHub path ${path}`);
     });
   });
@@ -45,5 +64,24 @@ describe('GitHub repository tree preview', () => {
 
   it('rejects repository names that are not owner/repo', async () => {
     await expect(githubAppService.getRepoTree('u1', 'not a repo')).rejects.toThrow(/owner\/repo/);
+  });
+
+  it('summarises pull request state and check-run results', async () => {
+    const status = await githubAppService.getPullRequestStatus('u1', 'founder/site', '7');
+    expect(status).toMatchObject({
+      repoFullName: 'founder/site',
+      prNumber: 7,
+      state: 'open',
+      merged: false,
+      draft: false,
+      mergeableState: 'clean',
+      headSha: 'sha123',
+      summary: { total: 3, passed: 1, failed: 1, pending: 1 },
+    });
+    expect(status.checks[0]).toMatchObject({ name: 'build', conclusion: 'success' });
+  });
+
+  it('rejects a non-numeric pull request number', async () => {
+    await expect(githubAppService.getPullRequestStatus('u1', 'founder/site', 'abc')).rejects.toThrow(/pullNumber/);
   });
 });

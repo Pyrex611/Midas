@@ -3,7 +3,7 @@ import { skillsService } from './skills.service';
 import { knowledgeBaseService } from './knowledgeBase.service';
 import { planGuardService } from './billing/planGuard.service';
 import { parseModelJson } from '../lib/safeJson';
-import { findUnverifiedClaims } from '../lib/articleChecks';
+import { evaluatePublishReadiness, findUnverifiedClaims, type ArticleReadiness } from '../lib/articleChecks';
 
 export interface ContentBriefInput {
   userId: string;
@@ -102,6 +102,7 @@ Return strict JSON: {"subject":"","body":""}`;
   }): Promise<{
     draft: { subject: string; slug: string; excerpt: string; seoDescription: string; body: string };
     claimsToVerify: string[];
+    readiness: ArticleReadiness;
   }> {
     const [cfg, kb] = await Promise.all([
       skillsService.getWorkspaceSkillSettings(input.userId, input.gongId || null),
@@ -136,6 +137,8 @@ Return strict JSON: {"subject":"","slug":"","excerpt":"","seoDescription":"under
     await planGuardService.consumeAiCredits(input.userId, 2, true);
 
     const slug = toSlug(String(parsed.slug || subject)) || `article-${Date.now()}`;
+    const claimsToVerify = findUnverifiedClaims(body, context);
+    const bannedHits = cfg.bannedLexicon?.length ? skillsService.detectBannedPhrases(`${subject}\n${body}`, cfg.bannedLexicon) : [];
     return {
       draft: {
         subject,
@@ -144,7 +147,8 @@ Return strict JSON: {"subject":"","slug":"","excerpt":"","seoDescription":"under
         seoDescription: String(parsed.seoDescription || body.slice(0, 155)).trim().slice(0, 240),
         body,
       },
-      claimsToVerify: findUnverifiedClaims(body, context),
+      claimsToVerify,
+      readiness: evaluatePublishReadiness({ body, claimsToVerify, bannedHits }),
     };
   }
 }

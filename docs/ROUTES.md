@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 319
+- Routes: 320
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -158,6 +158,7 @@
 | GET | `/api/github/jobs/:id` | user_or_api_key | `integrations:read` | Get github job | `server/routes/github.routes.ts` |
 | POST | `/api/github/open-pr` | user | — | Start github open pr | `server/routes/github.routes.ts` |
 | POST | `/api/github/plan-pr` | user_or_api_key | `integrations:write` | Start github plan pr | `server/routes/github.routes.ts` |
+| GET | `/api/github/pr-status` | user_or_api_key | `integrations:read` | GET /api/github/pr-status | `server/routes/github.routes.ts` |
 | GET | `/api/github/repo-tree` | user_or_api_key | `integrations:read` | GET /api/github/repo-tree | `server/routes/github.routes.ts` |
 | GET | `/api/github/repos` | user_or_api_key | `integrations:read` | GET /api/github/repos | `server/routes/github.routes.ts` |
 | GET | `/api/github/status` | user_or_api_key | `integrations:read` | GET /api/github/status | `server/routes/github.routes.ts` |

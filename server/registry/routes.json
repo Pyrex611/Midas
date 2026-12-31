@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 319,
+  "routeCount": 320,
   "routes": [
     {
       "method": "GET",
@@ -2482,6 +2482,23 @@
       "description": "Start github plan pr",
       "source": "server/routes/github.routes.ts",
       "handler": "startGithubPlanPr"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/pr-status",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/github/pr-status",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
     },
     {
       "method": "GET",

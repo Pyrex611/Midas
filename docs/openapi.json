@@ -5085,6 +5085,36 @@
         ]
       }
     },
+    "/api/github/pr-status": {
+      "get": {
+        "operationId": "getApiGithubPrStatus",
+        "summary": "GET /api/github/pr-status",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
+        ]
+      }
+    },
     "/api/github/repo-tree": {
       "get": {
         "operationId": "getApiGithubRepoTree",

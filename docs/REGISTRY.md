@@ -52,7 +52,7 @@
 
 ## Webhook events
 
-- Events: 13
+- Events: 14
 - Signature header: `X-Midas-Signature`
 
 | Event | Category | Description |
@@ -69,4 +69,5 @@
 | `deal.booked` | Outbound | Fired when a tracked link in a cold outreach email is clicked. |
 | `deliverability.circuit_tripped` | Deliverability | Fired when a sending domain trips the bounce or complaint circuit breaker and is paused. |
 | `event.tracked` | Automation | Fired when a behavioral or transactional event is accepted by the event engine. |
+| `article.published` | Town Crier | Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes. |
 | `webhook.test` | System | Fired by the Test Ping button to verify endpoint reachability and signature verification. |

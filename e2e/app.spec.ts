@@ -597,6 +597,34 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
   await page.route('**/api/ai/agent-jobs/job_plan', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'job_plan', status: 'DONE', result: plan }) })
   );
+  await page.route('**/api/github/open-pr', (route) =>
+    route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ jobId: 'job_open', status: 'QUEUED' }) })
+  );
+  await page.route('**/api/ai/agent-jobs/job_open', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'job_open',
+        status: 'DONE',
+        result: { prNumber: 7, prUrl: 'https://github.com/founder/site/pull/7', branchName: 'midas/integrate' },
+      }),
+    })
+  );
+  await page.route('**/api/github/pr-status**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        prNumber: 7,
+        state: 'open',
+        merged: false,
+        draft: false,
+        checks: [{ name: 'build', status: 'completed', conclusion: 'success', url: null }],
+        summary: { total: 1, passed: 1, failed: 0, pending: 0 },
+      }),
+    })
+  );
 
   await page.goto('/profile?tab=apiKeys');
   await expect(page.getByRole('heading', { name: 'GitHub 1-Click PR Auto-Integration' })).toBeVisible();
@@ -622,8 +650,15 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
   await expect(page.getByText('Stylized integration preview')).toBeVisible();
   await expect(page.getByText('Get the next issue')).toBeVisible();
 
+  await page.getByRole('button', { name: /Open Pull Request \(2 files\)/ }).click();
+  await expect(page.getByText('Pull Request #7 opened cleanly', { exact: true })).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByText('What was deployed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh checks' })).toBeVisible();
+  await expect(page.getByText('1 passed · 0 failed · 0 pending')).toBeVisible();
+  await expect(page.getByText(/Rollback:/)).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByText('Get the next issue')).toBeVisible();
+  await expect(page.getByText('What was deployed')).toBeVisible();
 });
 
 const CAMPAIGN_DETAIL = {
@@ -962,6 +997,13 @@ test('content studio generates, refines, consolidates and publishes a draft', as
           body: 'Merged body with a claim: Studies show 83% of buyers agree. '.repeat(8),
         },
         claimsToVerify: ['Studies show 83% of buyers agree.'],
+        readiness: {
+          score: 67,
+          checks: [
+            { id: 'answer-first', label: 'Answer first', status: 'warn', detail: 'Open with a one- or two-sentence answer.' },
+            { id: 'table', label: 'Table or checklist', status: 'pass', detail: 'Includes a scannable table.' },
+          ],
+        },
       }),
     })
   );
@@ -1008,6 +1050,8 @@ test('content studio generates, refines, consolidates and publishes a draft', as
 
   await page.getByRole('button', { name: /Consolidate 2 kept draft/ }).click();
   await expect(page.getByRole('heading', { name: 'Publish-ready draft' })).toBeVisible();
+  await expect(page.getByText('Publish readiness')).toBeVisible();
+  await expect(page.getByText('67%')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Studies show 83% of buyers agree.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Publish to Blog' }).click();

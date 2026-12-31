@@ -52,6 +52,7 @@ export const githubAPI = {
   disconnect: () => api.delete('/github/disconnect'),
   listRepos: () => api.get('/github/repos'),
   repoTree: (repo: string) => api.get('/github/repo-tree', { params: { repo } }),
+  prStatus: (repo: string, number: number | string) => api.get('/github/pr-status', { params: { repo, number } }),
   planPr: (data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string }) =>
     runBackgroundJob('/github/plan-pr', data),
   openPr: (data: {

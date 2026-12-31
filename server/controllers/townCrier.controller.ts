@@ -20,6 +20,9 @@ import { withCronLock } from '../lib/cronLock';
 import { logger } from '../config/logger';
 import { sequenceService } from '../services/sequence.service';
 import { consentService } from '../services/consent.service';
+import { webhookDispatchService } from '../services/webhookDispatch.service';
+import { cleanPublicIssueBody, resolveBaseUrl } from '../lib/hostedGong';
+import { renderMarkdownToHtml } from '../lib/adaptiveTemplates';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } });
 const VALID_TEMPLATE_STYLES = ['card', 'editorial', 'minimal', 'plain'] as const;
@@ -418,23 +421,35 @@ export const listBroadcasts = async (req: AuthRequest, res: Response, next: Next
     });
     const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { publicHandle: true } });
 
-    const enriched = await Promise.all(
-      broadcasts.map(async (b) => {
-        const [sent, failed, pending] = await Promise.all([
-          prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: 'SENT' } }),
-          prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: 'FAILED' } }),
-          prisma.newsletterQueueItem.count({ where: { broadcastId: b.id, status: { in: ['PENDING', 'PROCESSING'] } } }),
-        ]);
-        const publicPath =
-          b.status === 'COMPLETED' && b.isPublicArchive && b.gong
-            ? settings?.publicHandle
-              ? `/g/${settings.publicHandle}/${b.gong.slug}/issues/${b.slug || b.id}`
-              : `/g/${b.gong.id}/issues/${b.slug || b.id}`
-            : null;
+    const ids = broadcasts.map((b) => b.id);
+    const grouped = ids.length
+      ? await prisma.newsletterQueueItem.groupBy({
+          by: ['broadcastId', 'status'],
+          where: { broadcastId: { in: ids } },
+          _count: { _all: true },
+        })
+      : [];
+    const metricsByBroadcast = new Map<string, { sent: number; failed: number; pending: number }>();
+    for (const row of grouped as Array<{ broadcastId: string; status: string; _count?: { _all?: number } }>) {
+      const entry = metricsByBroadcast.get(row.broadcastId) || { sent: 0, failed: 0, pending: 0 };
+      const count = row._count?._all ?? 0;
+      if (row.status === 'SENT') entry.sent += count;
+      else if (row.status === 'FAILED') entry.failed += count;
+      else if (row.status === 'PENDING' || row.status === 'PROCESSING') entry.pending += count;
+      metricsByBroadcast.set(row.broadcastId, entry);
+    }
 
-        return { ...b, publicPath, metrics: { sent, failed, pending, total: b._count.queueItems } };
-      })
-    );
+    const enriched = broadcasts.map((b) => {
+      const metrics = metricsByBroadcast.get(b.id) || { sent: 0, failed: 0, pending: 0 };
+      const publicPath =
+        b.status === 'COMPLETED' && b.isPublicArchive && b.gong
+          ? settings?.publicHandle
+            ? `/g/${settings.publicHandle}/${b.gong.slug}/issues/${b.slug || b.id}`
+            : `/g/${b.gong.id}/issues/${b.slug || b.id}`
+          : null;
+
+      return { ...b, publicPath, metrics: { ...metrics, total: b._count.queueItems } };
+    });
 
     res.json(enriched);
   } catch (error) { next(error); }
@@ -531,7 +546,7 @@ export const publishWebBroadcast = async (req: AuthRequest, res: Response, next:
     const userId = req.user!.id;
     const broadcast = await prisma.newsletterBroadcast.findFirst({
       where: { id: req.params.id, userId },
-      include: { gong: { select: { id: true, slug: true } } },
+      include: { gong: { select: { id: true, slug: true, name: true } } },
     });
     if (!broadcast) return res.status(404).json({ error: 'Broadcast not found' });
     if (broadcast.deliveryMode !== 'WEB_ONLY') {
@@ -541,19 +556,43 @@ export const publishWebBroadcast = async (req: AuthRequest, res: Response, next:
       return res.status(400).json({ error: 'This issue cannot be published in its current state.' });
     }
 
-    const published =
-      broadcast.status === 'COMPLETED'
-        ? broadcast
-        : await prisma.newsletterBroadcast.update({
-            where: { id: broadcast.id },
-            data: { status: 'COMPLETED', isPublicArchive: true },
-          });
-    const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { publicHandle: true } });
+    const wasDraft = broadcast.status !== 'COMPLETED';
+    const published = !wasDraft
+      ? broadcast
+      : await prisma.newsletterBroadcast.update({
+          where: { id: broadcast.id },
+          data: { status: 'COMPLETED', isPublicArchive: true },
+        });
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId },
+      select: { publicHandle: true, companyName: true },
+    });
     const publicPath = broadcast.gong
       ? settings?.publicHandle
         ? `/g/${settings.publicHandle}/${broadcast.gong.slug}/issues/${published.slug || published.id}`
         : `/g/${broadcast.gong.id}/issues/${published.slug || published.id}`
       : null;
+
+    if (wasDraft) {
+      const baseUrl = typeof (req as any).get === 'function' ? resolveBaseUrl(req) : 'https://midas.pyrexxai.com';
+      const cleanBody = cleanPublicIssueBody(broadcast.body, settings?.companyName || 'The Team');
+      await webhookDispatchService.dispatch({
+        userId,
+        event: 'article.published',
+        payload: {
+          issueId: published.id,
+          slug: published.slug || broadcast.slug || published.id,
+          title: broadcast.subject,
+          excerpt: broadcast.excerpt || '',
+          seoDescription: broadcast.seoDescription || '',
+          path: publicPath,
+          url: publicPath ? `${baseUrl}${publicPath}` : null,
+          contentHtml: renderMarkdownToHtml(cleanBody),
+          publishedAt: new Date().toISOString(),
+          gong: broadcast.gong ? { id: broadcast.gong.id, slug: broadcast.gong.slug, name: broadcast.gong.name } : null,
+        },
+      });
+    }
 
     res.json({ success: true, broadcast: published, publicPath });
   } catch (error) { next(error); }

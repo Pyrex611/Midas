@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Blog publish webhook, PR checks panel and publish readiness
+
+#### Added
+- **`article.published` webhook event.** Publishing a web-only essay now dispatches a signed `article.published` event (issue id, slug, title, excerpt, SEO description, public path + absolute URL, rendered `contentHtml`, channel) to subscribed webhooks, so any website or headless blog can receive published essays without GitHub. Re-publishing an already completed issue does not dispatch again.
+- **Pull request checks and deployment summary.** `GET /api/github/pr-status` returns PR state and check-run results. After opening an integration PR, MIDAS shows live check results (auto-refresh), the deployed files, the required `MIDAS_API_KEY` / `MIDAS_BACKEND_URL` environment variables, the target channel, and rollback steps.
+- **Pre-publish readiness checklist** in Content Studio: answer-first opening, sourced numbers, table/checklist, FAQ, 3–5 links, banned phrases, with a 0–100 score.
+
+#### Changed
+- Broadcast listing now aggregates queue metrics with one grouped query instead of three count queries per broadcast.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Content Studio, GitHub repo-tree confirmation and production DB TLS fix
 
 #### Added

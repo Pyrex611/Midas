@@ -99,6 +99,13 @@ export const WEBHOOK_EVENTS: readonly WebhookEventDefinition[] = [
     example: {"eventId":"cm_behavioral_event_example","email":"alex@example.com","eventName":"trial.expiring","properties":{"daysLeft":3,"plan":"Chief"},"actionsTriggered":1},
   },
   {
+    name: "article.published",
+    label: "Web essay published",
+    category: "Town Crier",
+    description: "Fired when a web-only essay is published to the public blog archive, for any website or headless blog that subscribes.",
+    example: {"issueId":"br_example","slug":"cold-email-deliverability-2027","title":"Cold email deliverability in 2027","excerpt":"A practical playbook for founders.","seoDescription":"A practical playbook for founders.","path":"/g/acme/weekly/issues/cold-email-deliverability-2027","url":"https://midas.pyrexxai.com/g/acme/weekly/issues/cold-email-deliverability-2027","contentHtml":"<h3>Why deliverability matters</h3><p>...</p>","publishedAt":"2026-01-15T12:00:00.000Z","gong":{"id":"cm_gong_example","slug":"weekly","name":"Acme Weekly"}},
+  },
+  {
     name: "webhook.test",
     label: "Test ping",
     category: "System",
