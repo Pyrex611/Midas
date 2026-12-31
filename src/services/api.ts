@@ -637,6 +637,8 @@ export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getFunnel: (days = 30) => api.get('/admin/funnel', { params: { days } }),
   getServicesHealth: () => api.get('/admin/services-health'),
+  getLogs: (params?: { level?: string; source?: string; requestId?: string; q?: string; limit?: number }) =>
+    api.get('/admin/logs', { params }),
   clearLock: (lockName: string) => api.post(`/admin/locks/${lockName}/clear`),
   listUsers: () => api.get('/admin/users'),
   toggleUserAdmin: (userId: string, isAdmin: boolean) =>

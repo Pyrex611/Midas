@@ -477,6 +477,30 @@ test('admin dashboard shows activation funnel from recorded product events', asy
   await page.route('**/api/admin/services-health', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ database: 'ok' }) })
   );
+  await page.route('**/api/admin/logs**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        logs: [
+          {
+            id: 'log_1',
+            level: 'error',
+            source: 'http',
+            message: 'Database connection refused',
+            path: '/api/town-crier/broadcasts',
+            method: 'GET',
+            statusCode: 500,
+            requestId: 'req_abc123',
+            context: { stack: 'Error: refused' },
+            createdAt: '2026-12-30T10:00:00.000Z',
+          },
+        ],
+        total: 1,
+        limit: 100,
+      }),
+    })
+  );
   await page.route('**/api/admin/funnel**', (route) =>
     route.fulfill({
       status: 200,
@@ -501,6 +525,10 @@ test('admin dashboard shows activation funnel from recorded product events', asy
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Activation funnel — last 30 days' })).toBeVisible();
   await expect(page.getByText('40%', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'System error logs' })).toBeVisible();
+  await expect(page.getByText('Database connection refused')).toBeVisible();
+  await expect(page.getByText('req_abc123')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download JSON' })).toBeEnabled();
   await expect(page.getByText('Sent their first email')).toBeVisible();
   await expect(page.getByText('4 (40% of signups)')).toBeVisible();
   await expect(page.getByText(/Signup base: 10 new accounts/)).toBeVisible();

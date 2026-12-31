@@ -11,6 +11,7 @@ import {
   getAdminAccessStatus,
   toggleUserAdmin,
   getActivationFunnel,
+  listSystemLogs,
 } from '../controllers/admin.controller';
 import { requireAdmin } from '../middleware/requireAdmin.middleware';
 
@@ -26,6 +27,7 @@ router.post('/unlock', unlockAdminAccess);
 router.get('/stats', requireAdmin, getPlatformStats);
 router.get('/funnel', requireAdmin, getActivationFunnel);
 router.get('/services-health', requireAdmin, getSystemServicesHealth);
+router.get('/logs', requireAdmin, listSystemLogs);
 router.post('/locks/:name/clear', requireAdmin, clearCronLock);
 router.get('/users', requireAdmin, listUsers);
 router.post('/users/:id/admin', requireAdmin, toggleUserAdmin);

@@ -1229,3 +1229,22 @@ model ProductEvent {
   @@index([userId, event])
   @@index([createdAt])
 }
+
+model SystemLog {
+  id         String   @id @default(cuid())
+  level      String   @default("error")
+  source     String
+  message    String
+  path       String?
+  method     String?
+  statusCode Int?     @map("status_code")
+  requestId  String?  @map("request_id")
+  userId     String?  @map("user_id")
+  context    Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([requestId])
+  @@map("system_logs")
+}

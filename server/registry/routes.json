@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 320,
+  "routeCount": 321,
   "routes": [
     {
       "method": "GET",
@@ -200,6 +200,21 @@
       "description": "Clear cron lock",
       "source": "server/routes/admin.routes.ts",
       "handler": "clearCronLock"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/logs",
+      "auth": "admin",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List system logs",
+      "source": "server/routes/admin.routes.ts",
+      "handler": "listSystemLogs"
     },
     {
       "method": "POST",

@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 320
+- Routes: 321
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -18,6 +18,7 @@
 | POST | `/api/admin/domains/:id/unpause` | admin | — | Unpause domain | `server/routes/admin.routes.ts` |
 | GET | `/api/admin/funnel` | admin | — | Get activation funnel | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/locks/:name/clear` | admin | — | Clear cron lock | `server/routes/admin.routes.ts` |
+| GET | `/api/admin/logs` | admin | — | List system logs | `server/routes/admin.routes.ts` |
 | POST | `/api/admin/migration/neon-to-supabase` | admin | — | POST /api/admin/migration/neon-to-supabase | `server/routes/migration.routes.ts` |
 | GET | `/api/admin/migration/tables` | admin | — | GET /api/admin/migration/tables | `server/routes/migration.routes.ts` |
 | GET | `/api/admin/services-health` | admin | — | Get system services health | `server/routes/admin.routes.ts` |

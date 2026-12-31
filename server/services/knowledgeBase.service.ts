@@ -240,23 +240,28 @@ export class KnowledgeBaseService {
       knowledgeBaseId?: string | null;
     }
   ): Promise<string | null> {
-    let targetKbId = options?.knowledgeBaseId || null;
+    let targetKbId: string | null = null;
+
+    if (options?.knowledgeBaseId) {
+      const owned = await prisma.knowledgeBase.findFirst({ where: { id: options.knowledgeBaseId, userId }, select: { id: true } });
+      targetKbId = owned?.id || null;
+    }
 
     if (!targetKbId && options?.campaignId) {
-      const camp = await prisma.campaign.findUnique({ where: { id: options.campaignId }, select: { knowledgeBaseId: true } });
+      const camp = await prisma.campaign.findFirst({ where: { id: options.campaignId, userId }, select: { knowledgeBaseId: true } });
       targetKbId = camp?.knowledgeBaseId || null;
     }
 
     if (!targetKbId && options?.broadcastId) {
-      const b = await prisma.newsletterBroadcast.findUnique({
-        where: { id: options.broadcastId },
+      const b = await prisma.newsletterBroadcast.findFirst({
+        where: { id: options.broadcastId, userId },
         select: { knowledgeBaseId: true, gong: { select: { knowledgeBaseId: true } } },
       });
       targetKbId = b?.knowledgeBaseId || b?.gong?.knowledgeBaseId || null;
     }
 
     if (!targetKbId && options?.gongId) {
-      const g = await prisma.gong.findUnique({ where: { id: options.gongId }, select: { knowledgeBaseId: true } });
+      const g = await prisma.gong.findFirst({ where: { id: options.gongId, userId }, select: { knowledgeBaseId: true } });
       targetKbId = g?.knowledgeBaseId || null;
     }
 
@@ -271,8 +276,8 @@ export class KnowledgeBaseService {
 
     if (!targetKbId) return null;
 
-    const kb = await prisma.knowledgeBase.findUnique({
-      where: { id: targetKbId },
+    const kb = await prisma.knowledgeBase.findFirst({
+      where: { id: targetKbId, userId },
       include: {
         resources: {
           where: { isActive: true },

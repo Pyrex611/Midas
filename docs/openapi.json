@@ -366,6 +366,33 @@
         "x-midas-auth": "admin"
       }
     },
+    "/api/admin/logs": {
+      "get": {
+        "operationId": "getApiAdminLogs",
+        "summary": "List system logs",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "admin"
+      }
+    },
     "/api/admin/migration/neon-to-supabase": {
       "post": {
         "operationId": "postApiAdminMigrationNeonToSupabase",

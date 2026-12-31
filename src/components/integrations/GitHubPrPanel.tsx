@@ -6,6 +6,7 @@ import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTy
 import { INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
+import { RepositoryTree } from './RepositoryTree';
 import { PrDeploymentPanel } from './PrDeploymentPanel';
 
 interface GitHubPrPanelProps {
@@ -33,6 +34,12 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
   const [patInput, setPatInput] = useState('');
   const [selectedRepo, setSelectedRepo] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [repoOpen, setRepoOpen] = useState(false);
+  const [repoQuery, setRepoQuery] = useState('');
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [newPat, setNewPat] = useState('');
+  const [updatingAccess, setUpdatingAccess] = useState(false);
+  const [refreshingRepos, setRefreshingRepos] = useState(false);
 
   const [preset, setPreset] = useState<IntegrationPreset>(defaultPreset);
   const [goal, setGoal] = useState(defaultGoal);
@@ -81,6 +88,48 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
       }
     } catch {} finally {
       setLoading(false);
+    }
+  };
+
+  const filteredRepos = useMemo(() => {
+    const q = repoQuery.trim().toLowerCase();
+    return repos.filter((r: any) => !q || String(r.fullName || '').toLowerCase().includes(q)).slice(0, 60);
+  }, [repos, repoQuery]);
+
+  const refreshRepos = async () => {
+    setRefreshingRepos(true);
+    try {
+      const res = await githubAPI.getStatus(true);
+      setStatus(res.data);
+      const repoRes = await githubAPI.listRepos();
+      const nextRepos = repoRes.data || [];
+      setRepos(nextRepos);
+      if (selectedRepo && !nextRepos.some((r: any) => r.fullName === selectedRepo) && nextRepos[0]?.fullName) {
+        setSelectedRepo(nextRepos[0].fullName);
+      }
+      toast.success(`Repository list refreshed — ${nextRepos.length} repositor${nextRepos.length === 1 ? 'y' : 'ies'} available`, 'Access Updated');
+      setAccessOpen(false);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not refresh repositories'), 'Access Error');
+    } finally {
+      setRefreshingRepos(false);
+    }
+  };
+
+  const replacePat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPat.trim().length < 20) return;
+    setUpdatingAccess(true);
+    try {
+      await githubAPI.connectPat(newPat.trim());
+      setNewPat('');
+      toast.success('GitHub token updated with its new repository access', 'GitHub Updated');
+      await loadStatus();
+      setAccessOpen(false);
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not update GitHub token'), 'Access Error');
+    } finally {
+      setUpdatingAccess(false);
     }
   };
 
@@ -309,28 +358,115 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
         <div className="space-y-4">
           <div>
             <label htmlFor="gh-target-repo" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Repository</label>
-            {repos.length > 0 ? (
-              <select
+            <div className="relative">
+              <button
                 id="gh-target-repo"
-                value={selectedRepo}
-                onChange={(e) => setSelectedRepo(e.target.value)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={repoOpen}
+                aria-label="Target Repository"
+                onClick={() => setRepoOpen((open) => !open)}
+                className="w-full px-3 py-2.5 bg-thistle-50 border border-royal-700/10 rounded-xl flex items-center justify-between gap-2 text-left"
               >
-                {repos.map((r) => (
-                  <option key={r.fullName} value={r.fullName}>
-                    {r.fullName} ({r.defaultBranch})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                id="gh-target-repo"
-                type="text"
-                value={selectedRepo}
-                onChange={(e) => setSelectedRepo(e.target.value)}
-                placeholder="owner/repo"
-                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold"
-              />
+                <span className="font-mono font-bold text-royal-950 truncate">{selectedRepo || 'Choose a repository'}</span>
+                <i className="lni lni-chevron-down text-thistle-500" aria-hidden="true" />
+              </button>
+              {repoOpen && (
+                <div className="absolute z-20 mt-1 w-full bg-white border border-royal-700/10 rounded-xl shadow-lg p-2 space-y-1.5">
+                  <input
+                    autoFocus
+                    value={repoQuery}
+                    onChange={(e) => setRepoQuery(e.target.value)}
+                    placeholder="Search repositories"
+                    aria-label="Search repositories"
+                    className="w-full px-2.5 py-1.5 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs"
+                  />
+                  <ul role="listbox" aria-label="Repositories" className="max-h-56 overflow-y-auto divide-y divide-royal-700/5">
+                    {filteredRepos.map((r: any) => (
+                      <li key={r.fullName} role="option" aria-selected={r.fullName === selectedRepo}>
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedRepo(r.fullName); setRepoOpen(false); setRepoQuery(''); }}
+                          className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-thistle-100 text-xs flex items-center justify-between gap-2"
+                        >
+                          <span className="font-mono font-bold text-royal-950 truncate">{r.fullName}</span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            {r.private && <span className="px-1.5 py-0.5 rounded bg-thistle-100 text-royal-800 text-[9px] font-bold uppercase">private</span>}
+                            <span className="text-[10px] text-thistle-500">{r.defaultBranch}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                    {filteredRepos.length === 0 && <li className="px-2.5 py-2 text-xs text-thistle-500">No matching repositories</li>}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+              <p className="text-[10px] text-thistle-500">
+                {repos.length} repositor{repos.length === 1 ? 'y' : 'ies'} available to MIDAS
+                {repoQuery && filteredRepos.length !== repos.length ? ` · ${filteredRepos.length} shown` : ''}.
+              </p>
+              <button
+                type="button"
+                onClick={() => setAccessOpen((open) => !open)}
+                aria-label="Add or change repository access"
+                aria-expanded={accessOpen}
+                title="Add or change repository access"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-royal-700/12 bg-white hover:bg-thistle-100 text-royal-800"
+              >
+                <Icons.Plus />
+              </button>
+            </div>
+            {accessOpen && (
+              <div className="mt-2 p-3.5 rounded-xl border border-royal-700/10 bg-thistle-50/70 space-y-3 text-xs">
+                <div>
+                  <p className="font-bold text-royal-950">Repository access</p>
+                  <p className="text-[11px] text-thistle-500 mt-0.5">
+                    {status?.authType === 'APP_INSTALLATION'
+                      ? 'Control which repositories the MIDAS GitHub App can use on GitHub — all repositories, selected ones, or personal and organization repos — then refresh this list.'
+                      : 'A fine-grained token allows all repositories or only the ones you pick on GitHub. After changing its access, replace the token below.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {status?.manageAccessUrl && (
+                    <a href={status.manageAccessUrl} target="_blank" rel="noopener noreferrer" className="inline-flex px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950">
+                      {status.authType === 'APP_INSTALLATION' ? 'Manage repositories on GitHub' : 'Manage token repositories on GitHub'} &rarr;
+                    </a>
+                  )}
+                  {status?.githubAppConfigured && status?.installUrl && status?.authType !== 'APP_INSTALLATION' && (
+                    <a href={status.installUrl} target="_blank" rel="noopener noreferrer" className="inline-flex px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950">
+                      Install the GitHub App &rarr;
+                    </a>
+                  )}
+                </div>
+                {status?.authType === 'APP_INSTALLATION' ? (
+                  <button type="button" onClick={refreshRepos} disabled={refreshingRepos} className="px-4 py-2 btn-royal rounded-lg font-bold disabled:opacity-50">
+                    {refreshingRepos ? 'Refreshing...' : 'I have updated access — refresh repositories'}
+                  </button>
+                ) : (
+                  <form onSubmit={replacePat} className="space-y-2">
+                    <label htmlFor="gh-replace-pat" className="block text-[10px] font-bold uppercase text-thistle-500">Replace token after changing its repository access</label>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        id="gh-replace-pat"
+                        type="password"
+                        autoComplete="off"
+                        value={newPat}
+                        onChange={(e) => setNewPat(e.target.value)}
+                        placeholder="github_pat_..."
+                        className="flex-1 min-w-[200px] px-3 py-2 bg-white border border-royal-700/10 rounded-xl font-mono text-xs"
+                      />
+                      <button type="submit" disabled={updatingAccess || newPat.trim().length < 20} className="px-4 py-2 btn-royal rounded-lg font-bold disabled:opacity-50">
+                        {updatingAccess ? 'Updating...' : 'Update token'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+                <button type="button" onClick={refreshRepos} disabled={refreshingRepos} className="text-[11px] font-bold text-royal-800 underline">
+                  {refreshingRepos ? 'Refreshing...' : 'Refresh repository list'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -348,14 +484,10 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
               {treeError && <p role="alert" className="text-[11px] text-rose-700">{treeError}</p>}
               {tree && (
                 <>
-                  <ul aria-label="Repository files" className="max-h-40 overflow-y-auto rounded-lg border border-royal-700/10 bg-white divide-y divide-royal-700/5 font-mono text-[11px] text-royal-800">
-                    {tree.entries.slice(0, 80).map((entry) => (
-                      <li key={entry.path} className="px-2.5 py-1 truncate">{entry.path}</li>
-                    ))}
-                  </ul>
-                  {tree.totalFiles > 80 && (
+                  <RepositoryTree entries={tree.entries} />
+                  {tree.totalFiles > tree.entries.length && (
                     <p className="text-[10px] text-thistle-500">
-                      Showing the first 80 of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
+                      Showing the first {tree.entries.length} of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
                     </p>
                   )}
                   {treeConfirmed ? (

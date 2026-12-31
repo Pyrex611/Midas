@@ -2,6 +2,7 @@ import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { notificationService } from './notification.service';
+import { systemLogService } from './systemLog.service';
 
 const QUIET_MS = 30 * 60 * 1000;
 
@@ -20,6 +21,12 @@ class IncidentService {
     const now = Date.now();
     if (now - (this.lastSent.get(key) || 0) < QUIET_MS) return false;
     this.lastSent.set(key, now);
+    void systemLogService.record({
+      level: 'error',
+      source: 'incident',
+      message: title,
+      context: { key, detail: detail.slice(0, 1500) },
+    });
     try {
       const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true, email: true }, take: 20 });
       const text = `${title}\n\n${detail.slice(0, 1500)}\n\nTime: ${new Date().toISOString()}`;

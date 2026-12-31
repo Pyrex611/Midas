@@ -3,6 +3,7 @@ import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
 import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
+import { RepositoryTree } from './RepositoryTree';
 import { PrDeploymentPanel } from './PrDeploymentPanel';
 
 type Step = 'connect' | 'configure' | 'review' | 'done';
@@ -277,14 +278,10 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                   {treeError && <p role="alert" className="text-[11px] text-rose-700">{treeError}</p>}
                   {tree && (
                     <>
-                      <ul aria-label="Repository files" className="max-h-40 overflow-y-auto rounded-lg border border-royal-700/10 bg-white divide-y divide-royal-700/5 font-mono text-[11px] text-royal-800">
-                        {tree.entries.slice(0, 80).map((entry) => (
-                          <li key={entry.path} className="px-2.5 py-1 truncate">{entry.path}</li>
-                        ))}
-                      </ul>
-                      {tree.totalFiles > 80 && (
+                      <RepositoryTree entries={tree.entries} />
+                      {tree.totalFiles > tree.entries.length && (
                         <p className="text-[10px] text-thistle-500">
-                          Showing the first 80 of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
+                          Showing the first {tree.entries.length} of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
                         </p>
                       )}
                       {treeConfirmed ? (

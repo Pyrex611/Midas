@@ -5,6 +5,7 @@ import { AdminAuthRequest } from '../middleware/requireAdmin.middleware';
 import { verifyMasterPassphrase, generateOperatorToken } from '../lib/operatorAuth';
 import { aiService } from '../services/ai.service';
 import { logger } from '../config/logger';
+import { systemLogService } from '../services/systemLog.service';
 
 /**
  * GET /api/admin/access-status
@@ -327,5 +328,19 @@ export const getActivationFunnel = async (req: AuthRequest, res: Response, next:
       activationRate: denominator > 0 ? Math.round((firstEmailUsers / denominator) * 1000) / 10 : 0,
       steps,
     });
+  } catch (error) { next(error); }
+};
+
+/** GET /api/admin/logs — recent persisted server errors/incidents for debugging. */
+export const listSystemLogs = async (req: AdminAuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const result = await systemLogService.list({
+      level: typeof req.query.level === 'string' ? req.query.level : undefined,
+      source: typeof req.query.source === 'string' ? req.query.source : undefined,
+      requestId: typeof req.query.requestId === 'string' ? req.query.requestId : undefined,
+      q: typeof req.query.q === 'string' ? req.query.q : undefined,
+      limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+    });
+    res.json(result);
   } catch (error) { next(error); }
 };

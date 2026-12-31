@@ -22,6 +22,11 @@ export const AdminDashboard: React.FC = () => {
 
   const [servicesHealth, setServicesHealth] = useState<any>(null);
   const [probingServices, setProbingServices] = useState(false);
+  const [logs, setLogs] = useState<any[]>([]);
+  const [logsTotal, setLogsTotal] = useState(0);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logLevel, setLogLevel] = useState('');
+  const [logQuery, setLogQuery] = useState('');
 
   const [neonSourceUrl, setNeonSourceUrl] = useState('');
   const [migratingNeon, setMigratingNeon] = useState(false);
@@ -68,6 +73,35 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const fetchLogs = useCallback(async (opts?: { level?: string; q?: string }) => {
+    setLogsLoading(true);
+    try {
+      const res = await adminAPI.getLogs({
+        level: (opts?.level ?? logLevel) || undefined,
+        q: (opts?.q ?? logQuery).trim() || undefined,
+        limit: 100,
+      });
+      setLogs(Array.isArray(res.data?.logs) ? res.data.logs : []);
+      setLogsTotal(Number(res.data?.total) || 0);
+    } catch {
+      // Keep the last list on transient failures.
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [logLevel, logQuery]);
+
+  const downloadLogs = () => {
+    const blob = new Blob([JSON.stringify(logs, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `midas-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -83,6 +117,7 @@ export const AdminDashboard: React.FC = () => {
       setUsers(usersRes.data || []);
       setDomains(domainsRes.data || []);
       await fetchServicesHealth();
+      void fetchLogs();
     } catch (err: any) {
       const msg = getErrorMessage(err, 'Failed to load operator metrics');
       setError(msg);
@@ -540,6 +575,113 @@ export const AdminDashboard: React.FC = () => {
           ))}
         </div>
       )}
+
+      <div className="card-midas rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-royal-700/10">
+          <div>
+            <h2 className="text-base font-black text-royal-950 tracking-tight">System error logs</h2>
+            <p className="text-xs text-thistle-500 mt-0.5">
+              Server errors and incidents recorded for the last 30 days, with request IDs. Share the downloaded JSON to debug a failure.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              aria-label="Log level"
+              value={logLevel}
+              onChange={(e) => setLogLevel(e.target.value)}
+              className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg font-bold text-royal-950"
+            >
+              <option value="">All levels</option>
+              <option value="error">Errors</option>
+              <option value="warn">Warnings</option>
+              <option value="info">Info</option>
+            </select>
+            <input
+              type="search"
+              aria-label="Search logs"
+              value={logQuery}
+              onChange={(e) => setLogQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') fetchLogs(); }}
+              placeholder="Request ID, path or message"
+              className="px-2.5 py-1.5 bg-white border border-royal-700/10 rounded-lg text-royal-950 w-48 sm:w-56"
+            />
+            <button
+              type="button"
+              onClick={() => fetchLogs()}
+              disabled={logsLoading}
+              className="px-3 py-1.5 btn-royal rounded-lg font-bold"
+            >
+              {logsLoading ? 'Loading...' : 'Search'}
+            </button>
+            <button
+              type="button"
+              onClick={downloadLogs}
+              disabled={logs.length === 0}
+              className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950 disabled:opacity-50"
+            >
+              Download JSON
+            </button>
+          </div>
+        </div>
+
+        {logs.length === 0 ? (
+          <p className="py-6 text-center text-xs text-thistle-500">
+            {logsLoading ? 'Loading logs...' : 'No errors recorded. Nice and quiet.'}
+          </p>
+        ) : (
+          <>
+            <p className="text-[11px] text-thistle-500">Showing {logs.length} of {logsTotal} entr{logsTotal === 1 ? 'y' : 'ies'}.</p>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+                <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider border-b border-royal-700/10">
+                  <tr>
+                    <th className="py-2.5 px-3">When</th>
+                    <th className="py-2.5 px-3">Level</th>
+                    <th className="py-2.5 px-3">Source</th>
+                    <th className="py-2.5 px-3">Request</th>
+                    <th className="py-2.5 px-3">Message</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-royal-700/10 text-royal-950">
+                  {logs.map((entry) => (
+                    <tr key={entry.id} className="align-top hover:bg-thistle-50/80">
+                      <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap text-thistle-500">
+                        {new Date(entry.createdAt).toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          entry.level === 'error' ? 'bg-rose-50 text-rose-700' : entry.level === 'warn' ? 'bg-amber-50 text-amber-800' : 'bg-thistle-100 text-royal-800'
+                        }`}>
+                          {entry.level}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px]">{entry.source}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px]">
+                        {entry.method ? `${entry.method} ` : ''}{entry.path || '—'}
+                        {entry.statusCode ? ` · ${entry.statusCode}` : ''}
+                        {entry.requestId ? (
+                          <span className="block text-thistle-500">{entry.requestId}</span>
+                        ) : null}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <p className="break-words">{entry.message}</p>
+                        {entry.context && (
+                          <details className="mt-1">
+                            <summary className="cursor-pointer text-[11px] font-bold text-royal-700">Details</summary>
+                            <pre className="mt-1 p-2 rounded-lg bg-thistle-50 border border-royal-700/10 text-[10px] overflow-x-auto whitespace-pre-wrap break-words">
+                              {JSON.stringify(entry.context, null, 2)}
+                            </pre>
+                          </details>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
 
       {funnel && (
         <div className="card-midas rounded-2xl p-6 space-y-4">

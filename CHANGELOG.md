@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Repository tree, GitHub access controls and persisted error logs
+
+#### Added
+- **Persisted system error logs.** 5xx responses and platform incidents are stored in `system_logs` (request ID, method/path, status, user, redacted context; 30-day retention) and shown in the admin dashboard under **System error logs** with level filters, search and a JSON download (`GET /api/admin/logs`). Console JSON logs continue to feed Vercel runtime logs.
+- **GitHub repository access controls.** The repository picker is now a searchable dropdown showing private badges and default branches, with a `+` access panel to manage repositories on GitHub (all, selected, personal or organization repos), refresh the list after granting access, or replace a fine-grained token.
+
+#### Changed
+- Repository tree previews in both GitHub integration UIs render as a nested, collapsible directory tree instead of a flat list.
+- Knowledge-base prompt context lookups now verify the caller owns the referenced campaign, gong, broadcast and knowledge base, preventing cross-workspace context reads.
+
+#### Verified
+- `npm run verify`, `npm run docs:check`, `npm run migrations:check -- --static-only`, `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Blog publish webhook, PR checks panel and publish readiness
 
 #### Added
