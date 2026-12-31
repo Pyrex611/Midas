@@ -5,6 +5,7 @@ import { Icons } from '../../lib/icons';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
 import { INTEGRATION_PRESET_LABELS } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
+import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
 
 interface GitHubPrPanelProps {
   defaultPreset?: IntegrationPreset;
@@ -42,6 +43,16 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
   const [viewerOpen, setViewerOpen] = useState(false);
   const [openingPr, setOpeningPr] = useState(false);
   const [createdPrResult, setCreatedPrResult] = useState<any>(null);
+  const [tree, setTree] = useState<{
+    repoFullName: string;
+    defaultBranch: string;
+    totalFiles: number;
+    truncated: boolean;
+    entries: Array<{ path: string; size: number | null }>;
+  } | null>(null);
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [treeError, setTreeError] = useState('');
+  const [treeConfirmed, setTreeConfirmed] = useState(false);
 
   const allowedPresets = useMemo<IntegrationPreset[]>(() => {
     const raw = status?.allowedIntegrationPresets;
@@ -90,6 +101,33 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
     const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
     return () => clearInterval(timer);
   }, [planning, openingPr]);
+
+  useEffect(() => {
+    setTree(null);
+    setTreeError('');
+    setTreeConfirmed(false);
+    const repoName = selectedRepo.trim();
+    if (!status?.connected || !/^[^/\s]+\/[^/\s]+$/.test(repoName)) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setTreeLoading(true);
+      githubAPI
+        .repoTree(repoName)
+        .then((res) => {
+          if (!cancelled) setTree(res.data);
+        })
+        .catch((err) => {
+          if (!cancelled) setTreeError(getErrorMessage(err, 'Could not read the repository tree'));
+        })
+        .finally(() => {
+          if (!cancelled) setTreeLoading(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [status?.connected, selectedRepo]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -268,162 +306,217 @@ export const GitHubPrPanel: React.FC<GitHubPrPanelProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="gh-target-repo" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Repository</label>
-              {repos.length > 0 ? (
-                <select
-                  id="gh-target-repo"
-                  value={selectedRepo}
-                  onChange={(e) => setSelectedRepo(e.target.value)}
-                  className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950"
-                >
-                  {repos.map((r) => (
-                    <option key={r.fullName} value={r.fullName}>
-                      {r.fullName} ({r.defaultBranch})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="gh-target-repo"
-                  type="text"
-                  value={selectedRepo}
-                  onChange={(e) => setSelectedRepo(e.target.value)}
-                  placeholder="owner/repo"
-                  className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold"
-                />
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="gh-integration-preset" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Integration Preset</label>
-              <select
-                id="gh-integration-preset"
-                value={preset}
-                onChange={(e) => setPreset(e.target.value as IntegrationPreset)}
-                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
-              >
-                {PRESET_OPTIONS.map((option) => {
-                  const locked = !allowedPresets.includes(option.id);
-                  return (
-                    <option key={option.id} value={option.id} disabled={locked}>
-                      {option.label}{locked ? ' (Chief+ plan)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-              <p className="text-[10px] text-thistle-500 mt-1">
-                {allowedPresets.includes('custom')
-                  ? 'All integration presets are available on your plan.'
-                  : 'Scout includes newsletter signup. Blog and custom integrations unlock on Chief ($35/mo) or Syndicate ($99/mo).'}
-              </p>
-            </div>
-          </div>
-
           <div>
-            <label htmlFor="gh-integration-channel" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Newsletter Channel</label>
-            <select
-              id="gh-integration-channel"
-              value={selectedGongSlug}
-              onChange={(e) => setSelectedGongSlug(e.target.value)}
-              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
-            >
-              <option value="">Latest channel (default)</option>
-              {gongs.map((g) => (
-                <option key={g.id} value={g.slug}>{g.name} (/{g.slug})</option>
-              ))}
-            </select>
-            <p className="text-[10px] text-thistle-500 mt-1">
-              {preset === 'blog_with_newsletter'
-                ? 'Blog pages pull live published issues from this channel\'s MIDAS public archive.'
-                : 'Used for the signup form, publishable key, and channel theme.'}
-            </p>
-          </div>
-
-          <input
-            type="text"
-            aria-label="Integration goal"
-            value={goal}
-            onChange={(e) => setGoal(e.target.value)}
-            placeholder="Optional details (e.g. Add /blog and comparative Mailchimp/Beehiiv refugee articles matching Royal Thistle theme)"
-            className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
-          />
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={planning || !allowedPresets.includes(preset)}
-              onClick={handlePlanPr}
-              className="px-4 py-2 btn-royal rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Icons.Sparkles className="text-gold-300" />
-              <span>{planning ? `Inspecting necessary files & generating tests... (${elapsed}s)` : '1. Inspect Repo & Plan Integration'}</span>
-            </button>
-
-            {plannedPr && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setViewerOpen(true)}
-                  className="px-4 py-2 bg-white border border-royal-700/12 text-royal-950 rounded-xl font-bold hover:bg-thistle-50"
-                >
-                  Review integration ({plannedPr.files?.length || 0} files)
-                </button>
-                <button
-                  type="button"
-                  disabled={openingPr}
-                  onClick={handleOpenPr}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
-                >
-                  {openingPr ? `Committing & Opening PR... (${elapsed}s)` : `2. Open Pull Request`}
-                </button>
-              </>
+            <label htmlFor="gh-target-repo" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Repository</label>
+            {repos.length > 0 ? (
+              <select
+                id="gh-target-repo"
+                value={selectedRepo}
+                onChange={(e) => setSelectedRepo(e.target.value)}
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold text-royal-950"
+              >
+                {repos.map((r) => (
+                  <option key={r.fullName} value={r.fullName}>
+                    {r.fullName} ({r.defaultBranch})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id="gh-target-repo"
+                type="text"
+                value={selectedRepo}
+                onChange={(e) => setSelectedRepo(e.target.value)}
+                placeholder="owner/repo"
+                className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-mono font-bold"
+              />
             )}
           </div>
 
-          {planning && (
-            <p role="status" className="text-[11px] text-thistle-500">
-              Reading repository context and generating files… Blog plans usually take 30–120 seconds. Keep this tab open; nothing changes in your repository until you approve the plan and open the PR.
-            </p>
-          )}
-
-          {plannedPr && (
-            <div className="p-3.5 rounded-xl border border-royal-700/10 bg-thistle-50/70 flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <p className="font-bold text-royal-950">
-                  {plannedPr.files?.length || 0} file(s) planned for {selectedRepo}
-                  {selectedHasUpdates ? ' · includes authorized updates to existing files' : ' · new files only'}
-                </p>
-                <p className="text-[11px] text-thistle-500">
-                  {plannedPr.framework} · test runner: {plannedPr.repoContext?.testRunner || 'not detected'} · review changes before opening the PR.
-                </p>
+          {selectedRepo.trim() && (
+            <div className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-royal-950">Repository tree</p>
+                {tree && (
+                  <span className="text-[11px] text-thistle-500">
+                    {tree.totalFiles} file{tree.totalFiles === 1 ? '' : 's'} on {tree.defaultBranch}
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setViewerOpen(true)}
-                className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950"
-              >
-                Open viewer
-              </button>
+              {treeLoading && <p className="text-[11px] text-thistle-500">Reading the repository tree...</p>}
+              {treeError && <p role="alert" className="text-[11px] text-rose-700">{treeError}</p>}
+              {tree && (
+                <>
+                  <ul aria-label="Repository files" className="max-h-40 overflow-y-auto rounded-lg border border-royal-700/10 bg-white divide-y divide-royal-700/5 font-mono text-[11px] text-royal-800">
+                    {tree.entries.slice(0, 80).map((entry) => (
+                      <li key={entry.path} className="px-2.5 py-1 truncate">{entry.path}</li>
+                    ))}
+                  </ul>
+                  {tree.totalFiles > 80 && (
+                    <p className="text-[10px] text-thistle-500">
+                      Showing the first 80 of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
+                    </p>
+                  )}
+                  {treeConfirmed ? (
+                    <p className="text-[11px] font-bold text-emerald-700">Repository confirmed. Choose what MIDAS should add below.</p>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] text-thistle-500">Check this is the repository MIDAS should read before choosing what to add.</p>
+                      <button type="button" onClick={() => setTreeConfirmed(true)} className="px-4 py-2 btn-royal rounded-xl font-bold">
+                        Confirm repository
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
 
-          {createdPrResult?.prUrl && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
-              <div>
-                <p className="font-bold text-emerald-950">Pull Request #{createdPrResult.prNumber} Opened Cleanly!</p>
-                <p className="text-[11px] font-mono text-emerald-800">Branch: {createdPrResult.branchName}</p>
+          {treeConfirmed && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="gh-integration-preset" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Integration Preset</label>
+                  <select
+                    id="gh-integration-preset"
+                    value={preset}
+                    onChange={(e) => setPreset(e.target.value as IntegrationPreset)}
+                    className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
+                  >
+                    {PRESET_OPTIONS.map((option) => {
+                      const locked = !allowedPresets.includes(option.id);
+                      return (
+                        <option key={option.id} value={option.id} disabled={locked}>
+                          {option.label}{locked ? ' (Chief+ plan)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <p className="text-[10px] text-thistle-500 mt-1">
+                    {allowedPresets.includes('custom')
+                      ? 'All integration presets are available on your plan.'
+                      : 'Scout includes newsletter signup. Blog and custom integrations unlock on Chief ($35/mo) or Syndicate ($99/mo).'}
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="gh-integration-channel" className="block text-[10px] font-bold uppercase text-thistle-500 mb-1">Target Newsletter Channel</label>
+                  <select
+                    id="gh-integration-channel"
+                    value={selectedGongSlug}
+                    onChange={(e) => setSelectedGongSlug(e.target.value)}
+                    className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-bold text-royal-950"
+                  >
+                    <option value="">Latest channel (default)</option>
+                    {gongs.map((g) => (
+                      <option key={g.id} value={g.slug}>{g.name} (/{g.slug})</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-thistle-500 mt-1">
+                    {preset === 'blog_with_newsletter'
+                      ? 'Blog pages pull live published issues from this channel\'s MIDAS public archive.'
+                      : 'Used for the signup form, publishable key, and channel theme.'}
+                  </p>
+                </div>
               </div>
-              <a
-                href={createdPrResult.prUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-1.5 bg-emerald-700 text-white rounded-lg font-bold"
-              >
-                Review PR on GitHub &rarr;
-              </a>
-            </div>
+
+              <input
+                type="text"
+                aria-label="Integration goal"
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                placeholder="Optional details (e.g. Add /blog and comparative Mailchimp/Beehiiv refugee articles matching Royal Thistle theme)"
+                className="w-full px-3.5 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl"
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={planning || !allowedPresets.includes(preset)}
+                  onClick={handlePlanPr}
+                  className="px-4 py-2 btn-royal rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Icons.Sparkles className="text-gold-300" />
+                  <span>{planning ? `Inspecting necessary files & generating tests... (${elapsed}s)` : '1. Inspect Repo & Plan Integration'}</span>
+                </button>
+
+                {plannedPr && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setViewerOpen(true)}
+                      className="px-4 py-2 bg-white border border-royal-700/12 text-royal-950 rounded-xl font-bold hover:bg-thistle-50"
+                    >
+                      Review integration ({plannedPr.files?.length || 0} files)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={openingPr}
+                      onClick={handleOpenPr}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
+                    >
+                      {openingPr ? `Committing & Opening PR... (${elapsed}s)` : `2. Open Pull Request`}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {planning && (
+                <IntegrationProgress
+                  title="Building your integration plan"
+                  steps={INTEGRATION_PLAN_STEPS}
+                  elapsed={elapsed}
+                  subtitle="Blog plans usually take 30–120 seconds. Nothing changes in your repository until you approve the plan and open the PR."
+                />
+              )}
+
+              {openingPr && (
+                <IntegrationProgress
+                  title="Opening the pull request"
+                  steps={INTEGRATION_PR_STEPS}
+                  elapsed={elapsed}
+                  subtitle="Committing the reviewed files and opening a pull request for your review."
+                />
+              )}
+
+              {plannedPr && (
+                <div className="p-3.5 rounded-xl border border-royal-700/10 bg-thistle-50/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-royal-950">
+                      {plannedPr.files?.length || 0} file(s) planned for {selectedRepo}
+                      {selectedHasUpdates ? ' · includes authorized updates to existing files' : ' · new files only'}
+                    </p>
+                    <p className="text-[11px] text-thistle-500">
+                      {plannedPr.framework} · test runner: {plannedPr.repoContext?.testRunner || 'not detected'} · review changes before opening the PR.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViewerOpen(true)}
+                    className="px-3 py-1.5 bg-white border border-royal-700/12 rounded-lg font-bold text-royal-950"
+                  >
+                    Open viewer
+                  </button>
+                </div>
+              )}
+
+              {createdPrResult?.prUrl && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-emerald-950">Pull Request #{createdPrResult.prNumber} Opened Cleanly!</p>
+                    <p className="text-[11px] font-mono text-emerald-800">Branch: {createdPrResult.branchName}</p>
+                  </div>
+                  <a
+                    href={createdPrResult.prUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-1.5 bg-emerald-700 text-white rounded-lg font-bold"
+                  >
+                    Review PR on GitHub &rarr;
+                  </a>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

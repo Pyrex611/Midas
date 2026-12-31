@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { githubAPI, townCrierAPI, getErrorMessage } from '../../services/api';
 import type { IntegrationPlan, IntegrationPreset } from '../../lib/integrationTypes';
 import { IntegrationPlanViewer } from './IntegrationPlanViewer';
+import { IntegrationProgress, INTEGRATION_PLAN_STEPS, INTEGRATION_PR_STEPS } from './IntegrationProgress';
 
 type Step = 'connect' | 'configure' | 'review' | 'done';
 
@@ -38,6 +39,16 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [notice, setNotice] = useState('');
   const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; authType?: string | null; connected?: boolean }>({});
   const [pr, setPr] = useState<any>(null);
+  const [tree, setTree] = useState<{
+    repoFullName: string;
+    defaultBranch: string;
+    totalFiles: number;
+    truncated: boolean;
+    entries: Array<{ path: string; size: number | null }>;
+  } | null>(null);
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [treeError, setTreeError] = useState('');
+  const [treeConfirmed, setTreeConfirmed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const loadRepos = async () => {
@@ -64,6 +75,30 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
     return () => clearInterval(timer);
   }, [busy]);
+
+  useEffect(() => {
+    setTree(null);
+    setTreeError('');
+    setTreeConfirmed(false);
+    const repoName = repo.trim();
+    if (!isOpen || step !== 'configure' || !/^[^/\s]+\/[^/\s]+$/.test(repoName)) return;
+    let cancelled = false;
+    setTreeLoading(true);
+    githubAPI
+      .repoTree(repoName)
+      .then((res) => {
+        if (!cancelled) setTree(res.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setTreeError(getErrorMessage(err, 'Could not read the repository tree'));
+      })
+      .finally(() => {
+        if (!cancelled) setTreeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, step, repo]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -226,6 +261,48 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                   </div>
                 )}
               </div>
+
+              {repo.trim() && (
+                <div className="p-3.5 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-royal-950">Repository tree</p>
+                    {tree && (
+                      <span className="text-[11px] text-thistle-500">
+                        {tree.totalFiles} file{tree.totalFiles === 1 ? '' : 's'} on {tree.defaultBranch}
+                      </span>
+                    )}
+                  </div>
+                  {treeLoading && <p className="text-[11px] text-thistle-500">Reading the repository tree...</p>}
+                  {treeError && <p role="alert" className="text-[11px] text-rose-700">{treeError}</p>}
+                  {tree && (
+                    <>
+                      <ul aria-label="Repository files" className="max-h-40 overflow-y-auto rounded-lg border border-royal-700/10 bg-white divide-y divide-royal-700/5 font-mono text-[11px] text-royal-800">
+                        {tree.entries.slice(0, 80).map((entry) => (
+                          <li key={entry.path} className="px-2.5 py-1 truncate">{entry.path}</li>
+                        ))}
+                      </ul>
+                      {tree.totalFiles > 80 && (
+                        <p className="text-[10px] text-thistle-500">
+                          Showing the first 80 of {tree.totalFiles} files{tree.truncated ? ' (GitHub truncated the tree)' : ''}.
+                        </p>
+                      )}
+                      {treeConfirmed ? (
+                        <p className="text-[11px] font-bold text-emerald-700">Repository confirmed. Choose what MIDAS should add below.</p>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] text-thistle-500">Check this is the repository MIDAS should read before choosing what to add.</p>
+                          <button type="button" onClick={() => setTreeConfirmed(true)} className="px-4 py-2 btn-royal rounded-xl text-xs font-bold">
+                            Confirm repository
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {treeConfirmed && (
+                <>
               <fieldset>
                 <legend className="text-[11px] font-bold uppercase text-thistle-500 mb-1">What should MIDAS add?</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -277,22 +354,34 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                {busy && (
-                  <span role="status" className="text-[11px] text-thistle-500">
-                    Planning… {elapsed}s elapsed. Blog plans usually take 30–120 seconds; keep this tab open.
-                  </span>
-                )}
                 <button type="button" disabled={busy || !canAnalyze} onClick={analyze} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50 ml-auto">{busy ? `Reading necessary files & planning… (${elapsed}s)` : 'Review changes'}</button>
               </div>
+              {busy && (
+                <IntegrationProgress
+                  title="Building your integration plan"
+                  steps={INTEGRATION_PLAN_STEPS}
+                  elapsed={elapsed}
+                  subtitle="Blog plans usually take 30–120 seconds; keep this tab open."
+                />
+              )}
+                </>
+              )}
             </>
           )}
 
           {!loading && step === 'review' && plan && (
             <>
               <IntegrationPlanViewer plan={plan} repoFullName={repo} />
+              {busy && (
+                <IntegrationProgress
+                  title="Opening the pull request"
+                  steps={INTEGRATION_PR_STEPS}
+                  elapsed={elapsed}
+                  subtitle="Committing the reviewed files and opening a pull request for your review."
+                />
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-royal-700/10">
                 <button type="button" onClick={() => setStep('configure')} className="text-xs font-bold text-thistle-500">Back</button>
-                {busy && <span role="status" className="text-[11px] text-thistle-500">Opening pull request… {elapsed}s</span>}
                 <button type="button" disabled={busy} onClick={openPr} className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{busy ? `Opening… (${elapsed}s)` : `Open pull request (${plan.files?.length || 0} files)`}</button>
               </div>
             </>

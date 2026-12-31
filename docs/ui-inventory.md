@@ -12,6 +12,7 @@
 | `/campaigns` | `src/pages/Campaigns.tsx` | Create, filter and inspect cold outreach campaigns. | `tests/ownership.test.ts`, `tests/errorEnvelope.test.ts` |
 | `/campaigns/:id` | `src/pages/CampaignDetail.tsx` | Edit campaign strategy, drafts, leads, automation and sending status. | `tests/sendIdempotency.test.ts`, `tests/coldSendGate.test.ts` |
 | `/town-crier` | `src/pages/TownCrier.tsx` | Manage newsletter channels, issues, triggers, audience and embeds. | `tests/cartRecovery.test.ts`, `tests/publicTownCrierBeacon.test.ts` |
+| `/studio` | `src/pages/ContentStudio.tsx` | Write a content brief, generate a draft portfolio, refine and consolidate, then save or publish to the blog. | `tests/contentStudio.test.ts` |
 | `/domains` | `src/pages/Domains.tsx` | Connect sending domains, authentication records and mailboxes. | `tests/domainProvisioning.test.ts`, `tests/securityAndBilling.test.ts` |
 | `/inbox` | `src/pages/Inbox.tsx` | Triage replies and send reviewed one-to-one responses. | `tests/replyColdFlag.test.ts`, `tests/oneToOneAndDrafts.test.ts` |
 | `/approvals` | `src/pages/Approvals.tsx` | Approve pending agent actions such as outside-client sends. | `tests/approvals.test.ts` |

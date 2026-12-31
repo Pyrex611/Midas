@@ -575,6 +575,22 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
       body: JSON.stringify([{ fullName: 'founder/site', private: false, defaultBranch: 'main' }]),
     })
   );
+  await page.route('**/api/github/repo-tree**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        repoFullName: 'founder/site',
+        defaultBranch: 'main',
+        totalFiles: 2,
+        truncated: false,
+        entries: [
+          { path: 'package.json', size: 900 },
+          { path: 'app/page.tsx', size: 1200 },
+        ],
+      }),
+    })
+  );
   await page.route('**/api/github/plan-pr', (route) =>
     route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ jobId: 'job_plan', status: 'QUEUED' }) })
   );
@@ -584,6 +600,10 @@ test('integration viewer shows file tree, diff, validation, preview, and plan lo
 
   await page.goto('/profile?tab=apiKeys');
   await expect(page.getByRole('heading', { name: 'GitHub 1-Click PR Auto-Integration' })).toBeVisible();
+  await expect(page.getByText('Repository tree')).toBeVisible();
+  await expect(page.getByText('package.json')).toBeVisible();
+  await expect(page.getByLabel('Integration Preset')).toBeHidden();
+  await page.getByRole('button', { name: 'Confirm repository' }).click();
   await expect(page.getByLabel('Integration Preset')).toBeVisible();
   await expect(page.getByRole('option', { name: /Full SEO/ })).toBeDisabled();
   await expect(page.getByRole('option', { name: /Custom Goal/ })).toBeDisabled();
@@ -902,4 +922,100 @@ test('web-only essay drafts can be published from Town Crier', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Publish to Web' })).toBeVisible();
   await page.getByRole('button', { name: 'Publish to Web' }).click();
   await expect(page.getByRole('link', { name: /View live/ })).toBeVisible();
+});
+
+test('content studio generates, refines, consolidates and publishes a draft', async ({ page }) => {
+  await mockBackend(page);
+  await seedSession(page);
+
+  const draftBody = 'A clear practical paragraph that goes into enough detail for the validation steps. '.repeat(8);
+  const portfolio = {
+    partial: false,
+    drafts: [
+      { angle: 'Candid Story & Insight', subject: 'Draft A opening', slug: 'draft-a', excerpt: 'First angle excerpt', seoDescription: 'A', body: draftBody },
+      { angle: 'Tactical Breakdown', subject: 'Draft B checklist', slug: 'draft-b', excerpt: 'Second angle excerpt', seoDescription: 'B', body: draftBody },
+      { angle: 'Contrarian Essay', subject: 'Draft C argument', slug: 'draft-c', excerpt: 'Third angle excerpt', seoDescription: 'C', body: draftBody },
+      { angle: 'Alternate Opening', subject: 'Alt opening', slug: 'alt', excerpt: 'Alt excerpt', seoDescription: 'Alt', body: 'Alt opening body.' },
+      { angle: 'Condensed Cut', subject: 'Condensed', slug: 'cond', excerpt: 'Cond excerpt', seoDescription: 'Cond', body: 'Condensed body.' },
+    ],
+  };
+  await page.route('**/api/content/portfolio', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(portfolio) })
+  );
+  await page.route('**/api/content/refine', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ subject: 'Draft A refined', body: draftBody }),
+    })
+  );
+  await page.route('**/api/content/consolidate', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        draft: {
+          subject: 'Merged publish-ready guide',
+          slug: 'merged-publish-ready-guide',
+          excerpt: 'Merged excerpt',
+          seoDescription: 'Merged SEO summary',
+          body: 'Merged body with a claim: Studies show 83% of buyers agree. '.repeat(8),
+        },
+        claimsToVerify: ['Studies show 83% of buyers agree.'],
+      }),
+    })
+  );
+  let savedPayload: any = null;
+  await page.route(
+    (url) => url.pathname === '/api/town-crier/broadcasts',
+    (route) => {
+      if (route.request().method() === 'POST') {
+        savedPayload = route.request().postDataJSON();
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'b_studio', subject: savedPayload.subject, status: 'DRAFT', deliveryMode: 'WEB_ONLY' }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    }
+  );
+  await page.route('**/api/town-crier/broadcasts/b_studio/publish', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, publicPath: '/g/acme/weekly/issues/merged-publish-ready-guide' }),
+    })
+  );
+
+  await page.goto('/studio');
+  await expect(page.getByRole('heading', { name: 'Content Studio' })).toBeVisible();
+
+  await page.getByLabel('Topic').fill('Cold email deliverability in 2027');
+  await page.getByLabel('Audience').fill('B2B SaaS founders');
+  await page.getByRole('button', { name: /Generate draft portfolio/ }).click();
+
+  await expect(page.getByRole('heading', { name: 'Draft portfolio' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Keep · Alternate Opening/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Keep · Condensed Cut/ })).toBeVisible();
+
+  await page.getByRole('button', { name: /Keep · Candid Story & Insight/ }).click();
+  await page.getByRole('button', { name: /Keep · Tactical Breakdown/ }).click();
+
+  await page.getByRole('button', { name: 'Refine' }).first().click();
+  await page.getByRole('button', { name: 'Sharpen hook' }).click();
+  await expect(page.getByRole('heading', { name: 'Draft A refined' })).toBeVisible();
+
+  await page.getByRole('button', { name: /Consolidate 2 kept draft/ }).click();
+  await expect(page.getByRole('heading', { name: 'Publish-ready draft' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Studies show 83% of buyers agree.' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Publish to Blog' }).click();
+  await expect(page.getByRole('link', { name: /View live/ })).toBeVisible();
+  expect(savedPayload).toMatchObject({ deliveryMode: 'WEB_ONLY', subject: 'Merged publish-ready guide' });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('heading', { name: 'Publish-ready draft' })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });

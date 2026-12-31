@@ -329,6 +329,31 @@ export class GitHubAppService {
     }));
   }
 
+  /** Bounded repository tree shown to the user before they confirm an integration plan. */
+  public async getRepoTree(userId: string, repoFullNameInput: string) {
+    const repoFullName = normalizeRepoFullName(repoFullNameInput);
+    if (!repoFullName) throw new Error('repoFullName must be in owner/repo format');
+    const { token } = await this.resolveTokenForUser(userId);
+    const repoMeta = await this.ghFetch(token, `/repos/${repoFullName}`);
+    const defaultBranch = repoMeta.default_branch || 'main';
+    const treeData = await this.ghFetch(
+      token,
+      `/repos/${repoFullName}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`
+    );
+    const blobs = (treeData.tree || []).filter((t: any) => t.type === 'blob');
+    const entries = blobs.slice(0, 300).map((t: any) => ({
+      path: String(t.path || ''),
+      size: typeof t.size === 'number' ? t.size : null,
+    }));
+    return {
+      repoFullName,
+      defaultBranch,
+      totalFiles: blobs.length,
+      truncated: Boolean(treeData.truncated) || blobs.length > entries.length,
+      entries,
+    };
+  }
+
   private extractGeneratedFileCode(raw: string): string {
     let text = String(raw || '')
       .replace(/<think>[\s\S]*?<\/think>/gi, '')

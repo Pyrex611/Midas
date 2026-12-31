@@ -458,7 +458,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
         <div className="p-3 bg-thistle-50/70 border border-royal-700/10 rounded-xl space-y-2">
           <span className="text-[10px] font-black uppercase tracking-wider text-royal-700 block">Delivery rules</span>
           <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Cold campaigns: link-only</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Cold campaigns: tracked links only</span>
             <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">Attachments: newsletters &amp; Gongs, ≤ {maxAttachmentSizeMb}MB</span>
             <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">No video attachments</span>
             <span className="px-2 py-0.5 rounded-full bg-white text-royal-800 border border-royal-700/10">Magic-byte scan</span>
@@ -524,7 +524,7 @@ export const ArtifactsPanel: React.FC<ArtifactsPanelProps> = ({
                   <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-[10px] font-bold">
                     {campaignId
                       ? 'Cold campaign: link-only (attachments hidden)'
-                      : 'Tracked link only. Open a newsletter channel to send a direct email attachment.'}
+                      : 'Workspace artifacts send as tracked smart links. To attach a file to an email, open this panel from a newsletter channel.'}
                   </span>
                 )}
                 <label className="flex items-center gap-1.5 text-[11px] font-semibold text-royal-950 cursor-pointer">

@@ -51,6 +51,7 @@ export const githubAPI = {
   connectInstallation: (installationId: string) => api.post('/github/connect-installation', { installationId }),
   disconnect: () => api.delete('/github/disconnect'),
   listRepos: () => api.get('/github/repos'),
+  repoTree: (repo: string) => api.get('/github/repo-tree', { params: { repo } }),
   planPr: (data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string }) =>
     runBackgroundJob('/github/plan-pr', data),
   openPr: (data: {
@@ -604,6 +605,29 @@ export const townCrierAPI = {
   deleteRecipient: (id: string) => api.delete(`/town-crier/recipients/${id}`),
   exportRecipients: (format: 'json' | 'csv' = 'json', status?: string) =>
     api.get('/town-crier/recipients/export', { params: { format, status }, responseType: format === 'csv' ? 'blob' : 'json' }),
+};
+
+export const contentAPI = {
+  portfolio: (data: {
+    gongId?: string | null;
+    topic: string;
+    audience?: string;
+    tone?: string;
+    keywords?: string[];
+    targetWords?: number;
+    notes?: string;
+  }) => api.post('/content/portfolio', data),
+  refine: (data: {
+    gongId?: string | null;
+    subject: string;
+    body: string;
+    instruction: string;
+  }) => api.post('/content/refine', data),
+  consolidate: (data: {
+    gongId?: string | null;
+    note?: string;
+    drafts: Array<{ subject: string; body: string }>;
+  }) => api.post('/content/consolidate', data),
 };
 
 export const adminAPI = {

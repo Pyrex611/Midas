@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 315,
+  "routeCount": 319,
   "routes": [
     {
       "method": "GET",
@@ -1600,6 +1600,57 @@
       "handler": "[inline]"
     },
     {
+      "method": "POST",
+      "path": "/api/content/consolidate",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Consolidate content drafts",
+      "source": "server/routes/content.routes.ts",
+      "handler": "consolidateContentDrafts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/content/portfolio",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Generate content portfolio",
+      "source": "server/routes/content.routes.ts",
+      "handler": "generateContentPortfolio"
+    },
+    {
+      "method": "POST",
+      "path": "/api/content/refine",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Refine content draft",
+      "source": "server/routes/content.routes.ts",
+      "handler": "refineContentDraft"
+    },
+    {
       "method": "GET",
       "path": "/api/cron/followups",
       "auth": "cron_secret",
@@ -2431,6 +2482,23 @@
       "description": "Start github plan pr",
       "source": "server/routes/github.routes.ts",
       "handler": "startGithubPlanPr"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/repo-tree",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "integrations:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "GET /api/github/repo-tree",
+      "source": "server/routes/github.routes.ts",
+      "handler": "[inline]"
     },
     {
       "method": "GET",

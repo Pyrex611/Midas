@@ -212,6 +212,7 @@ const UI_SCREENS = [
   { route: '/campaigns', file: 'src/pages/Campaigns.tsx', purpose: 'Create, filter and inspect cold outreach campaigns.', tests: ['tests/ownership.test.ts', 'tests/errorEnvelope.test.ts'] },
   { route: '/campaigns/:id', file: 'src/pages/CampaignDetail.tsx', purpose: 'Edit campaign strategy, drafts, leads, automation and sending status.', tests: ['tests/sendIdempotency.test.ts', 'tests/coldSendGate.test.ts'] },
   { route: '/town-crier', file: 'src/pages/TownCrier.tsx', purpose: 'Manage newsletter channels, issues, triggers, audience and embeds.', tests: ['tests/cartRecovery.test.ts', 'tests/publicTownCrierBeacon.test.ts'] },
+  { route: '/studio', file: 'src/pages/ContentStudio.tsx', purpose: 'Write a content brief, generate a draft portfolio, refine and consolidate, then save or publish to the blog.', tests: ['tests/contentStudio.test.ts'] },
   { route: '/domains', file: 'src/pages/Domains.tsx', purpose: 'Connect sending domains, authentication records and mailboxes.', tests: ['tests/domainProvisioning.test.ts', 'tests/securityAndBilling.test.ts'] },
   { route: '/inbox', file: 'src/pages/Inbox.tsx', purpose: 'Triage replies and send reviewed one-to-one responses.', tests: ['tests/replyColdFlag.test.ts', 'tests/oneToOneAndDrafts.test.ts'] },
   { route: '/approvals', file: 'src/pages/Approvals.tsx', purpose: 'Approve pending agent actions such as outside-client sends.', tests: ['tests/approvals.test.ts'] },

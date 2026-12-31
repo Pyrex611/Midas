@@ -15,6 +15,7 @@ const Domains = lazy(() => import('./pages/Domains').then((m) => ({ default: m.D
 const Inbox = lazy(() => import('./pages/Inbox').then((m) => ({ default: m.Inbox })));
 const Approvals = lazy(() => import('./pages/Approvals'));
 const TownCrier = lazy(() => import('./pages/TownCrier').then((m) => ({ default: m.TownCrier })));
+const ContentStudio = lazy(() => import('./pages/ContentStudio').then((m) => ({ default: m.ContentStudio })));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const DeveloperDocs = lazy(() => import('./pages/DeveloperDocs').then((m) => ({ default: m.DeveloperDocs })));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent').then((m) => ({ default: m.OAuthConsent })));
@@ -51,6 +52,7 @@ function AppRoutes() {
       <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
       <Route path="/campaigns/:id" element={<ProtectedRoute><CampaignDetail /></ProtectedRoute>} />
       <Route path="/town-crier" element={<ProtectedRoute><TownCrier /></ProtectedRoute>} />
+      <Route path="/studio" element={<ProtectedRoute><ContentStudio /></ProtectedRoute>} />
       <Route path="/domains" element={<ProtectedRoute><Domains /></ProtectedRoute>} />
       <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
       <Route path="/approvals" element={<ProtectedRoute><Approvals /></ProtectedRoute>} />

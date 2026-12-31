@@ -288,6 +288,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         { label: 'Overview', path: '/', icon: <Icons.Home /> },
         { label: 'Campaigns', path: '/campaigns', icon: <Icons.Campaigns /> },
         { label: 'Town Crier', path: '/town-crier', icon: <Icons.TownCrier /> },
+        { label: 'Content Studio', path: '/studio', icon: <Icons.Sparkles /> },
         { label: 'Unified Inbox', path: '/inbox', icon: <Icons.Inbox /> },
         { label: 'All Leads', path: '/leads', icon: <Icons.Leads /> },
       ],

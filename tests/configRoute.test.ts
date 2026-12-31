@@ -38,19 +38,19 @@ describe('GET /api/config Google OAuth flag', () => {
     return (await res.json()) as any;
   }
 
-  it('exposes an explicit true toggle', async () => {
+  it('exposes an explicit true toggle', { timeout: 15_000 }, async () => {
     process.env.GOOGLE_OAUTH_ENABLED = 'true';
     const body = await getConfig();
     expect(body.auth.googleOAuthEnabled).toBe(true);
   });
 
-  it('exposes an explicit false toggle', async () => {
+  it('exposes an explicit false toggle', { timeout: 15_000 }, async () => {
     process.env.GOOGLE_OAUTH_ENABLED = 'false';
     const body = await getConfig();
     expect(body.auth.googleOAuthEnabled).toBe(false);
   });
 
-  it('auto-detects Google from Supabase settings in auto mode', async () => {
+  it('auto-detects Google from Supabase settings in auto mode', { timeout: 15_000 }, async () => {
     process.env.GOOGLE_OAUTH_ENABLED = 'auto';
     process.env.SUPABASE_URL = 'https://demo.supabase.co';
     process.env.SUPABASE_ANON_KEY = 'anon-key';

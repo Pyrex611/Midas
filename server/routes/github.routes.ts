@@ -55,6 +55,17 @@ router.get('/repos', read, async (req: AuthRequest, res: Response) => {
   }
 });
 
+router.get('/repo-tree', read, async (req: AuthRequest, res: Response) => {
+  try {
+    const repo = String(req.query.repo || '').trim();
+    if (!repo) return res.status(400).json({ error: 'repo (owner/repo) is required' });
+    const tree = await githubAppService.getRepoTree(req.user!.id, repo);
+    res.json(tree);
+  } catch (err: any) {
+    res.status(Number(err?.status) === 404 ? 404 : 400).json({ error: err?.message || 'Could not read repository tree' });
+  }
+});
+
 router.post('/plan-pr', write, startGithubPlanPr);
 
 router.get('/jobs/:id', read, getGithubJob);

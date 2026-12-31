@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 315
+- Routes: 319
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -104,6 +104,9 @@
 | POST | `/api/campaigns/invites/:token/accept` | user_or_api_key | `campaigns:write` | Accept invite | `server/routes/campaign.routes.ts` |
 | GET | `/api/campaigns/invites/my` | user_or_api_key | `campaigns:read` | Get my invites | `server/routes/campaign.routes.ts` |
 | GET | `/api/config` | public | — | GET /api/config | `server/routes/config.routes.ts` |
+| POST | `/api/content/consolidate` | user_or_api_key | `town_crier:write` | Consolidate content drafts | `server/routes/content.routes.ts` |
+| POST | `/api/content/portfolio` | user_or_api_key | `town_crier:write` | Generate content portfolio | `server/routes/content.routes.ts` |
+| POST | `/api/content/refine` | user_or_api_key | `town_crier:write` | Refine content draft | `server/routes/content.routes.ts` |
 | GET | `/api/cron/followups` | cron_secret | — | Followups | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/followups` | cron_secret | — | Followups | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/imap` | cron_secret | — | Imap | `server/routes/cron.routes.ts` |
@@ -155,6 +158,7 @@
 | GET | `/api/github/jobs/:id` | user_or_api_key | `integrations:read` | Get github job | `server/routes/github.routes.ts` |
 | POST | `/api/github/open-pr` | user | — | Start github open pr | `server/routes/github.routes.ts` |
 | POST | `/api/github/plan-pr` | user_or_api_key | `integrations:write` | Start github plan pr | `server/routes/github.routes.ts` |
+| GET | `/api/github/repo-tree` | user_or_api_key | `integrations:read` | GET /api/github/repo-tree | `server/routes/github.routes.ts` |
 | GET | `/api/github/repos` | user_or_api_key | `integrations:read` | GET /api/github/repos | `server/routes/github.routes.ts` |
 | GET | `/api/github/status` | user_or_api_key | `integrations:read` | GET /api/github/status | `server/routes/github.routes.ts` |
 | GET | `/api/health` | public | — | GET /api/health | `server/app.ts` |

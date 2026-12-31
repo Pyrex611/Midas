@@ -4,6 +4,21 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Content Studio, GitHub repo-tree confirmation and production DB TLS fix
+
+#### Added
+- **Content Studio (`/studio`).** Take a content brief, generate a 3+1+1 draft portfolio (three angles plus an alternate opening and a condensed cut), refine drafts with quick chips or free text while keeping earlier versions, consolidate the kept drafts into one publish-ready article with flagged claims, then save it as a draft or publish it to the blog archive. New routes: `POST /api/content/portfolio`, `POST /api/content/refine`, `POST /api/content/consolidate`.
+- **GitHub repository tree preview.** `GET /api/github/repo-tree` returns a bounded file list for a connected repository. Both GitHub integration UIs now show the repository tree and wait for confirmation before choosing a preset, then show the running actions with elapsed time.
+
+#### Changed
+- Web-only essays now start as drafts and are published through the explicit **Publish to Web** action in Town Crier (or **Publish to Blog** in Content Studio).
+- Artifacts copy now says cold campaigns use tracked links only and clarifies that direct email attachments are offered from a newsletter channel.
+- Production database TLS: `sslmode` query parameters no longer override the code-level SSL settings; set `DATABASE_SSL_CA` to Supabase's `prod-ca-2021.crt` for full verification. Supabase stays encrypted (with a warning) until that CA is configured; Neon and generic hosts keep full verification.
+- The GitHub Actions scheduler now also triggers `/api/cron/sequences`, and every `vercel.json` cron runs once daily within the Vercel Hobby quota.
+
+#### Verified
+- `npm run verify`, `npm run build`, `npm run build:server`, `npm run test:smoke`, `npm run migrations:check -- --static-only`, `npm run changelog:check`, `npm run docs:check`, `node scripts/scan-ui-jargon.mjs`, and `npm run test:e2e`.
+
 ### Workspace Knowledge Bases, public archive API and blog integration fixes
 
 #### Added

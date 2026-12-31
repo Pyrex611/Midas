@@ -3283,6 +3283,126 @@
         "x-midas-auth": "public"
       }
     },
+    "/api/content/consolidate": {
+      "post": {
+        "operationId": "postApiContentConsolidate",
+        "summary": "Consolidate content drafts",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
+      }
+    },
+    "/api/content/portfolio": {
+      "post": {
+        "operationId": "postApiContentPortfolio",
+        "summary": "Generate content portfolio",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
+      }
+    },
+    "/api/content/refine": {
+      "post": {
+        "operationId": "postApiContentRefine",
+        "summary": "Refine content draft",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "town_crier:write"
+        ]
+      }
+    },
     "/api/cron/followups": {
       "get": {
         "operationId": "getApiCronFollowups",
@@ -4962,6 +5082,36 @@
         "x-midas-auth": "user_or_api_key",
         "x-midas-scopes": [
           "integrations:write"
+        ]
+      }
+    },
+    "/api/github/repo-tree": {
+      "get": {
+        "operationId": "getApiGithubRepoTree",
+        "summary": "GET /api/github/repo-tree",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "integrations:read"
         ]
       }
     },

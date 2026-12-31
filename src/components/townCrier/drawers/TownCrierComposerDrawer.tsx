@@ -131,7 +131,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
       });
       toast.success(
         deliveryMode === 'WEB_ONLY'
-          ? 'Web essay published live to newsletter archive & RSS!'
+          ? 'Web essay saved as a draft. Use Publish to Web in Town Crier when it is ready.'
           : scheduledFor
           ? 'Broadcast scheduled!'
           : 'Broadcast created as Draft',
@@ -447,7 +447,7 @@ export const TownCrierComposerDrawer: React.FC<TownCrierComposerDrawerProps> = (
             {savingBroadcast
               ? 'Saving...'
               : deliveryMode === 'WEB_ONLY'
-              ? 'Publish Web Essay Live'
+              ? 'Save Web Essay Draft'
               : scheduledFor
               ? 'Schedule Broadcast'
               : 'Save Broadcast Draft'}

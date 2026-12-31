@@ -478,8 +478,9 @@ export const createBroadcast = async (req: AuthRequest, res: Response, next: Nex
     const effectiveDeliveryMode = deliveryMode === 'WEB_ONLY' ? 'WEB_ONLY' : 'EMAIL_AND_WEB';
     const parsedSchedule = scheduledFor ? new Date(scheduledFor) : null;
     const isValidSchedule = Boolean(parsedSchedule && !isNaN(parsedSchedule.getTime()) && parsedSchedule > new Date());
+    // Web-only essays always start as drafts: an explicit Publish to Web action makes them public.
     const initialStatus =
-      effectiveDeliveryMode === 'WEB_ONLY' ? 'COMPLETED' : isValidSchedule ? 'SCHEDULED' : 'DRAFT';
+      effectiveDeliveryMode === 'WEB_ONLY' ? 'DRAFT' : isValidSchedule ? 'SCHEDULED' : 'DRAFT';
     const cleanIssueSlug = slug?.trim()
       ? slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-')
       : subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72) || `issue-${Date.now()}`;

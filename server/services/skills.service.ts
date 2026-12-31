@@ -289,8 +289,12 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
     contentType?: 'personal_newsletter' | 'editorial_essay' | 'product_update';
     sampleDraft?: string;
     count?: number;
+    audience?: string;
+    tone?: string;
+    keywords?: string[];
+    targetWords?: number;
   }) {
-    const count = Math.min(3, Math.max(1, options.count || 3));
+    const count = Math.min(5, Math.max(1, options.count || 3));
     const [skillCfg, kbContext, artifactContext, gong, favorites] = await Promise.all([
       this.getWorkspaceSkillSettings(options.userId, options.gongId),
       knowledgeBaseService.buildPromptContext(options.userId, { gongId: options.gongId }).catch(() => null),
@@ -308,6 +312,9 @@ Return strict JSON: {"subject": "...", "body": "..."}`;
       { label: 'Candid Story & Insight', instruction: 'Personal first-person narrative with a sharp concrete lesson.' },
       { label: 'Tactical Breakdown', instruction: 'Structured actionable playbook with bullet points and direct takeaways.' },
       { label: 'Contrarian Essay', instruction: 'Challenge common industry advice concisely with clear reasoning.' },
+      // Content Studio's 3+1+1 portfolio: an alternate opening and a condensed cut alongside the three main drafts.
+      { label: 'Alternate Opening', instruction: 'Write only a punchy alternative opening (two short paragraphs, about 120 words) that can replace the opening of any draft. Keep the body short and clearly labelled.' },
+      { label: 'Condensed Cut', instruction: 'Write a condensed 350-word teaser version with three short sections and one clear call to action.' },
     ].slice(0, count);
 
     const settled = await Promise.allSettled(
@@ -319,6 +326,10 @@ Topic / Prompt: ${options.topic}
 Goal: ${options.goal || 'Deliver high-signal value and invite replies'}
 Format: ${options.contentType || 'personal_newsletter'}
 Angle: ${angle.label} — ${angle.instruction}
+${options.audience ? `Audience: ${options.audience}` : ''}
+${options.tone ? `Tone: ${options.tone}` : ''}
+${options.keywords?.length ? `Target keywords: ${options.keywords.join(', ')}` : ''}
+${options.targetWords ? `Target length: about ${options.targetWords} words` : ''}
 ${options.sampleDraft ? `\nReference Draft / Notes:\n${options.sampleDraft.slice(0, 1500)}` : ''}
 ${favorites.length ? `\nPast Favorited Issues by Author:\n${favorites.map((f) => `Subject: ${f.subject}\n${f.body.slice(0, 500)}`).join('\n---\n')}` : ''}
 ${kbContext ? `\n${kbContext}` : ''}
