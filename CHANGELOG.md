@@ -4,6 +4,12 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### GitHub integration: allow full-file updates that keep existing placeholder secrets
+
+#### Fixed
+- Repeated `github_plan_pr` failures on `Pyrex611/Midas-web` (`The AI could not finish writing "lib/content/town-crier.ts" after retrying`) were caused by the secret scanner rejecting placeholder `midas_live_…` strings that already exist in the repository file. Update validation (`assertSafeIntegrationFiles`) now accepts an optional `baselineCode`; secrets and non-MIDAS env reads already present in the base file are tolerated, while newly introduced ones are still blocked. `generateIntegrationFiles` passes the existing snapshot as baseline for update operations.
+- Tests: baseline tolerance + new-secret/env blocking in `tests/prPathPolicy.test.ts`.
+
 ### Mailgun and Resend webhooks update transactional delivery logs
 
 #### Added

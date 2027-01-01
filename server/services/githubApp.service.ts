@@ -977,7 +977,14 @@ ${context.testRunner ? `- This repository uses ${context.testRunner}; if this ta
             if (!extracted || extracted.length > 100_000) return null;
             try {
               assertSafeIntegrationFiles(
-                [{ path: file.path, code: extracted, operation: file.operation }],
+                [
+                  {
+                    path: file.path,
+                    code: extracted,
+                    operation: file.operation,
+                    baselineCode: file.operation === 'update' ? targetSnapshot?.content || '' : undefined,
+                  },
+                ],
                 repoPaths,
                 { preset: options.preset, updatablePaths: context.updateEligiblePaths }
               );

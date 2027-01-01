@@ -13,6 +13,8 @@ export interface IntegrationFile {
   path: string;
   code: string;
   operation?: IntegrationFileOperation;
+  /** Existing file contents for updates, so pre-existing placeholders are not treated as new violations. */
+  baselineCode?: string;
 }
 
 export interface IntegrationFilePolicyOptions {
@@ -33,7 +35,7 @@ export function assertSafeIntegrationFiles(
   const taken = new Set(existing.map((p) => p.toLowerCase()));
   const updatable = new Set((options.updatablePaths || []).map((p) => p.toLowerCase()));
   const seen = new Set<string>();
-  for (const { path, code, operation = 'create' } of files) {
+  for (const { path, code, operation = 'create', baselineCode } of files) {
     const fail = (why: string) => { throw new Error(`Blocked file "${path}": ${why}`); };
     if (typeof path !== 'string' || typeof code !== 'string') fail('invalid entry');
     if (operation !== 'create' && operation !== 'update') fail('invalid operation');
@@ -57,8 +59,15 @@ export function assertSafeIntegrationFiles(
 
     seen.add(lower);
     if (code.length > 100_000) fail('file is too large');
-    if (/midas_live_[A-Za-z0-9]{8,}/.test(code)) fail('contains a secret key');
-    for (const m of code.matchAll(/process\.env(?:\.|\[['"])([A-Z0-9_]+)/g)) if (!m[1].includes('MIDAS')) fail(`reads non-MIDAS variable ${m[1]}`);
+    const baseline = String(baselineCode || '');
+    const baselineSecrets = new Set(Array.from(baseline.matchAll(/midas_live_[A-Za-z0-9]{8,}/g), (m) => m[0]));
+    for (const m of code.matchAll(/midas_live_[A-Za-z0-9]{8,}/g)) {
+      if (!baselineSecrets.has(m[0])) fail('contains a secret key');
+    }
+    const baselineEnv = new Set(Array.from(baseline.matchAll(/process\.env(?:\.|\[['"])([A-Z0-9_]+)/g), (m) => m[1]));
+    for (const m of code.matchAll(/process\.env(?:\.|\[['"])([A-Z0-9_]+)/g)) {
+      if (!m[1].includes('MIDAS') && !baselineEnv.has(m[1])) fail(`reads non-MIDAS variable ${m[1]}`);
+    }
     if (/process\.env(?!\.[A-Z]|\[['"])|child_process|\beval\(|new Function\(/.test(code)) fail('uses a disallowed runtime capability');
   }
 }

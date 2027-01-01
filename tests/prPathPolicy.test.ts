@@ -15,6 +15,28 @@ describe('GitHub PR write policy', () => {
     expect(() => check(file('lib/midas.ts', 'process.env.DATABASE_URL'), repo)).toThrow();
   });
 
+  it('allows full-file updates that preserve pre-existing placeholder secrets or env reads, but blocks new ones', () => {
+    const baseline = "export const docs = 'midas_live_YOUR_KEY';\nconst k = process.env.NEXT_PUBLIC_MIDAS_URL;";
+    expect(() =>
+      check([{ path: 'lib/content/town-crier.ts', code: `${baseline}\nexport const x = 1;`, operation: 'update', baselineCode: baseline }], ['lib/content/town-crier.ts'], {
+        updatablePaths: ['lib/content/town-crier.ts'],
+        preset: 'blog',
+      })
+    ).not.toThrow();
+    expect(() =>
+      check([{ path: 'lib/content/town-crier.ts', code: `${baseline}\nconst bad = 'midas_live_a1b2c3d4e5f6';`, operation: 'update', baselineCode: baseline }], ['lib/content/town-crier.ts'], {
+        updatablePaths: ['lib/content/town-crier.ts'],
+        preset: 'blog',
+      })
+    ).toThrow(/secret key/);
+    expect(() =>
+      check([{ path: 'lib/content/town-crier.ts', code: `${baseline}\nconst bad = process.env.DATABASE_URL;`, operation: 'update', baselineCode: baseline }], ['lib/content/town-crier.ts'], {
+        updatablePaths: ['lib/content/town-crier.ts'],
+        preset: 'blog',
+      })
+    ).toThrow(/non-MIDAS/);
+  });
+
   it('allows explicit updates only for authorized existing source files', () => {
     expect(() =>
       check(file('app/layout.tsx', 'export default function Layout() { return null; }', 'update'), repo, {
