@@ -918,3 +918,55 @@ describe('MIDAS managed transactional delivery (no Brevo required)', () => {
     }
   });
 });
+
+describe('provider delivery webhooks update transactional logs', () => {
+  it('marks delivered, bounced and complained transactional messages from Mailgun and Resend events', async () => {
+    const sent = await transactionalService.send('u1', { to: 'alex@example.test', subject: 'Tracked', html: '<p>Tracked</p>', from: 'alerts@mail.jays.test' });
+    const row = state.db.messages.find((m: any) => m.id === sent.id);
+    row.providerMessageId = 'mg-msg-123@mail.jays.test';
+
+    const delivered = await transactionalService.handleProviderDeliveryEvent({
+      provider: 'mailgun',
+      event: 'delivered',
+      messageId: '<mg-msg-123@mail.jays.test>',
+      recipient: 'alex@example.test',
+      occurredAt: new Date('2027-01-01T00:00:00.000Z'),
+    });
+    expect(delivered).toBe(true);
+    expect(state.db.messages.find((m: any) => m.id === sent.id)).toMatchObject({ status: 'DELIVERED' });
+    expect(state.db.dispatched.some((d: any) => d.event === 'transactional.delivered')).toBe(true);
+
+    const bouncedMsg = await transactionalService.send('u1', { to: 'bounce@example.test', subject: 'Bounced', html: '<p>Bounced</p>', from: 'alerts@mail.jays.test' });
+    const brow = state.db.messages.find((m: any) => m.id === bouncedMsg.id);
+    brow.provider = 'midas';
+    brow.providerMessageId = 'resend-bounce-1';
+    const bounced = await transactionalService.handleProviderDeliveryEvent({
+      provider: 'resend',
+      event: 'bounced',
+      messageId: 'resend-bounce-1',
+      recipient: 'bounce@example.test',
+      error: 'Mailbox does not exist',
+    });
+    expect(bounced).toBe(true);
+    expect(state.db.messages.find((m: any) => m.id === bouncedMsg.id).status).toBe('BOUNCED');
+    expect(state.db.blocklists.find((b: any) => b.pattern === 'bounce@example.test' && b.scope === 'all')).toBeTruthy();
+    expect(state.db.dispatched.some((d: any) => d.event === 'transactional.bounced')).toBe(true);
+
+    const managedMsg = await transactionalService.send('u1', { to: 'complain@example.test', subject: 'Managed', html: '<p>Managed</p>', from: 'alerts@mail.jays.test' });
+    const mrow = state.db.messages.find((m: any) => m.id === managedMsg.id);
+    mrow.provider = 'midas';
+    const complained = await transactionalService.handleProviderDeliveryEvent({
+      provider: 'mailgun',
+      event: 'complained',
+      outboundId: managedMsg.id,
+      recipient: 'complain@example.test',
+      error: 'spam complaint',
+    });
+    expect(complained).toBe(true);
+    expect(state.db.messages.find((m: any) => m.id === managedMsg.id).status).toBe('COMPLAINED');
+    expect(state.db.blocklists.find((b: any) => b.pattern === 'complain@example.test' && b.scope === 'all')).toBeTruthy();
+    expect(state.db.dispatched.some((d: any) => d.event === 'transactional.complained')).toBe(true);
+
+    expect(await transactionalService.handleProviderDeliveryEvent({ provider: 'mailgun', event: 'delivered', messageId: 'unknown-id' })).toBe(false);
+  });
+});

@@ -56,6 +56,7 @@ import { seoRendererService } from '../server/services/seoRenderer.service';
 import { createSubscription } from '../server/controllers/webhookSubscription.controller';
 import { captureRecoveryService } from '../server/services/captureRecovery.service';
 import { WebhooksService } from '../server/services/webhooks.service';
+import { transactionalService } from '../server/services/transactional.service';
 
 const root = path.resolve(__dirname, '..');
 
@@ -235,6 +236,36 @@ describe('S5 — event dispatch payloads', () => {
         subscriptionId: 'sub1',
       },
     });
+  });
+
+  it('routes Mailgun and Resend events for transactional messages to the transactional status handler', async () => {
+    const spy = vi.spyOn(transactionalService, 'handleProviderDeliveryEvent').mockResolvedValue(true);
+    const svc = new WebhooksService();
+
+    await svc.processDeliverabilityEvent({
+      'event-data': {
+        event: 'delivered',
+        recipient: 'Alex@Example.com',
+        timestamp: 1768478400,
+        'user-variables': { outbound_email_id: 'txm_1' },
+        message: { headers: { 'message-id': '<mg-1@mail.test>' } },
+      },
+    });
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'mailgun', event: 'delivered', outboundId: 'txm_1', messageId: '<mg-1@mail.test>', recipient: 'alex@example.com' })
+    );
+    expect(mocks.prisma.outboundEmail.findUnique).not.toHaveBeenCalled();
+
+    spy.mockClear();
+    await svc.processResendWebhook({
+      type: 'email.delivered',
+      created_at: '2027-01-01T00:00:00.000Z',
+      data: { email_id: 're_1', to: ['Alex@Example.com'], tags: [{ name: 'outbound_email_id', value: 'txm_2' }] },
+    });
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'resend', event: 'delivered', outboundId: 'txm_2', messageId: 're_1', recipient: 'alex@example.com' })
+    );
+    spy.mockRestore();
   });
 
   it('dispatches email.delivered for cold outreach messages after recording deliveredAt', async () => {

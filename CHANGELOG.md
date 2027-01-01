@@ -4,6 +4,12 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Mailgun and Resend webhooks update transactional delivery logs
+
+#### Added
+- **Transactional status from provider webhooks**: `POST /api/webhooks/mailgun` (`processDeliverabilityEvent`) and `POST /api/webhooks/resend` (`processResendWebhook`) now call `TransactionalService.handleProviderDeliveryEvent` before the outbound/newsletter flows. Messages are matched by `outbound_email_id` (`v:outbound_email_id`/Resend tag) or by provider message id (angle-bracket normalized, optional recipient match). Delivered → `DELIVERED`; Mailgun `bounced`/permanent `failed` and Resend `email.bounced` → `BOUNCED`; `complained` → `COMPLAINED`; Resend `email.failed` → `FAILED`. Bounces/complaints upsert an all-scope blocklist entry, increment domain bounce counters, and emit `transactional.delivered|bounced|complained|failed`; duplicate status events are no-ops; temporary Mailgun failures are ignored.
+- Tests: `handleProviderDeliveryEvent` coverage in `tests/transactionalService.test.ts` and Mailgun/Resend wiring in `tests/webhookEvents.test.ts`.
+
 ### MIDAS managed transactional delivery and API-key access to user webhooks
 
 #### Added

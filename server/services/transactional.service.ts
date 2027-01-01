@@ -2060,6 +2060,113 @@ export class TransactionalService {
     };
   }
 
+  async handleProviderDeliveryEvent(input: {
+    provider: 'mailgun' | 'resend';
+    event: 'delivered' | 'bounced' | 'complained' | 'failed';
+    outboundId?: string | null;
+    messageId?: string | null;
+    recipient?: string | null;
+    error?: string | null;
+    occurredAt?: Date;
+  }): Promise<boolean> {
+    const recipient = normalizeEmail(input.recipient || '') || null;
+    const rawIds = [input.messageId, input.outboundId].filter(Boolean).map((v) => String(v).trim());
+    const normalizedIds = Array.from(
+      new Set(
+        rawIds
+          .flatMap((id) => {
+            const clean = id.replace(/^<|>$/g, '').trim();
+            return [id, clean, `<${clean}>`];
+          })
+          .filter(Boolean)
+      )
+    );
+    let message: any = null;
+    if (input.outboundId) {
+      const byId = await prisma.transactionalMessage.findFirst({ where: { id: String(input.outboundId) } });
+      if (byId && String(byId.provider || '') !== 'brevo') message = byId;
+    }
+    if (!message) {
+      for (const candidate of normalizedIds) {
+        const byProviderId = await prisma.transactionalMessage.findFirst({
+          where: {
+            providerMessageId: candidate,
+            ...(recipient ? { toEmails: { has: recipient } } : {}),
+          },
+        });
+        if (byProviderId) {
+          message = byProviderId;
+          break;
+        }
+      }
+    }
+    if (!message) return false;
+
+    const prevStatus = String(message.status || '').toUpperCase();
+    const now = input.occurredAt || new Date();
+    let patch: Record<string, any>;
+    if (input.event === 'delivered') {
+      if (prevStatus === 'DELIVERED' || prevStatus === 'BOUNCED' || prevStatus === 'COMPLAINED') return true;
+      patch = { status: 'DELIVERED', deliveredAt: message.deliveredAt || now };
+    } else if (input.event === 'complained') {
+      if (prevStatus === 'COMPLAINED') return true;
+      patch = {
+        status: 'COMPLAINED',
+        lastErrorCode: `${input.provider}_complaint`,
+        lastError: (input.error || `${input.provider} complaint`).slice(0, 500),
+      };
+    } else if (input.event === 'bounced') {
+      if (prevStatus === 'BOUNCED') return true;
+      patch = {
+        status: 'BOUNCED',
+        failedAt: message.failedAt || now,
+        lastErrorCode: `${input.provider}_bounce`,
+        lastError: (input.error || `${input.provider} bounce`).slice(0, 500),
+      };
+    } else {
+      if (prevStatus === 'FAILED') return true;
+      patch = {
+        status: 'FAILED',
+        failedAt: message.failedAt || now,
+        lastErrorCode: `${input.provider}_failed`,
+        lastError: (input.error || `${input.provider} delivery failed`).slice(0, 500),
+      };
+    }
+
+    const updated = await prisma.transactionalMessage.update({ where: { id: message.id }, data: patch });
+    const workspace = await prisma.workspace.findUnique({ where: { id: message.workspaceId }, select: { ownerId: true } });
+    const userId = workspace?.ownerId;
+    const bounceRecipient = recipient || (message.toEmails || [])[0] || null;
+    if (userId && (input.event === 'bounced' || input.event === 'complained') && bounceRecipient) {
+      const reason = `${input.provider}_${input.event === 'bounced' ? 'bounce' : 'complaint'}`;
+      await prisma.blocklist
+        .upsert({
+          where: { userId_pattern_scope: { userId, pattern: bounceRecipient, scope: 'all' } },
+          update: { reason },
+          create: { userId, pattern: bounceRecipient, scope: 'all', reason },
+        })
+        .catch(() => {});
+      const recipientDomain = bounceRecipient.split('@')[1];
+      if (recipientDomain) {
+        await prisma.domain
+          .updateMany({ where: { domainName: recipientDomain, userId }, data: { bounceCount: { increment: 1 } } })
+          .catch(() => {});
+      }
+    }
+    if (userId) {
+      const eventName =
+        input.event === 'delivered'
+          ? 'transactional.delivered'
+          : input.event === 'bounced'
+            ? 'transactional.bounced'
+            : input.event === 'complained'
+              ? 'transactional.complained'
+              : 'transactional.failed';
+      this.dispatchRowEvent([updated], eventName, { userId, ...(patch.lastError ? { error: patch.lastError } : {}) }).catch(() => {});
+    }
+    return true;
+  }
+
   async handleBrevoWebhook(rawBody: any, tokenInput: string | undefined) {
     const token = String(tokenInput || '').trim();
     if (!token) throw new TxError(401, 'invalid_webhook_token', 'Missing Brevo webhook token');

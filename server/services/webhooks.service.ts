@@ -5,6 +5,7 @@ import { tryDecrypt } from '../lib/encryption';
 import { sequenceAgentService } from './sequenceAgent.service';
 import { notificationService } from './notification.service';
 import { webhookDispatchService } from './webhookDispatch.service';
+import { transactionalService } from './transactional.service';
 
 export class WebhooksService {
   verifyMailgunSignature(
@@ -167,8 +168,6 @@ export class WebhooksService {
       domainId = tags.find((t: any) => t.name === 'domain_id')?.value;
     }
 
-    if (!outboundEmailId) return;
-
     const eventMap: Record<string, string> = {
       'email.delivered': 'delivered',
       'email.opened': 'opened',
@@ -178,11 +177,41 @@ export class WebhooksService {
       'email.delivery_delayed': 'failed',
     };
 
+    const rawTo = Array.isArray(data.to) ? data.to[0] : data.to;
+    const recipient = rawTo ? (String(rawTo).match(/<(.+)>/)?.[1] || String(rawTo)).trim().toLowerCase() : undefined;
+    const txEvent =
+      eventType === 'email.delivered'
+        ? 'delivered'
+        : eventType === 'email.bounced'
+          ? 'bounced'
+          : eventType === 'email.complained'
+            ? 'complained'
+            : eventType === 'email.failed'
+              ? 'failed'
+              : null;
+    if (txEvent) {
+      const handled = await transactionalService
+        .handleProviderDeliveryEvent({
+          provider: 'resend',
+          event: txEvent,
+          outboundId: outboundEmailId,
+          messageId: data.email_id || data.id || null,
+          recipient,
+          error: data.bounce?.message || data.reason || null,
+          occurredAt: payload.created_at ? new Date(payload.created_at) : undefined,
+        })
+        .catch((err: any) => {
+          logger.warn({ err: err?.message }, '[RESEND] Transactional status update failed');
+          return false;
+        });
+      if (handled) return;
+    }
+
+    if (!outboundEmailId) return;
+
     const mapped = eventMap[eventType];
     if (!mapped) return;
 
-    const rawTo = Array.isArray(data.to) ? data.to[0] : data.to;
-    const recipient = rawTo ? (String(rawTo).match(/<(.+)>/)?.[1] || String(rawTo)).trim().toLowerCase() : undefined;
     const fromStr = String(data.from || '');
     const fromDomain = fromStr.includes('@') ? (fromStr.match(/@([a-z0-9.-]+)/i)?.[1] || '').toLowerCase() : undefined;
 
@@ -293,10 +322,43 @@ export class WebhooksService {
     if (!eventData) return;
 
     const outboundEmailId = eventData['user-variables']?.outbound_email_id;
-    if (!outboundEmailId) return;
-
     const eventType = eventData.event;
     const now = new Date((eventData.timestamp || Math.floor(Date.now() / 1000)) * 1000);
+    const messageIdHeader = String(
+      eventData?.message?.headers?.['message-id'] ||
+        eventData?.message?.headers?.['Message-Id'] ||
+        eventData?.['message-id'] ||
+        eventData?.messageId ||
+        ''
+    ).trim();
+    const txRecipientRaw = eventData.recipient || eventData['recipient-email'];
+    const txEvent =
+      eventType === 'delivered'
+        ? 'delivered'
+        : eventType === 'bounced' || (eventType === 'failed' && eventData.severity !== 'temporary')
+          ? 'bounced'
+          : eventType === 'complained'
+            ? 'complained'
+            : null;
+    if (txEvent) {
+      const handled = await transactionalService
+        .handleProviderDeliveryEvent({
+          provider: 'mailgun',
+          event: txEvent,
+          outboundId: outboundEmailId || null,
+          messageId: messageIdHeader || null,
+          recipient: txRecipientRaw ? String(txRecipientRaw).trim().toLowerCase() : null,
+          error: eventData['delivery-status']?.message || eventData['delivery-status']?.description || eventData.reject?.reason || null,
+          occurredAt: now,
+        })
+        .catch((err: any) => {
+          logger.warn({ err: err?.message }, '[MAILGUN] Transactional status update failed');
+          return false;
+        });
+      if (handled) return;
+    }
+
+    if (!outboundEmailId) return;
 
     // Delivery confirmation: the receiving server accepted the message (shown as double ticks in the inbox).
     if (eventType === 'delivered') {

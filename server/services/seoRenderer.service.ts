@@ -1208,6 +1208,7 @@ Workspace/project-scoped transaction email through **MIDAS managed delivery** (p
 - \`POST /api/transactional/esp/brevo/connect\`, \`GET /api/transactional/esp/brevo\`, \`POST /api/transactional/esp/brevo/verify\` (\`transactional:admin\`): encrypted Brevo API key and/or SMTP relay credentials (\`smtpLogin\`/\`smtpKey\`, \`smtp-relay.brevo.com:587\` STARTTLS), sender verification, webhook URL/token. Public webhook: \`POST /api/transactional/webhooks/brevo?token=...\` (delivered, hard/soft bounce, blocked, invalid_email, complaint; dedupe + all-scope suppression upsert).
 - API key project binding: \`POST /api/api-keys\` accepts \`projectId\` or \`projectSlug\`; a bound key only reads/sends/logs within that project.
 - Lead connection: \`POST /api/integrations/pyro/import\` (thin Pyro export adapter) and \`POST /api/leads/blocklist/bulk\` (suppression sync).
+- Provider delivery webhooks: \`POST /api/webhooks/mailgun\` and \`POST /api/webhooks/resend\` also update transactional logs (matched by \`outbound_email_id\` or provider message id): delivered → \`DELIVERED\`; bounce/complaint → \`BOUNCED\`/\`COMPLAINED\` with all-scope blocklist upsert and bounce counters; permanent failures → \`FAILED\`; temporary Mailgun failures are ignored. Events emitted: \`transactional.delivered|bounced|complained|failed\`.
 - Webhook events: \`transactional.sent|delivered|bounced|complained|failed|suppressed\`.
 - Delivery states: \`QUEUED|SENDING|SENT|DELIVERED|BOUNCED|COMPLAINED|FAILED|SUPPRESSED|DRY_RUN|SIMULATED\`.
 
