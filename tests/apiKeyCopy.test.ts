@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
       findFirst: vi.fn(),
       update: vi.fn(),
     },
+    workspace: { findUnique: vi.fn() },
+    project: { findFirst: vi.fn() },
+    workspaceAuditLog: { create: vi.fn() },
     agentJob: { findFirst: vi.fn() },
   },
 }));
@@ -30,6 +33,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.ENCRYPTION_KEY = 'ab'.repeat(32);
   mocks.prisma.apiKey.count.mockResolvedValue(0);
+  mocks.prisma.workspace.findUnique.mockResolvedValue({
+    id: 'ws1',
+    projects: [
+      { id: 'proj_default', slug: 'default', name: 'Default project' },
+      { id: 'proj_pyro', slug: 'pyro', name: 'Pyro' },
+    ],
+  });
+  mocks.prisma.workspaceAuditLog.create.mockResolvedValue({ id: 'aud_1' });
 });
 
 afterAll(() => {
@@ -73,6 +84,24 @@ describe('API keys can be copied after creation', () => {
     expect(revealRes.statusCode).toBe(200);
     expect(revealRes.body).toEqual({ id: 'key_1', plaintextKey: plaintext });
     expect(mocks.prisma.apiKey.findFirst).toHaveBeenCalledWith({ where: { id: 'key_1', userId: 'u1', revokedAt: null } });
+  });
+
+  it('binds a new key to a project by slug and audits key creation', async () => {
+    mocks.prisma.project.findFirst.mockResolvedValue({ id: 'proj_pyro' });
+    mocks.prisma.apiKey.create.mockImplementation(async ({ data }: any) => ({ id: 'key_pyro', createdAt: new Date(), revokedAt: null, ...data }));
+    const res = mockRes();
+    await createWorkspaceApiKey({ user: { id: 'u1' }, body: { label: 'Pyro bot', scopes: ['transactional:send'], projectSlug: 'pyro' } } as any, res, vi.fn());
+    expect(res.statusCode).toBe(201);
+    expect(res.body.projectId).toBe('proj_pyro');
+    expect(mocks.prisma.project.findFirst).toHaveBeenCalledWith({
+      where: { workspaceId: 'ws1', OR: [{ id: 'pyro' }, { slug: 'pyro' }] },
+      select: { id: true },
+    });
+    expect(mocks.prisma.workspaceAuditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ workspaceId: 'ws1', action: 'api_key.created', targetId: 'key_pyro' }),
+      })
+    );
   });
 
   it('explains that legacy hashed keys cannot be shown again', async () => {

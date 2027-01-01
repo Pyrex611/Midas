@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 351,
+  "routeCount": 357,
   "routes": [
     {
       "method": "GET",
@@ -4465,6 +4465,23 @@
     },
     {
       "method": "GET",
+      "path": "/api/transactional/audit-logs",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List workspace audit logs",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listWorkspaceAuditLogs"
+    },
+    {
+      "method": "GET",
       "path": "/api/transactional/esp/brevo",
       "auth": "user_or_api_key",
       "scopes": [
@@ -4635,6 +4652,74 @@
     },
     {
       "method": "GET",
+      "path": "/api/transactional/members",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List workspace members",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "listWorkspaceMembers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/transactional/members",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Add workspace member",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "addWorkspaceMember"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/transactional/members/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update workspace member",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "updateWorkspaceMember"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/transactional/members/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Remove workspace member",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "removeWorkspaceMember"
+    },
+    {
+      "method": "GET",
       "path": "/api/transactional/projects",
       "auth": "user_or_api_key",
       "scopes": [
@@ -4666,6 +4751,23 @@
       "description": "Create transactional project",
       "source": "server/routes/transactional.routes.ts",
       "handler": "createTransactionalProject"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/transactional/projects/:slug",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "transactional:admin"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update transactional project",
+      "source": "server/routes/transactional.routes.ts",
+      "handler": "updateTransactionalProject"
     },
     {
       "method": "POST",

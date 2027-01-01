@@ -117,6 +117,7 @@ export interface TransactionalSendPayload {
   dryRun?: boolean;
   simulate?: boolean;
   projectSlug?: string;
+  attachments?: Array<{ filename: string; url: string; contentType?: string }>;
 }
 
 export interface TransactionalLogFilters {

@@ -31,6 +31,8 @@ export interface EspSendPayload {
   headers?: Record<string, string>;
   /** Optional sender display name override (transactional API). */
   senderName?: string;
+  /** Optional per-message attachment size cap in bytes (defaults to 10 MB). */
+  maxAttachmentBytes?: number;
 }
 
 export interface EspSendResult {

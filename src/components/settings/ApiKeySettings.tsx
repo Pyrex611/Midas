@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiKeyAPI, getErrorMessage } from '../../services/api';
+import { apiKeyAPI, transactionalAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Sheet } from '../common/Sheet';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -12,6 +12,8 @@ interface ApiKeyItem {
   keyPrefix: string;
   scopes: string[];
   projectId?: string | null;
+  projectSlug?: string | null;
+  projectName?: string | null;
   lastUsedAt: string | null;
   createdAt: string;
 }
@@ -24,6 +26,8 @@ export const ApiKeySettings: React.FC = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [keyLabel, setKeyLabel] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<string[]>(['*']);
+  const [projects, setProjects] = useState<Array<{ id: string; slug: string; name: string }>>([]);
+  const [projectRef, setProjectRef] = useState('');
   const [creating, setCreating] = useState(false);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
 
@@ -44,6 +48,10 @@ export const ApiKeySettings: React.FC = () => {
 
   useEffect(() => {
     fetchKeys();
+    transactionalAPI
+      .listProjects()
+      .then((res) => setProjects(res.data?.projects || []))
+      .catch(() => {});
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -52,10 +60,11 @@ export const ApiKeySettings: React.FC = () => {
 
     setCreating(true);
     try {
-      const res = await apiKeyAPI.create(keyLabel.trim(), selectedScopes);
+      const res = await apiKeyAPI.create(keyLabel.trim(), selectedScopes, projectRef ? { projectId: projectRef } : undefined);
       setRevealedKey(res.data.plaintextKey);
       setKeyLabel('');
       setSelectedScopes(['*']);
+      setProjectRef('');
       setIsCreateOpen(false);
       toast.success('Workspace API Key provisioned', 'Key Created');
       await fetchKeys();
@@ -173,6 +182,7 @@ export const ApiKeySettings: React.FC = () => {
                 <tr>
                   <th className="py-3 px-4">Label</th>
                   <th className="py-3 px-4">Prefix</th>
+                  <th className="py-3 px-4">Project</th>
                   <th className="py-3 px-4">Authorized Scopes</th>
                   <th className="py-3 px-4">Last Used</th>
                   <th className="py-3 px-4 text-right">Action</th>
@@ -183,6 +193,13 @@ export const ApiKeySettings: React.FC = () => {
                   <tr key={k.id} className="hover:bg-thistle-50/80">
                     <td className="py-3 px-4 font-bold text-royal-950">{k.label}</td>
                     <td className="py-3 px-4 font-mono text-thistle-500">{k.keyPrefix}••••••••</td>
+                    <td className="py-3 px-4">
+                      {k.projectId ? (
+                        <span className="font-mono text-[11px]">{k.projectSlug || k.projectId}</span>
+                      ) : (
+                        <span className="text-thistle-500">Workspace default</span>
+                      )}
+                    </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap gap-1">
                         {k.scopes.map((scope) => (
@@ -236,6 +253,25 @@ export const ApiKeySettings: React.FC = () => {
               required
               className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl focus:outline-none focus:border-gold-500 font-medium"
             />
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Bind to project (optional)</label>
+            <select
+              value={projectRef}
+              onChange={(e) => setProjectRef(e.target.value)}
+              className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl font-medium"
+            >
+              <option value="">Workspace default project</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.slug})
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-thistle-500 mt-1">
+              A bound key can only read, send and log with that project&apos;s templates, groups and domains.
+            </p>
           </div>
 
           <div>

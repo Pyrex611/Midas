@@ -127,57 +127,154 @@ function stringifyValue(value: unknown, type?: TemplateVariableType): string {
   return str;
 }
 
-function lookup(context: Record<string, any>, key: string, root: Record<string, any>): unknown {
-  if (key === 'this' || key === '.') return context.this;
-  if (key in context && key !== 'this') return context[key];
-  return root[key];
+function lookup(scopeChain: Array<Record<string, any>>, rawKey: string, root: Record<string, any>): unknown {
+  let key = rawKey;
+  let chain = scopeChain;
+  const parentMatch = /^((?:\.\.\/)+)/.exec(key);
+  if (parentMatch) {
+    const levels = parentMatch[1].split('../').length - 1;
+    key = key.slice(parentMatch[0].length);
+    chain = levels >= chain.length ? [root] : chain.slice(0, chain.length - levels);
+  }
+  if (key === 'this' || key === '.') {
+    for (let i = chain.length - 1; i >= 0; i--) {
+      if (chain[i] && chain[i].this !== undefined) return chain[i].this;
+    }
+    return root.this;
+  }
+  const parts = key.split('.');
+  const read = (base: Record<string, any>): unknown => {
+    let current: any = base;
+    for (const part of parts) {
+      if (current === null || current === undefined || typeof current !== 'object') return undefined;
+      current = current[part];
+    }
+    return current;
+  };
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const hit = read(chain[i]);
+    if (hit !== undefined) return hit;
+  }
+  return read(root);
 }
 
-function expandBlocks(
-  template: string,
+type BlockToken =
+  | { type: 'text'; value: string }
+  | { type: 'var'; key: string }
+  | { type: 'open'; kind: 'if' | 'each'; key: string }
+  | { type: 'else' }
+  | { type: 'close'; kind: 'if' | 'each' };
+
+type BlockNode =
+  | { type: 'text'; value: string }
+  | { type: 'var'; key: string }
+  | { type: 'if'; key: string; truthy: BlockNode[]; falsy: BlockNode[] }
+  | { type: 'each'; key: string; body: BlockNode[] };
+
+const TOKEN_RE = /\{\{\s*(?:([#\/])(if|each)(?:\s+((?:\.\.\/)*[\w.-]+))?|else|((?:\.\.\/)*[\w.-]+))\s*\}\}/g;
+
+function tokenize(template: string): BlockToken[] {
+  const tokens: BlockToken[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  TOKEN_RE.lastIndex = 0;
+  while ((match = TOKEN_RE.exec(template))) {
+    if (match.index > last) tokens.push({ type: 'text', value: template.slice(last, match.index) });
+    last = match.index + match[0].length;
+    if (match[1] && match[2]) {
+      const kind = match[2] as 'if' | 'each';
+      if (match[1] === '#' && match[3]) tokens.push({ type: 'open', kind, key: match[3] });
+      else if (match[1] === '/') tokens.push({ type: 'close', kind });
+    } else if (match[4]) {
+      tokens.push({ type: 'var', key: match[4] });
+    } else {
+      tokens.push({ type: 'else' });
+    }
+  }
+  if (last < template.length) tokens.push({ type: 'text', value: template.slice(last) });
+  return tokens;
+}
+
+function parseNodes(tokens: BlockToken[], start: number, stopAt?: { kind?: 'if' | 'each'; allowElse?: boolean }): { nodes: BlockNode[]; index: number; stoppedBy?: 'else' | 'close' } {
+  const nodes: BlockNode[] = [];
+  let i = start;
+  while (i < tokens.length) {
+    const token = tokens[i];
+    if (token.type === 'text') {
+      nodes.push({ type: 'text', value: token.value });
+      i++;
+    } else if (token.type === 'var') {
+      nodes.push({ type: 'var', key: token.key });
+      i++;
+    } else if (token.type === 'else') {
+      if (stopAt?.allowElse) return { nodes, index: i, stoppedBy: 'else' };
+      i++;
+    } else if (token.type === 'close') {
+      if (stopAt?.kind === token.kind) return { nodes, index: i, stoppedBy: 'close' };
+      i++;
+    } else {
+      const inner = parseNodes(tokens, i + 1, { kind: token.kind, allowElse: token.kind === 'if' });
+      if (token.kind === 'if') {
+        let falsy: BlockNode[] = [];
+        let nextIndex = inner.index + 1;
+        if (inner.stoppedBy === 'else') {
+          const alt = parseNodes(tokens, inner.index + 1, { kind: 'if' });
+          falsy = alt.nodes;
+          nextIndex = alt.index + 1;
+        }
+        nodes.push({ type: 'if', key: token.key, truthy: inner.nodes, falsy });
+        i = nextIndex;
+      } else {
+        nodes.push({ type: 'each', key: token.key, body: inner.nodes });
+        i = inner.index + 1;
+      }
+    }
+  }
+  return { nodes, index: i, stoppedBy: stopAt?.kind ? 'close' : undefined };
+}
+
+function renderNodes(
+  nodes: BlockNode[],
+  scopeChain: Array<Record<string, any>>,
   root: Record<string, any>,
   mode: 'html' | 'text',
-  warnings: string[]
+  warnings: string[],
+  defsByKey: Map<string, TemplateVariableDef>
 ): string {
-  let out = template;
-  const esc = (v: string) => (mode === 'html' ? escapeHtml(v) : v);
-
-  // Innermost-first block expansion supports simple nesting of #if inside #each.
-  for (let guard = 0; guard < 25; guard++) {
-    const ifMatch = /\{\{#if\s+([\w.-]+)\s*\}\}([\s\S]*?)(?:\{\{else\}\}([\s\S]*?))?\{\{\/if\}\}/.exec(out);
-    const eachMatch = /\{\{#each\s+([\w.-]+)\s*\}\}([\s\S]*?)\{\{\/each\}\}/.exec(out);
-    let pick: 'if' | 'each' | null = null;
-    if (ifMatch && eachMatch) pick = ifMatch.index <= eachMatch.index ? 'if' : 'each';
-    else if (ifMatch) pick = 'if';
-    else if (eachMatch) pick = 'each';
-    if (!pick) break;
-
-    if (pick === 'if' && ifMatch) {
-      const value = lookup(root, ifMatch[1], root);
-      const truthy = Array.isArray(value) ? value.length > 0 : Boolean(value);
-      const replacement = truthy ? ifMatch[2] : ifMatch[3] || '';
-      out = out.slice(0, ifMatch.index) + replacement + out.slice(ifMatch.index + ifMatch[0].length);
-    } else if (pick === 'each' && eachMatch) {
-      const value = lookup(root, eachMatch[1], root);
-      const body = eachMatch[2];
-      if (!Array.isArray(value)) {
-        if (value !== undefined && value !== null) warnings.push(`${eachMatch[1]} is not a list; each-block skipped`);
-        out = out.slice(0, eachMatch.index) + out.slice(eachMatch.index + eachMatch[0].length);
+  let out = '';
+  for (const node of nodes) {
+    if (node.type === 'text') {
+      out += node.value;
+    } else if (node.type === 'var') {
+      const value = lookup(scopeChain, node.key, root);
+      if (value === undefined || value === null || value === '') {
+        warnings.push(`Variable "${node.key}" is not provided`);
         continue;
       }
-      const rendered = value
-        .map((item) => {
-          const child: Record<string, any> =
-            item && typeof item === 'object' && !Array.isArray(item)
-              ? { ...root, ...(item as Record<string, any>), this: item }
-              : { ...root, this: item };
-          return body.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_m, key) => {
-            const resolved = lookup(child, key, root);
-            return esc(stringifyValue(resolved));
-          });
-        })
-        .join('');
-      out = out.slice(0, eachMatch.index) + rendered + out.slice(eachMatch.index + eachMatch[0].length);
+      const type = defsByKey.get(node.key)?.type;
+      const str = stringifyValue(value, type);
+      if (type === 'url' && !str) {
+        warnings.push(`Variable "${node.key}" is not a valid http(s) URL`);
+        continue;
+      }
+      out += mode === 'html' ? escapeHtml(str) : str;
+    } else if (node.type === 'if') {
+      const value = lookup(scopeChain, node.key, root);
+      const truthy = Array.isArray(value) ? value.length > 0 : Boolean(value);
+      out += renderNodes(truthy ? node.truthy : node.falsy, scopeChain, root, mode, warnings, defsByKey);
+    } else {
+      const value = lookup(scopeChain, node.key, root);
+      if (!Array.isArray(value)) {
+        if (value !== undefined && value !== null && value !== '') warnings.push(`${node.key} is not a list; each-block skipped`);
+        continue;
+      }
+      for (const item of value) {
+        const child: Record<string, any> =
+          item && typeof item === 'object' && !Array.isArray(item)
+            ? { ...(item as Record<string, any>), this: item }
+            : { this: item };
+        out += renderNodes(node.body, [...scopeChain, child], root, mode, warnings, defsByKey);
+      }
     }
   }
   return out;
@@ -190,22 +287,8 @@ function interpolate(
   warnings: string[],
   defsByKey: Map<string, TemplateVariableDef>
 ): string {
-  const escapedBlocks = expandBlocks(template, variables, mode, warnings);
-  return escapedBlocks.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_m, key: string) => {
-    if (key.startsWith('#') || key.startsWith('/')) return '';
-    const value = variables[key];
-    if (value === undefined || value === null || value === '') {
-      warnings.push(`Variable "${key}" is not provided`);
-      return '';
-    }
-    const type = defsByKey.get(key)?.type;
-    const str = stringifyValue(value, type);
-    if (type === 'url' && !str) {
-      warnings.push(`Variable "${key}" is not a valid http(s) URL`);
-      return '';
-    }
-    return mode === 'html' ? escapeHtml(str) : str;
-  });
+  const { nodes } = parseNodes(tokenize(template), 0);
+  return renderNodes(nodes, [variables], variables, mode, warnings, defsByKey);
 }
 
 export function sanitizeHtmlLinks(html: string): string {

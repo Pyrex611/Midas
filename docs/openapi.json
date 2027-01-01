@@ -8951,6 +8951,36 @@
         "x-midas-auth": "public_token"
       }
     },
+    "/api/transactional/audit-logs": {
+      "get": {
+        "operationId": "getApiTransactionalAuditLogs",
+        "summary": "List workspace audit logs",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
     "/api/transactional/esp/brevo": {
       "get": {
         "operationId": "getApiTransactionalEspBrevo",
@@ -9297,6 +9327,142 @@
         ]
       }
     },
+    "/api/transactional/members": {
+      "get": {
+        "operationId": "getApiTransactionalMembers",
+        "summary": "List workspace members",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:read"
+        ]
+      },
+      "post": {
+        "operationId": "postApiTransactionalMembers",
+        "summary": "Add workspace member",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/members/{id}": {
+      "patch": {
+        "operationId": "patchApiTransactionalMembersId",
+        "summary": "Update workspace member",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteApiTransactionalMembersId",
+        "summary": "Remove workspace member",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
     "/api/transactional/projects": {
       "get": {
         "operationId": "getApiTransactionalProjects",
@@ -9329,6 +9495,46 @@
       "post": {
         "operationId": "postApiTransactionalProjects",
         "summary": "Create transactional project",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "transactional:admin"
+        ]
+      }
+    },
+    "/api/transactional/projects/{slug}": {
+      "patch": {
+        "operationId": "patchApiTransactionalProjectsSlug",
+        "summary": "Update transactional project",
         "security": [
           {
             "OAuth2": []

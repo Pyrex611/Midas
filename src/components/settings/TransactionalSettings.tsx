@@ -59,7 +59,11 @@ export const TransactionalSettings: React.FC = () => {
   const { toast } = useToast();
   const [brevo, setBrevo] = useState<any>(null);
   const [usage, setUsage] = useState<any>(null);
-  const [brevoForm, setBrevoForm] = useState({ domainName: '', senderEmail: '', apiKey: '', webhookToken: '' });
+  const [brevoForm, setBrevoForm] = useState({ domainName: '', senderEmail: '', apiKey: '', webhookToken: '', smtpLogin: '', smtpKey: '' });
+  const [projects, setProjects] = useState<any[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [memberForm, setMemberForm] = useState({ email: '', role: 'DEVELOPER' });
   const [connecting, setConnecting] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
@@ -135,12 +139,36 @@ export const TransactionalSettings: React.FC = () => {
     }
   };
 
+  const loadProjects = async () => {
+    try {
+      const res = await transactionalAPI.listProjects();
+      setProjects(res.data?.projects || []);
+    } catch {}
+  };
+
+  const loadMembers = async () => {
+    try {
+      const res = await transactionalAPI.listMembers();
+      setMembers(res.data?.members || []);
+    } catch {}
+  };
+
+  const loadAudit = async () => {
+    try {
+      const res = await transactionalAPI.listAuditLogs({ limit: 20 });
+      setAuditLogs(res.data?.logs || []);
+    } catch {}
+  };
+
   useEffect(() => {
     transactionalAPI.usage().then((res) => setUsage(res.data)).catch(() => {});
     loadBrevo();
     loadTemplates();
     loadLogs();
     loadGroups();
+    loadProjects();
+    loadMembers();
+    loadAudit();
   }, []);
 
   const chooseTemplate = (tpl: TxTemplate) => {
@@ -189,14 +217,19 @@ export const TransactionalSettings: React.FC = () => {
     e.preventDefault();
     setConnecting(true);
     try {
-      const res = await transactionalAPI.connectBrevo({
+      const payload: any = {
         domainName: brevoForm.domainName.trim(),
         senderEmail: brevoForm.senderEmail.trim() || undefined,
-        apiKey: brevoForm.apiKey.trim(),
         webhookToken: brevoForm.webhookToken.trim() || undefined,
-      });
+      };
+      if (brevoForm.apiKey.trim()) payload.apiKey = brevoForm.apiKey.trim();
+      if (brevoForm.smtpLogin.trim() || brevoForm.smtpKey.trim()) {
+        payload.smtpLogin = brevoForm.smtpLogin.trim();
+        payload.smtpKey = brevoForm.smtpKey.trim();
+      }
+      const res = await transactionalAPI.connectBrevo(payload);
       setBrevo(res.data);
-      setBrevoForm((prev) => ({ ...prev, apiKey: '', webhookToken: '' }));
+      setBrevoForm((prev) => ({ ...prev, apiKey: '', webhookToken: '', smtpKey: '' }));
       toast.success('Brevo connected. Verify the sender to enable live sending.', 'Connected');
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Could not connect Brevo'), 'Error');
@@ -347,6 +380,53 @@ export const TransactionalSettings: React.FC = () => {
     }
   };
 
+  const handleToggleAttachments = async (project: any) => {
+    try {
+      await transactionalAPI.updateProject(project.slug, { attachmentsEnabled: !project.attachmentsEnabled });
+      toast.success(`Attachments ${!project.attachmentsEnabled ? 'enabled' : 'disabled'} for ${project.slug}`, 'Saved');
+      await loadProjects();
+      await loadAudit();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not update project'), 'Error');
+    }
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!memberForm.email.trim()) return;
+    try {
+      await transactionalAPI.addMember({ email: memberForm.email.trim(), role: memberForm.role });
+      toast.success('Workspace member added', 'Saved');
+      setMemberForm({ email: '', role: 'DEVELOPER' });
+      await loadMembers();
+      await loadAudit();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not add workspace member'), 'Error');
+    }
+  };
+
+  const handleMemberRole = async (id: string, role: string) => {
+    try {
+      await transactionalAPI.updateMember(id, { role });
+      toast.success('Member role updated', 'Saved');
+      await loadMembers();
+      await loadAudit();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not update member role'), 'Error');
+    }
+  };
+
+  const handleRemoveMember = async (id: string) => {
+    try {
+      await transactionalAPI.removeMember(id);
+      toast.success('Workspace member removed', 'Removed');
+      await loadMembers();
+      await loadAudit();
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Could not remove workspace member'), 'Error');
+    }
+  };
+
   const statusBadge = (status: string) => {
     const colors: Record<string, string> = {
       sent: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -391,12 +471,20 @@ export const TransactionalSettings: React.FC = () => {
             <input type="email" value={brevoForm.senderEmail} onChange={(e) => setBrevoForm({ ...brevoForm, senderEmail: e.target.value })} placeholder="alerts@mail.jaysbistro.com" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Brevo API key {brevo?.connected ? '(saved — enter to replace)' : '*'}</label>
-            <input type="password" value={brevoForm.apiKey} onChange={(e) => setBrevoForm({ ...brevoForm, apiKey: e.target.value })} placeholder="xkeysib-..." required={!brevo?.connected} autoComplete="off" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Brevo API key {brevo?.connected ? '(saved — enter to replace)' : '(or use SMTP relay below)'}</label>
+            <input type="password" value={brevoForm.apiKey} onChange={(e) => setBrevoForm({ ...brevoForm, apiKey: e.target.value })} placeholder="xkeysib-..." autoComplete="off" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
           </div>
           <div>
             <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Webhook token (optional — generated if blank)</label>
             <input value={brevoForm.webhookToken} onChange={(e) => setBrevoForm({ ...brevoForm, webhookToken: e.target.value })} placeholder="A unique token for Brevo webhook calls" autoComplete="off" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Brevo SMTP login (optional)</label>
+            <input value={brevoForm.smtpLogin} onChange={(e) => setBrevoForm({ ...brevoForm, smtpLogin: e.target.value })} placeholder="your-brevo-login@smtp-brevo.com" autoComplete="off" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Brevo SMTP key (optional — relay smtp-relay.brevo.com:587)</label>
+            <input type="password" value={brevoForm.smtpKey} onChange={(e) => setBrevoForm({ ...brevoForm, smtpKey: e.target.value })} placeholder="xsmtpsib-..." autoComplete="off" className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
           </div>
           <div className="md:col-span-2 flex flex-wrap gap-2 items-center">
             <button type="submit" disabled={connecting} className="px-4 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50">{connecting ? 'Connecting...' : brevo?.connected ? 'Update Brevo connection' : 'Connect Brevo'}</button>
@@ -408,7 +496,7 @@ export const TransactionalSettings: React.FC = () => {
 
         {brevo?.connected && (
           <div className="p-3 bg-thistle-50 border border-royal-700/10 rounded-xl text-[11px] text-royal-900 space-y-1">
-            <div><strong>Domain:</strong> {brevo.domainName} · <strong>Sender:</strong> {brevo.senderEmail || 'not set'} · <strong>Status:</strong> {brevo.verified ? 'Verified' : 'Not verified yet'}</div>
+            <div><strong>Domain:</strong> {brevo.domainName} · <strong>Sender:</strong> {brevo.senderEmail || 'not set'} · <strong>Status:</strong> {brevo.verified ? 'Verified' : 'Not verified yet'} · <strong>Transport:</strong> {brevo.transport === 'smtp' ? 'SMTP relay (STARTTLS 587)' : brevo.transport === 'api' ? 'HTTP API' : 'not configured'}</div>
             {brevo.webhookUrl && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">Brevo webhook URL:</span>
@@ -641,6 +729,116 @@ export const TransactionalSettings: React.FC = () => {
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="p-6 card-midas rounded-2xl space-y-4">
+        <div className="pb-3 border-b border-royal-700/10">
+          <h3 className="text-base font-black text-royal-950 tracking-tight">Projects &amp; Attachments</h3>
+          <p className="text-xs text-thistle-500 mt-0.5">Each project isolates templates, groups and logs. Attachments are off by default and can be enabled per project.</p>
+        </div>
+        <div className="border border-royal-700/10 rounded-xl overflow-x-auto">
+          <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider text-[10px]">
+              <tr>
+                <th className="py-2.5 px-3">Project</th>
+                <th className="py-2.5 px-3">Default sender</th>
+                <th className="py-2.5 px-3 text-right">Attachments</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-royal-700/10">
+              {projects.map((p) => (
+                <tr key={p.id}>
+                  <td className="py-2.5 px-3 font-mono">{p.slug} <span className="text-thistle-500 font-sans">· {p.name}</span></td>
+                  <td className="py-2.5 px-3 font-mono text-[11px]">{p.defaultFromEmail || '—'}</td>
+                  <td className="py-2.5 px-3 text-right">
+                    <button type="button" onClick={() => handleToggleAttachments(p)} className="text-royal-700 hover:underline font-bold">
+                      {p.attachmentsEnabled ? 'Enabled — disable' : 'Disabled — enable'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {projects.length === 0 && (
+                <tr><td colSpan={3} className="py-6 text-center text-thistle-500 text-xs">No projects yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="p-6 card-midas rounded-2xl space-y-4">
+        <div className="pb-3 border-b border-royal-700/10">
+          <h3 className="text-base font-black text-royal-950 tracking-tight">Team &amp; Audit</h3>
+          <p className="text-xs text-thistle-500 mt-0.5">Owners and admins manage templates, domains, keys and members. Developers can send and read; viewers are read-only.</p>
+        </div>
+        <form onSubmit={handleAddMember} className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs items-end">
+          <div className="md:col-span-2">
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Member email</label>
+            <input type="email" value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} placeholder="teammate@example.com" required className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl" />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-thistle-500 uppercase mb-1">Role</label>
+            <select value={memberForm.role} onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })} className="w-full px-3 py-2 bg-thistle-50 border border-royal-700/10 rounded-xl">
+              <option value="DEVELOPER">Developer</option>
+              <option value="ADMIN">Admin</option>
+              <option value="VIEWER">Viewer</option>
+            </select>
+          </div>
+          <button type="submit" className="px-3 py-2 btn-royal rounded-xl font-bold">Add member</button>
+        </form>
+        <div className="border border-royal-700/10 rounded-xl overflow-x-auto">
+          <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+            <thead className="bg-thistle-100/75 text-royal-800 font-bold uppercase tracking-wider text-[10px]">
+              <tr>
+                <th className="py-2.5 px-3">Member</th>
+                <th className="py-2.5 px-3">Role</th>
+                <th className="py-2.5 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-royal-700/10">
+              {members.map((m) => (
+                <tr key={m.id}>
+                  <td className="py-2.5 px-3">{m.email || m.userId}</td>
+                  <td className="py-2.5 px-3">
+                    {m.isOwner || m.role === 'OWNER' ? (
+                      <span className="font-bold">OWNER</span>
+                    ) : (
+                      <select value={m.role} onChange={(e) => handleMemberRole(m.id, e.target.value)} className="px-2 py-1 bg-thistle-50 border border-royal-700/10 rounded-lg text-xs">
+                        {['ADMIN', 'DEVELOPER', 'VIEWER'].map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-right">
+                    {!m.isOwner && m.role !== 'OWNER' && (
+                      <button type="button" onClick={() => handleRemoveMember(m.id)} className="text-rose-600 hover:text-rose-800 font-bold">Remove</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {members.length === 0 && (
+                <tr><td colSpan={3} className="py-6 text-center text-thistle-500 text-xs">No workspace members yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4 className="text-[10px] font-bold text-thistle-500 uppercase mb-2">Recent admin activity</h4>
+          <div className="border border-royal-700/10 rounded-xl overflow-x-auto max-h-60 overflow-y-auto">
+            <table className="min-w-full divide-y divide-royal-700/10 text-left text-xs">
+              <tbody className="divide-y divide-royal-700/10">
+                {auditLogs.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="py-2 px-3 text-thistle-500 whitespace-nowrap">{new Date(entry.createdAt).toLocaleString()}</td>
+                    <td className="py-2 px-3 font-mono text-[11px]">{entry.action}</td>
+                    <td className="py-2 px-3">{entry.targetType}{entry.targetId ? ` · ${entry.targetId}` : ''}</td>
+                  </tr>
+                ))}
+                {auditLogs.length === 0 && (
+                  <tr><td className="py-5 text-center text-thistle-500 text-xs">No admin activity recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

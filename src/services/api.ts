@@ -293,7 +293,8 @@ export const supportAPI = {
 
 export const apiKeyAPI = {
   list: () => api.get('/api-keys'),
-  create: (label: string, scopes?: string[]) => api.post('/api-keys', { label, scopes }),
+  create: (label: string, scopes?: string[], project?: { projectId?: string; projectSlug?: string }) =>
+    api.post('/api-keys', { label, scopes, ...(project || {}) }),
   reveal: (id: string) => api.get(`/api-keys/${id}/reveal`),
   revoke: (id: string) => api.delete(`/api-keys/${id}`),
 };
@@ -302,6 +303,13 @@ export const transactionalAPI = {
   send: (data: any) => api.post('/transactional/send', data),
   sendTest: (data: any) => api.post('/transactional/send-test', data),
   usage: () => api.get('/transactional/usage'),
+  listProjects: () => api.get('/transactional/projects'),
+  updateProject: (slug: string, data: { attachmentsEnabled?: boolean }) => api.patch(`/transactional/projects/${encodeURIComponent(slug)}`, data),
+  listMembers: () => api.get('/transactional/members'),
+  addMember: (data: { email: string; role: string }) => api.post('/transactional/members', data),
+  updateMember: (id: string, data: { role: string }) => api.patch(`/transactional/members/${encodeURIComponent(id)}`, data),
+  removeMember: (id: string) => api.delete(`/transactional/members/${encodeURIComponent(id)}`),
+  listAuditLogs: (params?: { limit?: number }) => api.get('/transactional/audit-logs', { params }),
   listTemplates: () => api.get('/transactional/templates'),
   getTemplate: (slug: string) => api.get(`/transactional/templates/${encodeURIComponent(slug)}`),
   createTemplate: (data: any) => api.post('/transactional/templates', data),
@@ -318,7 +326,7 @@ export const transactionalAPI = {
   createGroup: (data: { slug: string; name: string; emails: string[]; active?: boolean }) => api.post('/transactional/groups', data),
   deleteGroup: (slug: string) => api.delete(`/transactional/groups/${encodeURIComponent(slug)}`),
   brevoStatus: (domain?: string) => api.get('/transactional/esp/brevo', { params: domain ? { domain } : undefined }),
-  connectBrevo: (data: { domainName: string; apiKey: string; senderEmail?: string; webhookToken?: string }) =>
+  connectBrevo: (data: { domainName: string; apiKey?: string; senderEmail?: string; webhookToken?: string; smtpLogin?: string; smtpKey?: string }) =>
     api.post('/transactional/esp/brevo/connect', data),
   verifyBrevo: (data: { domainName?: string; senderEmail?: string }) => api.post('/transactional/esp/brevo/verify', data),
 };

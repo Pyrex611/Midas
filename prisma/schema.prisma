@@ -1264,8 +1264,39 @@ model Workspace {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   projects  Project[]
+  members   WorkspaceMember[]
+  auditLogs WorkspaceAuditLog[]
 
   @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id") @db.Uuid
+  role        String    @default("DEVELOPER")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model WorkspaceAuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId     String?   @map("actor_id") @db.Uuid
+  action      String
+  targetType  String    @map("target_type")
+  targetId    String?   @map("target_id")
+  metadata    Json?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([workspaceId, createdAt])
+  @@map("workspace_audit_logs")
 }
 
 model Project {
@@ -1277,6 +1308,7 @@ model Project {
   defaultFromEmail   String?  @map("default_from_email")
   defaultFromName    String?  @map("default_from_name")
   allowedFromDomains String[] @default([]) @map("allowed_from_domains")
+  attachmentsEnabled Boolean  @default(false) @map("attachments_enabled")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
   templates          TransactionalTemplate[]

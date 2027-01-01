@@ -1,16 +1,20 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
-import { encrypt, decrypt, tryDecrypt } from '../lib/encryption';
+import { encrypt, tryDecrypt } from '../lib/encryption';
 import { isEmailBlocked } from '../lib/blocklist';
 import { claimWebhookEvent } from '../lib/webhookEvents';
 import { logger } from '../config/logger';
 import { webhookDispatchService } from './webhookDispatch.service';
 import { planGuardService } from './billing/planGuard.service';
 import { BrevoProvider, brevoApiRequest, BrevoApiError } from './esp/brevo.provider';
+import { SmtpProvider, verifySmtpTransport } from './esp/smtp.provider';
+import { recordWorkspaceAudit } from '../lib/workspaceAudit';
+import type { EspAttachment, EspSendResult } from './esp/types';
 import {
   isValidEmail,
   normalizeEmail,
   normalizeVariableDefs,
+  isSafeHttpUrl,
   renderTransactionalTemplate,
   TemplateVariableDef,
   RenderedTemplate,
@@ -37,6 +41,8 @@ export class TxError extends Error {
   }
 }
 
+export type TxRole = 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'VIEWER';
+
 export interface TxProject {
   id: string;
   workspaceId: string;
@@ -45,14 +51,23 @@ export interface TxProject {
   defaultFromEmail: string | null;
   defaultFromName: string | null;
   allowedFromDomains: string[];
+  attachmentsEnabled?: boolean;
 }
 
 export interface TxContext {
   userId: string;
   workspaceId: string;
   workspaceName: string;
+  workspaceOwnerId: string;
   project: TxProject;
+  role: TxRole;
   apiKeyId?: string;
+}
+
+export interface TxAttachmentInput {
+  filename?: string;
+  url?: string;
+  contentType?: string;
 }
 
 export interface SendInput {
@@ -77,6 +92,7 @@ export interface SendInput {
   simulate?: boolean;
   projectSlug?: string;
   layout?: string;
+  attachments?: TxAttachmentInput[];
 }
 
 const MAX_RECIPIENTS = 20;
@@ -84,6 +100,43 @@ const MAX_BODY_BYTES = 256 * 1024;
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,60}$/;
 const GROUP_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,60}$/;
 const ALLOWED_LAYOUTS = ['inherit', 'card', 'editorial', 'minimal', 'plain'];
+const WORKSPACE_ROLES: TxRole[] = ['OWNER', 'ADMIN', 'DEVELOPER', 'VIEWER'];
+const BREVO_RELAY_HOST = 'smtp-relay.brevo.com';
+const BREVO_RELAY_PORT = 587;
+const MAX_ATTACHMENTS = 5;
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+function normalizeRole(raw: unknown): TxRole | null {
+  const value = String(raw || '').trim().toUpperCase();
+  return (WORKSPACE_ROLES as string[]).includes(value) ? (value as TxRole) : null;
+}
+
+function parseBrevoRelayConfig(encrypted: string | null | undefined): { host: string; port: number; secure: boolean; user: string; pass: string } | null {
+  const raw = tryDecrypt(encrypted);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (String(parsed?.host || '').toLowerCase() !== BREVO_RELAY_HOST) return null;
+    if (!parsed?.user || !parsed?.pass) return null;
+    return {
+      host: BREVO_RELAY_HOST,
+      port: Number(parsed.port) || BREVO_RELAY_PORT,
+      secure: Boolean(parsed.secure),
+      user: String(parsed.user),
+      pass: String(parsed.pass),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeAttachmentFilename(raw: unknown): string {
+  const base = String(raw ?? '').trim().replace(/[\\/]+/g, '_');
+  const clean = base.replace(/[\r\n\t]/g, ' ').replace(/[^A-Za-z0-9._ ()+\-]/g, '_').replace(/^\.+/, '').trim();
+  if (!clean) throw new TxError(422, 'validation_failed', 'Attachment filename is required');
+  if (clean.length > 200) throw new TxError(422, 'validation_failed', 'Attachment filename must be 200 characters or fewer');
+  return clean;
+}
 
 function hasCrlf(value: unknown): boolean {
   return /[\r\n]/.test(String(value ?? ''));
@@ -294,6 +347,10 @@ export class TransactionalService {
   async getOrCreateWorkspace(userId: string, email?: string) {
     let workspace = await prisma.workspace.findUnique({ where: { ownerId: userId } });
     if (!workspace) {
+      const membership = await prisma.workspaceMember
+        ?.findFirst?.({ where: { userId }, include: { workspace: true } })
+        .catch(() => null);
+      if (membership?.workspace) return membership.workspace;
       const fallbackName = email ? `${email.split('@')[0]}'s workspace` : 'Personal workspace';
       try {
         workspace = await prisma.workspace.create({ data: { ownerId: userId, name: fallbackName } });
@@ -301,8 +358,27 @@ export class TransactionalService {
         if (err?.code === 'P2002') workspace = await prisma.workspace.findUnique({ where: { ownerId: userId } });
         if (!workspace) throw err;
       }
+      await prisma.workspaceMember?.create?.({ data: { workspaceId: workspace.id, userId, role: 'OWNER' } }).catch(() => {});
     }
     return workspace;
+  }
+
+  private async roleForWorkspace(workspace: { id: string; ownerId: string }, userId: string): Promise<TxRole> {
+    if (workspace.ownerId === userId) return 'OWNER';
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: workspace.id, userId } },
+      select: { role: true },
+    });
+    const role = normalizeRole(member?.role);
+    if (!role) throw new TxError(403, 'workspace_access_denied', 'You do not have access to this workspace');
+    return role;
+  }
+
+  private assertRole(ctx: TxContext, allowed: TxRole[], action: string) {
+    if (ctx.apiKeyId) return;
+    if (!allowed.includes(ctx.role)) {
+      throw new TxError(403, 'insufficient_role', `Workspace role ${ctx.role} cannot ${action}`);
+    }
   }
 
   async getOrCreateProject(workspaceId: string, slug = 'default', name = 'Default project') {
@@ -323,6 +399,7 @@ export class TransactionalService {
 
   async resolveContext(userId: string, opts: { projectSlug?: string; keyId?: string; userEmail?: string } = {}): Promise<TxContext> {
     const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
+    const role = await this.roleForWorkspace(workspace as any, userId);
     let projectRef = opts.projectSlug ? String(opts.projectSlug).trim() : '';
     let boundProjectId: string | null = null;
     if (opts.keyId) {
@@ -335,7 +412,7 @@ export class TransactionalService {
       if (projectRef && projectRef !== bound.slug && projectRef !== bound.id) {
         throw new TxError(403, 'project_scope_denied', 'This API key is bound to a different project');
       }
-      return { userId, workspaceId: workspace.id, workspaceName: workspace.name, project: bound, apiKeyId: opts.keyId };
+      return { userId, workspaceId: workspace.id, workspaceName: workspace.name, workspaceOwnerId: workspace.ownerId, project: bound, role, apiKeyId: opts.keyId };
     }
     let project: any;
     if (projectRef) {
@@ -346,7 +423,115 @@ export class TransactionalService {
     } else {
       project = await this.getOrCreateProject(workspace.id);
     }
-    return { userId, workspaceId: workspace.id, workspaceName: workspace.name, project, apiKeyId: opts.keyId };
+    return { userId, workspaceId: workspace.id, workspaceName: workspace.name, workspaceOwnerId: workspace.ownerId, project, role, apiKeyId: opts.keyId };
+  }
+
+  async listMembers(ctx: TxContext) {
+    const workspace = await prisma.workspace.findUnique({ where: { id: ctx.workspaceId }, select: { ownerId: true } });
+    if (!workspace) throw new TxError(404, 'workspace_not_found', 'Workspace not found');
+    const rows = await prisma.workspaceMember.findMany({
+      where: { workspaceId: ctx.workspaceId },
+      orderBy: { createdAt: 'asc' },
+    });
+    const userIds = Array.from(new Set<string>([workspace.ownerId, ...rows.map((r) => r.userId)]));
+    const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } });
+    const emailById = new Map(users.map((u) => [u.id, u.email]));
+    const members: Array<{ id: string; userId: string; email: string; role: TxRole; createdAt: string | Date; isOwner?: boolean }> = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const isOwner = row.userId === workspace.ownerId;
+      members.push({
+        id: row.id,
+        userId: row.userId,
+        email: emailById.get(row.userId) || '',
+        role: isOwner ? 'OWNER' : normalizeRole(row.role) || 'VIEWER',
+        ...(isOwner ? { isOwner: true } : {}),
+        createdAt: row.createdAt,
+      });
+      seen.add(row.userId);
+    }
+    if (!seen.has(workspace.ownerId)) {
+      members.unshift({
+        id: 'owner',
+        userId: workspace.ownerId,
+        email: emailById.get(workspace.ownerId) || '',
+        role: 'OWNER',
+        isOwner: true,
+        createdAt: new Date(0),
+      });
+    }
+    return { workspace: { id: ctx.workspaceId, name: ctx.workspaceName }, members };
+  }
+
+  private validateMemberRole(raw: unknown, allowOwner = false): TxRole {
+    const role = normalizeRole(raw);
+    if (!role || (!allowOwner && role === 'OWNER')) {
+      const allowed = allowOwner ? WORKSPACE_ROLES : (['ADMIN', 'DEVELOPER', 'VIEWER'] as TxRole[]);
+      throw new TxError(422, 'validation_failed', `role must be one of: ${allowed.join(', ')}`);
+    }
+    return role;
+  }
+
+  async addMember(ctx: TxContext, input: { email?: string; role?: string }) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage workspace members');
+    const email = normalizeEmail(input.email);
+    if (!isValidEmail(email)) throw new TxError(422, 'validation_failed', 'A valid email is required', { email: 'Invalid email' });
+    const role = this.validateMemberRole(input.role || 'DEVELOPER');
+    const user = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, email: true } });
+    if (!user) throw new TxError(404, 'user_not_found', `No MIDAS account found for "${email}". Ask them to sign up first, then add them again.`);
+    const workspace = await prisma.workspace.findUnique({ where: { id: ctx.workspaceId }, select: { ownerId: true } });
+    if (workspace?.ownerId === user.id) throw new TxError(409, 'member_exists', 'That user is already the workspace owner');
+    const existing = await prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: ctx.workspaceId, userId: user.id } } });
+    if (existing) throw new TxError(409, 'member_exists', 'That user is already a member of this workspace');
+    const created = await prisma.workspaceMember.create({ data: { workspaceId: ctx.workspaceId, userId: user.id, role } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'member.added', targetType: 'member', targetId: created.id, metadata: { email: user.email, role } });
+    return { id: created.id, userId: created.userId, email: user.email, role, createdAt: created.createdAt };
+  }
+
+  async updateMember(ctx: TxContext, memberId: string, input: { role?: string }) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage workspace members');
+    const member = await prisma.workspaceMember.findFirst({ where: { id: String(memberId || ''), workspaceId: ctx.workspaceId } });
+    if (!member) throw new TxError(404, 'member_not_found', 'Workspace member not found');
+    const workspace = await prisma.workspace.findUnique({ where: { id: ctx.workspaceId }, select: { ownerId: true } });
+    if (workspace?.ownerId === member.userId) throw new TxError(403, 'owner_immutable', 'The workspace owner role cannot be changed');
+    const role = this.validateMemberRole(input.role);
+    if (ctx.role === 'ADMIN' && role === 'ADMIN' && member.role === 'ADMIN' && member.userId !== ctx.userId) {
+      throw new TxError(403, 'insufficient_role', 'Only the workspace owner can change another admin');
+    }
+    const updated = await prisma.workspaceMember.update({ where: { id: member.id }, data: { role } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'member.updated', targetType: 'member', targetId: updated.id, metadata: { userId: updated.userId, role } });
+    return { id: updated.id, userId: updated.userId, role: updated.role, createdAt: updated.createdAt };
+  }
+
+  async removeMember(ctx: TxContext, memberId: string) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage workspace members');
+    const member = await prisma.workspaceMember.findFirst({ where: { id: String(memberId || ''), workspaceId: ctx.workspaceId } });
+    if (!member) throw new TxError(404, 'member_not_found', 'Workspace member not found');
+    const workspace = await prisma.workspace.findUnique({ where: { id: ctx.workspaceId }, select: { ownerId: true } });
+    if (workspace?.ownerId === member.userId) throw new TxError(403, 'owner_immutable', 'The workspace owner cannot be removed');
+    if (ctx.role === 'ADMIN' && member.role === 'ADMIN' && member.userId !== ctx.userId) {
+      throw new TxError(403, 'insufficient_role', 'Only the workspace owner can remove another admin');
+    }
+    await prisma.workspaceMember.delete({ where: { id: member.id } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'member.removed', targetType: 'member', targetId: member.id, metadata: { userId: member.userId, role: member.role } });
+    return { success: true };
+  }
+
+  async listAuditLogs(ctx: TxContext, limit = 50) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'read workspace audit logs');
+    const take = Math.min(100, Math.max(1, Number(limit) || 50));
+    const rows = await prisma.workspaceAuditLog.findMany({ where: { workspaceId: ctx.workspaceId }, orderBy: { createdAt: 'desc' }, take });
+    return {
+      logs: rows.map((row) => ({
+        id: row.id,
+        actorId: row.actorId || null,
+        action: row.action,
+        targetType: row.targetType,
+        targetId: row.targetId || null,
+        metadata: row.metadata || null,
+        createdAt: row.createdAt,
+      })),
+    };
   }
 
   async listProjects(userId: string, userEmail?: string) {
@@ -362,13 +547,39 @@ export class TransactionalService {
         defaultFromEmail: p.defaultFromEmail,
         defaultFromName: p.defaultFromName,
         allowedFromDomains: p.allowedFromDomains,
+        attachmentsEnabled: p.attachmentsEnabled ?? false,
         createdAt: p.createdAt,
       })),
     };
   }
 
-  async createProject(userId: string, input: { slug?: string; name?: string; defaultFromEmail?: string; defaultFromName?: string }, userEmail?: string) {
+  async updateProject(userId: string, slug: string, input: { attachmentsEnabled?: boolean }, opts: { userEmail?: string } = {}) {
+    const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
+    const role = await this.roleForWorkspace(workspace as any, userId);
+    if (!['OWNER', 'ADMIN'].includes(role)) throw new TxError(403, 'insufficient_role', `Workspace role ${role} cannot update projects`);
+    const cleanSlug = String(slug || '').trim().toLowerCase();
+    const project = await prisma.project.findFirst({ where: { workspaceId: workspace.id, OR: [{ slug: cleanSlug }, { id: cleanSlug }] } });
+    if (!project) throw new TxError(404, 'project_not_found', `Project "${slug}" was not found in this workspace`);
+    const data: any = {};
+    if (input.attachmentsEnabled !== undefined) data.attachmentsEnabled = Boolean(input.attachmentsEnabled);
+    const updated = Object.keys(data).length ? await prisma.project.update({ where: { id: project.id }, data }) : project;
+    await recordWorkspaceAudit({ workspaceId: workspace.id, actorId: userId, action: 'project.updated', targetType: 'project', targetId: updated.id, metadata: { slug: updated.slug, ...data } });
+    return {
+      id: updated.id,
+      slug: updated.slug,
+      name: updated.name,
+      defaultFromEmail: updated.defaultFromEmail,
+      defaultFromName: updated.defaultFromName,
+      allowedFromDomains: updated.allowedFromDomains,
+      attachmentsEnabled: updated.attachmentsEnabled ?? false,
+      createdAt: updated.createdAt,
+    };
+  }
+
+  async createProject(userId: string, input: { slug?: string; name?: string; defaultFromEmail?: string; defaultFromName?: string; attachmentsEnabled?: boolean }, userEmail?: string) {
     const workspace = await this.getOrCreateWorkspace(userId, userEmail);
+    const role = await this.roleForWorkspace(workspace as any, userId);
+    if (!['OWNER', 'ADMIN'].includes(role)) throw new TxError(403, 'insufficient_role', `Workspace role ${role} cannot create projects`);
     const slug = safeSlug(input.slug, 'slug');
     const name = String(input.name || slug).trim().slice(0, 120) || slug;
     const existing = await prisma.project.findUnique({ where: { workspaceId_slug: { workspaceId: workspace.id, slug } } });
@@ -383,9 +594,11 @@ export class TransactionalService {
         defaultFromEmail,
         defaultFromName: input.defaultFromName ? String(input.defaultFromName).trim().slice(0, 120) : null,
         allowedFromDomains: defaultFromEmail ? [defaultFromEmail.split('@')[1]] : [],
+        attachmentsEnabled: Boolean(input.attachmentsEnabled),
       },
     });
     await this.seedTemplates(workspace.id, project.id);
+    await recordWorkspaceAudit({ workspaceId: workspace.id, actorId: userId, action: 'project.created', targetType: 'project', targetId: project.id, metadata: { slug: project.slug } });
     return {
       id: project.id,
       slug: project.slug,
@@ -393,6 +606,7 @@ export class TransactionalService {
       defaultFromEmail: project.defaultFromEmail,
       defaultFromName: project.defaultFromName,
       allowedFromDomains: project.allowedFromDomains,
+      attachmentsEnabled: project.attachmentsEnabled ?? false,
       createdAt: project.createdAt,
     };
   }
@@ -451,6 +665,7 @@ export class TransactionalService {
   }
 
   async createTemplate(ctx: TxContext, input: any) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage templates');
     const slug = safeSlug(input.slug, 'slug');
     const subject = String(input.subject || '').trim();
     const htmlBody = String(input.htmlBody ?? input.html ?? '').trim();
@@ -499,10 +714,12 @@ export class TransactionalService {
         },
       },
     });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'template.created', targetType: 'template', targetId: created.id, metadata: { slug, version: 1, project: ctx.project.slug } });
     return serializeTemplate(created);
   }
 
   async updateTemplate(ctx: TxContext, slug: string, input: any) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage templates');
     const cleanSlug = String(slug || '').trim().toLowerCase();
     const existing = await prisma.transactionalTemplate.findUnique({
       where: { projectId_slug: { projectId: ctx.project.id, slug: cleanSlug } },
@@ -562,10 +779,12 @@ export class TransactionalService {
         },
       },
     });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'template.updated', targetType: 'template', targetId: updated.id, metadata: { slug: cleanSlug, version: nextVersion, project: ctx.project.slug } });
     return serializeTemplate(updated);
   }
 
   async deleteTemplate(ctx: TxContext, slug: string) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage templates');
     const cleanSlug = String(slug || '').trim().toLowerCase();
     const existing = await prisma.transactionalTemplate.findUnique({
       where: { projectId_slug: { projectId: ctx.project.id, slug: cleanSlug } },
@@ -573,6 +792,7 @@ export class TransactionalService {
     });
     if (!existing) throw new TxError(404, 'template_not_found', `Template "${slug}" was not found in this project`);
     await prisma.transactionalTemplate.delete({ where: { id: existing.id } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'template.deleted', targetType: 'template', targetId: existing.id, metadata: { slug: cleanSlug, project: ctx.project.slug } });
     return { success: true };
   }
 
@@ -654,14 +874,17 @@ export class TransactionalService {
   }
 
   async createGroup(ctx: TxContext, input: any) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage recipient groups');
     const data = this.validateGroupInput(input);
     const existing = await prisma.recipientGroup.findUnique({ where: { projectId_slug: { projectId: ctx.project.id, slug: data.slug } } });
     if (existing) throw new TxError(409, 'group_exists', `Recipient group "${data.slug}" already exists`);
     const created = await prisma.recipientGroup.create({ data: { workspaceId: ctx.workspaceId, projectId: ctx.project.id, ...data } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'group.created', targetType: 'group', targetId: created.id, metadata: { slug: created.slug, members: created.emails.length, project: ctx.project.slug } });
     return { id: created.id, slug: created.slug, name: created.name, emails: created.emails, active: created.active, createdAt: created.createdAt, updatedAt: created.updatedAt };
   }
 
   async updateGroup(ctx: TxContext, slug: string, input: any) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage recipient groups');
     const cleanSlug = String(slug || '').trim().toLowerCase();
     const existing = await prisma.recipientGroup.findUnique({ where: { projectId_slug: { projectId: ctx.project.id, slug: cleanSlug } } });
     if (!existing) throw new TxError(404, 'group_not_found', `Recipient group "${slug}" was not found`);
@@ -670,14 +893,17 @@ export class TransactionalService {
       where: { id: existing.id },
       data: { name: next.name, emails: next.emails, active: next.active },
     });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'group.updated', targetType: 'group', targetId: updated.id, metadata: { slug: updated.slug, members: updated.emails.length, project: ctx.project.slug } });
     return { id: updated.id, slug: updated.slug, name: updated.name, emails: updated.emails, active: updated.active, createdAt: updated.createdAt, updatedAt: updated.updatedAt };
   }
 
   async deleteGroup(ctx: TxContext, slug: string) {
+    this.assertRole(ctx, ['OWNER', 'ADMIN'], 'manage recipient groups');
     const cleanSlug = String(slug || '').trim().toLowerCase();
     const existing = await prisma.recipientGroup.findUnique({ where: { projectId_slug: { projectId: ctx.project.id, slug: cleanSlug } }, select: { id: true } });
     if (!existing) throw new TxError(404, 'group_not_found', `Recipient group "${slug}" was not found`);
     await prisma.recipientGroup.delete({ where: { id: existing.id } });
+    await recordWorkspaceAudit({ workspaceId: ctx.workspaceId, actorId: ctx.userId, action: 'group.deleted', targetType: 'group', targetId: existing.id, metadata: { slug: cleanSlug, project: ctx.project.slug } });
     return { success: true };
   }
 
@@ -723,6 +949,40 @@ export class TransactionalService {
     return { to: toUnique, cc: ccUnique, bcc: bccUnique };
   }
 
+  private parseAttachments(ctx: TxContext, input: SendInput): Array<{ filename: string; url: string; contentType?: string }> {
+    const raw = input.attachments;
+    if (raw === undefined || raw === null) return [];
+    if (!Array.isArray(raw)) throw new TxError(422, 'validation_failed', 'attachments must be an array');
+    if (raw.length === 0) return [];
+    if (!ctx.project.attachmentsEnabled) {
+      throw new TxError(422, 'attachments_disabled', 'Attachments are disabled for this project. Enable them in Transactional settings before sending attachments.');
+    }
+    if (raw.length > MAX_ATTACHMENTS) {
+      throw new TxError(422, 'validation_failed', `A transactional message may include at most ${MAX_ATTACHMENTS} attachments`);
+    }
+    const out: Array<{ filename: string; url: string; contentType?: string }> = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new TxError(422, 'validation_failed', 'Each attachment must be an object with filename and url');
+      }
+      const filename = sanitizeAttachmentFilename((item as any).filename);
+      const url = String((item as any).url ?? '').trim();
+      if (!isSafeHttpUrl(url)) {
+        throw new TxError(422, 'validation_failed', `Attachment "${filename}" url must be an http(s) URL`, { attachments: 'Invalid URL' });
+      }
+      const rawType = (item as any).contentType;
+      let contentType: string | undefined;
+      if (rawType !== undefined && rawType !== null && rawType !== '') {
+        contentType = String(rawType).trim();
+        if (contentType.length > 100 || hasCrlf(contentType)) {
+          throw new TxError(422, 'validation_failed', `Attachment "${filename}" contentType is invalid`);
+        }
+      }
+      out.push({ filename, url, ...(contentType ? { contentType } : {}) });
+    }
+    return out;
+  }
+
   private async isSuppressed(userId: string, workspaceId: string, email: string): Promise<boolean> {
     const blocklist = await prisma.blocklist.findMany({ where: { userId } });
     if (isEmailBlocked(email, blocklist, 'all')) return true;
@@ -753,7 +1013,7 @@ export class TransactionalService {
       throw new TxError(422, 'sender_not_verified', `Sender domain "${domainName}" is not allowed for project "${ctx.project.slug}"`, { from: 'Domain not allowed' });
     }
     const domain = await prisma.domain.findUnique({ where: { domainName } });
-    if (domain && domain.userId !== ctx.userId) {
+    if (domain && domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) {
       throw new TxError(403, 'domain_not_owned', `Sender domain "${domainName}" belongs to another account`, { from: 'Domain not owned' });
     }
     let replyTo: string | null = null;
@@ -853,6 +1113,8 @@ export class TransactionalService {
       throw new TxError(413, 'payload_too_large', 'Transactional send payload exceeds the 256 KB limit');
     }
     const ctx = await this.resolveContext(userId, { projectSlug: input.projectSlug, keyId: opts.keyId, userEmail: opts.userEmail });
+    this.assertRole(ctx, ['OWNER', 'ADMIN', 'DEVELOPER'], 'send transactional email');
+    const attachments = this.parseAttachments(ctx, input);
     const categoryRaw = String(input.category || '').trim().toLowerCase();
     if (categoryRaw === 'marketing' || categoryRaw === 'newsletter' || categoryRaw === 'cold_outreach') {
       throw new TxError(422, 'marketing_use_campaigns', 'category "marketing" is not allowed on the transactional endpoint. Use Campaigns or Town Crier for marketing and newsletter email.');
@@ -938,6 +1200,7 @@ export class TransactionalService {
         cc: recipients.cc,
         bcc: recipients.bcc,
         tags: ['midas_transactional', category, ...(template ? [template.slug] : [])],
+        ...(attachments.length ? { attachments } : {}),
       },
     };
 
@@ -1030,8 +1293,9 @@ export class TransactionalService {
       throw new TxError(422, 'sender_not_verified', `Sender domain "${sender.domainName}" is not connected. Connect Brevo for this domain first.`, { from: 'Domain not connected' });
     }
     const apiKey = tryDecrypt(sender.domain.brevoApiKeyEncrypted);
-    if (!apiKey) {
-      throw new TxError(422, 'auth_failed', `Brevo is not connected for "${sender.domainName}". Add a Brevo API key before sending live email.`);
+    const relay = parseBrevoRelayConfig(sender.domain.smtpConfigEncrypted);
+    if (!apiKey && !relay) {
+      throw new TxError(422, 'auth_failed', `Brevo is not connected for "${sender.domainName}". Add a Brevo API key or SMTP relay credentials before sending live email.`);
     }
     if (!sender.domain.brevoVerifiedAt) {
       throw new TxError(422, 'sender_not_verified', `Sender "${sender.fromEmail}" is not verified yet. Verify the sender with Brevo before sending live email.`);
@@ -1097,7 +1361,12 @@ export class TransactionalService {
     const worker = async () => {
       while (cursor < toSend.length) {
         const row = toSend[cursor++];
-        const result = await this.sendRowWithRetries(userId, row, sender.fromEmail, sender.fromName, sender.replyTo, apiKey, txMeta._tx.tags);
+        const result = await this.sendRowWithRetries(
+          userId,
+          row,
+          { fromEmail: sender.fromEmail, fromName: sender.fromName, replyTo: sender.replyTo, domain: sender.domain, apiKey, relay },
+          txMeta._tx.tags
+        );
         updatedRows.push(result.row);
         if (result.row.status === 'SENT') {
           sentCount++;
@@ -1120,7 +1389,74 @@ export class TransactionalService {
     return code === 'timeout' || code === 'rate_limited' || code === 'provider_error';
   }
 
-  private async sendRowWithRetries(userId: string, row: any, fromEmail: string, fromName: string, replyTo: string | null, apiKey: string, tags: string[]) {
+  private async deliverRow(
+    row: any,
+    delivery: { fromEmail: string; fromName: string; replyTo: string | null; domain: any; apiKey: string | null; relay: any },
+    tags: string[]
+  ): Promise<EspSendResult> {
+    const meta = (row.metadata || {}) as any;
+    const attachments: EspAttachment[] | undefined =
+      Array.isArray(meta?._tx?.attachments) && meta._tx.attachments.length
+        ? meta._tx.attachments.map((a: any) => ({ filename: a.filename, url: a.url, ...(a.contentType ? { contentType: a.contentType } : {}) }))
+        : undefined;
+    if (delivery.apiKey) {
+      return this.brevo.send({
+        domain: null,
+        fromEmail: delivery.fromEmail,
+        fromHeader: delivery.fromName || delivery.fromEmail,
+        senderName: delivery.fromName || delivery.fromEmail,
+        to: row.toEmails[0],
+        subject: row.subject,
+        html: row.renderedHtml || '',
+        text: row.renderedText || '',
+        outboundEmailId: row.id,
+        isColdOutreach: false,
+        disableTracking: true,
+        rawApiKey: delivery.apiKey,
+        idempotencyKey: row.idempotencyKey || undefined,
+        replyTo: delivery.replyTo,
+        tags,
+        attachments,
+      });
+    }
+    try {
+      return await new SmtpProvider().send({
+        domain: delivery.domain,
+        fromEmail: delivery.fromEmail,
+        fromHeader: delivery.fromName ? `${delivery.fromName} <${delivery.fromEmail}>` : delivery.fromEmail,
+        senderName: delivery.fromName || delivery.fromEmail,
+        to: row.toEmails[0],
+        subject: row.subject,
+        html: row.renderedHtml || '',
+        text: row.renderedText || '',
+        outboundEmailId: row.id,
+        isColdOutreach: false,
+        disableTracking: true,
+        idempotencyKey: row.idempotencyKey || undefined,
+        replyTo: delivery.replyTo,
+        tags,
+        attachments,
+        maxAttachmentBytes: MAX_ATTACHMENT_BYTES,
+      });
+    } catch (err: any) {
+      const raw = String(err?.code || '');
+      const message = String(err?.message || 'SMTP relay send failed').slice(0, 200);
+      let code = 'provider_error';
+      if (raw === 'EAUTH' || err?.responseCode === 535 || err?.responseCode === 530) code = 'auth_failed';
+      else if (['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ECONNRESET'].includes(raw)) code = 'timeout';
+      else if (err?.responseCode === 421) code = 'rate_limited';
+      else if (err?.responseCode === 550 || err?.responseCode === 553 || /sender|from address/i.test(message)) code = 'sender_not_verified';
+      else if (err?.responseCode >= 500 && err?.responseCode < 600) code = 'recipient_rejected';
+      return { success: false, error: `${code}: ${message}` };
+    }
+  }
+
+  private async sendRowWithRetries(
+    userId: string,
+    row: any,
+    delivery: { fromEmail: string; fromName: string; replyTo: string | null; domain: any; apiKey: string | null; relay: any },
+    tags: string[]
+  ) {
     const maxAttempts = 3;
     let attempts = row.attempts || 0;
     let lastError = '';
@@ -1129,23 +1465,7 @@ export class TransactionalService {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       attempts++;
       await prisma.transactionalMessage.update({ where: { id: row.id }, data: { status: 'SENDING', attempts } });
-      const result = await this.brevo.send({
-        domain: null,
-        fromEmail,
-        fromHeader: fromName || fromEmail,
-        senderName: fromName || fromEmail,
-        to: row.toEmails[0],
-        subject: row.subject,
-        html: row.renderedHtml || '',
-        text: row.renderedText || '',
-        outboundEmailId: row.id,
-        isColdOutreach: false,
-        disableTracking: true,
-        rawApiKey: apiKey,
-        idempotencyKey: row.idempotencyKey || undefined,
-        replyTo,
-        tags,
-      });
+      const result = await this.deliverRow(row, delivery, tags);
       if (result.success) {
         const updated = await prisma.transactionalMessage.update({
           where: { id: row.id },
@@ -1190,7 +1510,11 @@ export class TransactionalService {
     const user = await prisma.user.findUnique({ where: { id: ctx.userId }, select: { email: true } });
     const to = user?.email || userEmail;
     if (!to) throw new TxError(400, 'validation_failed', 'Your account email is required for a test send');
-    return this.send(ctx.userId, { to, template: slug, variables: variables || {}, category: 'transactional' }, { userEmail });
+    return this.send(
+      ctx.userId,
+      { to, template: slug, variables: variables || {}, category: 'transactional', projectSlug: ctx.project.slug },
+      { userEmail, keyId: ctx.apiKeyId }
+    );
   }
 
   async retryMessage(ctx: TxContext, id: string) {
@@ -1205,7 +1529,9 @@ export class TransactionalService {
     if (!fromEmail) throw new TxError(422, 'sender_not_verified', 'Original sender is missing; cannot retry this message');
     const domainName = fromEmail.split('@')[1];
     const domain = await prisma.domain.findUnique({ where: { domainName } });
-    if (!domain || domain.userId !== ctx.userId || !tryDecrypt(domain.brevoApiKeyEncrypted)) {
+    const apiKey = domain ? tryDecrypt(domain.brevoApiKeyEncrypted) : null;
+    const relay = domain ? parseBrevoRelayConfig(domain.smtpConfigEncrypted) : null;
+    if (!domain || (domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) || (!apiKey && !relay)) {
       throw new TxError(422, 'auth_failed', `Brevo is not connected for "${domainName}"`);
     }
     if (!domain.brevoVerifiedAt) throw new TxError(422, 'sender_not_verified', `Sender "${fromEmail}" is not verified`);
@@ -1218,10 +1544,7 @@ export class TransactionalService {
     const result = await this.sendRowWithRetries(
       ctx.userId,
       row,
-      fromEmail,
-      tx.fromName || '',
-      tx.replyTo || null,
-      decrypt(domain.brevoApiKeyEncrypted!),
+      { fromEmail, fromName: tx.fromName || '', replyTo: tx.replyTo || null, domain, apiKey, relay },
       tx.tags || ['midas_transactional']
     );
     if (result.row.status === 'SENT') {
@@ -1295,6 +1618,9 @@ export class TransactionalService {
       attempts: row.attempts,
       lastError: row.lastError || null,
       lastErrorCode: row.lastErrorCode || null,
+      attachments: Array.isArray(meta?._tx?.attachments)
+        ? meta._tx.attachments.map((a: any) => ({ filename: a.filename, contentType: a.contentType || null }))
+        : [],
       metadata: meta && meta._tx ? Object.fromEntries(Object.entries(meta).filter(([k]) => k !== '_tx')) : meta || null,
       createdAt: row.createdAt,
       sentAt: row.sentAt || null,
@@ -1333,40 +1659,69 @@ export class TransactionalService {
     };
   }
 
-  private async getDomainConnection(userId: string, domainNameInput?: string) {
+  private async getDomainConnection(workspaceOwnerId: string, domainNameInput?: string) {
     let domainName = String(domainNameInput || '').trim().toLowerCase();
     if (domainName) {
       domainName = domainName.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domainName)) throw new TxError(422, 'validation_failed', 'domainName must be a valid domain like mail.example.com');
     }
-    const domains = await prisma.domain.findMany({ where: { userId, brevoApiKeyEncrypted: { not: null } } });
+    const all = await prisma.domain.findMany({ where: { userId: workspaceOwnerId } });
+    const domains = (all as any[]).filter((d) => Boolean(d.brevoApiKeyEncrypted) || Boolean(parseBrevoRelayConfig(d.smtpConfigEncrypted)));
     const domain = domainName ? domains.find((d) => d.domainName.toLowerCase() === domainName) : domains[0];
     return { domain, domainName };
   }
 
-  async connectBrevo(userId: string, input: { domainName?: string; apiKey?: string; senderEmail?: string; webhookToken?: string }, opts: { userEmail?: string; keyId?: string } = {}) {
+  private domainTransport(domain: any): 'api' | 'smtp' | null {
+    if (!domain) return null;
+    if (domain.brevoApiKeyEncrypted) return 'api';
+    return parseBrevoRelayConfig(domain.smtpConfigEncrypted) ? 'smtp' : null;
+  }
+
+  async connectBrevo(
+    userId: string,
+    input: { domainName?: string; apiKey?: string; senderEmail?: string; webhookToken?: string; smtpLogin?: string; smtpKey?: string; smtp?: { login?: string; key?: string } },
+    opts: { userEmail?: string; keyId?: string } = {}
+  ) {
+    const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
+    const role = await this.roleForWorkspace(workspace as any, userId);
+    if (!['OWNER', 'ADMIN'].includes(role)) throw new TxError(403, 'insufficient_role', `Workspace role ${role} cannot connect Brevo`);
     let domainName = String(input.domainName || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domainName)) throw new TxError(422, 'validation_failed', 'domainName must be a valid domain like mail.example.com');
     const apiKey = String(input.apiKey || '').trim();
-    if (!apiKey || apiKey.length < 10 || hasCrlf(apiKey)) throw new TxError(422, 'validation_failed', 'apiKey must be a valid Brevo API key');
+    const smtpLogin = String(input.smtpLogin ?? input.smtp?.login ?? '').trim();
+    const smtpKey = String(input.smtpKey ?? input.smtp?.key ?? '').trim();
+    const hasApi = Boolean(apiKey);
+    const hasSmtp = Boolean(smtpLogin || smtpKey);
+    if (hasApi && (apiKey.length < 10 || hasCrlf(apiKey))) throw new TxError(422, 'validation_failed', 'apiKey must be a valid Brevo API key');
+    if (hasSmtp) {
+      if (!smtpLogin || !smtpKey) throw new TxError(422, 'validation_failed', 'Both smtpLogin and smtpKey are required for the Brevo SMTP relay');
+      if (smtpLogin.length > 254 || hasCrlf(smtpLogin)) throw new TxError(422, 'validation_failed', 'smtpLogin is invalid');
+      if (smtpKey.length < 10 || hasCrlf(smtpKey)) throw new TxError(422, 'validation_failed', 'smtpKey must be a valid Brevo SMTP key');
+    }
+    if (!hasApi && !hasSmtp) {
+      throw new TxError(422, 'validation_failed', 'Provide a Brevo API key or SMTP relay credentials (smtpLogin + smtpKey)');
+    }
     const senderEmail = input.senderEmail ? normalizeEmail(input.senderEmail) : '';
     if (senderEmail && (!isValidEmail(senderEmail) || senderEmail.split('@')[1] !== domainName)) {
       throw new TxError(422, 'validation_failed', `senderEmail must belong to ${domainName}`);
     }
     const existing = await prisma.domain.findUnique({ where: { domainName } });
-    if (existing && existing.userId !== userId) throw new TxError(409, 'domain_not_owned', `Domain "${domainName}" is already connected to another account`);
-    const webhookToken = String(input.webhookToken || '').trim() || crypto.randomBytes(24).toString('hex');
+    if (existing && existing.userId !== userId && existing.userId !== workspace.ownerId) throw new TxError(409, 'domain_not_owned', `Domain "${domainName}" is already connected to another account`);
+    const existingToken = existing ? tryDecrypt(existing.brevoWebhookTokenEncrypted) : null;
+    const webhookToken = String(input.webhookToken || '').trim() || existingToken || crypto.randomBytes(24).toString('hex');
     if (webhookToken.length < 16 || hasCrlf(webhookToken)) throw new TxError(422, 'validation_failed', 'webhookToken must be at least 16 characters');
+    const relayConfigEncrypted = hasSmtp
+      ? encrypt(JSON.stringify({ host: BREVO_RELAY_HOST, port: BREVO_RELAY_PORT, secure: false, user: smtpLogin, pass: smtpKey }))
+      : null;
+    const sharedData: Record<string, any> = {
+      brevoWebhookTokenEncrypted: encrypt(webhookToken),
+      ...(hasApi ? { brevoApiKeyEncrypted: encrypt(apiKey), espProvider: 'brevo' } : {}),
+      ...(relayConfigEncrypted ? { smtpConfigEncrypted: relayConfigEncrypted } : {}),
+      ...(senderEmail ? { brevoSenderEmail: senderEmail } : {}),
+    };
     let domain: any;
     if (existing) {
-      domain = await prisma.domain.update({
-        where: { id: existing.id },
-        data: {
-          brevoApiKeyEncrypted: encrypt(apiKey),
-          brevoWebhookTokenEncrypted: encrypt(webhookToken),
-          ...(senderEmail ? { brevoSenderEmail: senderEmail } : {}),
-        },
-      });
+      domain = await prisma.domain.update({ where: { id: existing.id }, data: sharedData });
     } else {
       domain = await prisma.domain.create({
         data: {
@@ -1374,13 +1729,13 @@ export class TransactionalService {
           domainName,
           espProvider: 'brevo',
           status: 'pending_setup',
-          brevoApiKeyEncrypted: encrypt(apiKey),
           brevoWebhookTokenEncrypted: encrypt(webhookToken),
+          ...(hasApi ? { brevoApiKeyEncrypted: encrypt(apiKey) } : {}),
+          ...(relayConfigEncrypted ? { smtpConfigEncrypted: relayConfigEncrypted } : {}),
           brevoSenderEmail: senderEmail || null,
         },
       });
     }
-    const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
     const project = await this.getOrCreateProject(workspace.id);
     if (!project.allowedFromDomains.map((d) => d.toLowerCase()).includes(domainName)) {
       await prisma.project.update({ where: { id: project.id }, data: { allowedFromDomains: { push: domainName } } });
@@ -1388,6 +1743,8 @@ export class TransactionalService {
     if (senderEmail && !project.defaultFromEmail) {
       await prisma.project.update({ where: { id: project.id }, data: { defaultFromEmail: senderEmail } });
     }
+    const transport = this.domainTransport(domain);
+    await recordWorkspaceAudit({ workspaceId: workspace.id, actorId: userId, action: 'brevo.connected', targetType: 'domain', targetId: domain.domainName, metadata: { domainName, transport } });
     const baseUrl = (process.env.PUBLIC_API_URL || process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://midas.pyrexxai.com').replace(/\/$/, '');
     return {
       domainName,
@@ -1395,19 +1752,23 @@ export class TransactionalService {
       verified: Boolean(domain.brevoVerifiedAt),
       verifiedAt: domain.brevoVerifiedAt || null,
       senderId: domain.brevoSenderId || null,
+      transport,
+      smtpRelayConfigured: transport === 'smtp',
       webhookConfigured: true,
       webhookUrl: `${baseUrl}/api/transactional/webhooks/brevo?token=${encodeURIComponent(webhookToken)}`,
       webhookToken,
     };
   }
 
-  async getBrevoStatus(userId: string, domainName?: string) {
-    const { domain } = await this.getDomainConnection(userId, domainName);
+  async getBrevoStatus(userId: string, domainName?: string, userEmail?: string) {
+    const workspace = await this.getOrCreateWorkspace(userId, userEmail);
+    const { domain } = await this.getDomainConnection(workspace.ownerId, domainName);
     if (!domain) {
-      return { connected: false, domainName: domainName || null, verified: false, webhookConfigured: false, webhookUrl: null, senderEmail: null };
+      return { connected: false, domainName: domainName || null, verified: false, webhookConfigured: false, webhookUrl: null, senderEmail: null, transport: null, smtpRelayConfigured: false };
     }
     const token = tryDecrypt(domain.brevoWebhookTokenEncrypted);
     const baseUrl = (process.env.PUBLIC_API_URL || process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://midas.pyrexxai.com').replace(/\/$/, '');
+    const transport = this.domainTransport(domain);
     return {
       connected: true,
       domainName: domain.domainName,
@@ -1415,55 +1776,82 @@ export class TransactionalService {
       senderId: domain.brevoSenderId || null,
       verified: Boolean(domain.brevoVerifiedAt),
       verifiedAt: domain.brevoVerifiedAt || null,
+      transport,
+      smtpRelayConfigured: transport === 'smtp',
       webhookConfigured: Boolean(token),
       webhookUrl: token ? `${baseUrl}/api/transactional/webhooks/brevo?token=${encodeURIComponent(token)}` : null,
     };
   }
 
   async verifyBrevo(userId: string, input: { domainName?: string; senderEmail?: string } = {}, opts: { userEmail?: string } = {}) {
-    const { domain } = await this.getDomainConnection(userId, input.domainName);
+    const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
+    const role = await this.roleForWorkspace(workspace as any, userId);
+    if (!['OWNER', 'ADMIN'].includes(role)) throw new TxError(403, 'insufficient_role', `Workspace role ${role} cannot verify Brevo`);
+    const { domain } = await this.getDomainConnection(workspace.ownerId, input.domainName);
     if (!domain) throw new TxError(404, 'not_connected', 'Connect Brevo for a domain first');
     const apiKey = tryDecrypt(domain.brevoApiKeyEncrypted);
-    if (!apiKey) throw new TxError(422, 'auth_failed', 'Brevo API key is missing; reconnect Brevo');
+    const relay = parseBrevoRelayConfig(domain.smtpConfigEncrypted);
+    if (!apiKey && !relay) throw new TxError(422, 'auth_failed', 'Brevo credentials are missing; reconnect Brevo');
     const senderEmail = input.senderEmail ? normalizeEmail(input.senderEmail) : normalizeEmail(domain.brevoSenderEmail);
     if (!senderEmail || !isValidEmail(senderEmail)) throw new TxError(422, 'validation_failed', 'senderEmail is required to verify a Brevo sender');
     if (senderEmail.split('@')[1] !== domain.domainName.toLowerCase()) {
       throw new TxError(422, 'validation_failed', `senderEmail must belong to ${domain.domainName}`);
     }
-    let senders: any;
-    try {
-      senders = await brevoApiRequest(apiKey, 'GET', '/senders');
-    } catch (err: any) {
-      throw this.txErrorFromBrevo(err instanceof BrevoApiError ? err : new BrevoApiError(err?.code || 'provider_error', err?.status || 502, err?.message || 'Brevo verification failed'));
+    let updated: any;
+    let message = 'Brevo sender verified';
+    let senderId: string | null = domain.brevoSenderId || null;
+    if (apiKey) {
+      let senders: any;
+      try {
+        senders = await brevoApiRequest(apiKey, 'GET', '/senders');
+      } catch (err: any) {
+        throw this.txErrorFromBrevo(err instanceof BrevoApiError ? err : new BrevoApiError(err?.code || 'provider_error', err?.status || 502, err?.message || 'Brevo verification failed'));
+      }
+      const list: any[] = Array.isArray(senders?.senders) ? senders.senders : [];
+      const match = list.find((s) => normalizeEmail(s?.email) === senderEmail);
+      if (!match) {
+        return {
+          verified: false,
+          domainName: domain.domainName,
+          senderEmail,
+          message: `Sender "${senderEmail}" is not present in Brevo yet. Add and verify it in Brevo (Senders & Domains), then verify again.`,
+        };
+      }
+      const active = match.active !== false;
+      if (!active) {
+        return { verified: false, domainName: domain.domainName, senderEmail, message: `Brevo sender "${senderEmail}" is pending verification. Confirm the Brevo verification email, then verify again.` };
+      }
+      senderId = String(match.id ?? '');
+      updated = await prisma.domain.update({
+        where: { id: domain.id },
+        data: { brevoSenderEmail: senderEmail, brevoSenderId: senderId, brevoVerifiedAt: new Date() },
+      });
+    } else {
+      const check = await verifySmtpTransport(domain.smtpConfigEncrypted);
+      if (!check.ok) {
+        const raw = check.error || 'provider_error: SMTP relay verification failed';
+        const sep = raw.indexOf(':');
+        const code = sep > 0 ? raw.slice(0, sep).trim() : 'provider_error';
+        const messageText = sep > 0 ? raw.slice(sep + 1).trim() : raw;
+        const status = code === 'auth_failed' ? 422 : code === 'timeout' ? 504 : 502;
+        throw new TxError(status, code, messageText);
+      }
+      updated = await prisma.domain.update({
+        where: { id: domain.id },
+        data: { brevoSenderEmail: senderEmail, brevoVerifiedAt: new Date() },
+      });
+      message = 'Brevo SMTP relay verified. Brevo validates the sender address on first send.';
     }
-    const list: any[] = Array.isArray(senders?.senders) ? senders.senders : [];
-    const match = list.find((s) => normalizeEmail(s?.email) === senderEmail);
-    if (!match) {
-      return {
-        verified: false,
-        domainName: domain.domainName,
-        senderEmail,
-        message: `Sender "${senderEmail}" is not present in Brevo yet. Add and verify it in Brevo (Senders & Domains), then verify again.`,
-      };
-    }
-    const active = match.active !== false;
-    if (!active) {
-      return { verified: false, domainName: domain.domainName, senderEmail, message: `Brevo sender "${senderEmail}" is pending verification. Confirm the Brevo verification email, then verify again.` };
-    }
-    const updated = await prisma.domain.update({
-      where: { id: domain.id },
-      data: { brevoSenderEmail: senderEmail, brevoSenderId: String(match.id ?? ''), brevoVerifiedAt: new Date() },
-    });
-    const workspace = await this.getOrCreateWorkspace(userId, opts.userEmail);
     const project = await this.getOrCreateProject(workspace.id);
     await prisma.project.update({ where: { id: project.id }, data: { defaultFromEmail: project.defaultFromEmail || senderEmail, allowedFromDomains: Array.from(new Set([...(project.allowedFromDomains || []), domain.domainName.toLowerCase()])) } }).catch(() => {});
+    await recordWorkspaceAudit({ workspaceId: workspace.id, actorId: userId, action: 'brevo.verified', targetType: 'domain', targetId: updated.domainName, metadata: { domainName: updated.domainName, senderEmail, transport: apiKey ? 'api' : 'smtp' } });
     return {
       verified: true,
       domainName: updated.domainName,
       senderEmail: updated.brevoSenderEmail,
-      senderId: updated.brevoSenderId,
+      senderId,
       verifiedAt: updated.brevoVerifiedAt,
-      message: 'Brevo sender verified',
+      message,
     };
   }
 

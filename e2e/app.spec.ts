@@ -1108,6 +1108,7 @@ test('content studio generates, refines, consolidates and publishes a draft', as
 test('transactional email settings connect Brevo, preview templates, retry logs and manage groups', async ({ page }) => {
   await mockBackend(page);
   let createdGroup: any = null;
+  let projectAttachments = false;
   const templates = [
     {
       id: 'tpl_shopping',
@@ -1231,6 +1232,25 @@ test('transactional email settings connect Brevo, preview templates, retry logs 
       createdGroup = request.postDataJSON();
       return json({ id: 'grp_2', ...createdGroup, active: true }, 201);
     }
+    if (pathname === '/api/transactional/projects' && method === 'GET') {
+      return json({
+        workspace: { id: 'ws_1', name: 'Workspace' },
+        projects: [{ id: 'proj_default', slug: 'default', name: 'Default project', defaultFromEmail: 'alerts@mail.jaysbistro.test', attachmentsEnabled: projectAttachments }],
+      });
+    }
+    if (pathname === '/api/transactional/projects/default' && method === 'PATCH') {
+      projectAttachments = Boolean(request.postDataJSON()?.attachmentsEnabled);
+      return json({ id: 'proj_default', slug: 'default', name: 'Default project', attachmentsEnabled: projectAttachments });
+    }
+    if (pathname === '/api/transactional/members' && method === 'GET') {
+      return json({
+        workspace: { id: 'ws_1', name: 'Workspace' },
+        members: [{ id: 'owner', userId: 'u_1', email: 'owner@example.test', role: 'OWNER', isOwner: true, createdAt: '2026-12-30T00:00:00.000Z' }],
+      });
+    }
+    if (pathname === '/api/transactional/audit-logs' && method === 'GET') {
+      return json({ logs: [{ id: 'aud_1', actorId: 'u_1', action: 'brevo.connected', targetType: 'domain', targetId: 'mail.jaysbistro.test', metadata: null, createdAt: '2026-12-30T12:00:00.000Z' }] });
+    }
     return json({});
   });
   await seedSession(page);
@@ -1263,6 +1283,16 @@ test('transactional email settings connect Brevo, preview templates, retry logs 
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect(page.getByText(/Recipient group saved/)).toBeVisible();
   expect(createdGroup).toMatchObject({ slug: 'kitchen', name: 'Kitchen', emails: ['chef@example.test', 'expo@example.test'] });
+
+  await expect(page.getByRole('heading', { name: 'Projects & Attachments' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Disabled — enable' })).toBeVisible();
+  await page.getByRole('button', { name: 'Disabled — enable' }).click();
+  await expect(page.getByText('Attachments enabled for default')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enabled — disable' })).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'Team & Audit' })).toBeVisible();
+  await expect(page.getByText('owner@example.test')).toBeVisible();
+  await expect(page.getByText('brevo.connected')).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

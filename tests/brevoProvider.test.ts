@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { BrevoProvider, mapBrevoError } from '../server/services/esp/brevo.provider';
 
+vi.mock('../server/lib/ssrfGuard', () => ({
+  safePublicFetch: vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    arrayBuffer: async () => Uint8Array.from(Buffer.from('pdf-bytes')).buffer,
+  })),
+}));
+
 const originalFetch = global.fetch;
 
 afterEach(() => {
@@ -81,5 +89,18 @@ describe('Brevo ESP provider', () => {
       throw err;
     }) as any;
     await expect(provider.send(payload())).resolves.toMatchObject({ success: false, error: expect.stringMatching(/^timeout:/) });
+  });
+
+  it('downloads URL attachments through the SSRF guard and sends them base64-encoded', async () => {
+    const calls: any[] = [];
+    global.fetch = vi.fn(async (url: any, init: any) => {
+      calls.push({ url, init });
+      return { ok: true, status: 201, text: async () => JSON.stringify({ messageId: '<brevo-att@mail>' }) } as any;
+    }) as any;
+    const provider = new BrevoProvider();
+    const res = await provider.send(payload({ attachments: [{ filename: 'invoice.pdf', url: 'https://files.example.test/invoice.pdf', contentType: 'application/pdf' }] }));
+    expect(res).toEqual({ success: true, messageId: '<brevo-att@mail>' });
+    const body = JSON.parse(calls[0].init.body);
+    expect(body.attachment).toEqual([{ content: Buffer.from('pdf-bytes').toString('base64'), name: 'invoice.pdf' }]);
   });
 });

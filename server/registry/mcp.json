@@ -1469,6 +1469,28 @@
           },
           "projectSlug": {
             "type": "string"
+          },
+          "attachments": {
+            "type": "array",
+            "description": "Optional URL attachments (available when the project has attachments enabled; max 5 files, 5 MB each).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filename": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "contentType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "filename",
+                "url"
+              ]
+            }
           }
         },
         "required": []

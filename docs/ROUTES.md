@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 351
+- Routes: 357
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -280,6 +280,7 @@
 | POST | `/api/town-crier/test-preview` | user_or_api_key | `town_crier:send` | Send preview to self | `server/routes/townCrier.routes.ts` |
 | GET | `/api/track/click/:token` | public_token | — | Track click | `server/routes/track.routes.ts` |
 | GET | `/api/track/open/:token` | public_token | — | Track open | `server/routes/track.routes.ts` |
+| GET | `/api/transactional/audit-logs` | user_or_api_key | `transactional:admin` | List workspace audit logs | `server/routes/transactional.routes.ts` |
 | GET | `/api/transactional/esp/brevo` | user_or_api_key | `transactional:admin` | Get transactional brevo status | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/esp/brevo/connect` | user_or_api_key | `transactional:admin` | Connect transactional brevo | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/esp/brevo/verify` | user_or_api_key | `transactional:admin` | Verify transactional brevo | `server/routes/transactional.routes.ts` |
@@ -290,8 +291,13 @@
 | GET | `/api/transactional/logs` | user_or_api_key | `transactional:read` | List transactional logs | `server/routes/transactional.routes.ts` |
 | GET | `/api/transactional/logs/:id` | user_or_api_key | `transactional:read` | Get transactional log | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/logs/:id/retry` | user_or_api_key | `transactional:send` | Retry transactional log | `server/routes/transactional.routes.ts` |
+| GET | `/api/transactional/members` | user_or_api_key | `transactional:read` | List workspace members | `server/routes/transactional.routes.ts` |
+| POST | `/api/transactional/members` | user_or_api_key | `transactional:admin` | Add workspace member | `server/routes/transactional.routes.ts` |
+| PATCH | `/api/transactional/members/:id` | user_or_api_key | `transactional:admin` | Update workspace member | `server/routes/transactional.routes.ts` |
+| DELETE | `/api/transactional/members/:id` | user_or_api_key | `transactional:admin` | Remove workspace member | `server/routes/transactional.routes.ts` |
 | GET | `/api/transactional/projects` | user_or_api_key | `transactional:read` | List transactional projects | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/projects` | user_or_api_key | `transactional:admin` | Create transactional project | `server/routes/transactional.routes.ts` |
+| PATCH | `/api/transactional/projects/:slug` | user_or_api_key | `transactional:admin` | Update transactional project | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/send` | user_or_api_key | `transactional:send` | Send transactional | `server/routes/transactional.routes.ts` |
 | POST | `/api/transactional/send-test` | user_or_api_key | `transactional:send` | Send transactional test | `server/routes/transactional.routes.ts` |
 | GET | `/api/transactional/templates` | user_or_api_key | `templates:read` | List transactional templates | `server/routes/transactional.routes.ts` |

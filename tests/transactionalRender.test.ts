@@ -59,4 +59,39 @@ describe('transactional template renderer', () => {
     expect(out.html).toContain('Olive oil (6 bottles)');
     expect(out.text).toContain('Olive oil (6 bottles)');
   });
+
+  it('supports #if blocks nested inside #each using per-item scope', () => {
+    const out = renderTransactionalTemplate(
+      {
+        subject: 'Order {{orderCode}}{{#if items}} ({{items.length}}){{/if}}',
+        htmlBody: '<ul>{{#each items}}<li>{{name}}{{#if urgent}} — URGENT{{else}} — normal{{/if}}{{#if note}} ({{note}}){{/if}}</li>{{/each}}</ul>',
+        layout: 'plain',
+        variablesJson: [],
+      },
+      {
+        orderCode: 'JB-1',
+        items: [
+          { name: 'Flat white', urgent: true, note: 'Oat <milk>' },
+          { name: 'Croissant', urgent: false },
+        ],
+      }
+    );
+    expect(out.html).toContain('<li>Flat white — URGENT (Oat &lt;milk&gt;)</li>');
+    expect(out.html).toContain('<li>Croissant — normal</li>');
+  });
+
+  it('handles nested each blocks and parent variable fallback', () => {
+    const out = renderTransactionalTemplate(
+      {
+        subject: 'Nested',
+        htmlBody: '{{#each groups}}<div>{{label}}: {{#each members}}<span>{{this}}{{#if ../flag}}!{{/if}}</span>{{/each}}</div>{{/each}}',
+        layout: 'plain',
+        variablesJson: [],
+      },
+      { flag: true, groups: [{ label: 'A', members: ['x', 'y'] }] }
+    );
+    expect(out.html).toContain('A');
+    expect(out.html).toContain('<span>x!</span>');
+    expect(out.html).toContain('<span>y!</span>');
+  });
 });

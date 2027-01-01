@@ -74,6 +74,10 @@ describe('route manifest (ADR-01, F1)', () => {
     expect(find('POST', '/api/transactional/templates')).toMatchObject({ scopes: ['templates:write'] });
     expect(find('PATCH', '/api/transactional/templates/:slug')).toMatchObject({ scopes: ['templates:write'] });
     expect(find('POST', '/api/transactional/esp/brevo/connect')).toMatchObject({ scopes: ['transactional:admin'] });
+    expect(find('PATCH', '/api/transactional/projects/:slug')).toMatchObject({ scopes: ['transactional:admin'] });
+    expect(find('GET', '/api/transactional/members')).toMatchObject({ scopes: ['transactional:read'] });
+    expect(find('POST', '/api/transactional/members')).toMatchObject({ scopes: ['transactional:admin'] });
+    expect(find('GET', '/api/transactional/audit-logs')).toMatchObject({ scopes: ['transactional:admin'] });
     expect(find('POST', '/api/transactional/webhooks/brevo')).toMatchObject({ auth: 'public' });
     expect(find('POST', '/api/integrations/pyro/import')).toMatchObject({ auth: 'user_or_api_key', scopes: ['leads:write'] });
     expect(find('POST', '/api/leads/blocklist/bulk')).toMatchObject({ scopes: ['leads:write'] });

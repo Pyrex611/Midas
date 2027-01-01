@@ -252,7 +252,7 @@ export const connectTransactionalBrevo = async (req: AuthRequest & Partial<ApiKe
 export const getTransactionalBrevoStatus = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
   try {
     const domainName = typeof req.query.domain === 'string' ? req.query.domain : undefined;
-    const result = await transactionalService.getBrevoStatus(req.user!.id, domainName);
+    const result = await transactionalService.getBrevoStatus(req.user!.id, domainName, req.user?.email);
     res.json(result);
   } catch (error) {
     handleTxError(res, next, error);
@@ -272,6 +272,66 @@ export const handleTransactionalBrevoWebhook = async (req: any, res: Response, n
   try {
     const token = (typeof req.query?.token === 'string' ? req.query.token : undefined) || req.headers['x-midas-brevo-token'];
     const result = await transactionalService.handleBrevoWebhook(req.body, typeof token === 'string' ? token : undefined);
+    res.json(result);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const updateTransactionalProject = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const project = await transactionalService.updateProject(req.user!.id, String(req.params.slug), req.body || {}, { userEmail: req.user?.email });
+    res.json(project);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const listWorkspaceMembers = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await contextFor(req);
+    const result = await transactionalService.listMembers(ctx);
+    res.json(result);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const addWorkspaceMember = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await contextFor(req);
+    const member = await transactionalService.addMember(ctx, req.body || {});
+    res.status(201).json(member);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const updateWorkspaceMember = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await contextFor(req);
+    const member = await transactionalService.updateMember(ctx, String(req.params.id), req.body || {});
+    res.json(member);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const removeWorkspaceMember = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await contextFor(req);
+    const result = await transactionalService.removeMember(ctx, String(req.params.id));
+    res.json(result);
+  } catch (error) {
+    handleTxError(res, next, error);
+  }
+};
+
+export const listWorkspaceAuditLogs = async (req: AuthRequest & Partial<ApiKeyRequest>, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await contextFor(req);
+    const limit = req.query?.limit ? Number(req.query.limit) : undefined;
+    const result = await transactionalService.listAuditLogs(ctx, limit);
     res.json(result);
   } catch (error) {
     handleTxError(res, next, error);

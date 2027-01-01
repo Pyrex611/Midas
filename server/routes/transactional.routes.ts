@@ -6,6 +6,12 @@ import {
   getTransactionalUsage,
   listTransactionalProjects,
   createTransactionalProject,
+  updateTransactionalProject,
+  listWorkspaceMembers,
+  addWorkspaceMember,
+  updateWorkspaceMember,
+  removeWorkspaceMember,
+  listWorkspaceAuditLogs,
   listTransactionalTemplates,
   getTransactionalTemplate,
   createTransactionalTemplate,
@@ -34,6 +40,14 @@ router.get('/usage', requireScopeIfApiKey('transactional:read'), getTransactiona
 
 router.get('/projects', requireScopeIfApiKey('transactional:read'), listTransactionalProjects);
 router.post('/projects', requireScopeIfApiKey('transactional:admin'), createTransactionalProject);
+router.patch('/projects/:slug', requireScopeIfApiKey('transactional:admin'), updateTransactionalProject);
+
+router.get('/members', requireScopeIfApiKey('transactional:read'), listWorkspaceMembers);
+router.post('/members', requireScopeIfApiKey('transactional:admin'), addWorkspaceMember);
+router.patch('/members/:id', requireScopeIfApiKey('transactional:admin'), updateWorkspaceMember);
+router.delete('/members/:id', requireScopeIfApiKey('transactional:admin'), removeWorkspaceMember);
+
+router.get('/audit-logs', requireScopeIfApiKey('transactional:admin'), listWorkspaceAuditLogs);
 
 router.get('/templates', requireScopeIfApiKey('templates:read'), listTransactionalTemplates);
 router.get('/templates/:slug', requireScopeIfApiKey('templates:read'), getTransactionalTemplate);

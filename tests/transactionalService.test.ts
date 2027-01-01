@@ -8,6 +8,8 @@ const state = vi.hoisted(() => {
     templates: [] as any[],
     messages: [] as any[],
     groups: [] as any[],
+    members: [] as any[],
+    audit: [] as any[],
     domains: [] as any[],
     blocklists: [] as any[],
     leads: [] as any[],
@@ -47,12 +49,63 @@ const state = vi.hoisted(() => {
   const prisma: any = {
     $transaction: async (arg: any) => (Array.isArray(arg) ? Promise.all(arg) : arg(prisma)),
     workspace: {
-      findUnique: async ({ where }: any) => db.workspaces.find((w: any) => w.ownerId === where.ownerId) || null,
+      findUnique: async ({ where }: any) => {
+        if (where.id) return db.workspaces.find((w: any) => w.id === where.id) || null;
+        return db.workspaces.find((w: any) => w.ownerId === where.ownerId) || null;
+      },
       create: async ({ data }: any) => {
         const w = { id: nextId('ws'), ...data, createdAt: new Date(), updatedAt: new Date() };
         db.workspaces.push(w);
         return w;
       },
+    },
+    workspaceMember: {
+      findFirst: async ({ where }: any) => {
+        const m = db.members.find((x: any) => {
+          if (where.id && x.id !== where.id) return false;
+          if (where.workspaceId && x.workspaceId !== where.workspaceId) return false;
+          if (where.userId && x.userId !== where.userId) return false;
+          return true;
+        });
+        if (!m) return null;
+        return { ...m, workspace: db.workspaces.find((w: any) => w.id === m.workspaceId) || null };
+      },
+      findUnique: async ({ where }: any) => {
+        const key = where.workspaceId_userId;
+        return db.members.find((m: any) => m.workspaceId === key.workspaceId && m.userId === key.userId) || null;
+      },
+      findMany: async ({ where }: any) =>
+        db.members
+          .filter((m: any) => m.workspaceId === where.workspaceId)
+          .sort((a: any, b: any) => a.createdAt.getTime() - b.createdAt.getTime()),
+      create: async ({ data }: any) => {
+        const m = { id: nextId('wm'), ...data, createdAt: new Date(), updatedAt: new Date() };
+        db.members.push(m);
+        return m;
+      },
+      update: async ({ where, data }: any) => {
+        const m = db.members.find((x: any) => x.id === where.id);
+        if (!m) throw new Error('member not found');
+        Object.assign(m, data, { updatedAt: new Date() });
+        return m;
+      },
+      delete: async ({ where }: any) => {
+        const idx = db.members.findIndex((x: any) => x.id === where.id);
+        if (idx >= 0) db.members.splice(idx, 1);
+        return { id: where.id };
+      },
+    },
+    workspaceAuditLog: {
+      create: async ({ data }: any) => {
+        const row = { id: nextId('aud'), ...data, createdAt: new Date() };
+        db.audit.push(row);
+        return row;
+      },
+      findMany: async ({ where, take }: any) =>
+        db.audit
+          .filter((a: any) => a.workspaceId === where.workspaceId)
+          .sort((a: any, b: any) => b.createdAt.getTime() - a.createdAt.getTime())
+          .slice(0, take || 50),
     },
     project: {
       findUnique: async ({ where }: any) => {
@@ -78,10 +131,11 @@ const state = vi.hoisted(() => {
       update: async ({ where, data }: any) => {
         const p = db.projects.find((x: any) => x.id === where.id);
         if (!p) throw new Error('project not found');
-        if (data.allowedFromDomains?.push) p.allowedFromDomains = Array.from(new Set([...(p.allowedFromDomains || []), data.allowedFromDomains.push]));
-        else if (Array.isArray(data.allowedFromDomains)) p.allowedFromDomains = data.allowedFromDomains;
+        if (Array.isArray(data.allowedFromDomains)) p.allowedFromDomains = data.allowedFromDomains;
+        else if (data.allowedFromDomains && typeof data.allowedFromDomains.push === 'string') p.allowedFromDomains = Array.from(new Set([...(p.allowedFromDomains || []), data.allowedFromDomains.push]));
         if (data.defaultFromEmail !== undefined) p.defaultFromEmail = data.defaultFromEmail;
         if (data.defaultFromName !== undefined) p.defaultFromName = data.defaultFromName;
+        if (data.attachmentsEnabled !== undefined) p.attachmentsEnabled = data.attachmentsEnabled;
         return p;
       },
     },
@@ -206,7 +260,35 @@ const state = vi.hoisted(() => {
       findUnique: async ({ where }: any) => db.leads.find((l: any) => l.id === where.id) || null,
     },
     user: {
-      findUnique: async ({ where }: any) => (where.id === 'u1' ? { id: 'u1', email: 'owner@jays.test' } : null),
+      findUnique: async ({ where }: any) => {
+        const users = [
+          { id: 'u1', email: 'owner@jays.test' },
+          { id: 'u_owner', email: 'owner@other.test' },
+          { id: 'u_member', email: 'dev@jays.test' },
+          { id: 'u_viewer', email: 'viewer@jays.test' },
+        ];
+        return users.find((u) => u.id === where.id) || null;
+      },
+      findFirst: async ({ where }: any) => {
+        const email = String(where?.email?.equals || '').toLowerCase();
+        const users = [
+          { id: 'u1', email: 'owner@jays.test' },
+          { id: 'u_owner', email: 'owner@other.test' },
+          { id: 'u_member', email: 'dev@jays.test' },
+          { id: 'u_viewer', email: 'viewer@jays.test' },
+        ];
+        return users.find((u) => u.email.toLowerCase() === email) || null;
+      },
+      findMany: async ({ where }: any) => {
+        const ids: string[] = where?.id?.in || [];
+        const users = [
+          { id: 'u1', email: 'owner@jays.test' },
+          { id: 'u_owner', email: 'owner@other.test' },
+          { id: 'u_member', email: 'dev@jays.test' },
+          { id: 'u_viewer', email: 'viewer@jays.test' },
+        ];
+        return users.filter((u) => ids.includes(u.id));
+      },
     },
     userSettings: {
       findUnique: async () => ({ companyName: "Jay's Bistro", brandColorHex: '#111827', brandInitials: 'JB', logoUrl: null, brandingEnabled: true }),
@@ -249,6 +331,10 @@ vi.mock('../server/services/billing/planGuard.service', () => ({
     getQuotaSummary: vi.fn(async () => ({ plan: 'SCOUT', limits: { monthlyEmails: 1000 }, usage: { emailsSentThisMonth: 5 } })),
   },
 }));
+vi.mock('../server/services/esp/smtp.provider', async (importOriginal) => {
+  const actual = await vi.importActual<any>('../server/services/esp/smtp.provider');
+  return { ...actual, verifySmtpTransport: vi.fn(async () => ({ ok: true })) };
+});
 vi.mock('../server/services/esp/brevo.provider', async (importOriginal) => {
   const actual = await vi.importActual<any>('../server/services/esp/brevo.provider');
   class MockBrevoProvider {
@@ -272,6 +358,8 @@ function reset() {
   state.db.templates.length = 0;
   state.db.messages.length = 0;
   state.db.groups.length = 0;
+  state.db.members.length = 0;
+  state.db.audit.length = 0;
   state.db.domains.length = 0;
   state.db.blocklists.length = 0;
   state.db.leads.length = 0;
@@ -573,5 +661,193 @@ describe('transactional templates, groups and sender verification', () => {
     const err = new TxError(422, 'validation_failed', 'Bad');
     expect(err).toBeInstanceOf(Error);
     expect(err.status).toBe(422);
+  });
+});
+
+describe('transactional skipped-item completion (relay, attachments, roles, audit)', () => {
+  it('connects Brevo SMTP relay without an API key, verifies the relay and sends through SMTP', async () => {
+    const connected = await transactionalService.connectBrevo('u1', {
+      domainName: 'mail.relay.test',
+      smtpLogin: 'relay-login@smtp-brevo.com',
+      smtpKey: 'xsmtpsib-relay-secret-key',
+      senderEmail: 'alerts@mail.relay.test',
+    });
+    expect(connected).toMatchObject({ transport: 'smtp', smtpRelayConfigured: true, verified: false });
+    expect(connected.webhookToken).toBeTruthy();
+    const domain = state.db.domains.find((d: any) => d.domainName === 'mail.relay.test');
+    expect(domain.smtpConfigEncrypted).toMatch(/^v1:/);
+    expect(domain.smtpConfigEncrypted).not.toContain('xsmtpsib-relay-secret-key');
+    expect(domain.brevoApiKeyEncrypted).toBeUndefined();
+
+    const status = await transactionalService.getBrevoStatus('u1', 'mail.relay.test');
+    expect(status).toMatchObject({ connected: true, transport: 'smtp', smtpRelayConfigured: true });
+
+    const verified = await transactionalService.verifyBrevo('u1', { domainName: 'mail.relay.test', senderEmail: 'alerts@mail.relay.test' });
+    expect(verified).toMatchObject({ verified: true, senderEmail: 'alerts@mail.relay.test' });
+    expect(verified.message).toMatch(/SMTP relay/i);
+    expect(state.db.audit.some((a: any) => a.action === 'brevo.connected')).toBe(true);
+    expect(state.db.audit.some((a: any) => a.action === 'brevo.verified')).toBe(true);
+
+    const { SmtpProvider } = await import('../server/services/esp/smtp.provider');
+    const sendSpy = vi.spyOn(SmtpProvider.prototype, 'send').mockResolvedValue({ success: true, messageId: '<relay-1@brevo>' } as any);
+    try {
+      const sent = await transactionalService.send('u1', {
+        to: 'alex@example.test',
+        subject: 'Relay alert',
+        html: '<p>Relay</p>',
+        from: 'alerts@mail.relay.test',
+      });
+      expect(sent.status).toBe('sent');
+      expect(sent.results[0].providerMessageId).toBe('<relay-1@brevo>');
+      expect(state.db.brevoCalls).toHaveLength(0);
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      const payload = sendSpy.mock.calls[0][0] as any;
+      expect(payload.fromHeader).toBe("Jay's Bistro <alerts@mail.relay.test>");
+      expect(payload.disableTracking).toBe(true);
+    } finally {
+      sendSpy.mockRestore();
+    }
+  });
+
+  it('requires attachments to be enabled on the project and validates attachment input', async () => {
+    await expect(
+      transactionalService.send('u1', {
+        to: 'alex@example.test',
+        subject: 'With file',
+        html: '<p>Hi</p>',
+        dryRun: true,
+        attachments: [{ filename: 'invoice.pdf', url: 'https://files.example.test/invoice.pdf' }],
+      })
+    ).rejects.toMatchObject({ status: 422, code: 'attachments_disabled' });
+
+    await transactionalService.updateProject('u1', 'default', { attachmentsEnabled: true });
+    expect(state.db.projects.find((p: any) => p.id === 'proj_default').attachmentsEnabled).toBe(true);
+
+    const attachments = [
+      { filename: '../../secret/invoice.pdf', url: 'https://files.example.test/invoice.pdf', contentType: 'application/pdf' },
+      { filename: 'terms.txt', url: 'https://files.example.test/terms.txt' },
+    ];
+    const dry = await transactionalService.send('u1', {
+      to: 'alex@example.test',
+      subject: 'With files',
+      html: '<p>Hi</p>',
+      dryRun: true,
+      attachments,
+    });
+    expect(dry.status).toBe('dry_run');
+    const stored = state.db.messages[0].metadata._tx.attachments;
+    expect(stored).toHaveLength(2);
+    expect(stored[0].filename).toBe('_.._secret_invoice.pdf');
+
+    await expect(
+      transactionalService.send('u1', { to: 'alex@example.test', subject: 'Bad', html: '<p>x</p>', dryRun: true, attachments: [{ filename: 'x.txt', url: 'javascript:alert(1)' }] })
+    ).rejects.toMatchObject({ status: 422 });
+    await expect(
+      transactionalService.send('u1', {
+        to: 'alex@example.test',
+        subject: 'Too many',
+        html: '<p>x</p>',
+        dryRun: true,
+        attachments: Array.from({ length: 6 }, (_, i) => ({ filename: `f${i}.txt`, url: `https://files.example.test/${i}.txt` })),
+      })
+    ).rejects.toMatchObject({ status: 422 });
+
+    const live = await transactionalService.send('u1', {
+      to: 'alex@example.test',
+      subject: 'Live with file',
+      html: '<p>Hi</p>',
+      from: 'alerts@mail.jays.test',
+      attachments: [{ filename: 'invoice.pdf', url: 'https://files.example.test/invoice.pdf', contentType: 'application/pdf' }],
+    });
+    expect(live.status).toBe('sent');
+    expect(state.db.brevoCalls[0].attachments).toEqual([
+      { filename: 'invoice.pdf', url: 'https://files.example.test/invoice.pdf', contentType: 'application/pdf' },
+    ]);
+    const log = await transactionalService.getLog(await transactionalService.resolveContext('u1'), live.id);
+    expect(log.attachments).toEqual([{ filename: 'invoice.pdf', contentType: 'application/pdf' }]);
+    expect(JSON.stringify(log)).not.toContain('files.example.test');
+  });
+
+  it('enforces team roles, manages members and records audit logs', async () => {
+    state.db.workspaces.push({ id: 'ws2', ownerId: 'u_owner', name: 'Team workspace', createdAt: new Date(), updatedAt: new Date() });
+    state.db.projects.push({
+      id: 'proj_team',
+      workspaceId: 'ws2',
+      slug: 'default',
+      name: 'Default project',
+      defaultFromEmail: 'alerts@team.test',
+      defaultFromName: 'Team',
+      allowedFromDomains: ['team.test'],
+      attachmentsEnabled: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    state.db.members.push({ id: 'wm_dev', workspaceId: 'ws2', userId: 'u_member', role: 'DEVELOPER', createdAt: new Date(), updatedAt: new Date() });
+
+    const ownerCtx = await transactionalService.resolveContext('u_owner');
+    const devCtx = await transactionalService.resolveContext('u_member');
+    expect(ownerCtx.role).toBe('OWNER');
+    expect(devCtx.role).toBe('DEVELOPER');
+    expect(devCtx.workspaceId).toBe('ws2');
+
+    const members = await transactionalService.listMembers(ownerCtx);
+    expect(members.members.map((m: any) => [m.email, m.role])).toEqual([
+      ['owner@other.test', 'OWNER'],
+      ['dev@jays.test', 'DEVELOPER'],
+    ]);
+
+    const dry = await transactionalService.send('u_member', {
+      to: 'alex@example.test',
+      subject: 'From dev',
+      html: '<p>hi</p>',
+      dryRun: true,
+    });
+    expect(dry.status).toBe('dry_run');
+    await expect(transactionalService.createTemplate(devCtx, { slug: 'dev-tpl', subject: 'Hi', htmlBody: '<p>Hi</p>' })).rejects.toMatchObject({ status: 403, code: 'insufficient_role' });
+    await expect(transactionalService.listAuditLogs(devCtx)).rejects.toMatchObject({ status: 403, code: 'insufficient_role' });
+
+    state.db.domains.push({
+      id: 'dom_team',
+      userId: 'u_owner',
+      domainName: 'mail.team.test',
+      brevoApiKeyEncrypted: encrypt('team-brevo-key-123'),
+      brevoWebhookTokenEncrypted: encrypt('team-token-1234567890'),
+      brevoSenderEmail: 'alerts@mail.team.test',
+      brevoVerifiedAt: new Date(),
+      bounceCount: 0,
+    });
+    state.db.projects.find((p: any) => p.id === 'proj_team').allowedFromDomains = ['mail.team.test'];
+    const devLive = await transactionalService.send('u_member', {
+      to: 'alex@example.test',
+      subject: 'Live from developer',
+      html: '<p>hi</p>',
+      from: 'alerts@mail.team.test',
+    });
+    expect(devLive.status).toBe('sent');
+    expect(state.db.brevoCalls[state.db.brevoCalls.length - 1].to).toBe('alex@example.test');
+
+    const added = await transactionalService.addMember(ownerCtx, { email: 'VIEWER@jays.test', role: 'VIEWER' });
+    expect(added.role).toBe('VIEWER');
+    await expect(transactionalService.addMember(ownerCtx, { email: 'dev@jays.test', role: 'ADMIN' })).rejects.toMatchObject({ status: 409, code: 'member_exists' });
+    await expect(transactionalService.addMember(ownerCtx, { email: 'nobody@example.test', role: 'DEVELOPER' })).rejects.toMatchObject({ status: 404, code: 'user_not_found' });
+    await expect(transactionalService.addMember(ownerCtx, { email: 'viewer@jays.test', role: 'OWNER' })).rejects.toMatchObject({ status: 422 });
+
+    const viewerCtx = await transactionalService.resolveContext('u_viewer');
+    expect(viewerCtx.role).toBe('VIEWER');
+    await expect(
+      transactionalService.send('u_viewer', { to: 'alex@example.test', subject: 'No', html: '<p>x</p>', dryRun: true })
+    ).rejects.toMatchObject({ status: 403, code: 'insufficient_role' });
+
+    const promoted = await transactionalService.updateMember(ownerCtx, 'wm_dev', { role: 'ADMIN' });
+    expect(promoted.role).toBe('ADMIN');
+    await transactionalService.updateProject('u_owner', 'default', { attachmentsEnabled: true });
+    await transactionalService.createGroup(ownerCtx, { slug: 'team', name: 'Team', emails: ['ops@team.test'] });
+    const audit = await transactionalService.listAuditLogs(ownerCtx);
+    const actions = audit.logs.map((l: any) => l.action);
+    expect(actions).toEqual(expect.arrayContaining(['member.added', 'member.updated', 'project.updated', 'group.created']));
+
+    await transactionalService.removeMember(ownerCtx, added.id);
+    await expect(transactionalService.removeMember(ownerCtx, 'owner')).rejects.toMatchObject({ status: 404 });
+    expect((await transactionalService.listMembers(ownerCtx)).members).toHaveLength(2);
   });
 });

@@ -1,5 +1,6 @@
 import { ESPProvider, EspSendPayload, EspSendResult } from './types';
 import { tryDecrypt } from '../../lib/encryption';
+import { safePublicFetch } from '../../lib/ssrfGuard';
 
 export interface BrevoSender {
   id: number | string;
@@ -77,6 +78,27 @@ export class BrevoProvider implements ESPProvider {
     const apiKey = payload.rawApiKey || tryDecrypt(payload.domain?.brevoApiKeyEncrypted);
     if (!apiKey) return { success: false, error: 'auth_failed: Brevo API key is not configured for this domain' };
 
+    let brevoAttachments: Array<{ content: string; name: string }> | undefined;
+    if (payload.attachments?.length) {
+      try {
+        brevoAttachments = await Promise.all(
+          payload.attachments.map(async (att) => {
+            const fileRes = await safePublicFetch(att.url, { allowRedirects: true, maxRedirects: 2, timeoutMs: 8_000, maxBytes: 5 * 1024 * 1024 });
+            if (!fileRes.ok) {
+              throw new Error(`Attachment "${att.filename}" could not be downloaded (HTTP ${fileRes.status})`);
+            }
+            const buf = Buffer.from(await fileRes.arrayBuffer());
+            if (buf.length > 5 * 1024 * 1024) {
+              throw new Error(`Attachment "${att.filename}" exceeds the 5 MB limit`);
+            }
+            return { content: buf.toString('base64'), name: att.filename };
+          })
+        );
+      } catch (err: any) {
+        return { success: false, error: `provider_error: ${String(err?.message || 'Attachment download failed').slice(0, 200)}` };
+      }
+    }
+
     const requestBody: Record<string, any> = {
       sender: {
         email: payload.fromEmail,
@@ -88,6 +110,7 @@ export class BrevoProvider implements ESPProvider {
       textContent: payload.text,
       tags: payload.tags && payload.tags.length ? payload.tags : undefined,
       replyTo: payload.replyTo ? { email: payload.replyTo } : undefined,
+      attachment: brevoAttachments,
       headers: {
         ...(payload.headers || {}),
         ...(payload.idempotencyKey ? { 'X-Midas-Idempotency-Key': payload.idempotencyKey } : {}),

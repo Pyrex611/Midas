@@ -848,6 +848,7 @@ export class McpService {
               dryRun: args.dryRun === true,
               simulate: args.simulate === true,
               projectSlug: args.projectSlug,
+              attachments: Array.isArray(args.attachments) ? args.attachments : undefined,
             },
             { userEmail: actor.userEmail }
           );

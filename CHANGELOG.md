@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Transactional completion: team roles, Brevo SMTP relay, attachments, nested template blocks & project-bound keys
+
+#### Added
+- **Team roles & audit trail** (`prisma/migrations/20270101000000_transactional_team_relay_attachments`): `WorkspaceMember` (`OWNER|ADMIN|DEVELOPER|VIEWER`, owner membership backfilled for existing workspaces) and `WorkspaceAuditLog`. Roles are enforced on dashboard sessions (owners/admins manage templates, projects, groups, Brevo and members; developers send and read; viewers are read-only), while API keys remain governed by their scopes. New endpoints `GET/POST /api/transactional/members`, `PATCH/DELETE /api/transactional/members/:id`, `GET /api/transactional/audit-logs`; audit entries recorded for template/group/project/Brevo/member changes and API key creation/revocation. New **Team & Audit** section in Profile → Integrations → Transactional Email.
+- **Brevo SMTP relay fallback** (`TXN-ESP-02/06`): connect Brevo with `smtpLogin` + `smtpKey` (encrypted in `Domain.smtpConfigEncrypted`; `smtp-relay.brevo.com:587` STARTTLS) when no API key is available; status reports `transport`/`smtpRelayConfigured`; verification checks the relay transport via nodemailer; live sends and manual retries route through `SmtpProvider` with the same taxonomy, tracking-disabled envelope and log parity. Dashboard connect form accepts the relay credentials alongside the API key.
+- **Transactional attachments** (`TXN-API-08`): opt-in per project via `attachmentsEnabled` (default `false`, toggled by `PATCH /api/transactional/projects/:slug` or **Projects & Attachments** in the dashboard). Sends accept up to 5 URL attachments (5 MB each) with filename sanitization and http(s) URL validation; URLs are downloaded through the SSRF guard (`BrevoProvider` base64-encodes them for the Brevo API, SMTP relay reuses the existing guard); attachment metadata is stored on the message and exposed without URLs in logs; MCP tool and `@midas-aem/client` payload types accept `attachments`.
+- **Nested template blocks**: replaced the regex block expander with a tokenizer/AST renderer supporting `{{#if}}…{{else}}…{{/if}}` nested inside `{{#each}}` (and vice versa) with per-item scope, `../` parent paths, dotted lookups, HTML escaping, and the same safe variable/URL rules.
+- **Project binding selector for API keys**: the API Keys create sheet lists workspace projects, binds the key via `projectId`, and the key list shows its bound project (`projectSlug`/`projectName` added to `GET /api/api-keys`).
+- Tests: nested renderer cases in `tests/transactionalRender.test.ts` (including `{{#each}}` inside `{{#each}}` and `../`), relay/attachments/roles/audit in `tests/transactionalService.test.ts`, URL attachment base64 in `tests/brevoProvider.test.ts`, project-bound key + audit in `tests/apiKeyCopy.test.ts`, expanded `tests/routeManifest.test.ts` and the Playwright transactional settings flow.
+
+#### Verified
+- `npm run verify` (93 files / 538 tests passed, 4 DB tests skipped), `npm run build`, `npm run test:smoke`, `npm run migrations:check -- --static-only` (36 folders), `npm run changelog:check`, `node scripts/scan-ui-jargon.mjs` (0 hits), `cd packages/client && npm run build`, `npm run test:e2e` (19/19).
+
 ### Transactional & operational email API (MIDAS-TXN-001) and Pyro lead connection
 
 #### Added
