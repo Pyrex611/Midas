@@ -12,10 +12,11 @@
 
 | Capability | Architectural Implementation |
 | :--- | :--- |
-| **Native MCP Server** | Stateless Streamable HTTP (`POST https://midas.pyrexxai.com/api/mcp`) + stdio bridge (`npx @midas-aem/client mcp`) exposing 38 scoped tools for campaigns, Town Crier newsletters, artifacts, webhooks and GitHub website integration (`midas_plan_website_integration`, `midas_open_website_integration_pr`, and more). |
+| **Native MCP Server** | Stateless Streamable HTTP (`POST https://midas.pyrexxai.com/api/mcp`) + stdio bridge (`npx @midas-aem/client mcp`) exposing 42 scoped tools for campaigns, Town Crier newsletters, transactional/template email, artifacts, webhooks and GitHub website integration (`midas_plan_website_integration`, `midas_open_website_integration_pr`, and more). |
+| **Transactional & Operational Email API** | Brevo HTTP API or SMTP relay (`smtp-relay.brevo.com:587` STARTTLS), workspace/project-scoped templates with versioning and safe nested rendering, `dryRun`/`simulate`, idempotent sends, class-aware suppression, delivery logs with retries, recipient groups, team roles + audit trail, per-project attachments, signed `transactional.*` webhooks. |
 | **Shadow DOM Embeds (No Iframes)** | Universal `<script>` (`widget.js`) + `@midas-aem/client/react` + 1-line Next.js App Router proxy (`@midas-aem/client/next`), write-only `midas_pk_` keys, dynamic `match-host` color extraction, and Cart Recovery. |
 | **Bounded Outbound Pacing** | `Domain` (DNS/BIMI/ESP credentials) decoupled from `Sender` (mailbox warmup & daily cap); `CronLock` + PostgreSQL `FOR UPDATE SKIP LOCKED` draining `≤ 5` emails per tick with `20s` per-sender cooldowns. |
-| **Multi-ESP & Circuit Breakers** | Encrypted BYO **Mailgun** (with per-domain webhook signing keys), **Resend** (guarded for opt-in newsletters/events), and **Custom SMTP**; auto-pauses domains at `≥ 5.0%` bounce or `≥ 0.3%` complaint rate. |
+| **Multi-ESP & Circuit Breakers** | Encrypted BYO **Mailgun** (with per-domain webhook signing keys), **Resend** (guarded for opt-in newsletters/events), **Brevo** (transactional HTTP API or SMTP relay), and **Custom SMTP**; auto-pauses domains at `≥ 5.0%` bounce or `≥ 0.3%` complaint rate. |
 | **AI Reply State-Graph & KB** | Classifies replies into 9 intents (`OUT_OF_OFFICE` freezes sequences until return date; objections generate Knowledge-Base & Artifact-grounded replies) across Vercel AI Gateway, OpenRouter, Gemini, OpenAI, DeepSeek, or Ollama. |
 
 ---
@@ -27,6 +28,17 @@
 npm install @midas-aem/client
 npx @midas-aem/client init
 ```
+
+Operations CLI (email OTP login creates and stores a scoped `midas_live_` key):
+
+```bash
+npx @midas-aem/client login --email you@example.com
+npx @midas-aem/client whoami
+npx @midas-aem/client campaigns list
+npx @midas-aem/client api GET /api/transactional/projects
+```
+
+Transactional & operational email API (Brevo + templates + logs + webhooks): `POST /api/transactional/send`, `POST /api/transactional/send-test`, `/api/transactional/templates`, `/api/transactional/logs`, `/api/transactional/groups`, `/api/transactional/members`, `/api/transactional/esp/brevo/*`, `POST /api/transactional/webhooks/brevo` (see `/docs#api-transactional` and `/openapi.json`).
 
 ```typescript
 // app/api/midas/subscribe/route.ts (Zero-CLI Next.js Server Proxy)

@@ -57,6 +57,7 @@ const NAV_GROUPS = [
       { id: 'api-leads', label: 'Leads, Jobs & Enrichment' },
       { id: 'api-artifacts', label: 'Artifacts & Attachments' },
       { id: 'api-workspace', label: 'Domains, Knowledge Base & Inbox' },
+      { id: 'api-transactional', label: 'Transactional Email API' },
       { id: 'mcp-server', label: 'Remote MCP Server & llms.txt' },
     ],
   },
@@ -387,7 +388,7 @@ await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guid
 
             <div className="rounded-2xl border border-royal-700/10 bg-white overflow-hidden text-xs">
               <div className="px-4 py-2.5 bg-thistle-100/80 border-b border-royal-700/10 font-bold text-royal-800 text-[11px] uppercase">
-                Complete <code className="font-mono">@midas-aem/client</code> Method Reference (19 Methods)
+                Complete <code className="font-mono">@midas-aem/client</code> Method Reference (27 Methods)
               </div>
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] text-royal-950/85">
                 <div>• subscribe(payload)</div>
@@ -399,6 +400,7 @@ await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guid
                 <div>• getSubscriberStatus(email, gong?)</div>
                 <div>• updateSubscriberPreferences(data)</div>
                 <div>• trackEvent(payload)</div>
+                <div>• ingestSignal(payload)</div>
                 <div>• getCampaigns()</div>
                 <div>• dispatchCampaign(campaignId)</div>
                 <div>• addLeadsToCampaign(id, leadIds)</div>
@@ -406,6 +408,14 @@ await midas.createArtifactLink({ title: 'API Guide', url: 'https://acme.com/guid
                 <div>• listArtifacts(filters?)</div>
                 <div>• createArtifactLink(payload)</div>
                 <div>• deleteArtifact(artifactId)</div>
+                <div>• transactionalSend(payload, opts?)</div>
+                <div>• transactionalSendTest(payload)</div>
+                <div>• transactionalLogs(filters?)</div>
+                <div>• transactionalLog(id)</div>
+                <div>• transactionalTemplates(projectSlug?)</div>
+                <div>• createTransactionalTemplate(payload, projectSlug?)</div>
+                <div>• transactionalPreview(slug, variables?)</div>
+                <div>• midas.transactional.{`{send, sendTest, preview, logs, templates}`}</div>
                 <div>• getSandboxStatus()</div>
                 <div>• sendSandboxTest(payload?)</div>
                 <div>• MidasClient.verifyWebhookSignature(...)</div>
@@ -435,6 +445,7 @@ client.subscribe(
     metadata={"is_developer": True},
 )
 client.create_artifact_link(title="Pricing Deck", url="https://acme.com/pricing.pdf", slug="pricing-deck")
+client.transactional_send({"to": "alex@example.com", "template": "order-alert", "variables": {"orderCode": "JB-1042"}, "dry_run": True})
 client.send_sandbox_test()
 
 # Async FastAPI / LangGraph usage
@@ -744,6 +755,45 @@ export function SubscribeCTA() {
             />
           </section>
 
+          {/* 15B. TRANSACTIONAL EMAIL */}
+          <section id="api-transactional" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
+            <h2 className="text-2xl font-black text-royal-950 tracking-tight">Transactional &amp; Operational Email API (Brevo)</h2>
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Workspace/project-scoped transactional email with Brevo (HTTP API or SMTP relay), templates, delivery logs and signed webhooks. Use classes <code className="font-mono">transactional</code> / <code className="font-mono">operational</code>; <code className="font-mono">category: "marketing"</code> is rejected (use Campaigns or Town Crier). Tracking is off by default and suppression is class-aware. Server-only <code className="font-mono">midas_live_</code> keys only (<code className="font-mono">midas_pk_</code> rejected).
+            </p>
+            <EndpointTable
+              rows={[
+                ['POST /api/transactional/send', 'transactional:send — template or inline subject/html, 1–20 recipients, @group refs, variables, dryRun/simulate, Idempotency-Key, correlationId, optional attachments (project opt-in)'],
+                ['POST /api/transactional/send-test', 'transactional:send — send to the caller account email'],
+                ['GET / POST / PATCH / DELETE /api/transactional/templates', 'templates:read|write — slug-unique templates, version snapshots, variables schema, layouts'],
+                ['POST /api/transactional/templates/:slug/preview · /send-test', 'Render subject/HTML/text with warnings or send a test to your own email'],
+                ['GET /api/transactional/logs · GET /logs/:id · POST /logs/:id/retry', 'transactional:read logs with summary counts; retry failed/bounced messages (transactional:send)'],
+                ['GET / POST / PATCH / DELETE /api/transactional/groups', 'Recipient groups addressable as @managers (transactional:read / transactional:admin)'],
+                ['GET /api/transactional/usage', 'Monthly email quota plus byCategory transactional/operational totals'],
+                ['GET / POST /api/transactional/projects · PATCH /projects/:slug', 'Projects with default sender, allowedFromDomains and attachmentsEnabled (default off)'],
+                ['GET / POST / PATCH / DELETE /api/transactional/members · GET /audit-logs', 'transactional:admin — workspace roles OWNER|ADMIN|DEVELOPER|VIEWER and admin audit trail'],
+                ['POST /api/transactional/esp/brevo/connect · GET /esp/brevo · POST /verify', 'transactional:admin — encrypted Brevo API key and/or SMTP relay (smtp-relay.brevo.com:587 STARTTLS), sender verification, webhook URL'],
+                ['POST /api/transactional/webhooks/brevo?token=...', 'Public Brevo webhook (delivered, hard/soft bounce, blocked, invalid_email, complaint) with token check and dedupe'],
+              ]}
+            />
+            <CodeBlock
+              id="txn-send"
+              filename="Transactional send (dry-run preview)"
+              code={`curl -X POST "${origin}/api/transactional/send" \
+  -H "Authorization: Bearer midas_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "to": "alex@example.com",
+    "template": "order-alert",
+    "variables": { "orderCode": "JB-1042", "customer": "Alex", "total": "$42.50", "items": ["2x Flat white"] },
+    "dryRun": true
+  }'`}
+            />
+            <p className="text-xs text-royal-950/80 leading-relaxed">
+              Templates are safe-rendered (HTML-escaped variables, http(s) URL validation, nested <code className="font-mono">{'{{#if}}/{{else}}'}</code> inside <code className="font-mono">{'{{#each}}'}</code>, <code className="font-mono">../</code> parent paths). Starter templates include <code className="font-mono">shopping-request</code>, <code className="font-mono">order-alert</code>, <code className="font-mono">feedback-notice</code>, <code className="font-mono">fine-notice</code>, <code className="font-mono">internal-alert</code> and <code className="font-mono">account-notice</code>. API keys can be bound to a project (<code className="font-mono">projectId</code>/<code className="font-mono">projectSlug</code> on <code className="font-mono">POST /api/api-keys</code>). Webhooks emit <code className="font-mono">transactional.sent|delivered|bounced|complained|failed|suppressed</code>.
+            </p>
+          </section>
+
           {/* 16. REMOTE MCP & DISCOVERY */}
           <section id="mcp-server" className="space-y-4 scroll-mt-24 pb-8 border-b border-royal-700/10">
             <h2 className="text-2xl font-black text-royal-950 tracking-tight">Stateless Remote MCP Server &amp; LLM Discovery</h2>
@@ -888,13 +938,26 @@ JSON Body:
             <CodeBlock
               id="cli-ref"
               filename="Terminal"
-              code={`# 1. Interactive scaffolder (Next.js Zero-CLI Proxy, Vite React, Node.js)
-npx @midas-aem/client init
+              code={`# 1. Login (email OTP creates a midas_live_ API key and stores it in ~/.midas/config.json)
+npx @midas-aem/client login --email you@example.com --url ${origin}
+npx @midas-aem/client login --key midas_live_YOUR_KEY
+npx @midas-aem/client whoami --json
+npx @midas-aem/client logout
 
-# 2. Stdio MCP bridge for Claude Code / Cursor / Codex
+# 2. Operations commands
+npx @midas-aem/client campaigns list
+npx @midas-aem/client campaigns create --name "Q1 Clinics" --context "Pain clinic owners in Texas"
+npx @midas-aem/client newsletter list
+npx @midas-aem/client newsletter analytics
+npx @midas-aem/client content draft --topic "Cold email deliverability" --audience "B2B SaaS founders"
+npx @midas-aem/client api GET /api/transactional/projects
+npx @midas-aem/client api POST /api/transactional/send --data "{\"to\":\"you@example.com\",\"subject\":\"Test\",\"html\":\"<p>Hi</p>\",\"dryRun\":true}"
+
+# 3. Scaffolder & MCP bridge
+npx @midas-aem/client init
 MIDAS_API_KEY=midas_live_YOUR_KEY npx @midas-aem/client mcp
 
-# 3. Programmatic TypeScript / Python Quick One-Liners
+# 4. Programmatic TypeScript / Python Quick One-Liners
 npx tsx -e "import { MidasClient } from '@midas-aem/client'; const m = new MidasClient(); console.log(await m.getStats());"
 python -c "from midas_aem import MidasClient; print(MidasClient().get_stats())"`}
             />

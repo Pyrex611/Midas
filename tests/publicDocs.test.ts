@@ -24,6 +24,20 @@ describe('public machine-readable docs stay in sync with the registry', () => {
 
     const full = seoRendererService.buildLlmsFullTxt(base);
     expect(full).toContain(seoRendererService.buildDocsMarkdown(base));
+    expect(index).toContain('Transactional & Operational Email API');
+    expect(index).toContain('npx @midas-aem/client login');
+  });
+
+  it('/docs.md documents transactional email, workspace roles and the CLI', () => {
+    const md = seoRendererService.buildDocsMarkdown(base);
+    expect(md).toContain('POST /api/transactional/send');
+    expect(md).toContain('transactional:send');
+    expect(md).toContain('/api/transactional/members');
+    expect(md).toContain('attachmentsEnabled');
+    expect(md).toContain('smtp-relay.brevo.com');
+    expect(md).toContain('OWNER|ADMIN|DEVELOPER|VIEWER');
+    expect(md).toContain('npx @midas-aem/client login');
+    expect(md).toContain('/api/integrations/pyro/import');
   });
 
   it('/openapi.json exposes version, artifact endpoints, import endpoint and MCP mounts', () => {
@@ -35,5 +49,11 @@ describe('public machine-readable docs stay in sync with the registry', () => {
     expect(spec.paths['/mcp']).toBeTruthy();
     expect(spec.paths['/api/mcp']).toBeTruthy();
     expect(spec.paths['/.well-known/mcp.json']).toBeTruthy();
+    expect(spec.paths['/api/transactional/send']).toBeTruthy();
+    expect(spec.paths['/api/transactional/templates']).toBeTruthy();
+    expect(spec.paths['/api/transactional/members']).toBeTruthy();
+    expect(spec.paths['/api/transactional/projects/{slug}']).toBeTruthy();
+    expect(spec.paths['/api/integrations/pyro/import']).toBeTruthy();
+    expect(spec.components.securitySchemes.OAuth2.flows.authorizationCode.scopes['transactional:send']).toBeTruthy();
   });
 });

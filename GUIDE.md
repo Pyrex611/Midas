@@ -151,11 +151,15 @@ export function verifyMidasWebhook(rawBody: string, signatureHeader: string, sec
   const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
   return crypto.timingSafeEqual(Buffer.from(parts.v1, 'hex'), Buffer.from(expected, 'hex'));
 }
-13. Headless Developer CLI (cli/midas.js)
+13. Operations CLI (@midas-aem/client)
 Bash
-node cli/midas.js login --key midas_live_YOUR_KEY
-node cli/midas.js stats
-node cli/midas.js gongs list
-node cli/midas.js broadcast --gong <gongId> --subject "Issue #42" --body "Weekly updates..."
+npx @midas-aem/client login --email you@example.com --url https://midas.pyrexxai.com
+npx @midas-aem/client login --key midas_live_YOUR_KEY
+npx @midas-aem/client whoami --json
+npx @midas-aem/client campaigns list
+npx @midas-aem/client newsletter analytics
+npx @midas-aem/client api GET /api/transactional/projects
+npx @midas-aem/client api POST /api/transactional/send --data '{"to":"you@example.com","subject":"Test","html":"<p>Hi</p>","dryRun":true}'
+npx @midas-aem/client logout
 Code
 ---

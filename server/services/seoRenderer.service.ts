@@ -781,7 +781,7 @@ ${broadcasts
       baseUrl,
       path: '/docs',
       title: 'MIDAS Developer Documentation — OAuth MCP Server, Shadow DOM Embeds & Cold Email API',
-      description: 'Complete reference for @midas-aem/client, Zero-CLI Next.js proxy, midas_pk_ Shadow DOM embeds, cold email API, Behavioral Events, and OAuth 2.1 MCP.',
+      description: 'Complete reference for @midas-aem/client and CLI, Zero-CLI Next.js proxy, midas_pk_ Shadow DOM embeds, cold email API, Transactional & Operational Email API (Brevo), Behavioral Events, and OAuth 2.1 MCP.',
       schemas: [
         this.softwareSchema(baseUrl),
         this.techArticleSchema(baseUrl, '/docs', 'MIDAS Developer Platform Overview', 'Authentication planes, SDKs, OAuth MCP server, and API integration overview.'),
@@ -1115,10 +1115,11 @@ ${staticUrls
 - [Shadow DOM Embeds Guide](${baseUrl}/docs/shadow-dom-embeds): Encapsulated Web Components, match-host palette, Cart Recovery, and @midas-aem/client/next proxy.
 - [Cold Outbound API](${baseUrl}/docs/outbound-api): Multi-sender rotation, adaptive Spintax, Pre-Flight Grader, Lead Enrichment, and Sandbox.
 - [Events & Signals](${baseUrl}/docs/events-and-webhooks): Behavioral triggers (POST /api/events/track), 3rd-party signals (/api/signals/ingest), and HMAC webhooks.
+- [Transactional & Operational Email API](${baseUrl}/docs#api-transactional): Brevo ESP + SMTP relay, templates, safe rendering, dry-run/simulate, idempotency, delivery logs, recipient groups, workspace roles and audit trail.
 - [Full Markdown Docs](${baseUrl}/docs.md) | [Full LLM Context](${baseUrl}/llms-full.txt) | [OpenAPI 3.1](${baseUrl}/openapi.json) | [MCP Card](${baseUrl}/.well-known/mcp.json)
 
 ## MCP Capabilities (v${APP_VERSION})
-- ${MCP_TOOLS.length} scope-guarded tools (${MCP_TOOLS.filter((t) => t.annotations.readOnlyHint).length} read-only, ${MCP_TOOLS.filter((t) => !t.annotations.readOnlyHint).length} write) for campaigns, leads, Town Crier newsletters, smart artifacts, knowledge bases, inbox and workspace discovery.
+- ${MCP_TOOLS.length} scope-guarded tools (${MCP_TOOLS.filter((t) => t.annotations.readOnlyHint).length} read-only, ${MCP_TOOLS.filter((t) => !t.annotations.readOnlyHint).length} write) for campaigns, leads, Town Crier newsletters, smart artifacts, transactional/template email, knowledge bases, inbox and workspace discovery.
 - Protocol versions: ${MCP_PROTOCOL_VERSIONS.map((v) => `\`${v}\``).join(', ')}.
 - Server identity and tool registry are generated from one source; clients can inspect live capabilities via \`server/discover\` or \`tools/list\` at any time.
 
@@ -1131,6 +1132,7 @@ ${staticUrls
 - TypeScript / React / Next.js SDK: \`npm install @midas-aem/client\` (https://github.com/Pyrexx-AI/midas-client)
 - Python SDK: \`pip install midas-aem\` (https://github.com/Pyrexx-AI/midas-python)
 - MCP Server & Registry Manifest: \`npx @midas-aem/client mcp\` (https://github.com/Pyrexx-AI/midas-mcp)
+- Operations CLI: \`npx @midas-aem/client login\` (email OTP creates a \`midas_live_\` API key), then \`whoami\`, \`campaigns list|create\`, \`newsletter list|analytics\`, \`content draft\`, \`api <METHOD> /api/path\`.
 `;
   }
 
@@ -1187,19 +1189,44 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/town-crier/*\` (dual auth: dashboard session or secret API key; reads require \`town_crier:read\`, edits/sequences require \`town_crier:write\`, test/queue/sweep sends require \`town_crier:send\`)
 - \`POST /api/town-crier/recipients/import\` (CSV bulk import; requires a dashboard session or API key with \`town_crier:write\`; response: \`importedCount\`, \`totalRows\`, \`processedRows\`, \`insertedCount\`)
 - \`GET /api/github/status\`, \`GET /api/github/repos\`, \`POST /api/github/plan-pr\`, \`GET /api/github/jobs/:id\` (dual auth; \`integrations:read\` for status/repos/job polling, \`integrations:write\` for planning). Connecting GitHub accounts and opening pull requests via REST stay dashboard-session only; MCP PR opening is approval-gated.
+- \`/api/transactional/*\` (scopes \`transactional:read|send|admin\`, \`templates:read|write\`; server-only \`midas_live_\` keys, \`midas_pk_\` rejected) — see section 3.
+- \`POST /api/integrations/pyro/import\` (\`leads:write\`; contact-level Pyro export import with \`roleAddressMode\`, dedupe, campaign attachment and \`customAttributes.pyro\` pass-through); \`POST /api/leads/blocklist/bulk\` (\`leads:write\`)
 - \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
 
-## 3. Errors & Tracing
+## 3. Transactional & Operational Email API (MIDAS-TXN-001)
+Workspace/project-scoped transaction email through Brevo (HTTP API or SMTP relay) with templates, delivery logs and webhooks. Categories are \`transactional\` and \`operational\`; \`category: "marketing"\` is rejected (use Campaigns or Town Crier). Tracking is off by default and suppression is class-aware (marketing unsubscribes never block transactional/operational; hard bounces/complaints/all-scope blocks always do).
+
+- \`POST /api/transactional/send\` (\`transactional:send\`): \`to\` (1–20 recipients, \`@group\` references or \`groups: []\`), \`cc\`/\`bcc\`, \`template\` slug OR inline \`subject\`/\`html\`/\`text\`, \`variables\`, \`from\`, \`replyTo\`, \`category\`, \`correlationId\`, \`metadata\`, \`idempotencyKey\` (or \`Idempotency-Key\` header), \`dryRun\`, \`simulate\`, \`projectSlug\`, optional \`attachments\` (only when the project has \`attachmentsEnabled\`; max 5 URL attachments, 5 MB each, SSRF-guarded). Returns per-recipient results; duplicates replay with \`status: "duplicate"\`; monthly quota errors are \`402 monthly_email_limit\`.
+- \`POST /api/transactional/send-test\` (\`transactional:send\`): send to the caller's own account email.
+- \`GET/POST/PATCH/DELETE /api/transactional/templates\` (+ \`/templates/seed\`, \`POST /templates/:slug/preview\`, \`POST /templates/:slug/send-test\`; scopes \`templates:read\` / \`templates:write\`): slug-unique-per-project templates with variables schema, version snapshots, safe renderer (HTML-escaped variables, URL validation, nested \`{{#if}}\`/\`{{#else}}\` inside \`{{#each}}\`, \`../\` parent paths), layouts and starters (\`shopping-request\`, \`order-alert\`, \`feedback-notice\`, \`fine-notice\`, \`internal-alert\`, \`account-notice\`).
+- \`GET /api/transactional/logs\` (filters \`status\`, \`to\`, \`template\`, \`correlationId\`, \`from\`, \`to_date\`, \`limit\`, \`cursor\`; returns messages + status summary) and \`GET /api/transactional/logs/:id\`; \`POST /api/transactional/logs/:id/retry\` (\`transactional:send\`, failed/bounced only, suppression re-checked; bounded 3-attempt retries for transient errors).
+- \`GET/POST/PATCH/DELETE /api/transactional/groups\` (\`slug\`, \`name\`, \`emails[]\`, \`active\`; \`transactional:read\` to read, \`transactional:admin\` to mutate).
+- \`GET /api/transactional/usage\` (monthly quota + \`byCategory.transactional|operational\`).
+- \`GET/POST /api/transactional/projects\`, \`PATCH /api/transactional/projects/:slug\` (\`attachmentsEnabled\` toggle; default off).
+- \`GET/POST/PATCH/DELETE /api/transactional/members\` + \`GET /api/transactional/audit-logs\` (\`transactional:admin\`): workspace roles \`OWNER|ADMIN|DEVELOPER|VIEWER\` (owners/admins manage templates, projects, groups, Brevo and members; developers send/read; viewers read-only) and audit entries for template/group/project/Brevo/member/API-key changes.
+- \`POST /api/transactional/esp/brevo/connect\`, \`GET /api/transactional/esp/brevo\`, \`POST /api/transactional/esp/brevo/verify\` (\`transactional:admin\`): encrypted Brevo API key and/or SMTP relay credentials (\`smtpLogin\`/\`smtpKey\`, \`smtp-relay.brevo.com:587\` STARTTLS), sender verification, webhook URL/token. Public webhook: \`POST /api/transactional/webhooks/brevo?token=...\` (delivered, hard/soft bounce, blocked, invalid_email, complaint; dedupe + all-scope suppression upsert).
+- API key project binding: \`POST /api/api-keys\` accepts \`projectId\` or \`projectSlug\`; a bound key only reads/sends/logs within that project.
+- Lead connection: \`POST /api/integrations/pyro/import\` (thin Pyro export adapter) and \`POST /api/leads/blocklist/bulk\` (suppression sync).
+- Webhook events: \`transactional.sent|delivered|bounced|complained|failed|suppressed\`.
+- Delivery states: \`QUEUED|SENDING|SENT|DELIVERED|BOUNCED|COMPLAINED|FAILED|SUPPRESSED|DRY_RUN|SIMULATED\`.
+
+## 4. Operations CLI (@midas-aem/client)
+- \`npx @midas-aem/client login --email you@example.com --url ${baseUrl}\` — email OTP (Supabase) → creates a \`midas_live_\` API key → stores it in \`~/.midas/config.json\` (mode 0600).
+- \`npx @midas-aem/client login --key midas_live_...\` — save an existing key; \`logout\` removes it; \`whoami [--json]\` shows account/host/scopes.
+- \`campaigns list|create\`, \`newsletter list|analytics\`, \`content draft --topic "...\"\`, \`api <METHOD> /api/path [--data '<json>']\` (works for every route, including \`/api/transactional/*\`), \`init\` (SDK/Next.js/React scaffolder), \`mcp\` (stdio-to-HTTP bridge).
+- Flags: \`--json\`, \`--key <key>\`, \`--url <url>\`; env \`MIDAS_API_KEY\` and \`MIDAS_BASE_URL\` also work.
+
+## 5. Errors & Tracing
 - Error responses are JSON: \`{ "error": "message", "requestId": "..." }\` and carry an \`X-Request-Id\` header. Include that ID when contacting support.
 
-## 4. Remote MCP Server & Tools (${MCP_TOOLS.length} tools)
+## 6. Remote MCP Server & Tools (${MCP_TOOLS.length} tools)
 - Transport: Streamable HTTP JSON-RPC 2.0 at \`POST ${baseUrl}/mcp\` (OAuth 2.1 or Bearer) and \`POST ${baseUrl}/api/mcp\`.
 - Methods: \`initialize\`, \`server/discover\`, \`ping\`, \`tools/list\`, \`tools/call\`.
 - Protocol negotiation: echo requested version when supported; newer requests clamp to \`${MCP_PROTOCOL_VERSIONS[0]}\`, older to \`${MCP_PROTOCOL_VERSIONS[MCP_PROTOCOL_VERSIONS.length - 1]}\`.
 
 ${toolLines}
 
-## 5. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)
+## 7. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)
 - Signature header: \`${WEBHOOK_SIGNATURE_HEADER}: t=<unix_sec>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw_body>">\`
 - Additional headers: \`X-Midas-Event\`, \`X-Midas-Attempt\`, \`User-Agent: Midas-Webhook-Dispatcher/1.0\`
 - Subscriptions accept wildcard \`*\` or any event name below; unknown names are rejected when creating an endpoint.
@@ -1261,7 +1288,7 @@ ${webhookEventLines}
         title: 'MIDAS Autonomous Email, Shadow-DOM Newsletter & OAuth MCP API',
         version: APP_VERSION,
         description:
-          'Deliverability-first cold outbound sequences, Town Crier Gong newsletters, Shadow-DOM embeds, Cart Recovery, Behavioral Events & Signals API, Hosted Archives, and OAuth 2.1 MCP.',
+          'Deliverability-first cold outbound sequences, Town Crier Gong newsletters, Shadow-DOM embeds, Cart Recovery, Behavioral Events & Signals API, Transactional & Operational Email API (Brevo/Templates/Logs/Workspaces), Hosted Archives, and OAuth 2.1 MCP.',
       },
       servers: [{ url: baseUrl, description: 'MIDAS Production API Gateway' }],
       components: {
@@ -1277,6 +1304,11 @@ ${webhookEventLines}
                   'campaigns:write': 'Manage cold outbound campaigns',
                   'town_crier:write': 'Manage Gongs & subscribers',
                   'events:write': 'Track behavioral events & signals',
+                  'transactional:read': 'Read transactional email logs, usage, templates and groups',
+                  'transactional:send': 'Send transactional and operational email (including test sends and retries)',
+                  'transactional:admin': 'Manage transactional projects, groups, members, audit logs and Brevo connection',
+                  'templates:read': 'Read transactional email templates',
+                  'templates:write': 'Create, update and delete transactional email templates',
                 },
               },
             },
