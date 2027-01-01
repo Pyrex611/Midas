@@ -851,3 +851,70 @@ describe('transactional skipped-item completion (relay, attachments, roles, audi
     expect((await transactionalService.listMembers(ownerCtx)).members).toHaveLength(2);
   });
 });
+
+describe('MIDAS managed transactional delivery (no Brevo required)', () => {
+  it('sends and retries through the MIDAS managed sender without connecting any provider or domain', async () => {
+    process.env.AUTH_EMAIL_DOMAIN = 'mg.midas.test';
+    process.env.AUTH_EMAIL_MAILGUN_KEY = 'mg-managed-key';
+    state.db.domains.length = 0;
+    const project = state.db.projects.find((p: any) => p.id === 'proj_default');
+    project.defaultFromEmail = null;
+    project.allowedFromDomains = [];
+    const calls: any[] = [];
+    const prevFetch = global.fetch;
+    (global as any).fetch = vi.fn(async (url: any, init: any) => {
+      calls.push({ url: String(url), init });
+      return { ok: true, status: 200, json: async () => ({ id: '<mg-msg-1@mg.midas.test>' }), text: async () => JSON.stringify({ id: '<mg-msg-1@mg.midas.test>' }) };
+    });
+    try {
+      const status = await transactionalService.getBrevoStatus('u1');
+      expect(status).toMatchObject({ connected: false, managedSender: { configured: true, fromEmail: 'notifications@mg.midas.test' } });
+
+      const dry = await transactionalService.send('u1', {
+        to: 'alex@example.test',
+        subject: 'Dry managed',
+        html: '<p>Hi</p>',
+        from: { email: 'alerts@jaysbistro.test', name: "Jay's Bistro" },
+        dryRun: true,
+      });
+      expect(dry.status).toBe('dry_run');
+      expect(dry.provider).toBe('midas');
+      expect(dry.warnings.join(' ')).toMatch(/MIDAS managed sender/);
+
+      const sent = await transactionalService.send('u1', {
+        to: 'alex@example.test',
+        subject: 'Managed hello',
+        html: '<p>Hi</p>',
+        from: { email: 'alerts@jaysbistro.test', name: "Jay's Bistro" },
+      });
+      expect(sent.status).toBe('sent');
+      expect(sent.provider).toBe('midas');
+      expect(sent.results[0]).toMatchObject({ status: 'sent', provider: 'midas', providerMessageId: 'mg-msg-1@mg.midas.test' });
+      expect(state.db.brevoCalls).toHaveLength(0);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('https://api.mailgun.net/v3/mg.midas.test/messages');
+      expect(calls[0].init.headers.Authorization).toMatch(/^Basic /);
+      const form = new URLSearchParams(String(calls[0].init.body));
+      expect(form.get('from')).toBe("Jay's Bistro <notifications@mg.midas.test>");
+      expect(form.get('h:Reply-To')).toBe('alerts@jaysbistro.test');
+      expect(form.get('subject')).toBe('Managed hello');
+      expect(form.get('o:tracking')).toBe('no');
+
+      const row = state.db.messages.find((m: any) => m.id === sent.id);
+      row.status = 'FAILED';
+      const ctx = await transactionalService.resolveContext('u1');
+      const retried = await transactionalService.retryMessage(ctx, sent.id);
+      expect(retried.status).toBe('sent');
+      expect(calls).toHaveLength(2);
+      expect(calls[1].url).toBe('https://api.mailgun.net/v3/mg.midas.test/messages');
+
+      const noSender = await transactionalService.send('u1', { to: 'alex@example.test', subject: 'No from', html: '<p>Hi</p>', dryRun: true });
+      expect(noSender.status).toBe('dry_run');
+      expect(noSender.to).toEqual(['alex@example.test']);
+    } finally {
+      (global as any).fetch = prevFetch;
+      delete process.env.AUTH_EMAIL_DOMAIN;
+      delete process.env.AUTH_EMAIL_MAILGUN_KEY;
+    }
+  });
+});

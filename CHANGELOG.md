@@ -4,6 +4,13 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### MIDAS managed transactional delivery and API-key access to user webhooks
+
+#### Added
+- **Zero-setup transactional email (MIDAS managed sender)**: when a workspace has no Brevo-connected sender domain for the requested `from`, `POST /api/transactional/send` and `send-test` now deliver through the server's platform Mailgun sender (`AUTH_EMAIL_DOMAIN`/`AUTH_EMAIL_MAILGUN_KEY`, `MAILGUN_API_KEY`, or `TRANSACTIONAL_EMAIL_DOMAIN`/`TRANSACTIONAL_MAILGUN_KEY` with optional `TRANSACTIONAL_FROM_EMAIL`/`TRANSACTIONAL_FROM_NAME`). The platform address is used as From, the caller's `from` becomes Reply-To, logs record `provider: "midas"`, and responses include a warning. Managed retries work via `POST /api/transactional/logs/:id/retry`; connected Brevo API/SMTP relay behavior is unchanged. `GET /api/transactional/esp/brevo` reports `managedSender: { configured, fromEmail }` and the dashboard shows "MIDAS delivery ready".
+- **API keys allowed on `/api/user/webhooks`**: the route now uses `requireAuthOrApiKey` with `events:read` for list/deliveries and `events:write` for create/delete/test/replay, instead of rejecting `midas_live_` keys with 401 session-only. Dashboard sessions keep full access; `midas_pk_` remains rejected.
+- Tests: managed send/retry coverage in `tests/transactionalService.test.ts`, webhook scope guard in `tests/dualAuthGithubTownCrier.test.ts`, and route manifest assertions for `/api/user/webhooks`.
+
 ### GitHub connect modal: GitHub App first, popup access window and restored install linking
 
 #### Changed

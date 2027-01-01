@@ -4,6 +4,7 @@ import type { Server } from 'http';
 import { requireSessionOnly } from '../server/middleware/dualAuth.middleware';
 import githubRoutes from '../server/routes/github.routes';
 import townCrierRoutes from '../server/routes/townCrier.routes';
+import webhookSubscriptionRoutes from '../server/routes/webhookSubscription.routes';
 
 let server: Server | undefined;
 
@@ -71,6 +72,23 @@ describe('scope-guarded dual auth and session-only GitHub actions', () => {
     });
     expect(plan.status).toBe(403);
     expect((await plan.json()).requiredScope).toBe('integrations:write');
+  });
+
+  it('requires events scopes on /api/user/webhooks for API keys', async () => {
+    const base = await withFakeApiKey(['campaigns:read'], (app) => {
+      app.use('/api/user/webhooks', webhookSubscriptionRoutes);
+    });
+    const list = await fetch(`${base}/api/user/webhooks`);
+    expect(list.status).toBe(403);
+    expect((await list.json()).requiredScope).toBe('events:read');
+
+    const create = await fetch(`${base}/api/user/webhooks`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targetUrl: 'https://example.com/hook', events: ['lead.replied'] }),
+    });
+    expect(create.status).toBe(403);
+    expect((await create.json()).requiredScope).toBe('events:write');
   });
 
   it('requires town_crier scopes on the matching REST actions', async () => {

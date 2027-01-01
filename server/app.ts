@@ -257,7 +257,7 @@ app.use('/api/billing', requireAuth, billingRoutes);
 app.use('/api/user', requireAuth, userRoutes);
 app.use('/api/onboarding', requireAuth, onboardingRoutes);
 app.use('/api/user/settings', requireAuth, userSettingsRoutes);
-app.use('/api/user/webhooks', requireAuth, webhookSubscriptionRoutes);
+app.use('/api/user/webhooks', requireAuthOrApiKey, webhookSubscriptionRoutes);
 app.use('/api/diagnostics', requireAuth, diagnosticRoutes);
 app.use('/api/town-crier', requireAuthOrApiKey, townCrierRoutes);
 app.use('/api/content', requireAuthOrApiKey, contentRoutes);

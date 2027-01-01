@@ -5079,8 +5079,10 @@
     {
       "method": "GET",
       "path": "/api/user/webhooks",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -5094,8 +5096,10 @@
     {
       "method": "POST",
       "path": "/api/user/webhooks",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -5109,8 +5113,10 @@
     {
       "method": "DELETE",
       "path": "/api/user/webhooks/:id",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -5124,8 +5130,10 @@
     {
       "method": "GET",
       "path": "/api/user/webhooks/:id/deliveries",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:read"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -5139,8 +5147,10 @@
     {
       "method": "POST",
       "path": "/api/user/webhooks/:id/test",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write"
+      ],
       "requestSchema": {
         "type": "object"
       },
@@ -5154,8 +5164,10 @@
     {
       "method": "POST",
       "path": "/api/user/webhooks/deliveries/:deliveryId/replay",
-      "auth": "user",
-      "scopes": [],
+      "auth": "user_or_api_key",
+      "scopes": [
+        "events:write"
+      ],
       "requestSchema": {
         "type": "object"
       },

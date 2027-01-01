@@ -10183,6 +10183,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -10197,7 +10200,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:read"
+        ]
       },
       "post": {
         "operationId": "postApiUserWebhooks",
@@ -10205,6 +10211,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -10229,7 +10238,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:write"
+        ]
       }
     },
     "/api/user/webhooks/{id}": {
@@ -10239,6 +10251,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -10253,7 +10268,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:write"
+        ]
       }
     },
     "/api/user/webhooks/{id}/deliveries": {
@@ -10263,6 +10281,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "responses": {
@@ -10277,7 +10298,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:read"
+        ]
       }
     },
     "/api/user/webhooks/{id}/test": {
@@ -10287,6 +10311,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -10311,7 +10338,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:write"
+        ]
       }
     },
     "/api/user/webhooks/deliveries/{deliveryId}/replay": {
@@ -10321,6 +10351,9 @@
         "security": [
           {
             "OAuth2": []
+          },
+          {
+            "SecretBearerAuth": []
           }
         ],
         "requestBody": {
@@ -10345,7 +10378,10 @@
             }
           }
         },
-        "x-midas-auth": "user"
+        "x-midas-auth": "user_or_api_key",
+        "x-midas-scopes": [
+          "events:write"
+        ]
       }
     },
     "/api/webhooks/clerk": {

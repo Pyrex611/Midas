@@ -447,7 +447,7 @@ export const TransactionalSettings: React.FC = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-royal-700/10">
           <div>
             <h3 className="text-base font-black text-royal-950 tracking-tight">Transactional & Operational Email</h3>
-            <p className="text-xs text-thistle-500 mt-0.5">Send alerts, receipts and account notices through Brevo with templates, delivery logs and retries. Tracking is off by default.</p>
+            <p className="text-xs text-thistle-500 mt-0.5">Send alerts, receipts and account notices through Brevo or the MIDAS managed sender, with templates, delivery logs and retries. Tracking is off by default.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {usage && (
@@ -455,11 +455,21 @@ export const TransactionalSettings: React.FC = () => {
                 {usage.emailsSentThisMonth}/{usage.monthlyEmailLimit} emails this month · transactional {usage.byCategory?.transactional ?? 0} · operational {usage.byCategory?.operational ?? 0}
               </span>
             )}
-            <span className={`text-[10px] uppercase font-bold px-2 py-1 rounded-md border ${brevo?.connected ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-thistle-100 text-royal-800 border-royal-700/10'}`}>
-              {brevo?.connected ? (brevo.verified ? 'Brevo verified' : 'Brevo connected') : 'Brevo not connected'}
+            <span className={`text-[10px] uppercase font-bold px-2 py-1 rounded-md border ${brevo?.connected || brevo?.managedSender?.configured ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-thistle-100 text-royal-800 border-royal-700/10'}`}>
+              {brevo?.connected
+                ? (brevo.verified ? 'Brevo verified' : 'Brevo connected')
+                : brevo?.managedSender?.configured
+                ? 'MIDAS delivery ready'
+                : 'No delivery configured'}
             </span>
           </div>
         </div>
+
+        {brevo?.managedSender?.configured && (
+          <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl text-[11px] text-emerald-900">
+            Sending works out of the box through the MIDAS managed sender ({brevo.managedSender.fromEmail}). Connect Brevo below only if you want email sent from your own sender/domain; otherwise just call <code className="font-mono">POST /api/transactional/send</code>.
+          </div>
+        )}
 
         <form onSubmit={handleConnectBrevo} className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div>

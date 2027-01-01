@@ -81,6 +81,8 @@ describe('route manifest (ADR-01, F1)', () => {
     expect(find('POST', '/api/transactional/webhooks/brevo')).toMatchObject({ auth: 'public' });
     expect(find('POST', '/api/integrations/pyro/import')).toMatchObject({ auth: 'user_or_api_key', scopes: ['leads:write'] });
     expect(find('POST', '/api/leads/blocklist/bulk')).toMatchObject({ scopes: ['leads:write'] });
+    expect(find('GET', '/api/user/webhooks')).toMatchObject({ auth: 'user_or_api_key', scopes: ['events:read'] });
+    expect(find('POST', '/api/user/webhooks')).toMatchObject({ auth: 'user_or_api_key', scopes: ['events:write'] });
   });
 
   it('ships the generated static OpenAPI document with the same paths', () => {

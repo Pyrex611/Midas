@@ -8,6 +8,7 @@ import { webhookDispatchService } from './webhookDispatch.service';
 import { planGuardService } from './billing/planGuard.service';
 import { BrevoProvider, brevoApiRequest, BrevoApiError } from './esp/brevo.provider';
 import { SmtpProvider, verifySmtpTransport } from './esp/smtp.provider';
+import { MailgunProvider } from './esp/mailgun.provider';
 import { recordWorkspaceAudit } from '../lib/workspaceAudit';
 import type { EspAttachment, EspSendResult } from './esp/types';
 import {
@@ -68,6 +69,26 @@ export interface TxAttachmentInput {
   filename?: string;
   url?: string;
   contentType?: string;
+}
+
+interface ManagedSender {
+  domainName: string;
+  fromEmail: string;
+  fromName: string;
+  apiKey: string;
+  region: 'us' | 'eu';
+}
+
+interface DeliveryConfig {
+  mode: 'brevo' | 'managed';
+  provider: 'brevo' | 'midas';
+  fromEmail: string;
+  fromName: string;
+  replyTo: string | null;
+  domain: any;
+  apiKey: string | null;
+  relay: any;
+  managed: ManagedSender | null;
 }
 
 export interface SendInput {
@@ -995,6 +1016,46 @@ export class TransactionalService {
     return Boolean(prior);
   }
 
+  private resolveManagedSender(): ManagedSender | null {
+    const key = (
+      process.env.TRANSACTIONAL_MAILGUN_KEY ||
+      process.env.AUTH_EMAIL_MAILGUN_KEY ||
+      process.env.MAILGUN_API_KEY ||
+      process.env.SANDBOX_MAILGUN_KEY ||
+      ''
+    ).trim();
+    if (!key) return null;
+    const rawDomain = (
+      process.env.TRANSACTIONAL_EMAIL_DOMAIN ||
+      process.env.AUTH_EMAIL_DOMAIN ||
+      process.env.SANDBOX_DOMAIN ||
+      ''
+    ).trim().toLowerCase();
+    const domain = rawDomain.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    let fromEmail = (process.env.TRANSACTIONAL_FROM_EMAIL || '').trim().toLowerCase();
+    if (!fromEmail && domain) fromEmail = `notifications@${domain}`;
+    if (!fromEmail) {
+      const emailFrom = (process.env.EMAIL_FROM || '').trim().toLowerCase();
+      if (emailFrom.includes('@') && !emailFrom.includes('vercel.app')) fromEmail = emailFrom;
+      else if (emailFrom.includes('.') && !emailFrom.includes('vercel.app')) fromEmail = `notifications@${emailFrom}`;
+    }
+    if (!fromEmail || !isValidEmail(fromEmail)) return null;
+    const region = (
+      process.env.TRANSACTIONAL_REGION ||
+      process.env.AUTH_EMAIL_REGION ||
+      process.env.MAILGUN_REGION ||
+      process.env.SANDBOX_REGION ||
+      'us'
+    ).toLowerCase();
+    return {
+      domainName: fromEmail.split('@')[1],
+      fromEmail,
+      fromName: (process.env.TRANSACTIONAL_FROM_NAME || 'MIDAS').trim().slice(0, 120) || 'MIDAS',
+      apiKey: key,
+      region: region === 'eu' ? 'eu' : 'us',
+    };
+  }
+
   private async resolveSender(ctx: TxContext, input: SendInput, template: any) {
     let fromEmail = '';
     let fromName = '';
@@ -1004,29 +1065,95 @@ export class TransactionalService {
       fromName = String(input.from.name || '').trim();
     }
     if (!fromEmail) fromEmail = normalizeEmail(ctx.project.defaultFromEmail);
-    if (!fromEmail) throw new TxError(422, 'validation_failed', 'A sender "from" email is required', { from: 'Required' });
-    if (!isValidEmail(fromEmail) || hasCrlf(fromEmail)) throw new TxError(422, 'validation_failed', 'from.email must be a valid email address', { from: 'Invalid email' });
+    if (fromEmail && (!isValidEmail(fromEmail) || hasCrlf(fromEmail))) {
+      throw new TxError(422, 'validation_failed', 'from.email must be a valid email address', { from: 'Invalid email' });
+    }
     if (!fromName) fromName = String(template?.fromName || ctx.project.defaultFromName || '').trim();
     if (hasCrlf(fromName)) throw new TxError(422, 'validation_failed', 'from.name must not contain line breaks');
-    const domainName = fromEmail.split('@')[1];
-    if (ctx.project.allowedFromDomains.length > 0 && !ctx.project.allowedFromDomains.map((d) => d.toLowerCase()).includes(domainName)) {
-      throw new TxError(422, 'sender_not_verified', `Sender domain "${domainName}" is not allowed for project "${ctx.project.slug}"`, { from: 'Domain not allowed' });
-    }
-    const domain = await prisma.domain.findUnique({ where: { domainName } });
-    if (domain && domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) {
-      throw new TxError(403, 'domain_not_owned', `Sender domain "${domainName}" belongs to another account`, { from: 'Domain not owned' });
-    }
     let replyTo: string | null = null;
     const rawReplyTo = input.replyTo || template?.replyTo;
     if (rawReplyTo) {
       replyTo = normalizeEmail(rawReplyTo);
       if (!isValidEmail(replyTo) || hasCrlf(replyTo)) throw new TxError(422, 'validation_failed', 'replyTo must be a valid email address', { replyTo: 'Invalid email' });
     }
-    let headers: Record<string, string> = {};
-    if (input.metadata && typeof (input.metadata as any).headers === 'object' && (input.metadata as any).headers) {
-      headers = {};
+
+    const managed = this.resolveManagedSender();
+    if (!fromEmail) {
+      if (!managed) throw new TxError(422, 'validation_failed', 'A sender "from" email is required', { from: 'Required' });
+      return {
+        mode: 'managed' as const,
+        fromEmail: managed.fromEmail,
+        fromName: fromName || managed.fromName,
+        replyTo,
+        domainName: managed.domainName,
+        domain: null,
+        apiKey: null,
+        relay: null,
+        managed,
+        requestedFrom: null,
+        headers: {} as Record<string, string>,
+      };
     }
-    return { fromEmail, fromName, replyTo, domainName, domain, headers };
+
+    const domainName = fromEmail.split('@')[1];
+    const domain = await prisma.domain.findUnique({ where: { domainName } });
+    if (domain && domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) {
+      throw new TxError(403, 'domain_not_owned', `Sender domain "${domainName}" belongs to another account`, { from: 'Domain not owned' });
+    }
+    const apiKey = domain ? tryDecrypt(domain.brevoApiKeyEncrypted) : null;
+    const relay = domain ? parseBrevoRelayConfig(domain.smtpConfigEncrypted) : null;
+    const brevoReady = Boolean(domain && (apiKey || relay));
+    const allowed = ctx.project.allowedFromDomains.length === 0 || ctx.project.allowedFromDomains.map((d) => d.toLowerCase()).includes(domainName);
+
+    if (brevoReady && allowed) {
+      return {
+        mode: 'brevo' as const,
+        fromEmail,
+        fromName,
+        replyTo,
+        domainName,
+        domain,
+        apiKey,
+        relay,
+        managed: null,
+        requestedFrom: fromEmail,
+        headers: {} as Record<string, string>,
+      };
+    }
+
+    if (managed) {
+      const requestedFrom = fromEmail === managed.fromEmail ? null : fromEmail;
+      return {
+        mode: 'managed' as const,
+        fromEmail: managed.fromEmail,
+        fromName: fromName || managed.fromName,
+        replyTo: replyTo || requestedFrom,
+        domainName: managed.domainName,
+        domain: null,
+        apiKey: null,
+        relay: null,
+        managed,
+        requestedFrom,
+        headers: {} as Record<string, string>,
+      };
+    }
+
+    if (!allowed) {
+      throw new TxError(422, 'sender_not_verified', `Sender domain "${domainName}" is not allowed for project "${ctx.project.slug}"`, { from: 'Domain not allowed' });
+    }
+    return {
+      mode: 'brevo' as const,
+      fromEmail,
+      fromName,
+      replyTo,
+      domainName,
+      domain,
+      apiKey,
+      relay,
+      managed: null,
+      requestedFrom: fromEmail,
+      headers: {} as Record<string, string>,
+    };
   }
 
   private buildResponse(rows: any[], extras: { idempotencyKey?: string | null; duplicate?: boolean; dryRun?: { subject: string; html: string; text: string }; warnings?: string[]; template?: { slug: string; version: number } | null; recipients: { to: string[]; cc: string[]; bcc: string[] } }) {
@@ -1190,10 +1317,16 @@ export class TransactionalService {
     const dryRunRequested = Boolean(input.dryRun);
     const simulateRequested = Boolean(input.simulate);
     const warnings = [...rendered.warnings];
+    const providerLabel = sender.mode === 'managed' ? 'midas' : 'brevo';
+    if (sender.mode === 'managed' && sender.requestedFrom) {
+      warnings.push(`Sent via MIDAS managed sender ${sender.fromEmail}; replies go to ${sender.replyTo || sender.requestedFrom}`);
+    }
 
     const txMeta: Record<string, any> = {
       ...(input.metadata || {}),
       _tx: {
+        mode: sender.mode,
+        provider: providerLabel,
         fromEmail: sender.fromEmail,
         fromName: sender.fromName,
         replyTo: sender.replyTo,
@@ -1205,7 +1338,8 @@ export class TransactionalService {
     };
 
     if (dryRunRequested) {
-      if (!sender.domain) warnings.push(`Sender domain "${sender.domainName}" is not connected yet`);
+      if (sender.mode === 'managed') warnings.push(`Live sends will use the MIDAS managed sender (${sender.fromEmail})`);
+      else if (!sender.domain) warnings.push(`Sender domain "${sender.domainName}" is not connected yet`);
       else if (!sender.domain.brevoVerifiedAt) warnings.push('Brevo sender is not verified yet; live sends will fail until verification completes');
       const metaRows: any[] = [];
       const rowPayloads = recipients.to.map((recipient, idx) => ({
@@ -1220,7 +1354,7 @@ export class TransactionalService {
         bccEmails: recipients.bcc,
         subject: rendered.subject,
         status: 'DRY_RUN',
-        provider: 'brevo',
+        provider: providerLabel,
         idempotencyKey: idempotencyKey ? (recipients.to.length === 1 ? idempotencyKey : `${idempotencyKey}#${idx}`) : null,
         correlationId: input.correlationId ? String(input.correlationId) : null,
         metadata: txMeta as any,
@@ -1261,7 +1395,7 @@ export class TransactionalService {
         bccEmails: recipients.bcc,
         subject: rendered.subject,
         status: 'SIMULATED',
-        provider: 'brevo',
+        provider: providerLabel,
         idempotencyKey: idempotencyKey ? (recipients.to.length === 1 ? idempotencyKey : `${idempotencyKey}#${idx}`) : null,
         correlationId: input.correlationId ? String(input.correlationId) : null,
         metadata: txMeta as any,
@@ -1289,16 +1423,42 @@ export class TransactionalService {
     }
 
     // Live send preconditions
-    if (!sender.domain) {
-      throw new TxError(422, 'sender_not_verified', `Sender domain "${sender.domainName}" is not connected. Connect Brevo for this domain first.`, { from: 'Domain not connected' });
-    }
-    const apiKey = tryDecrypt(sender.domain.brevoApiKeyEncrypted);
-    const relay = parseBrevoRelayConfig(sender.domain.smtpConfigEncrypted);
-    if (!apiKey && !relay) {
-      throw new TxError(422, 'auth_failed', `Brevo is not connected for "${sender.domainName}". Add a Brevo API key or SMTP relay credentials before sending live email.`);
-    }
-    if (!sender.domain.brevoVerifiedAt) {
-      throw new TxError(422, 'sender_not_verified', `Sender "${sender.fromEmail}" is not verified yet. Verify the sender with Brevo before sending live email.`);
+    let delivery: DeliveryConfig;
+    if (sender.mode === 'managed' && sender.managed) {
+      delivery = {
+        mode: 'managed',
+        provider: 'midas',
+        fromEmail: sender.fromEmail,
+        fromName: sender.fromName,
+        replyTo: sender.replyTo,
+        domain: { domainName: sender.managed.domainName, espProvider: 'mailgun', mailgunRegion: sender.managed.region },
+        apiKey: null,
+        relay: null,
+        managed: sender.managed,
+      };
+    } else {
+      if (!sender.domain) {
+        throw new TxError(422, 'sender_not_verified', `Sender domain "${sender.domainName}" is not connected. Connect Brevo for this domain first.`, { from: 'Domain not connected' });
+      }
+      const apiKey = sender.apiKey ?? tryDecrypt(sender.domain.brevoApiKeyEncrypted);
+      const relay = sender.relay ?? parseBrevoRelayConfig(sender.domain.smtpConfigEncrypted);
+      if (!apiKey && !relay) {
+        throw new TxError(422, 'auth_failed', `Brevo is not connected for "${sender.domainName}". Add a Brevo API key or SMTP relay credentials before sending live email.`);
+      }
+      if (!sender.domain.brevoVerifiedAt) {
+        throw new TxError(422, 'sender_not_verified', `Sender "${sender.fromEmail}" is not verified yet. Verify the sender with Brevo before sending live email.`);
+      }
+      delivery = {
+        mode: 'brevo',
+        provider: 'brevo',
+        fromEmail: sender.fromEmail,
+        fromName: sender.fromName,
+        replyTo: sender.replyTo,
+        domain: sender.domain,
+        apiKey,
+        relay,
+        managed: null,
+      };
     }
     const overLimit = await planGuardService.isOverMonthlyEmailLimit(userId);
     if (overLimit) {
@@ -1326,7 +1486,7 @@ export class TransactionalService {
         bccEmails: recipients.bcc,
         subject: rendered.subject,
         status: isSuppressed ? 'SUPPRESSED' : 'QUEUED',
-        provider: 'brevo',
+        provider: providerLabel,
         idempotencyKey: idempotencyKey ? (recipients.to.length === 1 ? idempotencyKey : `${idempotencyKey}#${idx}`) : null,
         correlationId: input.correlationId ? String(input.correlationId) : null,
         metadata: txMeta as any,
@@ -1361,12 +1521,7 @@ export class TransactionalService {
     const worker = async () => {
       while (cursor < toSend.length) {
         const row = toSend[cursor++];
-        const result = await this.sendRowWithRetries(
-          userId,
-          row,
-          { fromEmail: sender.fromEmail, fromName: sender.fromName, replyTo: sender.replyTo, domain: sender.domain, apiKey, relay },
-          txMeta._tx.tags
-        );
+        const result = await this.sendRowWithRetries(userId, row, delivery, txMeta._tx.tags);
         updatedRows.push(result.row);
         if (result.row.status === 'SENT') {
           sentCount++;
@@ -1389,16 +1544,44 @@ export class TransactionalService {
     return code === 'timeout' || code === 'rate_limited' || code === 'provider_error';
   }
 
-  private async deliverRow(
-    row: any,
-    delivery: { fromEmail: string; fromName: string; replyTo: string | null; domain: any; apiKey: string | null; relay: any },
-    tags: string[]
-  ): Promise<EspSendResult> {
+  private async deliverRow(row: any, delivery: DeliveryConfig, tags: string[]): Promise<EspSendResult> {
     const meta = (row.metadata || {}) as any;
     const attachments: EspAttachment[] | undefined =
       Array.isArray(meta?._tx?.attachments) && meta._tx.attachments.length
         ? meta._tx.attachments.map((a: any) => ({ filename: a.filename, url: a.url, ...(a.contentType ? { contentType: a.contentType } : {}) }))
         : undefined;
+    if (delivery.mode === 'managed' && delivery.managed) {
+      try {
+        return await new MailgunProvider().send({
+          domain: delivery.domain,
+          fromEmail: delivery.replyTo || delivery.fromEmail,
+          fromHeader: delivery.fromName ? `${delivery.fromName} <${delivery.fromEmail}>` : delivery.fromEmail,
+          senderName: delivery.fromName || delivery.fromEmail,
+          to: row.toEmails[0],
+          subject: row.subject,
+          html: row.renderedHtml || '',
+          text: row.renderedText || '',
+          outboundEmailId: row.id,
+          isColdOutreach: false,
+          disableTracking: true,
+          rawApiKey: delivery.managed.apiKey,
+          idempotencyKey: row.idempotencyKey || undefined,
+          replyTo: delivery.replyTo,
+          tags,
+          attachments,
+          maxAttachmentBytes: MAX_ATTACHMENT_BYTES,
+        });
+      } catch (err: any) {
+        const message = String(err?.message || 'MIDAS send failed').slice(0, 200);
+        let code = 'provider_error';
+        if (/401|403|forbidden|unauthorized|api key/i.test(message)) code = 'auth_failed';
+        else if (/429|too many|rate limit/i.test(message)) code = 'rate_limited';
+        else if (/sender|from address/i.test(message)) code = 'sender_not_verified';
+        else if (/timed? ?out|timeout/i.test(message)) code = 'timeout';
+        else if (/400|422|reject|invalid|recipient/i.test(message)) code = 'recipient_rejected';
+        return { success: false, error: `${code}: ${message}` };
+      }
+    }
     if (delivery.apiKey) {
       return this.brevo.send({
         domain: null,
@@ -1451,12 +1634,7 @@ export class TransactionalService {
     }
   }
 
-  private async sendRowWithRetries(
-    userId: string,
-    row: any,
-    delivery: { fromEmail: string; fromName: string; replyTo: string | null; domain: any; apiKey: string | null; relay: any },
-    tags: string[]
-  ) {
+  private async sendRowWithRetries(userId: string, row: any, delivery: DeliveryConfig, tags: string[]) {
     const maxAttempts = 3;
     let attempts = row.attempts || 0;
     let lastError = '';
@@ -1471,7 +1649,7 @@ export class TransactionalService {
           where: { id: row.id },
           data: {
             status: 'SENT',
-            provider: 'brevo',
+            provider: delivery.provider,
             providerMessageId: result.messageId || null,
             sentAt: new Date(),
             lastError: null,
@@ -1481,7 +1659,7 @@ export class TransactionalService {
         void userId;
         return { row: updated };
       }
-      const rawError = String(result.error || 'provider_error: Brevo send failed');
+      const rawError = String(result.error || 'provider_error: send failed');
       const sep = rawError.indexOf(':');
       lastCode = sep > 0 ? rawError.slice(0, sep).trim() : 'provider_error';
       lastError = (sep > 0 ? rawError.slice(sep + 1).trim() : rawError).slice(0, 500);
@@ -1525,28 +1703,52 @@ export class TransactionalService {
     }
     const meta = (row.metadata || {}) as any;
     const tx = meta._tx || {};
-    const fromEmail = normalizeEmail(tx.fromEmail || ctx.project.defaultFromEmail);
-    if (!fromEmail) throw new TxError(422, 'sender_not_verified', 'Original sender is missing; cannot retry this message');
-    const domainName = fromEmail.split('@')[1];
-    const domain = await prisma.domain.findUnique({ where: { domainName } });
-    const apiKey = domain ? tryDecrypt(domain.brevoApiKeyEncrypted) : null;
-    const relay = domain ? parseBrevoRelayConfig(domain.smtpConfigEncrypted) : null;
-    if (!domain || (domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) || (!apiKey && !relay)) {
-      throw new TxError(422, 'auth_failed', `Brevo is not connected for "${domainName}"`);
+    const isManaged = row.provider === 'midas' || tx.mode === 'managed';
+    let delivery: DeliveryConfig;
+    if (isManaged) {
+      const managed = this.resolveManagedSender();
+      if (!managed) throw new TxError(422, 'auth_failed', 'MIDAS managed sender is not configured on this server');
+      delivery = {
+        mode: 'managed',
+        provider: 'midas',
+        fromEmail: managed.fromEmail,
+        fromName: tx.fromName || managed.fromName,
+        replyTo: tx.replyTo || null,
+        domain: { domainName: managed.domainName, espProvider: 'mailgun', mailgunRegion: managed.region },
+        apiKey: null,
+        relay: null,
+        managed,
+      };
+    } else {
+      const fromEmail = normalizeEmail(tx.fromEmail || ctx.project.defaultFromEmail);
+      if (!fromEmail) throw new TxError(422, 'sender_not_verified', 'Original sender is missing; cannot retry this message');
+      const domainName = fromEmail.split('@')[1];
+      const domain = await prisma.domain.findUnique({ where: { domainName } });
+      const apiKey = domain ? tryDecrypt(domain.brevoApiKeyEncrypted) : null;
+      const relay = domain ? parseBrevoRelayConfig(domain.smtpConfigEncrypted) : null;
+      if (!domain || (domain.userId !== ctx.userId && domain.userId !== ctx.workspaceOwnerId) || (!apiKey && !relay)) {
+        throw new TxError(422, 'auth_failed', `Brevo is not connected for "${domainName}"`);
+      }
+      if (!domain.brevoVerifiedAt) throw new TxError(422, 'sender_not_verified', `Sender "${fromEmail}" is not verified`);
+      delivery = {
+        mode: 'brevo',
+        provider: 'brevo',
+        fromEmail,
+        fromName: tx.fromName || '',
+        replyTo: tx.replyTo || null,
+        domain,
+        apiKey,
+        relay,
+        managed: null,
+      };
     }
-    if (!domain.brevoVerifiedAt) throw new TxError(422, 'sender_not_verified', `Sender "${fromEmail}" is not verified`);
     const recipient = row.toEmails[0];
     if (await this.isSuppressed(ctx.userId, ctx.workspaceId, recipient)) {
       const suppressed = await prisma.transactionalMessage.update({ where: { id: row.id }, data: { status: 'SUPPRESSED', lastError: 'Recipient is suppressed', lastErrorCode: 'suppressed' } });
       this.dispatchRowEvent([suppressed], 'transactional.suppressed', { userId: ctx.userId }).catch(() => {});
       return this.buildResponse([suppressed], { recipients: { to: [recipient], cc: row.ccEmails, bcc: row.bccEmails } });
     }
-    const result = await this.sendRowWithRetries(
-      ctx.userId,
-      row,
-      { fromEmail, fromName: tx.fromName || '', replyTo: tx.replyTo || null, domain, apiKey, relay },
-      tx.tags || ['midas_transactional']
-    );
+    const result = await this.sendRowWithRetries(ctx.userId, row, delivery, tx.tags || ['midas_transactional']);
     if (result.row.status === 'SENT') {
       await planGuardService.recordEmailSent(ctx.userId, 1).catch(() => {});
       this.dispatchRowEvent([result.row], 'transactional.sent', { userId: ctx.userId }).catch(() => {});
@@ -1763,8 +1965,10 @@ export class TransactionalService {
   async getBrevoStatus(userId: string, domainName?: string, userEmail?: string) {
     const workspace = await this.getOrCreateWorkspace(userId, userEmail);
     const { domain } = await this.getDomainConnection(workspace.ownerId, domainName);
+    const managed = this.resolveManagedSender();
+    const managedSender = { configured: Boolean(managed), fromEmail: managed?.fromEmail || null };
     if (!domain) {
-      return { connected: false, domainName: domainName || null, verified: false, webhookConfigured: false, webhookUrl: null, senderEmail: null, transport: null, smtpRelayConfigured: false };
+      return { connected: false, domainName: domainName || null, verified: false, webhookConfigured: false, webhookUrl: null, senderEmail: null, transport: null, smtpRelayConfigured: false, managedSender };
     }
     const token = tryDecrypt(domain.brevoWebhookTokenEncrypted);
     const baseUrl = (process.env.PUBLIC_API_URL || process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://midas.pyrexxai.com').replace(/\/$/, '');
@@ -1778,6 +1982,7 @@ export class TransactionalService {
       verifiedAt: domain.brevoVerifiedAt || null,
       transport,
       smtpRelayConfigured: transport === 'smtp',
+      managedSender,
       webhookConfigured: Boolean(token),
       webhookUrl: token ? `${baseUrl}/api/transactional/webhooks/brevo?token=${encodeURIComponent(token)}` : null,
     };

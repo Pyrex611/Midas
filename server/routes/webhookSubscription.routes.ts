@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireScopeIfApiKey } from '../middleware/dualAuth.middleware';
 import {
   listSubscriptions,
   createSubscription,
@@ -10,11 +11,11 @@ import {
 
 const router = Router();
 
-router.get('/', listSubscriptions);
-router.post('/', createSubscription);
-router.delete('/:id', deleteSubscription);
-router.post('/:id/test', testSubscription);
-router.get('/:id/deliveries', listDeliveries);
-router.post('/deliveries/:deliveryId/replay', replayDelivery);
+router.get('/', requireScopeIfApiKey('events:read'), listSubscriptions);
+router.post('/', requireScopeIfApiKey('events:write'), createSubscription);
+router.delete('/:id', requireScopeIfApiKey('events:write'), deleteSubscription);
+router.post('/:id/test', requireScopeIfApiKey('events:write'), testSubscription);
+router.get('/:id/deliveries', requireScopeIfApiKey('events:read'), listDeliveries);
+router.post('/deliveries/:deliveryId/replay', requireScopeIfApiKey('events:write'), replayDelivery);
 
 export default router;

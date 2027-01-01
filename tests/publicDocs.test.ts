@@ -38,6 +38,9 @@ describe('public machine-readable docs stay in sync with the registry', () => {
     expect(md).toContain('OWNER|ADMIN|DEVELOPER|VIEWER');
     expect(md).toContain('npx @midas-aem/client login');
     expect(md).toContain('/api/integrations/pyro/import');
+    expect(md).toContain('MIDAS managed delivery');
+    expect(md).toContain('/api/user/webhooks');
+    expect(md).toContain('events:write');
   });
 
   it('/openapi.json exposes version, artifact endpoints, import endpoint and MCP mounts', () => {
