@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { githubAPI } from '../../services/api';
+import { githubAPI, getErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { GitHubIntegrateModal } from './GitHubIntegrateModal';
 
@@ -25,7 +25,32 @@ export const GitHubPrPanel: React.FC = () => {
   };
 
   useEffect(() => {
-    void load();
+    const params = new URLSearchParams(window.location.search);
+    const installationId = params.get('installation_id');
+    if (!installationId) {
+      void load();
+      return;
+    }
+    void (async () => {
+      try {
+        await githubAPI.connectInstallation(installationId);
+        toast.success('GitHub App connected', 'Connected');
+      } catch (err: any) {
+        toast.error(getErrorMessage(err, 'Could not link the GitHub App installation'), 'Error');
+      } finally {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('installation_id');
+        url.searchParams.delete('setup_action');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        await load();
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'midas:github-connected' }, window.location.origin);
+          window.close();
+        } else {
+          setModalOpen(true);
+        }
+      }
+    })();
   }, []);
 
   const handleDisconnect = async () => {

@@ -4,6 +4,14 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### GitHub connect modal: GitHub App first, popup access window and restored install linking
+
+#### Changed
+- **Connect modal prioritizes the GitHub App**: GitHub App is now the first option with the GitHub mark on its **Select access / Update access** button and a Recommended badge; Personal access token is second. Copy is clearer ("Choose how MIDAS accesses your repositories"), and **Change access** on the connected step is a real button with the GitHub logo.
+- **Popup access flow**: choosing GitHub App opens GitHub in a small window; closing it (or the `midas:github-connected` postMessage) refreshes status and repositories automatically, replacing the manual "I have updated access" step. Same-tab navigation remains the fallback when popups are blocked.
+- **Restored GitHub App install linking**: the modal refactor had dropped the `installation_id` redirect handler, so fresh GitHub App installs never called `POST /api/github/connect-installation`. Returning with `?installation_id=…` now links the installation, cleans the URL, closes the popup and opens the modal at the configure step (same tab otherwise). `manageAccessUrl` points directly at `/settings/installations/:id` for app connections.
+- Tests: two new Playwright flows in `e2e/app.spec.ts` (option order/logo/popup/postMessage refresh and installation_id redirect linking).
+
 ### Transactional completion: team roles, Brevo SMTP relay, attachments, nested template blocks & project-bound keys
 
 #### Added

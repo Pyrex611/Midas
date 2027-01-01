@@ -121,7 +121,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [showFullViewer, setShowFullViewer] = useState(false);
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
-  const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; authType?: string | null; connected?: boolean }>({});
+  const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; manageAccessUrl?: string | null; authType?: string | null; connected?: boolean }>({});
   const [pr, setPr] = useState<any>(null);
   const [tree, setTree] = useState<{
     repoFullName: string;
@@ -134,6 +134,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [treeError, setTreeError] = useState('');
   const [treeConfirmed, setTreeConfirmed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const popupTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadRepos = async () => {
     const res = await githubAPI.listRepos();
@@ -205,6 +206,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
         setPreset((current) => (allowed.includes(current) ? current : allowed[0]));
         setAppInfo({
           installUrl: res.data?.githubAppConfigured ? res.data?.installUrl : null,
+          manageAccessUrl: res.data?.manageAccessUrl || null,
           authType: res.data?.authType,
           connected: !!res.data?.connected,
         });
@@ -226,6 +228,31 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
+
+  const stopPopupWatch = () => {
+    if (popupTimerRef.current) {
+      clearInterval(popupTimerRef.current);
+      popupTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) stopPopupWatch();
+    return () => stopPopupWatch();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'midas:github-connected') {
+        stopPopupWatch();
+        void refreshAfterAppChange();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
   }, [isOpen]);
 
   const shown = useMemo(
@@ -258,10 +285,55 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
 
   const refreshAfterAppChange = () =>
     run(async () => {
+      const res = await githubAPI.getStatus();
+      const connected = !!res.data?.connected;
+      setAppInfo((info) => ({
+        ...info,
+        connected,
+        authType: res.data?.authType || info.authType,
+        manageAccessUrl: res.data?.manageAccessUrl || info.manageAccessUrl,
+      }));
+      if (!connected) {
+        setNotice('Still waiting for GitHub. Select repositories in the GitHub window, then close it.');
+        return;
+      }
+      setAccount(res.data?.connection?.accountLogin || '');
+      if (res.data?.connection?.selectedRepo) setRepo(res.data.connection.selectedRepo);
       await loadRepos();
       setNotice('');
       setStep('configure');
     });
+
+  const openAppAccess = () => {
+    const url = appInfo.authType === 'APP_INSTALLATION' && appInfo.manageAccessUrl ? appInfo.manageAccessUrl : appInfo.installUrl;
+    if (!url) return;
+    setError('');
+    stopPopupWatch();
+    const width = 1024;
+    const height = 760;
+    const left = Math.round(window.screenX + Math.max(0, (window.outerWidth - width) / 2));
+    const top = Math.round(window.screenY + Math.max(0, (window.outerHeight - height) / 2));
+    const popup = window.open(url, 'midas-github-access', `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+    if (!popup) {
+      window.location.assign(url);
+      return;
+    }
+    popupTimerRef.current = setInterval(() => {
+      if (!popup.closed) return;
+      stopPopupWatch();
+      void refreshAfterAppChange();
+    }, 700);
+  };
+
+  const handleChangeAccess = () => {
+    if (appInfo.authType === 'APP_INSTALLATION' && appInfo.installUrl) {
+      setNotice('Choose repositories in the GitHub window, then close it. MIDAS refreshes access automatically.');
+      openAppAccess();
+      return;
+    }
+    setNotice('');
+    setStep('connect');
+  };
 
   const disconnect = () =>
     run(async () => {
@@ -362,6 +434,8 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
         <div className="p-5 space-y-4 text-sm">
           {error && <div role="alert" className="p-3 rounded-xl bg-red-50 text-red-800 text-xs">{error}</div>}
 
+          {notice && <div role="status" className="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">{notice}</div>}
+
           {phase !== 'idle' ? (
             <PhaseSteps phase={phase} elapsed={elapsed} detail={phase === 'pushing' ? changeSummary : undefined} />
           ) : (
@@ -370,14 +444,41 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
 
               {!loading && step === 'connect' && (
                 <>
-                  {notice && <div role="status" className="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">{notice}</div>}
+                  <p className="text-xs text-thistle-500">Choose how MIDAS accesses your repositories.</p>
+
+                  {appInfo.installUrl && (
+                    <div className="p-3.5 border border-royal-700/10 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-royal-950">GitHub App</p>
+                        <span className="text-[9px] font-black uppercase tracking-wide text-royal-700 bg-thistle-100 border border-royal-700/10 rounded-md px-1.5 py-0.5">
+                          Recommended
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-royal-800">
+                        Select the repositories MIDAS can use on GitHub. No token to create, copy or renew, and you can change access whenever you want.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={busyAny}
+                          onClick={openAppAccess}
+                          className="px-4 py-2 btn-royal rounded-xl text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                        >
+                          <GitHubMark className="w-4 h-4 fill-current" />
+                          {appInfo.authType === 'APP_INSTALLATION' ? 'Update access' : 'Select access'}
+                        </button>
+                      </div>
+                      <p className="text-[10px] text-thistle-500 text-right">
+                        Opens GitHub in a small window. MIDAS refreshes automatically when you close it.
+                      </p>
+                    </div>
+                  )}
 
                   <div className="p-3.5 border border-royal-700/10 rounded-xl space-y-2">
-                    <p className="text-xs font-bold text-royal-950">Option 1: Use a GitHub token</p>
+                    <p className="text-xs font-bold text-royal-950">Personal access token</p>
                     <p className="text-[11px] text-royal-800">
-                      Create a fine-grained token on GitHub. Under <b>Repository access</b> pick <b>All repositories</b> or only the ones
-                      you want. Under <b>Repository permissions</b>, set <b>Contents</b> and <b>Pull requests</b> to read and write. Pasting a
-                      new token replaces the old one.
+                      Prefer a token instead? Create a fine-grained token on GitHub. Under <b>Repository access</b> pick <b>All repositories</b> or only the ones
+                      you want, and set <b>Contents</b> and <b>Pull requests</b> to read and write. Pasting a new token replaces the old one.
                     </p>
                     <input
                       type="password"
@@ -393,41 +494,12 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                         type="button"
                         disabled={busyAny || token.trim().length < 20}
                         onClick={connect}
-                        className="px-5 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50"
+                        className="px-5 py-2 bg-white border border-royal-700/15 rounded-xl text-xs font-bold text-royal-950 disabled:opacity-50"
                       >
                         {busy ? 'Connecting…' : 'Save token'}
                       </button>
                     </div>
                   </div>
-
-                  {appInfo.installUrl && (
-                    <div className="p-3.5 border border-royal-700/10 rounded-xl space-y-2">
-                      <p className="text-xs font-bold text-royal-950">Option 2: Use the MIDAS GitHub app</p>
-                      <p className="text-[11px] text-royal-800">
-                        No token to expire. On GitHub, choose which repositories MIDAS may use. You can change that choice at any time.
-                      </p>
-                      <div className="flex flex-wrap gap-2 justify-end">
-                        <a
-                          href={appInfo.installUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950"
-                        >
-                          Choose repositories on GitHub
-                        </a>
-                        {appInfo.authType === 'APP_INSTALLATION' && (
-                          <button
-                            type="button"
-                            disabled={busyAny}
-                            onClick={refreshAfterAppChange}
-                            className="px-4 py-2 btn-royal rounded-xl text-xs font-bold disabled:opacity-50"
-                          >
-                            I have updated access
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
 
                   <div className="flex items-center justify-between gap-2">
                     {onPreviewWithoutGitHub ? (
@@ -454,12 +526,10 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setNotice('Update this connection to change which repositories MIDAS can use.');
-                        setStep('connect');
-                      }}
-                      className="font-bold text-royal-800 underline"
+                      onClick={handleChangeAccess}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-royal-700/15 bg-white hover:bg-thistle-50 font-bold text-royal-900"
                     >
+                      <GitHubMark className="w-3.5 h-3.5 fill-current" />
                       Change access
                     </button>
                   </div>

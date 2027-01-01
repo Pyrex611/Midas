@@ -220,7 +220,9 @@ export class GitHubAppService {
       installUrl: this.getAppInstallUrl(),
       manageAccessUrl:
         conn?.authType === 'APP_INSTALLATION'
-          ? 'https://github.com/settings/installations'
+          ? conn.installationId
+            ? `https://github.com/settings/installations/${encodeURIComponent(conn.installationId)}`
+            : 'https://github.com/settings/installations'
           : conn?.authType === 'PERSONAL_TOKEN'
           ? 'https://github.com/settings/personal-access-tokens'
           : null,

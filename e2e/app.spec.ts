@@ -1298,3 +1298,132 @@ test('transactional email settings connect Brevo, preview templates, retry logs 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test('GitHub connect modal prefers the GitHub App, opens access in a popup and refreshes on return', async ({ page }) => {
+  await mockBackend(page);
+  let connected = false;
+  await page.addInitScript(() => {
+    (window as any).__openedGitHub = [];
+    window.open = ((url: string) => {
+      (window as any).__openedGitHub.push(String(url));
+      return { closed: false } as any;
+    }) as any;
+  });
+  await page.route('**/api/github/status**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        connected
+          ? {
+              connected: true,
+              authType: 'APP_INSTALLATION',
+              githubAppConfigured: true,
+              installUrl: 'https://github.com/apps/midas-test/installations/new',
+              manageAccessUrl: 'https://github.com/settings/installations/555',
+              tokenStatus: 'valid',
+              allowedIntegrationPresets: ['newsletter_modal'],
+              connection: { accountLogin: 'founder', selectedRepo: 'founder/site' },
+            }
+          : {
+              connected: false,
+              authType: null,
+              githubAppConfigured: true,
+              installUrl: 'https://github.com/apps/midas-test/installations/new',
+              allowedIntegrationPresets: ['newsletter_modal'],
+            }
+      ),
+    })
+  );
+  await page.route('**/api/github/jobs**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs: [] }) })
+  );
+  await page.route('**/api/github/repos**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ fullName: 'founder/site', private: false, defaultBranch: 'main' }]),
+    })
+  );
+  await page.route('**/api/github/repo-tree**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ repoFullName: 'founder/site', defaultBranch: 'main', totalFiles: 1, truncated: false, entries: [{ path: 'package.json', size: 10 }] }),
+    })
+  );
+  await seedSession(page);
+  await page.goto('/profile?tab=apiKeys');
+  await page.getByRole('button', { name: 'Connect GitHub & Open Integration' }).click();
+
+  await expect(page.getByText('Choose how MIDAS accesses your repositories.')).toBeVisible();
+  const appBeforePat = await page.evaluate(() => {
+    const text = document.querySelector('[role="dialog"]')?.textContent || '';
+    return text.indexOf('GitHub App') >= 0 && text.indexOf('GitHub App') < text.indexOf('Personal access token');
+  });
+  expect(appBeforePat).toBe(true);
+
+  const selectAccess = page.getByRole('button', { name: 'Select access' });
+  await expect(selectAccess.locator('svg')).toBeVisible();
+  await selectAccess.click();
+  expect(await page.evaluate(() => (window as any).__openedGitHub[0])).toBe('https://github.com/apps/midas-test/installations/new');
+
+  connected = true;
+  await page.evaluate(() => window.postMessage({ type: 'midas:github-connected' }, window.location.origin));
+  await expect(page.locator('#gh-repo')).toContainText('founder/site');
+
+  const changeAccess = page.getByRole('button', { name: 'Change access' });
+  await expect(changeAccess.locator('svg')).toBeVisible();
+  await changeAccess.click();
+  expect(await page.evaluate(() => (window as any).__openedGitHub[1])).toBe('https://github.com/settings/installations/555');
+});
+
+test('GitHub App install redirect links the installation and opens the integration modal', async ({ page }) => {
+  await mockBackend(page);
+  let linked: any = null;
+  await page.route('**/api/github/connect-installation', (route) => {
+    linked = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ connected: true, authType: 'APP_INSTALLATION', accountLogin: 'founder', selectedRepo: 'founder/site' }),
+    });
+  });
+  await page.route('**/api/github/status**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        connected: true,
+        authType: 'APP_INSTALLATION',
+        tokenStatus: 'valid',
+        allowedIntegrationPresets: ['newsletter_modal'],
+        connection: { accountLogin: 'founder', selectedRepo: 'founder/site' },
+      }),
+    })
+  );
+  await page.route('**/api/github/jobs**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs: [] }) })
+  );
+  await page.route('**/api/github/repos**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ fullName: 'founder/site', private: false, defaultBranch: 'main' }]),
+    })
+  );
+  await page.route('**/api/github/repo-tree**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ repoFullName: 'founder/site', defaultBranch: 'main', totalFiles: 1, truncated: false, entries: [{ path: 'package.json', size: 10 }] }),
+    })
+  );
+  await seedSession(page);
+  await page.goto('/profile?tab=apiKeys&installation_id=24680');
+
+  await expect.poll(() => linked).toEqual({ installationId: '24680' });
+  await expect(page).not.toHaveURL(/installation_id/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#gh-repo')).toContainText('founder/site');
+});
