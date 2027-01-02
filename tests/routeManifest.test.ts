@@ -84,6 +84,12 @@ describe('route manifest (ADR-01, F1)', () => {
     expect(find('POST', '/api/cron/jobs')).toMatchObject({ auth: 'cron_secret' });
     expect(find('GET', '/api/user/webhooks')).toMatchObject({ auth: 'user_or_api_key', scopes: ['events:read'] });
     expect(find('POST', '/api/user/webhooks')).toMatchObject({ auth: 'user_or_api_key', scopes: ['events:write'] });
+    expect(find('POST', '/api/registrar/search')).toMatchObject({ auth: 'user_or_api_key', scopes: ['domains:read'] });
+    expect(find('POST', '/api/registrar/domains/:domain/buy')).toMatchObject({ auth: 'user' });
+    expect(find('GET', '/api/registrar/domains/:domain/records')).toMatchObject({ scopes: ['domains:read'] });
+    expect(find('POST', '/api/registrar/domains/:domain/records')).toMatchObject({ scopes: ['domains:write'] });
+    expect(find('POST', '/api/catalog/sources')).toMatchObject({ auth: 'user_or_api_key', scopes: ['town_crier:write'] });
+    expect(find('POST', '/api/catalog/sources/:id/sync')).toMatchObject({ scopes: ['town_crier:write'] });
   });
 
   it('ships the generated static OpenAPI document with the same paths', () => {

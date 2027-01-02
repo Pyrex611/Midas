@@ -4,6 +4,14 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Vercel domain purchase integration (phase 1) and MIDAS-NEWS-001 catalog sync (phase 0)
+
+#### Added
+- **MIDAS-DOM-001 registrar backend**: new `RegistrarOrder` model/migration (`20270102000000_registrar_orders`) and `server/services/registrar.service.ts` integrating Vercel Domains Registrar (`POST /v1/registrar/domains/search` public availability/pricing, `GET /v1/registrar/domains/{domain}/contact-info/schema`, `POST /v1/registrar/domains/{domain}/buy` with `autoRenew`/`years`/server-verified `expectedPrice`/validated contact info, `GET /v1/registrar/orders/{orderId}` sync with auto-import of completed purchases into MIDAS `Domain`, `POST /v1/registrar/domains/{domain}/renew`) plus Vercel DNS record list/create/update/delete for managed domains. Routes under `/api/registrar/*` (search/orders/DNS use `domains:read|write`; buy/renew are dashboard-session only; `DOMAIN_PURCHASE_ENABLED=true` or admin required for purchases; idempotency keys prevent duplicate orders; contact PII encrypted at rest; audit logged). Verified live against Vercel's public search endpoint. SDK client helpers `registrarAPI` added.
+- **MIDAS-NEWS-001 phase 0 catalog/media foundation**: new `CatalogSource`, `CatalogItem`, `MediaAsset` models/migration (`20270102010000_merchandising_catalog`), `server/services/merchandising.service.ts` JSON catalog sync (SSRF-guarded fetch, configurable field mapping, Jay's Bistro menu defaults, price/currency/availability normalization, dedupe upsert, catalog media asset ingestion) and routes `GET/POST /api/catalog/sources`, `POST /api/catalog/sources/:id/sync`, `GET /api/catalog/items`, `GET /api/catalog/media` (`town_crier:read|write`, workspace roles). SDK helper `catalogAPI` added. Planner/media quality/scene policy/structured blocks/attribution remain pending.
+- Tests: `tests/registrar.test.ts` and `tests/catalogSync.test.ts`; routes/OpenAPI regenerated; docs.md updated.
+- **New request captured:** `FEATURE_REQUEST_CAMPAIGN_COPY.md` (`MIDAS-CAMPAIGN-COPY-001` — MCP/CLI campaign draft copy, custom follow-up drafts, health `{{senderName}}` false-positive fix) has been added to `FEATURE_INTENT.md` (Request 4) and `FEATURE_SPEC.md` (Part C) for implementation.
+
 ### Durable background job worker beyond the 300s serverless ceiling
 
 #### Added

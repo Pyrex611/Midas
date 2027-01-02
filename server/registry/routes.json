@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 359,
+  "routeCount": 375,
   "routes": [
     {
       "method": "GET",
@@ -1613,6 +1613,91 @@
       "description": "Get my invites",
       "source": "server/routes/campaign.routes.ts",
       "handler": "getMyInvites"
+    },
+    {
+      "method": "GET",
+      "path": "/api/catalog/items",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List catalog items",
+      "source": "server/routes/merchandising.routes.ts",
+      "handler": "listCatalogItems"
+    },
+    {
+      "method": "GET",
+      "path": "/api/catalog/media",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List media assets",
+      "source": "server/routes/merchandising.routes.ts",
+      "handler": "listMediaAssets"
+    },
+    {
+      "method": "GET",
+      "path": "/api/catalog/sources",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List catalog sources",
+      "source": "server/routes/merchandising.routes.ts",
+      "handler": "listCatalogSources"
+    },
+    {
+      "method": "POST",
+      "path": "/api/catalog/sources",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create catalog source",
+      "source": "server/routes/merchandising.routes.ts",
+      "handler": "createCatalogSource"
+    },
+    {
+      "method": "POST",
+      "path": "/api/catalog/sources/:id/sync",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "town_crier:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Sync catalog source",
+      "source": "server/routes/merchandising.routes.ts",
+      "handler": "syncCatalogSource"
     },
     {
       "method": "GET",
@@ -3890,6 +3975,189 @@
       "description": "PATCH /api/referrals/settings",
       "source": "server/routes/referral.routes.ts",
       "handler": "[inline]"
+    },
+    {
+      "method": "GET",
+      "path": "/api/registrar/contact-schema",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get contact schema",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "getContactSchema"
+    },
+    {
+      "method": "POST",
+      "path": "/api/registrar/domains/:domain/buy",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Buy domain",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "buyDomain"
+    },
+    {
+      "method": "GET",
+      "path": "/api/registrar/domains/:domain/records",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List domain dns records",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "listDomainDnsRecords"
+    },
+    {
+      "method": "POST",
+      "path": "/api/registrar/domains/:domain/records",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Create domain dns record",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "createDomainDnsRecord"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/registrar/domains/:domain/records/:recordId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Update domain dns record",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "updateDomainDnsRecord"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/registrar/domains/:domain/records/:recordId",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:write"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Delete domain dns record",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "deleteDomainDnsRecord"
+    },
+    {
+      "method": "POST",
+      "path": "/api/registrar/domains/:domain/renew",
+      "auth": "user",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Renew domain",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "renewDomain"
+    },
+    {
+      "method": "GET",
+      "path": "/api/registrar/orders",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "List domain orders",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "listDomainOrders"
+    },
+    {
+      "method": "GET",
+      "path": "/api/registrar/orders/:id",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Get domain order",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "getDomainOrder"
+    },
+    {
+      "method": "GET",
+      "path": "/api/registrar/search",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Search domains",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "searchDomains"
+    },
+    {
+      "method": "POST",
+      "path": "/api/registrar/search",
+      "auth": "user_or_api_key",
+      "scopes": [
+        "domains:read"
+      ],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Search domains",
+      "source": "server/routes/registrar.routes.ts",
+      "handler": "searchDomains"
     },
     {
       "method": "GET",

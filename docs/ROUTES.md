@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 359
+- Routes: 375
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -105,6 +105,11 @@
 | PUT | `/api/campaigns/:id/strategy` | user_or_api_key | `campaigns:write` | Update campaign strategy | `server/routes/campaign.routes.ts` |
 | POST | `/api/campaigns/invites/:token/accept` | user_or_api_key | `campaigns:write` | Accept invite | `server/routes/campaign.routes.ts` |
 | GET | `/api/campaigns/invites/my` | user_or_api_key | `campaigns:read` | Get my invites | `server/routes/campaign.routes.ts` |
+| GET | `/api/catalog/items` | user_or_api_key | `town_crier:read` | List catalog items | `server/routes/merchandising.routes.ts` |
+| GET | `/api/catalog/media` | user_or_api_key | `town_crier:read` | List media assets | `server/routes/merchandising.routes.ts` |
+| GET | `/api/catalog/sources` | user_or_api_key | `town_crier:read` | List catalog sources | `server/routes/merchandising.routes.ts` |
+| POST | `/api/catalog/sources` | user_or_api_key | `town_crier:write` | Create catalog source | `server/routes/merchandising.routes.ts` |
+| POST | `/api/catalog/sources/:id/sync` | user_or_api_key | `town_crier:write` | Sync catalog source | `server/routes/merchandising.routes.ts` |
 | GET | `/api/cli/whoami` | user_or_api_key | — | GET /api/cli/whoami | `server/routes/cli.routes.ts` |
 | GET | `/api/config` | public | — | GET /api/config | `server/routes/config.routes.ts` |
 | POST | `/api/content/consolidate` | user_or_api_key | `town_crier:write` | Consolidate content drafts | `server/routes/content.routes.ts` |
@@ -246,6 +251,17 @@
 | POST | `/api/referrals/attribute` | user | — | POST /api/referrals/attribute | `server/routes/referral.routes.ts` |
 | GET | `/api/referrals/me` | user | — | GET /api/referrals/me | `server/routes/referral.routes.ts` |
 | PATCH | `/api/referrals/settings` | user | — | PATCH /api/referrals/settings | `server/routes/referral.routes.ts` |
+| GET | `/api/registrar/contact-schema` | user_or_api_key | `domains:read` | Get contact schema | `server/routes/registrar.routes.ts` |
+| POST | `/api/registrar/domains/:domain/buy` | user | — | Buy domain | `server/routes/registrar.routes.ts` |
+| GET | `/api/registrar/domains/:domain/records` | user_or_api_key | `domains:read` | List domain dns records | `server/routes/registrar.routes.ts` |
+| POST | `/api/registrar/domains/:domain/records` | user_or_api_key | `domains:write` | Create domain dns record | `server/routes/registrar.routes.ts` |
+| PATCH | `/api/registrar/domains/:domain/records/:recordId` | user_or_api_key | `domains:write` | Update domain dns record | `server/routes/registrar.routes.ts` |
+| DELETE | `/api/registrar/domains/:domain/records/:recordId` | user_or_api_key | `domains:write` | Delete domain dns record | `server/routes/registrar.routes.ts` |
+| POST | `/api/registrar/domains/:domain/renew` | user | — | Renew domain | `server/routes/registrar.routes.ts` |
+| GET | `/api/registrar/orders` | user_or_api_key | `domains:read` | List domain orders | `server/routes/registrar.routes.ts` |
+| GET | `/api/registrar/orders/:id` | user_or_api_key | `domains:read` | Get domain order | `server/routes/registrar.routes.ts` |
+| GET | `/api/registrar/search` | user_or_api_key | `domains:read` | Search domains | `server/routes/registrar.routes.ts` |
+| POST | `/api/registrar/search` | user_or_api_key | `domains:read` | Search domains | `server/routes/registrar.routes.ts` |
 | GET | `/api/sandbox/status` | user_or_api_key | `campaigns:read` | GET /api/sandbox/status | `server/routes/sandbox.routes.ts` |
 | POST | `/api/sandbox/test-send` | user_or_api_key | `campaigns:write` | POST /api/sandbox/test-send | `server/routes/sandbox.routes.ts` |
 | POST | `/api/signals/ingest` | user_or_api_key | — | POST /api/signals/ingest | `server/routes/signal.routes.ts` |

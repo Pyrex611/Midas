@@ -336,6 +336,27 @@ export const transactionalAPI = {
   verifyBrevo: (data: { domainName?: string; senderEmail?: string }) => api.post('/transactional/esp/brevo/verify', data),
 };
 
+export const registrarAPI = {
+  search: (domains: string[]) => api.post('/registrar/search', { domains }),
+  contactSchema: (domain: string) => api.get('/registrar/contact-schema', { params: { domain } }),
+  orders: () => api.get('/registrar/orders'),
+  order: (id: string) => api.get(`/registrar/orders/${encodeURIComponent(id)}`),
+  buy: (domain: string, data: any) => api.post(`/registrar/domains/${encodeURIComponent(domain)}/buy`, data),
+  renew: (domain: string, data: any) => api.post(`/registrar/domains/${encodeURIComponent(domain)}/renew`, data),
+  listRecords: (domain: string) => api.get(`/registrar/domains/${encodeURIComponent(domain)}/records`),
+  createRecord: (domain: string, data: any) => api.post(`/registrar/domains/${encodeURIComponent(domain)}/records`, data),
+  updateRecord: (domain: string, recordId: string, data: any) => api.patch(`/registrar/domains/${encodeURIComponent(domain)}/records/${encodeURIComponent(recordId)}`, data),
+  deleteRecord: (domain: string, recordId: string) => api.delete(`/registrar/domains/${encodeURIComponent(domain)}/records/${encodeURIComponent(recordId)}`),
+};
+
+export const catalogAPI = {
+  listSources: () => api.get('/catalog/sources'),
+  createSource: (data: { name: string; type?: string; url?: string; currency?: string; fieldMapping?: Record<string, string> }) => api.post('/catalog/sources', data),
+  syncSource: (id: string) => api.post(`/catalog/sources/${encodeURIComponent(id)}/sync`),
+  listItems: (params?: { sourceId?: string; q?: string; category?: string; available?: boolean }) => api.get('/catalog/items', { params }),
+  listMedia: () => api.get('/catalog/media'),
+};
+
 export const webhookAPI = {
   list: () => api.get('/user/webhooks'),
   create: (data: { targetUrl: string; events: string[] }) => api.post('/user/webhooks', data),

@@ -1270,6 +1270,89 @@ model Workspace {
   @@map("workspaces")
 }
 
+model CatalogSource {
+  id              String        @id @default(cuid())
+  workspaceId     String        @map("workspace_id")
+  projectId       String?       @map("project_id")
+  name            String
+  type            String        @default("json_url")
+  url             String?       @db.Text
+  currency        String        @default("USD")
+  fieldMappingJson Json?        @map("field_mapping_json")
+  isActive        Boolean       @default(true) @map("is_active")
+  lastSyncedAt    DateTime?     @map("last_synced_at")
+  lastSyncError   String?       @map("last_sync_error") @db.Text
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  items           CatalogItem[]
+
+  @@index([workspaceId])
+  @@map("catalog_sources")
+}
+
+model CatalogItem {
+  id            String        @id @default(cuid())
+  sourceId      String        @map("source_id")
+  source        CatalogSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  workspaceId   String        @map("workspace_id")
+  externalId    String        @map("external_id")
+  name          String
+  description   String?       @db.Text
+  category      String?
+  price         Float?
+  currency      String        @default("USD")
+  imageUrl      String?       @map("image_url") @db.Text
+  deepLink      String?       @map("deep_link") @db.Text
+  isAvailable   Boolean       @default(true) @map("is_available")
+  tags          String[]      @default([])
+  metadataJson  Json?         @map("metadata_json")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  @@unique([sourceId, externalId])
+  @@index([workspaceId, category])
+  @@map("catalog_items")
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  workspaceId  String   @map("workspace_id")
+  projectId    String?  @map("project_id")
+  url          String   @db.Text
+  kind         String   @default("IMAGE")
+  altText      String?  @map("alt_text")
+  tags         String[] @default([])
+  provenance   String   @default("catalog_photo")
+  metadataJson Json?    @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId])
+  @@map("media_assets")
+}
+
+model RegistrarOrder {
+  id               String   @id @default(cuid())
+  userId           String   @map("user_id") @db.Uuid
+  workspaceId      String?  @map("workspace_id")
+  domainName       String   @map("domain_name")
+  years            Int      @default(1)
+  autoRenew        Boolean  @default(true) @map("auto_renew")
+  expectedPrice    Float?   @map("expected_price")
+  status           String   @default("PENDING")
+  vercelOrderId    String?  @unique @map("vercel_order_id")
+  idempotencyKey   String   @map("idempotency_key")
+  contactEncrypted String?  @db.Text @map("contact_encrypted")
+  errorCode        String?  @map("error_code")
+  errorMessage     String?  @map("error_message")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@map("registrar_orders")
+}
+
 model WorkspaceMember {
   id          String    @id @default(cuid())
   workspaceId String    @map("workspace_id")

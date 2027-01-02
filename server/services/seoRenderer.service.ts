@@ -1192,6 +1192,8 @@ await midas.trackEvent({ email: 'alex@acme.com', eventName: 'trial.started', pro
 - \`/api/transactional/*\` (scopes \`transactional:read|send|admin\`, \`templates:read|write\`; server-only \`midas_live_\` keys, \`midas_pk_\` rejected) — see section 3.
 - \`POST /api/integrations/pyro/import\` (\`leads:write\`; contact-level Pyro export import with \`roleAddressMode\`, dedupe, campaign attachment and \`customAttributes.pyro\` pass-through); \`POST /api/leads/blocklist/bulk\` (\`leads:write\`)
 - \`/api/user/webhooks\` (API keys allowed with \`events:read\` for GET list/deliveries and \`events:write\` for create/delete/test/replay; dashboard sessions keep full access)
+- \`/api/registrar/*\` (\`domains:read\` for search/contact-schema/orders/DNS list, \`domains:write\` for DNS mutations; buy/renew are dashboard-session only): Vercel Domains Registrar search/buy/order tracking and Vercel DNS record CRUD for managed domains (MIDAS-DOM-001).
+- \`/api/catalog/*\` (\`town_crier:read|write\`): workspace catalog sources, JSON menu sync into normalized catalog items, and catalog media assets (MIDAS-NEWS-001 phase 0).
 - \`/api/sandbox/*\`, \`/api/domains/*\`, \`/api/knowledge/*\`, \`/api/inbox/*\`
 
 ## 3. Transactional & Operational Email API (MIDAS-TXN-001)

@@ -56,6 +56,8 @@ import referralRoutes from './routes/referral.routes';
 import contentRoutes from './routes/content.routes';
 import cliRoutes from './routes/cli.routes';
 import transactionalRoutes from './routes/transactional.routes';
+import registrarRoutes from './routes/registrar.routes';
+import merchandisingRoutes from './routes/merchandising.routes';
 import transactionalWebhookRoutes from './routes/transactionalWebhook.routes';
 import pyroRoutes from './routes/pyro.routes';
 
@@ -263,6 +265,8 @@ app.use('/api/town-crier', requireAuthOrApiKey, townCrierRoutes);
 app.use('/api/content', requireAuthOrApiKey, contentRoutes);
 app.use('/api/cli', requireAuthOrApiKey, cliRoutes);
 app.use('/api/transactional', requireAuthOrApiKey, transactionalRoutes);
+app.use('/api/registrar', requireAuthOrApiKey, registrarRoutes);
+app.use('/api/catalog', requireAuthOrApiKey, merchandisingRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/support', supportRoutes);
