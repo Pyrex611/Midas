@@ -54,18 +54,23 @@ export const githubAPI = {
   repoTree: (repo: string) => api.get('/github/repo-tree', { params: { repo } }),
   prStatus: (repo: string, number: number | string) => api.get('/github/pr-status', { params: { repo, number } }),
   listJobs: (limit?: number) => api.get('/github/jobs', { params: limit ? { limit } : undefined }),
-  planPr: (data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string }) =>
-    runBackgroundJob('/github/plan-pr', data),
-  openPr: (data: {
-    repoFullName: string;
-    baseBranch?: string;
-    branchName?: string;
-    preset?: IntegrationPreset;
-    planToken?: string;
-    prTitle: string;
-    prBody: string;
-    files: IntegrationPlanFile[];
-  }) => runBackgroundJob('/github/open-pr', data),
+  planPr: (
+    data: { repoFullName: string; preset?: IntegrationPreset; goal?: string; gongSlug?: string },
+    opts?: { onProgress?: (job: any) => void; onStarted?: (jobId: string) => void }
+  ) => runBackgroundJob('/github/plan-pr', data, opts),
+  openPr: (
+    data: {
+      repoFullName: string;
+      baseBranch?: string;
+      branchName?: string;
+      preset?: IntegrationPreset;
+      planToken?: string;
+      prTitle: string;
+      prBody: string;
+      files: IntegrationPlanFile[];
+    },
+    opts?: { onProgress?: (job: any) => void; onStarted?: (jobId: string) => void }
+  ) => runBackgroundJob('/github/open-pr', data, opts),
 };
 
 export const migratorAPI = {
@@ -700,7 +705,8 @@ export const adminAPI = {
 };
 
 /**
- * Runs a chat command as a background job and polls until it finishes (up to 10 minutes).
+ * Runs a durable background job and polls every few seconds until it finishes (up to 30 minutes).
+ * The server resumes checkpointed jobs across serverless invocations, so polling continues while work is in progress.
  * Resolves with an axios-shaped `{ data }` so callers are unchanged.
  */
 async function runBackgroundJob(
@@ -710,7 +716,7 @@ async function runBackgroundJob(
 ): Promise<{ data: any }> {
   const { data: started } = await api.post(path, data);
   opts?.onStarted?.(started.jobId);
-  const deadline = Date.now() + 10 * 60 * 1000;
+  const deadline = Date.now() + 30 * 60 * 1000;
   let delay = 1500;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, delay));

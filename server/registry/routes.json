@@ -4,7 +4,7 @@
     "server/app.ts",
     "server/routes/**/*.ts"
   ],
-  "routeCount": 357,
+  "routeCount": 359,
   "routes": [
     {
       "method": "GET",
@@ -1788,6 +1788,36 @@
       "description": "Imap",
       "source": "server/routes/cron.routes.ts",
       "handler": "handlers.imap"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/jobs",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Jobs",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/jobs",
+      "auth": "cron_secret",
+      "scopes": [],
+      "requestSchema": {
+        "type": "object"
+      },
+      "responseSchema": {
+        "type": "object"
+      },
+      "description": "Jobs",
+      "source": "server/routes/cron.routes.ts",
+      "handler": "handlers.jobs"
     },
     {
       "method": "GET",

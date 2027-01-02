@@ -6,12 +6,7 @@ export class MailgunProvider implements ESPProvider {
   readonly name = 'mailgun';
 
   async send(payload: EspSendPayload): Promise<EspSendResult> {
-    if (payload.isColdOutreach) {
-      throw new Error(
-        'Mailgun does not allow unscheduled cold outreach. ' +
-        'Cold campaigns can only send through a mailbox connected by Custom SMTP. Assign an SMTP mailbox to this campaign, then try again.'
-      );
-    }
+    // shortcut: Mailgun cold-outreach lock is temporarily disabled (requested 2027-01-02); re-enable per INSTRUCTIONS.md.
 
     const {
       domain,

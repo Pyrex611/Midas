@@ -8,6 +8,7 @@ import { snapshotService } from '../services/snapshot.service';
 import { imapSyncService } from '../services/imapSync.service';
 import { withCronLock } from '../lib/cronLock';
 import { verifyCronRequest } from '../middleware/cronAuth.middleware';
+import { processDueAgentJobs } from '../lib/agentJobWorker';
 
 const router = Router();
 
@@ -40,6 +41,10 @@ const handlers = {
     const result = await withCronLock('imap', () => imapSyncService.pollDomains());
     res.json({ success: true, ...result });
   },
+  jobs: async (_req: any, res: any) => {
+    const result = await processDueAgentJobs();
+    res.json({ success: true, ...result });
+  },
 };
 
 router.get('/queue', verifyCronRequest, handlers.queue);
@@ -62,5 +67,8 @@ router.post('/snapshots', verifyCronRequest, handlers.snapshots);
 
 router.get('/imap', verifyCronRequest, handlers.imap);
 router.post('/imap', verifyCronRequest, handlers.imap);
+
+router.get('/jobs', verifyCronRequest, handlers.jobs);
+router.post('/jobs', verifyCronRequest, handlers.jobs);
 
 export default router;

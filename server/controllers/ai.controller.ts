@@ -6,6 +6,7 @@ import { logger } from '../config/logger';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../lib/prisma';
 import { safeWaitUntil } from '../lib/waitUntil';
+import { AGENT_JOB_STALE_MS, isDurableGithubJob, kickAgentJob } from '../lib/agentJobWorker';
 import { encrypt, tryDecrypt } from '../lib/encryption';
 import { ConfirmedProviderIntegration } from '../services/ai/types';
 
@@ -495,11 +496,23 @@ export const startAgentJob = async (req: AuthRequest, res: Response) => {
 };
 
 export const getAgentJob = async (req: AuthRequest, res: Response) => {
-  const job = await prisma.agentJob.findFirst({ where: { id: req.params.id, userId: req.user!.id }, select: { id: true, status: true, result: true, error: true, updatedAt: true } });
+  const job = await prisma.agentJob.findFirst({
+    where: { id: req.params.id, userId: req.user!.id },
+    select: { id: true, status: true, input: true, result: true, error: true, updatedAt: true, createdAt: true },
+  });
   if (!job) return res.status(404).json({ error: 'Job not found' });
-  // A job still running long after the function limit was lost with its worker; report it instead of spinning forever.
-  if ((job.status === 'RUNNING' || job.status === 'QUEUED') && Date.now() - job.updatedAt.getTime() > 330_000) {
+  const durable = isDurableGithubJob(job.input);
+  const waiting = job.status === 'RUNNING' || job.status === 'QUEUED';
+  if (durable && (job.status === 'QUEUED' || (job.status === 'RUNNING' && Date.now() - job.updatedAt.getTime() > AGENT_JOB_STALE_MS))) {
+    kickAgentJob(job.id);
+  }
+  if (!durable && waiting && Date.now() - job.updatedAt.getTime() > 330_000) {
+    // A non-durable job still running long after the function limit was lost with its worker.
     return res.json({ id: job.id, status: 'FAILED', error: 'This took too long and was stopped. Nothing further will run; please check the result in the app and try again.' });
   }
-  res.json(job);
+  if (durable && waiting && Date.now() - job.createdAt.getTime() > 45 * 60_000) {
+    return res.json({ id: job.id, status: 'FAILED', error: 'This job could not finish after 45 minutes and was stopped. Please re-run the plan.' });
+  }
+  const result = job.status === 'DONE' ? job.result : { progress: (job.result as any)?.progress || null };
+  res.json({ id: job.id, status: job.status, result, error: job.error, updatedAt: job.updatedAt });
 };

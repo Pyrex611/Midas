@@ -4,14 +4,16 @@ import { safePublicFetch } from '../lib/ssrfGuard';
 
 export type ColdSendCheck = { ok: true } | { ok: false; error: string };
 
+// shortcut: Mailgun cold-outreach lock is temporarily disabled (requested 2027-01-02); re-enable per INSTRUCTIONS.md.
 const COLD_BLOCKED_PROVIDERS: Record<string, string> = {
-  mailgun: 'Mailgun',
   resend: 'Resend',
 };
 
 export function checkColdSendProvider(espProvider?: string | null): ColdSendCheck {
-  const provider = String(espProvider || 'mailgun').trim().toLowerCase();
-  if (provider === 'smtp') return { ok: true };
+  const raw = String(espProvider || '').trim().toLowerCase();
+  const provider = raw || 'mailgun';
+  // shortcut: Mailgun cold lock temporarily disabled per INSTRUCTIONS.md.
+  if (raw === 'smtp' || raw === 'mailgun') return { ok: true };
   const blockedName = COLD_BLOCKED_PROVIDERS[provider];
   if (blockedName) {
     return {

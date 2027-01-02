@@ -4,6 +4,19 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Durable background job worker beyond the 300s serverless ceiling
+
+#### Added
+- **Checkpointed GitHub integration jobs**: `githubAppService.generateIntegrationFilesStep` splits manifest planning and per-file generation into resumable steps with `IntegrationPlanCheckpoint`; `server/lib/agentJobWorker.ts` claims jobs atomically (`QUEUED` or stale `RUNNING` >300s lease), heartbeats while running, persists progress/checkpoint after every file, and requeues (`QUEUED`) when the 210s tick budget is reached. `github_plan_pr` and `github_open_pr` run through the worker instead of inline `waitUntil`; completion persists the final plan/PR result.
+- **Resumption triggers**: `POST/GET /api/cron/jobs` (`verifyCronRequest`) advances due durable jobs; `.github/workflows/frequent-scheduler.yml` calls it every 5 minutes (GitHub Actions is viable with the existing `MIDAS_BASE_URL`/`MIDAS_CRON_SECRET` secrets; QStash can target the same endpoint; Vercel Hobby crons are daily-only). Job polling (`GET /api/github/jobs/:id` and `GET /api/ai/agent-jobs/:id`) opportunistically kicks queued/stale jobs, returning lightweight `result.progress` (`stage`, `completed`, `total`) while running and the final result on `DONE` (45-minute hard wall-clock guard). UI polling runs every ~1.5–4s up to 30 minutes and shows the server progress stage in the GitHub modal.
+- Tests: `tests/durableJobs.test.ts` (checkpoint/requeue/resume, lease exclusion, cron filtering) and updated `tests/githubJobs.test.ts`.
+
+### Mailgun cold-outreach waiver and Vercel domain purchase planning docs
+
+#### Changed
+- **Mailgun cold-outreach lock temporarily disabled** (requested 2027-01-02): `mailgun` removed from `COLD_BLOCKED_PROVIDERS` in `server/services/compliance.service.ts`, `isColdOutreach` guard removed from `MailgunProvider.send`, and `tests/coldSendGate.test.ts` updated (Resend remains blocked). Re-enable steps are in `INSTRUCTIONS.md`.
+- **Planning docs**: added `MIDAS-DOM-001` Vercel Domain Purchase & DNS Management intent (prepended to `INTENT.md`) and full `SPEC.md` covering Vercel Registrar `/v1/registrar/*` search/pricing/buy/order/renew/nameservers, contact schemas and `expectedPrice`, `clientHold` verification, DNS record management via the existing Vercel adapter, data model, routes, permissions, UI, security, acceptance criteria and rollout. Also recorded the new feature-request check: `MIDAS-NEWS-001` (food e-commerce newsletter merchandising) is already captured in `FEATURE_INTENT.md` Request 3 / `FEATURE_SPEC.md` Part B.
+
 ### GitHub integration: allow full-file updates that keep existing placeholder secrets
 
 #### Fixed

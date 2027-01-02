@@ -74,6 +74,28 @@ export interface IntegrationPlanResult {
   planToken: string;
 }
 
+export interface IntegrationPlanCheckpoint {
+  manifest: {
+    framework: string;
+    prTitle: string;
+    prBody: string;
+    testPlan?: string;
+    files: Array<{ path: string; description: string; operation: IntegrationFileOperation; baseSha?: string | null }>;
+  };
+  completed: GeneratedRepoFile[];
+  pending: Array<{ path: string; description: string; operation: IntegrationFileOperation; baseSha?: string | null }>;
+}
+
+export interface IntegrationPlanProgress {
+  stage: string;
+  completed: number;
+  total: number;
+}
+
+export type IntegrationPlanStepOutcome =
+  | { done: true; result: IntegrationPlanResult }
+  | { done: false; checkpoint: IntegrationPlanCheckpoint; progress: IntegrationPlanProgress };
+
 export class GitHubAppService {
   private isGitHubAppConfigured(): boolean {
     return Boolean(
@@ -734,13 +756,14 @@ export class GitHubAppService {
     providers: AIProvider[],
     prompt: string,
     system: string,
-    options: { jsonMode?: boolean; maxOutputTokens?: number },
+    options: { jsonMode?: boolean; maxOutputTokens?: number; deadlineAt?: number },
     parse: (raw: string) => T | null
   ): Promise<T | null> {
     if (providers.length === 0) return null;
     const attempts =
       providers.length > 1 ? [providers[0], providers[0], ...providers.slice(1)] : [providers[0], providers[0]];
     for (const provider of attempts) {
+      if (options.deadlineAt && Date.now() + 5_000 >= options.deadlineAt) return null;
       try {
         const raw = await provider.complete(prompt, system, {
           maxOutputTokens: options.maxOutputTokens ?? INTEGRATION_MAX_OUTPUT_TOKENS,
@@ -767,6 +790,28 @@ export class GitHubAppService {
     goal?: string;
     gongSlug?: string;
   }): Promise<IntegrationPlanResult> {
+    let checkpoint: IntegrationPlanCheckpoint | null = null;
+    for (;;) {
+      const outcome = await this.generateIntegrationFilesStep(options, checkpoint, {});
+      if (outcome.done) return outcome.result;
+      checkpoint = outcome.checkpoint;
+    }
+  }
+
+  public async generateIntegrationFilesStep(
+    options: {
+      userId: string;
+      repoFullName: string;
+      preset: IntegrationPreset;
+      goal?: string;
+      gongSlug?: string;
+    },
+    checkpoint: IntegrationPlanCheckpoint | null,
+    control: {
+      deadlineAt?: number;
+      onCheckpoint?: (checkpoint: IntegrationPlanCheckpoint, progress: IntegrationPlanProgress) => Promise<void> | void;
+    } = {}
+  ): Promise<IntegrationPlanStepOutcome> {
     await planGuardService.assertIntegrationPresetAccess(options.userId, options.preset);
 
     const { token } = await this.resolveTokenForUser(options.userId);
@@ -882,13 +927,16 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
 }`;
 
     const providers = await this.resolveIntegrationProviders(options.userId);
-    const manifest = await this.runIntegrationTask(
-      providers,
-      manifestPrompt,
-      'Output valid JSON only.',
-      { jsonMode: true },
-      (raw) => this.validateIntegrationManifest(parseModelJson(raw), repoPaths, options.preset, context)
-    );
+    let manifest: IntegrationPlanCheckpoint['manifest'] | null = checkpoint?.manifest || null;
+    if (!manifest) {
+      manifest = await this.runIntegrationTask(
+        providers,
+        manifestPrompt,
+        'Output valid JSON only.',
+        { jsonMode: true },
+        (raw) => this.validateIntegrationManifest(parseModelJson(raw), repoPaths, options.preset, context)
+      );
+    }
     if (!manifest) {
       throw new Error(
         'The AI could not produce a valid integration plan after retrying. Nothing was changed in your repository. Please try again.'
@@ -922,19 +970,26 @@ Return ONLY strict JSON in this exact shape (file metadata only — do NOT inclu
           ].join('\n')
         : '- Follow the user goal while keeping all changes additive and safe.';
 
-    const files = await mapWithConcurrency(
-      manifest.files,
-      INTEGRATION_FILE_CONCURRENCY,
-      async (file): Promise<GeneratedRepoFile> => {
-        const targetSnapshot = context.relevantFiles.find(
-          (f) => f.path.toLowerCase() === file.path.toLowerCase()
-        );
-        const existingContentBlock =
-          file.operation === 'update'
-            ? `This file already exists. Update it in place and return the COMPLETE updated file (preserve unrelated code).\nBase SHA: ${file.baseSha || targetSnapshot?.sha || 'unknown'}\nCurrent file contents:\n${targetSnapshot?.content || ''}`
-            : 'This file is new. Create it from scratch.';
+    let completed: GeneratedRepoFile[] = checkpoint?.completed ? [...checkpoint.completed] : [];
+    const completedLower = new Set(completed.map((f) => f.path.toLowerCase()));
+    let remaining = manifest.files.filter((f) => !completedLower.has(f.path.toLowerCase()));
+    const totalFiles = manifest.files.length;
+    const persistCheckpoint = async (stage: string) => {
+      const cp: IntegrationPlanCheckpoint = { manifest: manifest!, completed, pending: remaining };
+      await control.onCheckpoint?.(cp, { stage, completed: completed.length, total: totalFiles });
+    };
 
-        const filePrompt = `You are writing ONE complete file for a MIDAS integration Pull Request.
+    type PlannedFile = IntegrationPlanCheckpoint['manifest']['files'][number];
+    const generateFile = async (file: PlannedFile): Promise<GeneratedRepoFile | null> => {
+      const targetSnapshot = context.relevantFiles.find(
+        (f) => f.path.toLowerCase() === file.path.toLowerCase()
+      );
+      const existingContentBlock =
+        file.operation === 'update'
+          ? `This file already exists. Update it in place and return the COMPLETE updated file (preserve unrelated code).\nBase SHA: ${file.baseSha || targetSnapshot?.sha || 'unknown'}\nCurrent file contents:\n${targetSnapshot?.content || ''}`
+          : 'This file is new. Create it from scratch.';
+
+      const filePrompt = `You are writing ONE complete file for a MIDAS integration Pull Request.
 Target Repository: ${options.repoFullName} (Branch: ${baseBranch})
 Framework: ${manifest.framework}
 Preset Mode: ${options.preset}
@@ -967,55 +1022,84 @@ ${filePresetRules}
 ${context.testRunner ? `- This repository uses ${context.testRunner}; if this target is a test file, follow its conventions and mock network calls.` : ''}
 - Keep the file complete and under 100,000 characters.`;
 
-        const code = await this.runIntegrationTask(
-          providers,
-          filePrompt,
-          'Return ONLY the complete file contents. Do not use markdown fences or add commentary.',
-          {},
-          (raw) => {
-            const extracted = this.extractGeneratedFileCode(raw);
-            if (!extracted || extracted.length > 100_000) return null;
-            try {
-              assertSafeIntegrationFiles(
-                [
-                  {
-                    path: file.path,
-                    code: extracted,
-                    operation: file.operation,
-                    baselineCode: file.operation === 'update' ? targetSnapshot?.content || '' : undefined,
-                  },
-                ],
-                repoPaths,
-                { preset: options.preset, updatablePaths: context.updateEligiblePaths }
-              );
-            } catch {
-              return null;
-            }
-            if (file.operation === 'update') {
-              const before = targetSnapshot?.content || '';
-              if (extracted.trim() === before.trim()) return null;
-            }
-            return extracted;
+      const code = await this.runIntegrationTask(
+        providers,
+        filePrompt,
+        'Return ONLY the complete file contents. Do not use markdown fences or add commentary.',
+        { deadlineAt: control.deadlineAt },
+        (raw) => {
+          const extracted = this.extractGeneratedFileCode(raw);
+          if (!extracted || extracted.length > 100_000) return null;
+          try {
+            assertSafeIntegrationFiles(
+              [
+                {
+                  path: file.path,
+                  code: extracted,
+                  operation: file.operation,
+                  baselineCode: file.operation === 'update' ? targetSnapshot?.content || '' : undefined,
+                },
+              ],
+              repoPaths,
+              { preset: options.preset, updatablePaths: context.updateEligiblePaths }
+            );
+          } catch {
+            return null;
           }
+          if (file.operation === 'update') {
+            const before = targetSnapshot?.content || '';
+            if (extracted.trim() === before.trim()) return null;
+          }
+          return extracted;
+        }
+      );
+      if (!code) {
+        if (control.deadlineAt && Date.now() + 25_000 > control.deadlineAt) return null;
+        throw new Error(
+          `The AI could not finish writing "${file.path}" after retrying. Nothing was changed in your repository. Please try again.`
         );
-        if (!code) {
-          throw new Error(
-            `The AI could not finish writing "${file.path}" after retrying. Nothing was changed in your repository. Please try again.`
-          );
-        }
-        const base: GeneratedRepoFile = {
-          path: file.path,
-          description: file.description,
-          code,
-          operation: file.operation,
-        };
-        if (file.operation === 'update' && targetSnapshot) {
-          base.baseSha = file.baseSha || targetSnapshot.sha || null;
-          base.diff = buildLineDiff(targetSnapshot.content, code);
-        }
-        return base;
       }
-    );
+      const base: GeneratedRepoFile = {
+        path: file.path,
+        description: file.description,
+        code,
+        operation: file.operation,
+      };
+      if (file.operation === 'update' && targetSnapshot) {
+        base.baseSha = file.baseSha || targetSnapshot.sha || null;
+        base.diff = buildLineDiff(targetSnapshot.content, code);
+      }
+      return base;
+    };
+
+    await persistCheckpoint(`Writing ${totalFiles} file${totalFiles === 1 ? '' : 's'}`);
+    while (remaining.length > 0) {
+      if (control.deadlineAt && Date.now() + 25_000 > control.deadlineAt) {
+        await persistCheckpoint(`Generated ${completed.length} of ${totalFiles} files — continuing in background`);
+        return {
+          done: false,
+          checkpoint: { manifest, completed, pending: remaining },
+          progress: { stage: `Generated ${completed.length} of ${totalFiles} files`, completed: completed.length, total: totalFiles },
+        };
+      }
+      const file = remaining[0];
+      const generated = await generateFile(file);
+      if (!generated) {
+        await persistCheckpoint(`Generated ${completed.length} of ${totalFiles} files — continuing in background`);
+        return {
+          done: false,
+          checkpoint: { manifest, completed, pending: remaining },
+          progress: { stage: `Generated ${completed.length} of ${totalFiles} files`, completed: completed.length, total: totalFiles },
+        };
+      }
+      completed.push(generated);
+      remaining = remaining.slice(1);
+      await persistCheckpoint(`Generated ${completed.length} of ${totalFiles} files`);
+    }
+
+    const files = manifest.files
+      .map((f) => completed.find((c) => c.path.toLowerCase() === f.path.toLowerCase()))
+      .filter(Boolean) as GeneratedRepoFile[];
 
     const prBody = manifest.testPlan
       ? `${manifest.prBody}\n\n### Test plan\n${manifest.testPlan}`
@@ -1034,15 +1118,18 @@ ${context.testRunner ? `- This repository uses ${context.testRunner}; if this ta
     });
 
     return {
-      framework: manifest.framework,
-      baseBranch,
-      preset: options.preset,
-      files,
-      prTitle: manifest.prTitle,
-      prBody,
-      repoContext: this.publicRepoContext(context),
-      validation: this.buildIntegrationValidation(context, files, options.preset),
-      planToken,
+      done: true,
+      result: {
+        framework: manifest.framework,
+        baseBranch,
+        preset: options.preset,
+        files,
+        prTitle: manifest.prTitle,
+        prBody,
+        repoContext: this.publicRepoContext(context),
+        validation: this.buildIntegrationValidation(context, files, options.preset),
+        planToken,
+      },
     };
   }
 

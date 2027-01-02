@@ -116,3 +116,7 @@ plan — because the current polling model, once actually running every few
 minutes via the options above, is good enough for a cold-email cadence
 (which is never truly instant regardless, since domain warmup/daily limits
 throttle sends anyway).
+
+## Durable background jobs
+
+Long GitHub integration plans are checkpointed in `AgentJob` and advanced in resumable ticks (210s budget per tick, 300s stale lease). Triggers: initial `waitUntil` kick on job creation, UI polling every ~1.5–4s (`GET /api/ai/agent-jobs/:id` or `/api/github/jobs/:id` kicks queued/stale jobs), and `POST /api/cron/jobs` (called by the `midas-frequent-scheduler` GitHub Actions workflow every 5 minutes; QStash can target the same endpoint). Vercel Hobby crons are daily-only, so GitHub Actions/QStash/UI polling are the supported drivers beyond 300s. See `server/lib/agentJobWorker.ts` and `docs/ROUTES.md` (`/api/cron/jobs`).

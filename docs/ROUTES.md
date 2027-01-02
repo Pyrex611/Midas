@@ -1,7 +1,7 @@
 <!-- GENERATED. DO NOT EDIT. Run `npm run docs:generate`. Source: server/app.ts + server/routes/**/*.ts -->
 # MIDAS Route Manifest
 
-- Routes: 357
+- Routes: 359
 
 | Method | Path | Auth | Scopes | Description | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -116,6 +116,8 @@
 | POST | `/api/cron/followups` | cron_secret | — | Followups | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/imap` | cron_secret | — | Imap | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/imap` | cron_secret | — | Imap | `server/routes/cron.routes.ts` |
+| GET | `/api/cron/jobs` | cron_secret | — | Jobs | `server/routes/cron.routes.ts` |
+| POST | `/api/cron/jobs` | cron_secret | — | Jobs | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/leads` | cron_secret | — | Leads | `server/routes/cron.routes.ts` |
 | POST | `/api/cron/leads` | cron_secret | — | Leads | `server/routes/cron.routes.ts` |
 | GET | `/api/cron/newsletter` | cron_secret | — | Newsletter | `server/routes/cron.routes.ts` |

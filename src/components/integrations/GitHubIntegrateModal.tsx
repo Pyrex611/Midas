@@ -121,6 +121,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const [showFullViewer, setShowFullViewer] = useState(false);
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
+  const [progressLabel, setProgressLabel] = useState('');
   const [appInfo, setAppInfo] = useState<{ installUrl?: string | null; manageAccessUrl?: string | null; authType?: string | null; connected?: boolean }>({});
   const [pr, setPr] = useState<any>(null);
   const [tree, setTree] = useState<{
@@ -347,13 +348,23 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
   const analyze = async () => {
     setError('');
     setPhase('planning');
+    setProgressLabel('');
     try {
-      const res = await githubAPI.planPr({
-        repoFullName: repo,
-        preset,
-        goal: goal.trim() || undefined,
-        gongSlug: gongSlug.trim() || undefined,
-      });
+      const res = await githubAPI.planPr(
+        {
+          repoFullName: repo,
+          preset,
+          goal: goal.trim() || undefined,
+          gongSlug: gongSlug.trim() || undefined,
+        },
+        {
+          onProgress: (job) => {
+            const stage = job?.result?.progress?.stage;
+            if (stage) setProgressLabel(String(stage));
+            else if (job?.status === 'QUEUED') setProgressLabel('Continuing in background — checking progress…');
+          },
+        }
+      );
       setPlan(res.data);
       setShowFullViewer(false);
       setStep('review');
@@ -362,6 +373,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
       setError(getErrorMessage(err, 'Something went wrong. Nothing was changed in your repository.'));
     } finally {
       setPhase('idle');
+      setProgressLabel('');
     }
   };
 
@@ -370,15 +382,18 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
     setError('');
     setPhase('pushing');
     try {
-      const res = await githubAPI.openPr({
-        repoFullName: repo,
-        baseBranch: plan.baseBranch,
-        preset: plan.preset || preset,
-        planToken: plan.planToken,
-        prTitle: plan.prTitle,
-        prBody: plan.prBody,
-        files: plan.files,
-      });
+      const res = await githubAPI.openPr(
+        {
+          repoFullName: repo,
+          baseBranch: plan.baseBranch,
+          preset: plan.preset || preset,
+          planToken: plan.planToken,
+          prTitle: plan.prTitle,
+          prBody: plan.prBody,
+          files: plan.files,
+        },
+        { onProgress: (job) => job?.status === 'QUEUED' && setProgressLabel('Continuing in background — checking progress…') }
+      );
       setPr(res.data);
       setStep('done');
     } catch (err: any) {
@@ -386,6 +401,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
       setError(getErrorMessage(err, 'Could not push the changes. Nothing was changed in your repository.'));
     } finally {
       setPhase('idle');
+      setProgressLabel('');
     }
   };
 
@@ -437,7 +453,7 @@ export const GitHubIntegrateModal: React.FC<Props> = ({ isOpen, onClose, onPrevi
           {notice && <div role="status" className="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">{notice}</div>}
 
           {phase !== 'idle' ? (
-            <PhaseSteps phase={phase} elapsed={elapsed} detail={phase === 'pushing' ? changeSummary : undefined} />
+            <PhaseSteps phase={phase} elapsed={elapsed} detail={phase === 'pushing' ? progressLabel || changeSummary : progressLabel || undefined} />
           ) : (
             <>
               {loading ? <p className="py-8 text-center text-xs text-thistle-500">Checking your GitHub connection…</p> : null}

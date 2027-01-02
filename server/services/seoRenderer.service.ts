@@ -1212,23 +1212,26 @@ Workspace/project-scoped transaction email through **MIDAS managed delivery** (p
 - Webhook events: \`transactional.sent|delivered|bounced|complained|failed|suppressed\`.
 - Delivery states: \`QUEUED|SENDING|SENT|DELIVERED|BOUNCED|COMPLAINED|FAILED|SUPPRESSED|DRY_RUN|SIMULATED\`.
 
-## 4. Operations CLI (@midas-aem/client)
+## 4. Durable Background Jobs
+Long-running GitHub integration plans (\`github_plan_pr\`) are checkpointed in \`AgentJob\` and advanced in resumable ticks beyond the 300s serverless ceiling: each tick persists progress/manifest/completed files and requeues (\`QUEUED\`) until \`DONE\`. Tick budget is 210s with a 300s lease/heartbeat; the first tick starts immediately via \`waitUntil\`, job polling (\`GET /api/ai/agent-jobs/:id\` or \`/api/github/jobs/:id\`, every ~1.5–4s) kicks the next tick while the UI is open, and \`POST /api/cron/jobs\` (cron secret; called by the \`midas-frequent-scheduler\` GitHub Actions workflow every 5 minutes) resumes when the UI is closed. GitHub Actions is viable as the durable scheduler (existing workflow/secrets); QStash can call the same endpoint if \`QSTASH_*\` is configured; Vercel Hobby crons are daily-only. Polling returns lightweight \`result.progress\` (\`stage\`, \`completed\`, \`total\`) while running and the final result when \`DONE\`.
+
+## 5. Operations CLI (@midas-aem/client)
 - \`npx @midas-aem/client login --email you@example.com --url ${baseUrl}\` — email OTP (Supabase) → creates a \`midas_live_\` API key → stores it in \`~/.midas/config.json\` (mode 0600).
 - \`npx @midas-aem/client login --key midas_live_...\` — save an existing key; \`logout\` removes it; \`whoami [--json]\` shows account/host/scopes.
 - \`campaigns list|create\`, \`newsletter list|analytics\`, \`content draft --topic "...\"\`, \`api <METHOD> /api/path [--data '<json>']\` (works for every route, including \`/api/transactional/*\`), \`init\` (SDK/Next.js/React scaffolder), \`mcp\` (stdio-to-HTTP bridge).
 - Flags: \`--json\`, \`--key <key>\`, \`--url <url>\`; env \`MIDAS_API_KEY\` and \`MIDAS_BASE_URL\` also work.
 
-## 5. Errors & Tracing
+## 6. Errors & Tracing
 - Error responses are JSON: \`{ "error": "message", "requestId": "..." }\` and carry an \`X-Request-Id\` header. Include that ID when contacting support.
 
-## 6. Remote MCP Server & Tools (${MCP_TOOLS.length} tools)
+## 7. Remote MCP Server & Tools (${MCP_TOOLS.length} tools)
 - Transport: Streamable HTTP JSON-RPC 2.0 at \`POST ${baseUrl}/mcp\` (OAuth 2.1 or Bearer) and \`POST ${baseUrl}/api/mcp\`.
 - Methods: \`initialize\`, \`server/discover\`, \`ping\`, \`tools/list\`, \`tools/call\`.
 - Protocol negotiation: echo requested version when supported; newer requests clamp to \`${MCP_PROTOCOL_VERSIONS[0]}\`, older to \`${MCP_PROTOCOL_VERSIONS[MCP_PROTOCOL_VERSIONS.length - 1]}\`.
 
 ${toolLines}
 
-## 7. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)
+## 8. Outbound Webhook Event Catalogue (${WEBHOOK_EVENTS.length} events)
 - Signature header: \`${WEBHOOK_SIGNATURE_HEADER}: t=<unix_sec>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw_body>">\`
 - Additional headers: \`X-Midas-Event\`, \`X-Midas-Attempt\`, \`User-Agent: Midas-Webhook-Dispatcher/1.0\`
 - Subscriptions accept wildcard \`*\` or any event name below; unknown names are rejected when creating an endpoint.

@@ -1,6 +1,6 @@
 import { Response, NextFunction } from 'express';
-import { safeWaitUntil } from '../lib/waitUntil';
 import prisma from '../lib/prisma';
+import { AGENT_JOB_STALE_MS, isDurableGithubJob, kickAgentJob } from '../lib/agentJobWorker';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { githubAppService } from '../services/githubApp.service';
 import { isIntegrationPreset } from '../services/billing/plans';
@@ -12,29 +12,12 @@ async function enqueueJob(
   req: AuthRequest,
   res: Response,
   kind: GithubJobKind,
-  input: Record<string, unknown>,
-  run: () => Promise<unknown>
+  input: Record<string, unknown>
 ) {
   const job = await prisma.agentJob.create({
     data: { userId: req.user!.id, input: { kind, ...input } as any },
   });
-  safeWaitUntil((async () => {
-    await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } });
-    try {
-      const result = await run();
-      await prisma.agentJob.update({ where: { id: job.id }, data: { status: 'DONE', result: result as any } });
-    } catch (err: any) {
-      const status = Number(err?.status || err?.statusCode) || 500;
-      await prisma.agentJob.update({
-        where: { id: job.id },
-        data: {
-          status: 'FAILED',
-          error: String(err?.message || 'GitHub job failed').slice(0, 500),
-          result: { errorStatus: status } as any,
-        },
-      });
-    }
-  })());
+  kickAgentJob(job.id);
   res.status(202).json({ jobId: job.id, status: 'QUEUED' });
 }
 
@@ -42,17 +25,26 @@ export const getGithubJob = async (req: AuthRequest, res: Response, next: NextFu
   try {
     const job = await prisma.agentJob.findFirst({
       where: { id: String(req.params.id || ''), userId: req.user!.id },
-      select: { id: true, status: true, input: true, result: true, error: true, updatedAt: true },
+      select: { id: true, status: true, input: true, result: true, error: true, updatedAt: true, createdAt: true },
     });
     if (!job) return res.status(404).json({ error: 'GitHub job not found' });
     const input = job.input && typeof job.input === 'object' ? (job.input as Record<string, unknown>) : {};
     if (!String(input.kind || '').startsWith('github_')) {
       return res.status(404).json({ error: 'GitHub job not found' });
     }
-    if ((job.status === 'RUNNING' || job.status === 'QUEUED') && Date.now() - job.updatedAt.getTime() > 330_000) {
+    const durable = isDurableGithubJob(input);
+    const waiting = job.status === 'RUNNING' || job.status === 'QUEUED';
+    if (durable && (job.status === 'QUEUED' || (job.status === 'RUNNING' && Date.now() - job.updatedAt.getTime() > AGENT_JOB_STALE_MS))) {
+      kickAgentJob(job.id);
+    }
+    if (!durable && waiting && Date.now() - job.updatedAt.getTime() > 330_000) {
       return res.json({ id: job.id, status: 'FAILED', error: 'This took too long and was stopped. Nothing further will run; please re-run the plan.' });
     }
-    res.json({ id: job.id, status: job.status, result: job.result, error: job.error, updatedAt: job.updatedAt });
+    if (durable && waiting && Date.now() - job.createdAt.getTime() > 45 * 60_000) {
+      return res.json({ id: job.id, status: 'FAILED', error: 'This job could not finish after 45 minutes and was stopped. Please re-run the plan.' });
+    }
+    const result = job.status === 'DONE' ? job.result : { progress: (job.result as any)?.progress || null };
+    res.json({ id: job.id, status: job.status, result, error: job.error, updatedAt: job.updatedAt });
   } catch (err) {
     next(err);
   }
@@ -77,9 +69,7 @@ export const startGithubPlanPr = async (req: AuthRequest, res: Response, next: N
       goal: typeof goal === 'string' ? goal.trim() : undefined,
       gongSlug: typeof gongSlug === 'string' ? gongSlug.trim() : undefined,
     };
-    await enqueueJob(req, res, 'github_plan_pr', input, () =>
-      githubAppService.generateIntegrationFiles({ userId: req.user!.id, ...input })
-    );
+    await enqueueJob(req, res, 'github_plan_pr', input);
   } catch (err) {
     next(err);
   }
@@ -106,9 +96,7 @@ export const startGithubOpenPr = async (req: AuthRequest, res: Response, next: N
       prBody: String(prBody || ''),
       files,
     };
-    await enqueueJob(req, res, 'github_open_pr', input, () =>
-      githubAppService.openIntegrationPullRequest({ userId: req.user!.id, ...input })
-    );
+    await enqueueJob(req, res, 'github_open_pr', input);
   } catch (err) {
     next(err);
   }

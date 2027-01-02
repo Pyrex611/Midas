@@ -3663,6 +3663,62 @@
         "x-midas-auth": "cron_secret"
       }
     },
+    "/api/cron/jobs": {
+      "get": {
+        "operationId": "getApiCronJobs",
+        "summary": "Jobs",
+        "security": [
+          {
+            "CronSecretAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "cron_secret"
+      },
+      "post": {
+        "operationId": "postApiCronJobs",
+        "summary": "Jobs",
+        "security": [
+          {
+            "CronSecretAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-midas-auth": "cron_secret"
+      }
+    },
     "/api/cron/leads": {
       "get": {
         "operationId": "getApiCronLeads",

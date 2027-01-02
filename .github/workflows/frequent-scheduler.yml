@@ -55,6 +55,12 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.MIDAS_CRON_SECRET }}" \
             || echo "imap trigger failed (non-fatal, will retry in 5 min)"
 
+      - name: Advance durable background jobs (GitHub integration plans)
+        run: |
+          curl -sf --max-time 260 -X POST "${{ secrets.MIDAS_BASE_URL }}/api/cron/jobs" \
+            -H "Authorization: Bearer ${{ secrets.MIDAS_CRON_SECRET }}" \
+            || echo "jobs trigger failed (non-fatal, will retry in 5 min)"
+
   uptime:
     # Fails (and GitHub emails the repository owner) whenever the platform, its database, or the MCP contract is unhealthy.
     runs-on: ubuntu-latest

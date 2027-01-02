@@ -1,18 +1,42 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const m = vi.hoisted(() => ({
-  create: vi.fn(),
-  update: vi.fn(),
-  findFirst: vi.fn(),
-  generate: vi.fn(),
-  open: vi.fn(),
-  waits: [] as Promise<any>[],
-}));
+const m = vi.hoisted(() => {
+  const jobs: any[] = [];
+  const matches = (row: any, where: any = {}) => {
+    if (where.id && row.id !== where.id) return false;
+    if (where.OR) {
+      return where.OR.some((c: any) => {
+        if (c.status && row.status !== c.status) return false;
+        if (c.updatedAt?.lt && !(row.updatedAt < c.updatedAt.lt)) return false;
+        return true;
+      });
+    }
+    return true;
+  };
+  const prisma: any = {
+    agentJob: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: `job_gh_${jobs.length + 1}`, status: 'QUEUED', result: null, error: null, ...data, createdAt: new Date(), updatedAt: new Date() };
+        jobs.push(row);
+        return row;
+      }),
+      findFirst: vi.fn(async ({ where }: any) => jobs.find((j) => matches(j, where)) || null),
+      findMany: vi.fn(async ({ where }: any) => jobs.filter((j) => matches(j, where))),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        const rows = jobs.filter((j) => matches(j, where));
+        for (const row of rows) Object.assign(row, data, { updatedAt: data.updatedAt || new Date() });
+        return { count: rows.length };
+      }),
+      update: vi.fn(),
+    },
+  };
+  return { jobs, prisma, generateStep: vi.fn(), open: vi.fn(), waits: [] as Promise<any>[] };
+});
 
-vi.mock('../server/lib/prisma', () => ({ default: { agentJob: { create: m.create, update: m.update, findFirst: m.findFirst } } }));
+vi.mock('../server/lib/prisma', () => ({ default: m.prisma }));
 vi.mock('../server/lib/waitUntil', () => ({ safeWaitUntil: (p: Promise<any>) => m.waits.push(p) }));
 vi.mock('../server/services/githubApp.service', () => ({
-  githubAppService: { generateIntegrationFiles: m.generate, openIntegrationPullRequest: m.open },
+  githubAppService: { generateIntegrationFilesStep: m.generateStep, openIntegrationPullRequest: m.open },
 }));
 
 import { getGithubJob, startGithubPlanPr, startGithubOpenPr } from '../server/controllers/github.controller';
@@ -28,39 +52,41 @@ const req = (body: any = {}) => ({ body, params: {}, user: { id: 'u1', email: 'u
 describe('GitHub integration jobs', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    m.jobs.length = 0;
     m.waits.length = 0;
-    m.create.mockResolvedValue({ id: 'job_gh_1' });
-    m.update.mockResolvedValue({});
+    m.generateStep.mockReset();
+    m.open.mockReset();
   });
 
-  it('queues plan generation and records the result', async () => {
-    m.generate.mockResolvedValue({ prTitle: 'feat: integrate MIDAS', files: [{ path: 'MidasSignup.tsx' }] });
+  it('queues plan generation and records the result through the durable worker', async () => {
+    m.generateStep.mockResolvedValue({ done: true, result: { prTitle: 'feat: integrate MIDAS', files: [{ path: 'MidasSignup.tsx' }] } });
     const r = res();
     await startGithubPlanPr(req({ repoFullName: 'acme/site', preset: 'newsletter_modal' }), r);
 
     expect(r.statusCode).toBe(202);
     expect(r.body).toEqual({ jobId: 'job_gh_1', status: 'QUEUED' });
-    expect(m.create.mock.calls[0][0].data.input).toMatchObject({ kind: 'github_plan_pr', repoFullName: 'acme/site' });
+    expect(m.jobs[0].input).toMatchObject({ kind: 'github_plan_pr', repoFullName: 'acme/site' });
 
     await Promise.all(m.waits);
-    expect(m.generate).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', repoFullName: 'acme/site' }));
-    expect(m.update).toHaveBeenLastCalledWith({
-      where: { id: 'job_gh_1' },
-      data: { status: 'DONE', result: { prTitle: 'feat: integrate MIDAS', files: [{ path: 'MidasSignup.tsx' }] } },
-    });
+    expect(m.generateStep).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'u1', repoFullName: 'acme/site' }),
+      null,
+      expect.objectContaining({ deadlineAt: expect.any(Number), onCheckpoint: expect.any(Function) })
+    );
+    expect(m.jobs[0].status).toBe('DONE');
+    expect(m.jobs[0].result).toEqual({ prTitle: 'feat: integrate MIDAS', files: [{ path: 'MidasSignup.tsx' }] });
   });
 
   it('records a failure with the upstream status so the client can react', async () => {
     const err: any = new Error('Chief plan limit reached');
     err.status = 403;
-    m.generate.mockRejectedValue(err);
+    m.generateStep.mockRejectedValue(err);
     await startGithubPlanPr(req({ repoFullName: 'acme/site' }), res());
     await Promise.all(m.waits);
 
-    expect(m.update).toHaveBeenLastCalledWith({
-      where: { id: 'job_gh_1' },
-      data: { status: 'FAILED', error: 'Chief plan limit reached', result: { errorStatus: 403 } },
-    });
+    expect(m.jobs[0].status).toBe('FAILED');
+    expect(m.jobs[0].error).toBe('Chief plan limit reached');
+    expect(m.jobs[0].result).toEqual({ errorStatus: 403 });
   });
 
   it('queues PR opening with the planned files', async () => {
@@ -93,30 +119,34 @@ describe('GitHub integration jobs', () => {
     );
     expect(r.statusCode).toBe(400);
     expect(r.body.error).toMatch(/plan token/i);
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.jobs).toHaveLength(0);
   });
 
   it('serves GitHub job status only for the owning user and GitHub job kinds', async () => {
-    m.findFirst.mockResolvedValueOnce({
+    m.jobs.push({
       id: 'job_gh_1',
+      userId: 'u1',
       status: 'DONE',
       input: { kind: 'github_plan_pr', repoFullName: 'acme/site' },
       result: { files: [] },
       error: null,
+      createdAt: new Date(),
       updatedAt: new Date(),
     });
     const ok = res();
     await getGithubJob({ params: { id: 'job_gh_1' }, user: { id: 'u1' } } as any, ok, vi.fn());
     expect(ok.statusCode).toBe(200);
     expect(ok.body).toMatchObject({ id: 'job_gh_1', status: 'DONE' });
-    expect(m.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'job_gh_1', userId: 'u1' } }));
+    expect(m.prisma.agentJob.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'job_gh_1', userId: 'u1' } }));
 
-    m.findFirst.mockResolvedValueOnce({
+    m.jobs.push({
       id: 'job_other',
+      userId: 'u1',
       status: 'DONE',
       input: { kind: 'agent_chat' },
       result: { secret: true },
       error: null,
+      createdAt: new Date(),
       updatedAt: new Date(),
     });
     const hidden = res();
@@ -134,7 +164,7 @@ describe('GitHub integration jobs', () => {
     await startGithubOpenPr(req({ repoFullName: 'acme/site', preset: 'everything', files: [] }), badOpen);
     expect(badOpen.statusCode).toBe(400);
     expect(badOpen.body.error).toMatch(/preset/i);
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.jobs).toHaveLength(0);
   });
 
   it('validates required input before creating a job', async () => {
@@ -147,7 +177,7 @@ describe('GitHub integration jobs', () => {
     await startGithubOpenPr(req({ repoFullName: 'acme/site' }), badOpen);
     expect(badOpen.statusCode).toBe(400);
     expect(badOpen.body.error).toMatch(/files/);
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.jobs).toHaveLength(0);
   });
 
   it('rejects malformed repository names before calling GitHub', async () => {
@@ -157,6 +187,6 @@ describe('GitHub integration jobs', () => {
       expect(r.statusCode).toBe(400);
       expect(r.body.error).toMatch(/owner\/repo/);
     }
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.jobs).toHaveLength(0);
   });
 });
