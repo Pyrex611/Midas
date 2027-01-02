@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sheet } from '../../common/Sheet';
 import { domainAPI, getErrorMessage } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
@@ -8,6 +8,7 @@ interface ConnectDomainDrawerProps {
   onClose: () => void;
   onSuccess: () => void;
   onErrorBanner: (msg: string) => void;
+  initialDomainName?: string;
 }
 
 export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
@@ -15,6 +16,7 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
   onClose,
   onSuccess,
   onErrorBanner,
+  initialDomainName,
 }) => {
   const { toast } = useToast();
   const [espTab, setEspTab] = useState<'mailgun' | 'resend' | 'smtp'>('mailgun');
@@ -35,6 +37,10 @@ export const ConnectDomainDrawer: React.FC<ConnectDomainDrawerProps> = ({
   const [dnsGuideOpen, setDnsGuideOpen] = useState(false);
 
   const [connecting, setConnecting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialDomainName) setNewDomain(initialDomainName);
+  }, [isOpen, initialDomainName]);
 
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault();

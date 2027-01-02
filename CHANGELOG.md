@@ -4,6 +4,14 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### Domain purchase UI, mailing setup checklist and USD markup confirmation
+
+#### Added
+- **Buy-domain UI**: `DomainPurchaseDrawer` launched from Sending Domains header/empty state — live Vercel search, availability/premium badges, USD base price + platform fee + total today + renewal total, checkout with term/auto-renew/registrant contact, server-revalidated `expectedPrice` (base) and idempotency key, 5s order status polling, recent order recovery, and a post-purchase **"Mail not set up yet"** checklist (provider connected, SPF/DKIM verified, mailbox, send-test) with buttons to open the pre-filled Connect Domain drawer or mailbox wizard. `ConnectDomainDrawer` accepts `initialDomainName`; `DomainCard` shows a "Mail not set up yet" badge for `pending_setup`.
+- **Currency/markup confirmation**: USD is Vercel Registrar's pricing currency; search responses carry `currency: 'USD'` + `markup` config; `domainOrderPrice()`/`src/lib/domainPricing.ts` compute one platform fee per order (15%, $2 min, $50 max, env-overridable, `DOMAIN_MARKUP_PERCENT=0` disables). Buy response includes registrant verification/`clientHold` guidance.
+- **Order sync**: `/api/cron/jobs` now also advances `ORDERED` registrar orders (`syncPendingRegistrarOrders`) so completed purchases create their MIDAS Domain without user polling.
+- Tests: `tests/domainPricing.test.ts`, updated `tests/registrar.test.ts`.
+
 ### MIDAS-CAMPAIGN-COPY-001 + domain purchase markup/review
 
 #### Added

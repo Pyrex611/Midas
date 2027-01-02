@@ -107,9 +107,9 @@ describe('Vercel registrar service', () => {
 
     const results = await registrarService.search(['AlreadyTaken.com', 'midas-available-2027.com', 'already-taken.com']);
     expect(results).toEqual([
-      { domain: 'alreadytaken.com', available: false, years: 1, price: null, renewalPrice: null, platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'unavailable' },
-      { domain: 'midas-available-2027.com', available: true, years: 1, price: 11.9, renewalPrice: 11.9, platformFee: 2, totalPrice: 13.9, renewalPlatformFee: 2, renewalTotalPrice: 13.9, premium: false },
-      { domain: 'already-taken.com', available: false, years: 1, price: null, renewalPrice: null, platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'no_result' },
+      { domain: 'alreadytaken.com', available: false, years: 1, price: null, renewalPrice: null, currency: 'USD', platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'unavailable' },
+      { domain: 'midas-available-2027.com', available: true, years: 1, price: 11.9, renewalPrice: 11.9, currency: 'USD', platformFee: 2, totalPrice: 13.9, renewalPlatformFee: 2, renewalTotalPrice: 13.9, premium: false },
+      { domain: 'already-taken.com', available: false, years: 1, price: null, renewalPrice: null, currency: 'USD', platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'no_result' },
     ]);
     expect(calls[0].url).toBe('https://api.vercel.com/v1/registrar/domains/search');
     expect(calls[0].init.headers.Authorization).toBeUndefined();
@@ -135,7 +135,7 @@ describe('Vercel registrar service', () => {
       contactInformation: contact,
       idempotencyKey: 'buy-mynewdomain-1',
     });
-    expect(created).toMatchObject({ domainName: 'mynewdomain.com', status: 'ORDERED', vercelOrderId: 'v_order_1', duplicate: false });
+    expect(created).toMatchObject({ domainName: 'mynewdomain.com', status: 'ORDERED', vercelOrderId: 'v_order_1', duplicate: false, registrantVerification: { autoVerified: false } });
     expect(calls).toHaveLength(2);
     expect(calls[1].url).toContain('/v1/registrar/domains/mynewdomain.com/buy?teamId=team_123');
     expect(calls[1].init.headers.Authorization).toBe('Bearer vercel-test-token');

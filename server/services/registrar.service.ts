@@ -79,12 +79,22 @@ export function domainMarkupConfig() {
 
 export function domainPlatformFee(basePrice: number): number {
   const { percent, minUsd, maxUsd } = domainMarkupConfig();
+  if (percent === 0) return 0;
   return round2(Math.min(maxUsd, Math.max(minUsd, (basePrice * percent) / 100)));
+}
+
+/** Customer total for a multi-year order: base price x years plus one platform fee per order. */
+export function domainOrderPrice(pricePerYear: number, years: number) {
+  const safeYears = Math.max(1, Math.floor(Number(years) || 1));
+  const baseTotal = round2(pricePerYear * safeYears);
+  const platformFee = domainPlatformFee(baseTotal);
+  return { currency: 'USD' as const, pricePerYear: round2(pricePerYear), years: safeYears, baseTotal, platformFee, totalPrice: round2(baseTotal + platformFee) };
 }
 
 function customerPriceFields(price: number | null, renewalPrice: number | null) {
   const platformFee = price === null ? null : domainPlatformFee(price);
   return {
+    currency: 'USD' as const,
     platformFee,
     totalPrice: price === null || platformFee === null ? null : round2(price + platformFee),
     renewalPlatformFee: renewalPrice === null ? null : domainPlatformFee(renewalPrice),
@@ -253,7 +263,14 @@ export class RegistrarService {
           metadata: { years, autoRenew, expectedPrice: actualTotal, vercelOrderId: updated.vercelOrderId },
         });
       }
-      return { ...this.serializeOrder(updated), duplicate: false };
+      return {
+        ...this.serializeOrder(updated),
+        registrantVerification: {
+          autoVerified: false,
+          notice: `If ${contact.email} is not the Vercel account or team owner email, the registrant must confirm the verification email within 15 days or the domain is placed on clientHold.`,
+        },
+        duplicate: false,
+      };
     } catch (err: any) {
       const code = err instanceof RegistrarError ? err.code : 'provider_error';
       const message = String(err?.message || 'Purchase request failed').slice(0, 500);
@@ -426,6 +443,28 @@ export class RegistrarService {
       await recordWorkspaceAudit({ workspaceId: workspace.id, actorId: userId, action: 'domain.renew_requested', targetType: 'domain', targetId: domain, metadata: { years, expectedPrice, vercelOrderId: result?.orderId || null } });
     }
     return { domainName: domain, years, expectedPrice, vercelOrderId: result?.orderId ? String(result.orderId) : null, status: 'ORDERED' };
+  }
+
+  /** Advances ORDERED registrar orders so completions create the MIDAS Domain even when the user isn't polling. */
+  async syncPendingRegistrarOrders(limit = 10): Promise<{ checked: number; completed: number }> {
+    const orders = await prisma.registrarOrder.findMany({
+      where: { status: 'ORDERED', vercelOrderId: { not: null } },
+      orderBy: { updatedAt: 'asc' },
+      take: Math.min(25, Math.max(1, limit)),
+      select: { id: true, userId: true },
+    });
+    let checked = 0;
+    let completed = 0;
+    for (const order of orders) {
+      try {
+        const result = await this.getOrder(order.userId, order.id, { sync: true });
+        checked++;
+        if (result.status === 'COMPLETED') completed++;
+      } catch {
+        checked++;
+      }
+    }
+    return { checked, completed };
   }
 
   // Keeps PII helpers referenced for future contact-profile storage; tryDecrypt is used when orders need re-validation.

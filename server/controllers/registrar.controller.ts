@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { ApiKeyRequest } from '../middleware/apiKeyAuth.middleware';
-import { registrarService, RegistrarError } from '../services/registrar.service';
+import { registrarService, RegistrarError, domainMarkupConfig } from '../services/registrar.service';
 
 function handleError(res: Response, next: NextFunction, err: any) {
   if (err instanceof RegistrarError) {
@@ -18,7 +18,7 @@ export const searchDomains = async (req: AuthRequest & Partial<ApiKeyRequest>, r
   try {
     const body = req.body?.domains ?? req.body?.names ?? req.body?.domain ?? req.query?.domains ?? req.query?.name;
     const domains = typeof body === 'string' ? body.split(',').map((s) => s.trim()).filter(Boolean) : body;
-    res.json({ results: await registrarService.search(domains) });
+    res.json({ results: await registrarService.search(domains), currency: 'USD', markup: domainMarkupConfig() });
   } catch (err) {
     handleError(res, next, err);
   }

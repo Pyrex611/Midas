@@ -6,6 +6,7 @@ import { SandboxCard } from '../components/domains/SandboxCard';
 import { DomainCard, DomainCardData } from '../components/domains/DomainCard';
 import { ConnectDomainDrawer } from '../components/domains/drawers/ConnectDomainDrawer';
 import { MailboxWizard } from '../components/domains/MailboxWizard';
+import { DomainPurchaseDrawer } from '../components/domains/DomainPurchaseDrawer';
 import { BimiAvatarDrawer } from '../components/domains/drawers/BimiAvatarDrawer';
 import { useToast } from '../context/ToastContext';
 import { Icons } from '../lib/icons';
@@ -25,6 +26,8 @@ export const Domains: React.FC = () => {
 
   const [isConnectDrawerOpen, setIsConnectDrawerOpen] = useState(false);
   const [isMailboxWizardOpen, setIsMailboxWizardOpen] = useState(false);
+  const [isBuyDomainOpen, setIsBuyDomainOpen] = useState(false);
+  const [connectInitialDomain, setConnectInitialDomain] = useState<string | undefined>(undefined);
   const [bimiDrawerDomain, setBimiDrawerDomain] = useState<DomainCardData | null>(null);
 
   const fetchDomains = async () => {
@@ -101,6 +104,7 @@ export const Domains: React.FC = () => {
         domainsCount={domains.length}
         onOpenConnectDrawer={() => setIsConnectDrawerOpen(true)}
         onOpenMailboxWizard={() => setIsMailboxWizardOpen(true)}
+        onOpenBuyDomain={() => setIsBuyDomainOpen(true)}
       />
 
       <SandboxCard />
@@ -207,6 +211,13 @@ export const Domains: React.FC = () => {
               <span>Connect First Domain</span>
             </button>
             <button
+              onClick={() => setIsBuyDomainOpen(true)}
+              className="px-4 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 hover:bg-thistle-50 inline-flex items-center gap-1.5"
+            >
+              <Icons.Search className="text-gold-600" />
+              <span>Buy a Domain</span>
+            </button>
+            <button
               onClick={() => setIsMailboxWizardOpen(true)}
               className="px-4 py-2 bg-white border border-royal-700/10 rounded-xl text-xs font-bold text-royal-950 hover:bg-thistle-50 inline-flex items-center gap-1.5"
             >
@@ -291,9 +302,25 @@ export const Domains: React.FC = () => {
 
       <ConnectDomainDrawer
         isOpen={isConnectDrawerOpen}
-        onClose={() => setIsConnectDrawerOpen(false)}
+        initialDomainName={connectInitialDomain}
+        onClose={() => { setIsConnectDrawerOpen(false); setConnectInitialDomain(undefined); }}
         onSuccess={fetchDomains}
         onErrorBanner={setErrorBanner}
+      />
+
+      <DomainPurchaseDrawer
+        isOpen={isBuyDomainOpen}
+        onClose={() => setIsBuyDomainOpen(false)}
+        onSuccess={fetchDomains}
+        onOpenConnectProvider={(domainName) => {
+          setIsBuyDomainOpen(false);
+          setConnectInitialDomain(domainName);
+          setIsConnectDrawerOpen(true);
+        }}
+        onOpenMailboxWizard={() => {
+          setIsBuyDomainOpen(false);
+          setIsMailboxWizardOpen(true);
+        }}
       />
 
       <MailboxWizard

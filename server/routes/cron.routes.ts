@@ -9,6 +9,7 @@ import { imapSyncService } from '../services/imapSync.service';
 import { withCronLock } from '../lib/cronLock';
 import { verifyCronRequest } from '../middleware/cronAuth.middleware';
 import { processDueAgentJobs } from '../lib/agentJobWorker';
+import { registrarService } from '../services/registrar.service';
 
 const router = Router();
 
@@ -43,7 +44,13 @@ const handlers = {
   },
   jobs: async (_req: any, res: any) => {
     const result = await processDueAgentJobs();
-    res.json({ success: true, ...result });
+    let registrarOrders: { checked: number; completed: number } | { error: string } | null = null;
+    try {
+      registrarOrders = await registrarService.syncPendingRegistrarOrders();
+    } catch (err: any) {
+      registrarOrders = { error: String(err?.message || 'registrar sync failed') };
+    }
+    res.json({ success: true, ...result, registrarOrders });
   },
 };
 

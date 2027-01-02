@@ -251,13 +251,19 @@ export const DomainCard: React.FC<DomainCardProps> = ({
           </div>
 
           <div className="flex items-center gap-2 mt-2 text-xs flex-wrap pt-1">
-            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
-              domain.sendTestPassedAt
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-rose-50 text-rose-700 border-rose-200'
-            }`}>
-              Outbound: {domain.sendTestPassedAt ? 'VERIFIED' : 'FAILED'}
-            </span>
+            {domain.status === 'pending_setup' ? (
+              <span className="px-2.5 py-0.5 rounded-full font-bold text-[10px] border bg-amber-50 text-amber-800 border-amber-200">
+                Mail not set up yet — connect a provider
+              </span>
+            ) : (
+              <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
+                domain.sendTestPassedAt
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}>
+                Outbound: {domain.sendTestPassedAt ? 'VERIFIED' : 'FAILED'}
+              </span>
+            )}
             <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
               isReceivingConfirmed
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
