@@ -64,6 +64,34 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+// Transparent customer markup: pass-through Vercel base price + platform fee (15% default, $2 min, $50 cap).
+// The Vercel buy/renew expectedPrice stays the base registrar price; billing should charge totalPrice.
+export function domainMarkupConfig() {
+  const percentRaw = Number(process.env.DOMAIN_MARKUP_PERCENT);
+  const minRaw = Number(process.env.DOMAIN_MARKUP_MIN_USD);
+  const maxRaw = Number(process.env.DOMAIN_MARKUP_MAX_USD);
+  return {
+    percent: Number.isFinite(percentRaw) && percentRaw >= 0 ? percentRaw : 15,
+    minUsd: Number.isFinite(minRaw) && minRaw >= 0 ? minRaw : 2,
+    maxUsd: Number.isFinite(maxRaw) && maxRaw >= 0 ? maxRaw : 50,
+  };
+}
+
+export function domainPlatformFee(basePrice: number): number {
+  const { percent, minUsd, maxUsd } = domainMarkupConfig();
+  return round2(Math.min(maxUsd, Math.max(minUsd, (basePrice * percent) / 100)));
+}
+
+function customerPriceFields(price: number | null, renewalPrice: number | null) {
+  const platformFee = price === null ? null : domainPlatformFee(price);
+  return {
+    platformFee,
+    totalPrice: price === null || platformFee === null ? null : round2(price + platformFee),
+    renewalPlatformFee: renewalPrice === null ? null : domainPlatformFee(renewalPrice),
+    renewalTotalPrice: renewalPrice === null ? null : round2(renewalPrice + domainPlatformFee(renewalPrice)),
+  };
+}
+
 export class RegistrarService {
   private token(): string | null {
     return (process.env.VERCEL_REGISTRAR_TOKEN || process.env.VERCEL_TOKEN || '').trim() || null;
@@ -135,13 +163,16 @@ export class RegistrarService {
     return domains
       .map((domain) => {
         const r: any = byDomain.get(domain);
-        if (!r) return { domain, available: false, years: 1, price: null, renewalPrice: null, premium: false, reason: 'no_result' };
+        if (!r) return { domain, available: false, years: 1, price: null, renewalPrice: null, ...customerPriceFields(null, null), premium: false, reason: 'no_result' };
+        const price = typeof r.price === 'number' ? r.price : null;
+        const renewalPrice = typeof r.renewalPrice === 'number' ? r.renewalPrice : null;
         return {
           domain: r.domain || domain,
           available: Boolean(r.available),
           years: Number(r.years) || 1,
-          price: typeof r.price === 'number' ? r.price : null,
-          renewalPrice: typeof r.renewalPrice === 'number' ? r.renewalPrice : null,
+          price,
+          renewalPrice,
+          ...customerPriceFields(price, renewalPrice),
           premium: Boolean(r.premium),
           ...(r.available ? {} : { reason: r.reason ? String(r.reason) : 'unavailable' }),
         };

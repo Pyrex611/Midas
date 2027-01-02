@@ -499,9 +499,95 @@ async function cliWhoami(args: string[]) {
   console.log(`  auth: ${who?.authType} · scopes: ${(who?.scopes || []).join(', ')}`);
 }
 
+async function readDraftBody(flags: Record<string, string | boolean>): Promise<string | undefined> {
+  if (typeof flags['body-file'] === 'string' && flags['body-file'].trim()) {
+    return await fs.readFile(flags['body-file'].trim(), 'utf8');
+  }
+  if (typeof flags.body === 'string') return flags.body;
+  return undefined;
+}
+
+async function cliCampaignDrafts(positionals: string[], flags: Record<string, string | boolean>) {
+  const action = positionals[0] || 'list';
+  const campaignId = positionals[1] || '';
+  if (!campaignId) {
+    throw new Error('Usage: midas campaigns drafts <list|update|create> <campaignId> [draftId] [--subject "..."] [--body-file file.txt] [--use-case followup] [--step 1]');
+  }
+  const { apiKey, baseUrl } = await resolveApiKey(flags.key);
+  if (action === 'list') {
+    const qs = flags.all ? '?includeInactive=true' : '';
+    const drafts = await midasFetch(baseUrl, `/api/campaigns/${encodeURIComponent(campaignId)}/drafts${qs}`, { token: apiKey });
+    const list = Array.isArray(drafts) ? drafts : [];
+    if (flags.json) {
+      console.log(JSON.stringify(list, null, 2));
+      return;
+    }
+    if (list.length === 0) {
+      console.log(`${DIM}No drafts for this campaign.${RESET}`);
+      return;
+    }
+    for (const d of list) {
+      console.log(
+        `${BOLD}${String(d.id)}${RESET}  ${d.useCase}${d.stepNumber ? `/${d.stepNumber}` : ''}  ${DIM}${d.isActive ? 'active' : 'inactive'} · ${d.subject}${RESET}`
+      );
+    }
+    return;
+  }
+  if (action === 'update') {
+    const draftId = positionals[2] || '';
+    if (!draftId) throw new Error('Pass the draft id: midas campaigns drafts update <campaignId> <draftId> ...');
+    const payload: Record<string, any> = {};
+    if (typeof flags.subject === 'string') payload.subject = flags.subject;
+    const body = await readDraftBody(flags);
+    if (body !== undefined) payload.body = body;
+    if (flags.inactive) payload.isActive = false;
+    if (flags.active) payload.isActive = true;
+    if (typeof flags['use-case'] === 'string') payload.useCase = flags['use-case'];
+    if (typeof flags.step === 'string') payload.stepNumber = Number(flags.step);
+    if (Object.keys(payload).length === 0) throw new Error('Pass at least one of --subject, --body, --body-file, --active, --inactive, --use-case, or --step.');
+    const updated = await midasFetch(
+      baseUrl,
+      `/api/campaigns/${encodeURIComponent(campaignId)}/drafts/${encodeURIComponent(draftId)}`,
+      { method: 'PUT', token: apiKey, body: payload }
+    );
+    if (flags.json) {
+      console.log(JSON.stringify(updated, null, 2));
+      return;
+    }
+    console.log(`${GREEN}✓ Draft updated${RESET}: ${updated?.id || draftId} — ${updated?.subject || ''}`);
+    return;
+  }
+  if (action === 'create') {
+    const subject = typeof flags.subject === 'string' ? flags.subject.trim() : '';
+    if (!subject) throw new Error('Pass --subject "Email subject".');
+    const body = await readDraftBody(flags);
+    if (!body || !body.trim()) throw new Error('Pass --body-file copy.txt or --body "...".');
+    const useCase = typeof flags['use-case'] === 'string' ? flags['use-case'].trim().toLowerCase() : undefined;
+    const payload: Record<string, any> = { subject, body };
+    if (useCase) payload.useCase = useCase;
+    if (typeof flags.step === 'string') payload.stepNumber = Number(flags.step);
+    const created = await midasFetch(baseUrl, `/api/campaigns/${encodeURIComponent(campaignId)}/drafts/custom`, {
+      method: 'POST',
+      token: apiKey,
+      body: payload,
+    });
+    if (flags.json) {
+      console.log(JSON.stringify(created, null, 2));
+      return;
+    }
+    console.log(`${GREEN}✓ Draft created${RESET}: ${created?.id || '?'} — ${created?.subject || subject}`);
+    return;
+  }
+  throw new Error('Usage: midas campaigns drafts <list|update|create> <campaignId> ...');
+}
+
 async function cliCampaigns(args: string[]) {
   const { positionals, flags } = parseCliFlags(args);
   const action = positionals[0] || 'list';
+  if (action === 'drafts') {
+    await cliCampaignDrafts(positionals.slice(1), flags);
+    return;
+  }
   const { apiKey, baseUrl } = await resolveApiKey(flags.key);
   if (action === 'create') {
     const name = typeof flags.name === 'string' ? flags.name.trim() : '';
@@ -696,6 +782,9 @@ Usage:
   npx @midas-aem/client whoami                         Show the current account, host and key scopes
   npx @midas-aem/client campaigns list                 List campaigns with lead and draft counts
   npx @midas-aem/client campaigns create --name "..." --context "..."
+  npx @midas-aem/client campaigns drafts list <campaignId>
+  npx @midas-aem/client campaigns drafts update <campaignId> <draftId> --subject "..." --body-file copy.txt
+  npx @midas-aem/client campaigns drafts create <campaignId> --subject "..." --body-file copy.txt [--use-case followup --step 1]
   npx @midas-aem/client newsletter list                List newsletter channels and subscriber counts
   npx @midas-aem/client newsletter analytics           Subscriber, broadcast and send summary
   npx @midas-aem/client content draft --topic "..." [--audience "..."] [--tone "..."] [--words 1200]

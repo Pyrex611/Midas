@@ -5,9 +5,9 @@ export const MIDAS_REGISTRY = {
   clientVersion: "3.4.0",
   protocolVersions: ["2026-07-28","2025-06-18","2025-03-26","2024-11-05"],
   defaultProtocolVersion: "2026-07-28",
-  toolCount: 42,
-  readOnlyToolCount: 19,
-  writeToolCount: 23,
+  toolCount: 47,
+  readOnlyToolCount: 20,
+  writeToolCount: 27,
   tools: [
     { name: "midas_list_gongs", title: "List Town Crier Gong Channels", description: "List all newsletter/publication Gong channels, slugs, publishable keys, and subscriber counts.", scope: "town_crier:read", readOnly: true },
     { name: "midas_list_broadcasts", title: "List Newsletter Broadcasts & Essays", description: "List draft, scheduled, queued, and published newsletter issues or web essays across Gongs.", scope: "town_crier:read", readOnly: true },
@@ -51,5 +51,10 @@ export const MIDAS_REGISTRY = {
     { name: "midas_preview_transactional_template", title: "Preview Transactional Template", description: "Render a transactional template with supplied or sample variables without sending anything.", scope: "templates:read", readOnly: true },
     { name: "midas_list_transactional_logs", title: "List Transactional Email Logs", description: "List transactional/operational email delivery logs with status summary and filters.", scope: "transactional:read", readOnly: true },
     { name: "midas_list_email_templates", title: "List Transactional Email Templates", description: "List transactional/operational email templates configured in the workspace project.", scope: "templates:read", readOnly: true },
+    { name: "midas_list_campaign_drafts", title: "List Campaign Drafts", description: "List campaign drafts (subject, body, useCase, stepNumber, isActive) for the workspace's campaign.", scope: "campaigns:read", readOnly: true },
+    { name: "midas_update_campaign_draft", title: "Update Campaign Draft Copy", description: "Update subject, body, active state, useCase or stepNumber on a campaign draft without sending anything.", scope: "campaigns:write", readOnly: false },
+    { name: "midas_create_campaign_draft", title: "Create Campaign Draft Copy", description: "Create a custom initial or follow-up campaign draft with explicit subject and body.", scope: "campaigns:write", readOnly: false },
+    { name: "midas_delete_campaign_draft", title: "Delete Campaign Draft", description: "Delete a draft from a campaign.", scope: "campaigns:write", readOnly: false },
+    { name: "midas_refresh_campaign_queue", title: "Refresh Campaign Queue Copy", description: "Re-personalize pending queued emails from the campaign's active drafts.", scope: "campaigns:write", readOnly: false },
   ],
 } as const;

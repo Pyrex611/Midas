@@ -5,7 +5,7 @@
 - Client SDK version: `3.4.0`
 - Default MCP protocol version: `2026-07-28`
 - Supported MCP protocol versions: `2026-07-28`, `2025-06-18`, `2025-03-26`, `2024-11-05`
-- MCP tools: 42 (read-only: 19, write/destructive: 23)
+- MCP tools: 47 (read-only: 20, write/destructive: 27)
 
 ## MCP tools
 
@@ -53,6 +53,11 @@
 | `midas_preview_transactional_template` | read | `templates:read` | Render a transactional template with supplied or sample variables without sending anything. |
 | `midas_list_transactional_logs` | read | `transactional:read` | List transactional/operational email delivery logs with status summary and filters. |
 | `midas_list_email_templates` | read | `templates:read` | List transactional/operational email templates configured in the workspace project. |
+| `midas_list_campaign_drafts` | read | `campaigns:read` | List campaign drafts (subject, body, useCase, stepNumber, isActive) for the workspace's campaign. |
+| `midas_update_campaign_draft` | write | `campaigns:write` | Update subject, body, active state, useCase or stepNumber on a campaign draft without sending anything. |
+| `midas_create_campaign_draft` | write | `campaigns:write` | Create a custom initial or follow-up campaign draft with explicit subject and body. |
+| `midas_delete_campaign_draft` | destructive | `campaigns:write` | Delete a draft from a campaign. |
+| `midas_refresh_campaign_queue` | write | `campaigns:write` | Re-personalize pending queued emails from the campaign's active drafts. |
 
 ## Webhook events
 

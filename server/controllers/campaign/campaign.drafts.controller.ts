@@ -11,14 +11,72 @@ import { sandboxService } from '../../services/sandbox.service';
 import { AuthRequest } from '../../middleware/auth.middleware';
 import { CampaignRequest } from '../../middleware/campaignAccess.middleware';
 import { logger } from '../../config/logger';
+import { recordWorkspaceAudit } from '../../lib/workspaceAudit';
 
-const DRAFT_UPDATABLE_FIELDS = ['subject', 'body', 'isActive'] as const;
+const DRAFT_UPDATABLE_FIELDS = ['subject', 'body', 'isActive', 'useCase', 'stepNumber'] as const;
+
+async function auditDraft(actorId: string, campaignId: string, action: string, draftId: string, metadata: Record<string, any> = {}) {
+  try {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { userId: true } });
+    const workspace = await prisma.workspace.findUnique({ where: { ownerId: campaign?.userId || actorId }, select: { id: true } });
+    if (workspace?.id) {
+      await recordWorkspaceAudit({
+        workspaceId: workspace.id,
+        actorId,
+        action,
+        targetType: 'draft',
+        targetId: draftId,
+        metadata: { campaignId, ...metadata },
+      });
+    }
+  } catch {}
+}
+
+function parseDraftFields(body: any, opts: { requireCopy?: boolean } = {}): { data: Record<string, any>; changed: string[] } {
+  const data: Record<string, any> = {};
+  const changed: string[] = [];
+  if (body?.subject !== undefined) {
+    if (typeof body.subject !== 'string' || !body.subject.trim()) throw new Error('subject must be a non-empty string');
+    data.subject = body.subject.trim();
+    changed.push('subject');
+  }
+  if (body?.body !== undefined) {
+    if (typeof body.body !== 'string' || !body.body.trim()) throw new Error('body must be a non-empty string');
+    data.body = body.body;
+    changed.push('body');
+  }
+  if (body?.isActive !== undefined) {
+    data.isActive = Boolean(body.isActive);
+    changed.push('isActive');
+  }
+  if (body?.useCase !== undefined) {
+    const useCase = String(body.useCase).trim().toLowerCase();
+    if (!['initial', 'followup'].includes(useCase)) throw new Error('useCase must be "initial" or "followup"');
+    data.useCase = useCase;
+    changed.push('useCase');
+  }
+  if (body?.stepNumber !== undefined) {
+    if (body.stepNumber === null) {
+      data.stepNumber = null;
+    } else {
+      const step = Number(body.stepNumber);
+      if (!Number.isInteger(step) || step < 1 || step > 50) throw new Error('stepNumber must be an integer between 1 and 50');
+      data.stepNumber = step;
+    }
+    changed.push('stepNumber');
+  }
+  if (opts.requireCopy && (data.subject === undefined || data.body === undefined)) {
+    throw new Error('subject and body are required');
+  }
+  return { data, changed };
+}
 
 export const getCampaignDrafts = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const campaignId = req.params.campaignId as string;
+    const includeInactive = String(req.query?.includeInactive ?? '') === 'true';
     const drafts = await prisma.draft.findMany({
-      where: { campaignId, isActive: true },
+      where: { campaignId, ...(includeInactive ? {} : { isActive: true }) },
       orderBy: { createdAt: 'desc' },
     });
     res.json(drafts);
@@ -29,13 +87,24 @@ export const updateDraft = async (req: AuthRequest, res: Response, next: NextFun
   try {
     const campaignId = req.params.campaignId as string;
     const draftId = req.params.draftId as string;
-    const data: Record<string, any> = {};
-    for (const field of DRAFT_UPDATABLE_FIELDS) {
-      if (req.body[field] !== undefined) data[field] = req.body[field];
+    let parsed: { data: Record<string, any>; changed: string[] };
+    try {
+      parsed = parseDraftFields(req.body || {});
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message });
     }
-    const result = await prisma.draft.updateMany({ where: { id: draftId, campaignId }, data });
-    if (result.count === 0) return res.status(404).json({ error: 'Draft not found on this campaign' });
-    const updated = await prisma.draft.findUnique({ where: { id: draftId } });
+    const existing = await prisma.draft.findFirst({ where: { id: draftId, campaignId } });
+    if (!existing) return res.status(404).json({ error: 'Draft not found on this campaign' });
+    const nextUseCase = parsed.data.useCase ?? existing.useCase;
+    let nextStep = parsed.data.stepNumber !== undefined ? parsed.data.stepNumber : existing.stepNumber;
+    if (nextUseCase === 'initial') nextStep = null;
+    if (nextUseCase === 'followup' && (!nextStep || nextStep < 1)) {
+      return res.status(400).json({ error: 'stepNumber is required when useCase is "followup"' });
+    }
+    if (parsed.data.useCase !== undefined && nextStep !== existing.stepNumber) parsed.data.stepNumber = nextStep;
+    if (nextUseCase === 'initial' && existing.stepNumber !== null) parsed.data.stepNumber = null;
+    const updated = await prisma.draft.update({ where: { id: existing.id }, data: parsed.data });
+    await auditDraft(req.user!.id, campaignId, 'campaign.draft.updated', draftId, { fields: parsed.changed });
     res.json(updated);
   } catch (error) { next(error); }
 };
@@ -44,7 +113,8 @@ export const deleteDraft = async (req: AuthRequest, res: Response, next: NextFun
   try {
     const campaignId = req.params.campaignId as string;
     const draftId = req.params.draftId as string;
-    await prisma.draft.deleteMany({ where: { id: draftId, campaignId } });
+    const result = await prisma.draft.deleteMany({ where: { id: draftId, campaignId } });
+    if (result.count > 0) await auditDraft(req.user!.id, campaignId, 'campaign.draft.deleted', draftId, {});
     res.status(204).send();
   } catch (error) { next(error); }
 };
@@ -53,17 +123,30 @@ export const createCustomDraft = async (req: CampaignRequest, res: Response, nex
   try {
     const campaignId = req.params.campaignId as string;
     const ownerId = req.campaign?.userId || req.user!.id;
-    const { subject, body } = req.body;
+    let parsed: { data: Record<string, any>; changed: string[] };
+    try {
+      parsed = parseDraftFields(req.body || {}, { requireCopy: true });
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message });
+    }
+    const useCase = parsed.data.useCase || 'initial';
+    const stepNumber = useCase === 'followup' ? parsed.data.stepNumber : null;
+    if (useCase === 'followup' && (!stepNumber || stepNumber < 1)) {
+      return res.status(400).json({ error: 'stepNumber is required when useCase is "followup"' });
+    }
     const draft = await prisma.draft.create({
       data: {
         userId: ownerId,
         campaignId,
-        subject,
-        body,
+        subject: parsed.data.subject,
+        body: parsed.data.body,
         tone: 'custom',
-        useCase: 'initial',
+        useCase,
+        stepNumber,
+        isActive: parsed.data.isActive === undefined ? true : parsed.data.isActive,
       },
     });
+    await auditDraft(req.user!.id, campaignId, 'campaign.draft.created', draft.id, { fields: parsed.changed, useCase, stepNumber });
     res.status(201).json(draft);
   } catch (error) { next(error); }
 };

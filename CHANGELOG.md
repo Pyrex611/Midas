@@ -4,6 +4,14 @@ All notable changes to MIDAS are documented here. The format follows [Keep a Cha
 
 ## [3.4.0] — 2026-12-25
 
+### MIDAS-CAMPAIGN-COPY-001 + domain purchase markup/review
+
+#### Added
+- **Campaign draft copy API & MCP/CLI**: `POST /api/campaigns/:campaignId/drafts/custom` and `PUT …/drafts/:draftId` now accept/validate `useCase` (`initial|followup`) and `stepNumber`; `GET …/drafts?includeInactive=true` supported; `POST …/followup-steps` accepts optional `draftId` validated against the campaign; draft create/update/delete audited (`campaign.draft.*`). Five MCP tools added (registry now 47): `midas_list_campaign_drafts`, `midas_update_campaign_draft`, `midas_create_campaign_draft`, `midas_delete_campaign_draft`, `midas_refresh_campaign_queue`. CLI adds `campaigns drafts list|update|create` (with `--body-file`, `--use-case`, `--step`). Health heuristic no longer flags valid `{{senderName}}` merge tags as stale placeholder copy.
+- **Domain pricing markup**: `POST /api/registrar/search` now returns `platformFee`, `totalPrice`, `renewalPlatformFee`, `renewalTotalPrice` using configurable 15% (min $2 / max $50) platform fee (`DOMAIN_MARKUP_PERCENT`/`DOMAIN_MARKUP_MIN_USD`/`DOMAIN_MARKUP_MAX_USD`); Vercel `expectedPrice` remains base price.
+- **Docs**: `docs/DOMAIN_PURCHASE_REVIEW.md` scrutinizes the purchase flow, mailing-setup lifecycle brainstorm and markup rationale; `SPEC.md` §9 updated.
+- Tests: `tests/campaignDraftCopy.test.ts`, updated `tests/registrar.test.ts`.
+
 ### Vercel domain purchase integration (phase 1) and MIDAS-NEWS-001 catalog sync (phase 0)
 
 #### Added

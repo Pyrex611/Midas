@@ -8,6 +8,7 @@ import { planGuardService } from '../../services/billing/planGuard.service';
 const FollowUpStepSchema = z.object({
   stepNumber: z.number().int().min(1),
   delayDays: z.number().int().min(1).max(365),
+  draftId: z.string().trim().min(1).max(100).optional(),
 });
 
 export const updateAutoReply = async (req: CampaignRequest, res: Response, next: NextFunction) => {
@@ -117,11 +118,19 @@ export const setFollowUpSteps = async (req: AuthRequest, res: Response, next: Ne
       }
     }
 
+    for (const step of sorted) {
+      if (!step.draftId) continue;
+      const draft = await prisma.draft.findFirst({ where: { id: step.draftId, campaignId: id }, select: { id: true, useCase: true, stepNumber: true } });
+      if (!draft) {
+        return res.status(400).json({ error: `Draft "${step.draftId}" does not belong to this campaign` });
+      }
+    }
+
     await prisma.followUpStep.deleteMany({ where: { campaignId: id } });
     const created = await Promise.all(
       sorted.map((step) =>
         prisma.followUpStep.create({
-          data: { campaignId: id, stepNumber: step.stepNumber, delayDays: step.delayDays },
+          data: { campaignId: id, stepNumber: step.stepNumber, delayDays: step.delayDays, draftId: step.draftId || null },
         })
       )
     );

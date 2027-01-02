@@ -226,10 +226,10 @@ export const getCampaignHealth = async (req: CampaignRequest, res: Response, nex
       where: {
         campaignId: id,
         status: 'PENDING',
+        // Only legacy unresolved placeholder copy; valid {{senderName}}/{{name}}/{{company}} merge tags must not trigger this alert.
         OR: [
           { body: { contains: 'Hello name' } },
           { body: { contains: 'regarding company' } },
-          { body: { contains: 'senderName' } },
         ],
       },
     });

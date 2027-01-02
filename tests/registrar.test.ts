@@ -107,9 +107,9 @@ describe('Vercel registrar service', () => {
 
     const results = await registrarService.search(['AlreadyTaken.com', 'midas-available-2027.com', 'already-taken.com']);
     expect(results).toEqual([
-      { domain: 'alreadytaken.com', available: false, years: 1, price: null, renewalPrice: null, premium: false, reason: 'unavailable' },
-      { domain: 'midas-available-2027.com', available: true, years: 1, price: 11.9, renewalPrice: 11.9, premium: false },
-      { domain: 'already-taken.com', available: false, years: 1, price: null, renewalPrice: null, premium: false, reason: 'no_result' },
+      { domain: 'alreadytaken.com', available: false, years: 1, price: null, renewalPrice: null, platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'unavailable' },
+      { domain: 'midas-available-2027.com', available: true, years: 1, price: 11.9, renewalPrice: 11.9, platformFee: 2, totalPrice: 13.9, renewalPlatformFee: 2, renewalTotalPrice: 13.9, premium: false },
+      { domain: 'already-taken.com', available: false, years: 1, price: null, renewalPrice: null, platformFee: null, totalPrice: null, renewalPlatformFee: null, renewalTotalPrice: null, premium: false, reason: 'no_result' },
     ]);
     expect(calls[0].url).toBe('https://api.vercel.com/v1/registrar/domains/search');
     expect(calls[0].init.headers.Authorization).toBeUndefined();

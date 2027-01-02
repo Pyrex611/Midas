@@ -25,6 +25,7 @@ import { imageGenerationService } from './imageGeneration.service';
 import { sequenceService } from './sequence.service';
 import { githubAppService } from './githubApp.service';
 import { transactionalService } from './transactional.service';
+import { recordWorkspaceAudit } from '../lib/workspaceAudit';
 import { isIntegrationPreset } from './billing/plans';
 import { normalizeRepoFullName } from '../lib/githubRepo';
 import { logger } from '../config/logger';
@@ -37,6 +38,16 @@ export interface McpActor {
   baseUrl: string;
   /** True only when a person confirmed in the dashboard. Outside agents never set this. */
   humanConfirmed?: boolean;
+}
+
+async function auditMcpDraft(actorId: string, campaignId: string, action: string, draftId: string, metadata: Record<string, any> = {}) {
+  try {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { userId: true } });
+    const workspace = await prisma.workspace.findUnique({ where: { ownerId: campaign?.userId || actorId }, select: { id: true } });
+    if (workspace?.id) {
+      await recordWorkspaceAudit({ workspaceId: workspace.id, actorId, action, targetType: 'draft', targetId: draftId, metadata: { campaignId, ...metadata } });
+    }
+  } catch {}
 }
 
 export class McpService {
@@ -878,6 +889,112 @@ export class McpService {
           const ctx = await transactionalService.resolveContext(actor.userId, { projectSlug: args.projectSlug ? String(args.projectSlug) : undefined, userEmail: actor.userEmail });
           const templates = await transactionalService.listTemplates(ctx);
           result = { project: { slug: ctx.project.slug, name: ctx.project.name }, templates };
+          break;
+        }
+
+        case 'midas_list_campaign_drafts': {
+          const campaignId = String(args.campaignId || '').trim();
+          const camp = await prisma.campaign.findFirst({ where: { id: campaignId, userId: actor.userId }, select: { id: true } });
+          if (!camp) throw new Error('Campaign not found');
+          const includeInactive = args.includeInactive === true;
+          const drafts = await prisma.draft.findMany({
+            where: { campaignId: camp.id, ...(includeInactive ? {} : { isActive: true }) },
+            orderBy: { createdAt: 'desc' },
+          });
+          result = { campaignId: camp.id, drafts };
+          break;
+        }
+
+        case 'midas_update_campaign_draft': {
+          const campaignId = String(args.campaignId || '').trim();
+          const draftId = String(args.draftId || '').trim();
+          const camp = await prisma.campaign.findFirst({ where: { id: campaignId, userId: actor.userId }, select: { id: true, userId: true } });
+          if (!camp) throw new Error('Campaign not found');
+          const existing = await prisma.draft.findFirst({ where: { id: draftId, campaignId: camp.id } });
+          if (!existing) throw new Error('Draft not found on this campaign');
+          const data: Record<string, any> = {};
+          const changed: string[] = [];
+          if (args.subject !== undefined) {
+            if (typeof args.subject !== 'string' || !args.subject.trim()) throw new Error('subject must be a non-empty string');
+            data.subject = args.subject.trim();
+            changed.push('subject');
+          }
+          if (args.body !== undefined) {
+            if (typeof args.body !== 'string' || !args.body.trim()) throw new Error('body must be a non-empty string');
+            data.body = args.body;
+            changed.push('body');
+          }
+          if (args.isActive !== undefined) {
+            data.isActive = Boolean(args.isActive);
+            changed.push('isActive');
+          }
+          if (args.useCase !== undefined) {
+            const useCase = String(args.useCase).trim().toLowerCase();
+            if (!['initial', 'followup'].includes(useCase)) throw new Error('useCase must be "initial" or "followup"');
+            data.useCase = useCase;
+            changed.push('useCase');
+          }
+          if (args.stepNumber !== undefined) {
+            if (args.stepNumber === null) data.stepNumber = null;
+            else {
+              const step = Number(args.stepNumber);
+              if (!Number.isInteger(step) || step < 1 || step > 50) throw new Error('stepNumber must be an integer between 1 and 50');
+              data.stepNumber = step;
+            }
+            changed.push('stepNumber');
+          }
+          const nextUseCase = data.useCase ?? existing.useCase;
+          let nextStep = data.stepNumber !== undefined ? data.stepNumber : existing.stepNumber;
+          if (nextUseCase === 'initial') nextStep = null;
+          if (nextUseCase === 'followup' && (!nextStep || nextStep < 1)) throw new Error('stepNumber is required when useCase is "followup"');
+          if (nextStep !== existing.stepNumber) data.stepNumber = nextStep;
+          const updated = await prisma.draft.update({ where: { id: existing.id }, data });
+          await auditMcpDraft(actor.userId, camp.id, 'campaign.draft.updated', existing.id, { fields: changed });
+          result = updated;
+          break;
+        }
+
+        case 'midas_create_campaign_draft': {
+          const campaignId = String(args.campaignId || '').trim();
+          const camp = await prisma.campaign.findFirst({ where: { id: campaignId, userId: actor.userId }, select: { id: true, userId: true } });
+          if (!camp) throw new Error('Campaign not found');
+          const subject = typeof args.subject === 'string' ? args.subject.trim() : '';
+          const body = typeof args.body === 'string' ? args.body : '';
+          if (!subject || !body.trim()) throw new Error('subject and body are required');
+          const useCase = String(args.useCase || 'initial').trim().toLowerCase();
+          if (!['initial', 'followup'].includes(useCase)) throw new Error('useCase must be "initial" or "followup"');
+          let stepNumber: number | null = null;
+          if (useCase === 'followup') {
+            const step = Number(args.stepNumber);
+            if (!Number.isInteger(step) || step < 1 || step > 50) throw new Error('stepNumber is required when useCase is "followup"');
+            stepNumber = step;
+          }
+          const created = await prisma.draft.create({
+            data: { userId: camp.userId || actor.userId, campaignId: camp.id, subject, body, tone: 'custom', useCase, stepNumber, isActive: args.isActive === undefined ? true : Boolean(args.isActive) },
+          });
+          await auditMcpDraft(actor.userId, camp.id, 'campaign.draft.created', created.id, { useCase, stepNumber });
+          result = created;
+          break;
+        }
+
+        case 'midas_delete_campaign_draft': {
+          const campaignId = String(args.campaignId || '').trim();
+          const draftId = String(args.draftId || '').trim();
+          const camp = await prisma.campaign.findFirst({ where: { id: campaignId, userId: actor.userId }, select: { id: true } });
+          if (!camp) throw new Error('Campaign not found');
+          const deleted = await prisma.draft.deleteMany({ where: { id: draftId, campaignId: camp.id } });
+          if (deleted.count === 0) throw new Error('Draft not found on this campaign');
+          await auditMcpDraft(actor.userId, camp.id, 'campaign.draft.deleted', draftId, {});
+          result = { success: true, campaignId: camp.id, draftId };
+          break;
+        }
+
+        case 'midas_refresh_campaign_queue': {
+          const campaignId = String(args.campaignId || '').trim();
+          const camp = await prisma.campaign.findFirst({ where: { id: campaignId, userId: actor.userId } });
+          if (!camp) throw new Error('Campaign not found');
+          const rec = await reconcileCampaignQueue(camp.id, actor.userId);
+          result = { success: true, campaignId: camp.id, ...rec };
           break;
         }
 
